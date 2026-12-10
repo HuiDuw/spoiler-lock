@@ -85,16 +85,18 @@
 
 1. 前往 [**GitHub Releases (v1.0.0)**](https://github.com/HuiDuw/spoiler-lock/releases/latest) 直接下载 `spoiler-lock-extension.zip` 并解压（仅 **161.8 KB**，或本地运行 `python scripts/build_extension_zip.py` 打包 `extension/`）；
 2. 打开 `chrome://extensions`（或 `edge://extensions`）开启右上角「开发者模式」；
-3. 点击「加载已解压的扩展程序」选择解压目录 / `E:\spoiler-lock\extension`；
+3. 点击「加载已解压的扩展程序」选择解压后的目录（或仓库内的 `extension/` 目录）；
 4. 打开 B 站《命运石之门》《魔法少女小圆》《Re:从零开始的异世界生活》播放页即可零配置防剧透！
 
 ### 方式 B：开发者启动完整后台与「世界线防剧透探测仪」Web 工作台
 
 ```bash
-cd E:\spoiler-lock
+git clone https://github.com/HuiDuw/spoiler-lock.git
+cd spoiler-lock
 python -m venv .venv
-.\.venv\Scripts\activate
-pip install -e ".[dev]" --no-build-isolation
+# Windows (PowerShell): .\.venv\Scripts\activate
+# macOS / Linux:       source .venv/bin/activate
+pip install -e ".[dev]"
 pip install onnxruntime numpy
 
 spoiler-lock init-db
