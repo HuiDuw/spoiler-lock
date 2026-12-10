@@ -9,7 +9,9 @@ import sqlite3
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import Iterable, Iterator, Literal
+
+import numpy as np
 
 from spoiler_lock.schemas import (
     ForeshadowingView,
@@ -20,6 +22,10 @@ from spoiler_lock.schemas import (
     RetrievedFactItem,
     SpoilerPack,
     SpoilerTerm,
+)
+from spoiler_lock.store.hybrid_retriever import (
+    LocalSemanticEmbedder,
+    reciprocal_rank_fusion,
 )
 
 _TOKEN_CLEAN_RE = re.compile(r"[^\w\u4e00-\u9fff]+")
@@ -57,6 +63,7 @@ class TemporalStore:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._embedder = LocalSemanticEmbedder()
         self._init_schema()
 
     @contextmanager
@@ -436,8 +443,9 @@ class TemporalStore:
         episode: int,
         query: str,
         top_k: int = 6,
+        mode: Literal["hybrid", "sparse_only"] = "hybrid",
     ) -> list[RetrievedFactItem]:
-        """严格物理时间切片混合检索：仅在 revealed_at_ep <= episode 的事实内计算相关性。"""
+        """严格物理时间切片混合检索（Sparse BM25 + Dense 语义向量 + RRF 融合）。"""
         meta = self.get_pack_meta(pack_id)
         safe_ep = max(1, min(episode, meta.total_episodes))
         query_entities = set(self.identify_query_entities(pack_id, safe_ep, query))
@@ -457,8 +465,9 @@ class TemporalStore:
 
         q_tokens = _extract_cjk_ngrams(query)
         q_counter = Counter(q_tokens)
+        q_vec = self._embedder.embed(query) if mode == "hybrid" else None
 
-        docs: list[tuple[sqlite3.Row, list[str], list[str], list[str]]] = []
+        docs: list[tuple[sqlite3.Row, list[str], list[str], list[str], str]] = []
         df: Counter[str] = Counter()
         for row in rows:
             entity_ids: list[str] = json.loads(row["entity_ids_json"])
@@ -467,15 +476,19 @@ class TemporalStore:
             doc_tokens = _extract_cjk_ngrams(full_text)
             for tok in set(doc_tokens):
                 df[tok] += 1
-            docs.append((row, entity_ids, tags, doc_tokens))
+            docs.append((row, entity_ids, tags, doc_tokens, full_text))
 
         num_docs = len(docs)
         avg_len = sum(len(d[3]) for d in docs) / max(1, num_docs)
         k1 = 1.5
         b = 0.75
 
-        scored: list[RetrievedFactItem] = []
-        for row, entity_ids, _tags, doc_tokens in docs:
+        sparse_map: dict[str, float] = {}
+        dense_map: dict[str, float] = {}
+        meta_by_id: dict[str, tuple[sqlite3.Row, list[str]]] = {}
+
+        for row, entity_ids, _tags, doc_tokens, full_text in docs:
+            fid = row["fact_id"]
             doc_counter = Counter(doc_tokens)
             doc_len = max(1, len(doc_tokens))
             bm25 = 0.0
@@ -489,22 +502,65 @@ class TemporalStore:
 
             overlap_entities = [eid for eid in entity_ids if eid in query_entities]
             entity_bonus = 4.5 * len(overlap_entities)
-            # 略微偏好近期最新揭晓的集数，提升当前剧情时效性
             recency_bonus = 0.05 * row["revealed_at_ep"]
-            total_score = bm25 + entity_bonus + recency_bonus
+            sparse_map[fid] = bm25 + entity_bonus + recency_bonus
+            meta_by_id[fid] = (row, overlap_entities)
 
-            scored.append(
-                RetrievedFactItem(
-                    id=row["fact_id"],
-                    revealed_at_ep=row["revealed_at_ep"],
-                    summary=row["summary"],
-                    score=round(total_score, 4),
-                    matched_entities=overlap_entities,
-                )
+            if q_vec is not None:
+                d_vec = self._embedder.embed(full_text)
+                dense_map[fid] = float(np.dot(q_vec, d_vec))
+            else:
+                dense_map[fid] = 0.0
+
+        if mode == "sparse_only":
+            ordered_ids = sorted(
+                sparse_map.keys(),
+                key=lambda fid: (sparse_map[fid], meta_by_id[fid][0]["revealed_at_ep"]),
+                reverse=True,
             )
+            return [
+                RetrievedFactItem(
+                    id=fid,
+                    revealed_at_ep=meta_by_id[fid][0]["revealed_at_ep"],
+                    summary=meta_by_id[fid][0]["summary"],
+                    score=round(sparse_map[fid], 4),
+                    matched_entities=meta_by_id[fid][1],
+                    retrieval_mode="sparse_bm25",
+                    sparse_score=round(sparse_map[fid], 4),
+                    dense_score=0.0,
+                )
+                for fid in ordered_ids[:top_k]
+            ]
 
-        scored.sort(key=lambda x: (x.score, x.revealed_at_ep), reverse=True)
-        return scored[:top_k]
+        sparse_rank = sorted(sparse_map.keys(), key=lambda fid: sparse_map[fid], reverse=True)
+        dense_rank = sorted(dense_map.keys(), key=lambda fid: dense_map[fid], reverse=True)
+        # 当某一路存在明确高于基线的相关性时给予更高权重（Dense 语义锚点擅长跨词，Sparse 擅长精确实体）
+        rrf_scores: dict[str, float] = {}
+        for rank, fid in enumerate(sparse_rank, start=1):
+            w = 1.0 if sparse_map[fid] > 0.5 else 0.35
+            rrf_scores[fid] = rrf_scores.get(fid, 0.0) + w / (60 + rank)
+        for rank, fid in enumerate(dense_rank, start=1):
+            w = 1.35 if dense_map[fid] > 0.15 else 0.5
+            rrf_scores[fid] = rrf_scores.get(fid, 0.0) + w / (60 + rank)
+
+        ordered_ids = sorted(
+            rrf_scores.keys(),
+            key=lambda fid: (rrf_scores[fid], dense_map[fid], sparse_map[fid]),
+            reverse=True,
+        )
+        return [
+            RetrievedFactItem(
+                id=fid,
+                revealed_at_ep=meta_by_id[fid][0]["revealed_at_ep"],
+                summary=meta_by_id[fid][0]["summary"],
+                score=round(rrf_scores[fid], 6),
+                matched_entities=meta_by_id[fid][1],
+                retrieval_mode="hybrid_rrf",
+                sparse_score=round(sparse_map[fid], 4),
+                dense_score=round(dense_map[fid], 4),
+            )
+            for fid in ordered_ids[:top_k]
+        ]
 
     def get_future_spoiler_terms(self, pack_id: str, episode: int) -> list[SpoilerTerm]:
         """获取在当前集数之后（revealed_at_ep > episode）才首次揭晓的剧透词与未来别名。"""

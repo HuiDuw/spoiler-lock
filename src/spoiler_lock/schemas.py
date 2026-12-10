@@ -182,6 +182,9 @@ class RetrievedFactItem(BaseModel):
     summary: str
     score: float
     matched_entities: list[str] = Field(default_factory=list)
+    retrieval_mode: str = "hybrid_rrf"
+    sparse_score: float = 0.0
+    dense_score: float = 0.0
 
 
 class RuntimeLLMConfig(BaseModel):

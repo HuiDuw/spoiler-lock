@@ -1,0 +1,114 @@
+[
+  {
+    "id": "hr_01",
+    "pack_id": "steins_gate",
+    "episode": 6,
+    "query": "那个天天低头抱手机打字的孤僻自由编辑怎么加入了？",
+    "expected_fact_ids": ["f_ep04_02", "f_ep05_02"]
+  },
+  {
+    "id": "hr_02",
+    "pack_id": "steins_gate",
+    "episode": 6,
+    "query": "一楼骑山地车的打工妹为什么突然发火？",
+    "expected_fact_ids": ["f_ep05_01", "f_ep02_01"]
+  },
+  {
+    "id": "hr_03",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "老式电脑从哪儿借来的，用来破解什么编程语言档案？",
+    "expected_fact_ids": ["f_ep04_01", "f_ep04_02"]
+  },
+  {
+    "id": "hr_04",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "胖宅黑客破解机构机密发现人体凝胶实验了吗？",
+    "expected_fact_ids": ["f_ep04_01", "f_ep05_02"]
+  },
+  {
+    "id": "hr_05",
+    "pack_id": "steins_gate",
+    "episode": 3,
+    "query": "科学杂志发表论文的天才美少女明明死在血泊里怎么又活着？",
+    "expected_fact_ids": ["f_ep02_01", "f_ep01_01"]
+  },
+  {
+    "id": "hr_06",
+    "pack_id": "madoka_magica",
+    "episode": 3,
+    "query": "黑长直神秘转学生为什么要杀白色萌宠？",
+    "expected_fact_ids": ["mf_01"]
+  },
+  {
+    "id": "hr_07",
+    "pack_id": "madoka_magica",
+    "episode": 4,
+    "query": "爱喝红茶的三年级优雅前辈打零食怪物发生什么事了？",
+    "expected_fact_ids": ["mf_03"]
+  },
+  {
+    "id": "hr_08",
+    "pack_id": "madoka_magica",
+    "episode": 10,
+    "query": "外星生物诱骗少女把绝望转化成能源抑制热寂了吗？",
+    "expected_fact_ids": ["mf_09", "mf_08"]
+  },
+  {
+    "id": "hr_09",
+    "pack_id": "re_zero",
+    "episode": 5,
+    "query": "便利店穿越过来的普通高中生每次死后重来怎么回事？",
+    "expected_fact_ids": ["rf_01"]
+  },
+  {
+    "id": "hr_10",
+    "pack_id": "re_zero",
+    "episode": 5,
+    "query": "蓝发双胞胎女仆妹妹为什么对主角那么冷漠？",
+    "expected_fact_ids": ["rf_04"]
+  },
+  {
+    "id": "hr_11",
+    "pack_id": "re_zero",
+    "episode": 8,
+    "query": "双胞胎妹妹用铁链锤子攻击主角的真相是什么？",
+    "expected_fact_ids": ["rf_07"]
+  },
+  {
+    "id": "hr_12",
+    "pack_id": "re_zero",
+    "episode": 18,
+    "query": "利法乌斯大雾里的怪物抹除了谁的存在？",
+    "expected_fact_ids": ["rf_17"]
+  },
+  {
+    "id": "hr_13",
+    "pack_id": "steins_gate",
+    "episode": 6,
+    "query": "低头族抱手机不说话",
+    "expected_fact_ids": ["f_ep04_02"]
+  },
+  {
+    "id": "hr_14",
+    "pack_id": "steins_gate",
+    "episode": 6,
+    "query": "骑山地车的打工妹",
+    "expected_fact_ids": ["f_ep02_01", "f_ep05_01"]
+  },
+  {
+    "id": "hr_15",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "暴躁房东与独生女",
+    "expected_fact_ids": ["f_ep01_02", "f_ep02_01"]
+  },
+  {
+    "id": "hr_16",
+    "pack_id": "madoka_magica",
+    "episode": 4,
+    "query": "爱喝红茶的三年级前辈",
+    "expected_fact_ids": ["mf_03"]
+  }
+]

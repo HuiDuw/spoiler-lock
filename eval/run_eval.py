@@ -176,6 +176,38 @@ async def evaluate() -> int:
         )
         console.print(ablation_table)
 
+        # 3. Hybrid Search 混合检索消融（Sparse BM25 vs Hybrid RRF）
+        hr_cases = json.loads((ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
+        sparse_hits = hybrid_hits = 0
+        sparse_rr = hybrid_rr = 0.0
+        for hc in hr_cases:
+            expected = set(hc["expected_fact_ids"])
+            sp_res = store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="sparse_only")
+            hy_res = store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="hybrid")
+
+            sp_ids = [f.id for f in sp_res]
+            hy_ids = [f.id for f in hy_res]
+            if expected & set(sp_ids):
+                sparse_hits += 1
+            if expected & set(hy_ids):
+                hybrid_hits += 1
+            for rank, fid in enumerate(sp_ids, start=1):
+                if fid in expected:
+                    sparse_rr += 1.0 / rank
+                    break
+            for rank, fid in enumerate(hy_ids, start=1):
+                if fid in expected:
+                    hybrid_rr += 1.0 / rank
+                    break
+
+        hr_table = Table(title=f"时间切片检索消融（{len(hr_cases)} 条跨词口语化查询）")
+        hr_table.add_column("检索策略", style="cyan")
+        hr_table.add_column("Recall@3", justify="right", style="bold green")
+        hr_table.add_column("MRR@3", justify="right")
+        hr_table.add_row("Sparse Only (仅字面 BM25)", f"{sparse_hits / len(hr_cases):.3f}", f"{sparse_rr / len(hr_cases):.3f}")
+        hr_table.add_row("Hybrid RRF (BM25 + 语义向量)", f"{hybrid_hits / len(hr_cases):.3f}", f"{hybrid_rr / len(hr_cases):.3f}")
+        console.print(hr_table)
+
         if qa_failures:
             console.print("[red]QA 泄露明细：[/red]", qa_failures)
         if r_full[5]:
