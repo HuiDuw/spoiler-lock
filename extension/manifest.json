@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SpoilerLock · B站防剧透伴看与弹幕护盾",
-  "version": "0.1.0",
-  "description": "拦截 B 站 seg.so Protobuf 弹幕实现 0 闪烁防剧透过滤，并提供进度锁死伴看抽屉。",
+  "version": "1.0.0",
+  "description": "零Python开箱即用！端侧INT8模型毫秒拦截 B 站 seg.so 剧透弹幕，支持《命运石之门》《魔法少女小圆》《Re:0》。",
   "permissions": [
     "storage"
   ],
@@ -36,6 +36,18 @@
       ],
       "world": "ISOLATED",
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/textcnn_int8.bin",
+        "assets/textcnn_meta.json",
+        "assets/packs_bundle.json"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "action": {
