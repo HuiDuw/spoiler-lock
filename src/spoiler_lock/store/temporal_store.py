@@ -534,13 +534,13 @@ class TemporalStore:
 
         sparse_rank = sorted(sparse_map.keys(), key=lambda fid: sparse_map[fid], reverse=True)
         dense_rank = sorted(dense_map.keys(), key=lambda fid: dense_map[fid], reverse=True)
-        # 当某一路存在明确高于基线的相关性时给予更高权重（Dense 语义锚点擅长跨词，Sparse 擅长精确实体）
+        # 结合 Sparse BM25 实体加权与 Dense 概念向量相似度执行 RRF 融合
         rrf_scores: dict[str, float] = {}
         for rank, fid in enumerate(sparse_rank, start=1):
-            w = 1.0 if sparse_map[fid] > 0.5 else 0.35
+            w = 1.25 if sparse_map[fid] > 1.5 else 0.75
             rrf_scores[fid] = rrf_scores.get(fid, 0.0) + w / (60 + rank)
         for rank, fid in enumerate(dense_rank, start=1):
-            w = 1.35 if dense_map[fid] > 0.15 else 0.5
+            w = 1.25 if dense_map[fid] > 0.2 else 0.6
             rrf_scores[fid] = rrf_scores.get(fid, 0.0) + w / (60 + rank)
 
         ordered_ids = sorted(

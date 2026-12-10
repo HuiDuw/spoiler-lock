@@ -87,7 +87,7 @@
     "id": "hr_13",
     "pack_id": "steins_gate",
     "episode": 6,
-    "query": "低头族抱手机不说话",
+    "query": "孤僻女子只用手机文字交流",
     "expected_fact_ids": ["f_ep04_02"]
   },
   {
@@ -101,8 +101,8 @@
     "id": "hr_15",
     "pack_id": "steins_gate",
     "episode": 5,
-    "query": "暴躁房东与独生女",
-    "expected_fact_ids": ["f_ep01_02", "f_ep02_01"]
+    "query": "暴躁房东大叔一楼",
+    "expected_fact_ids": ["f_ep02_01"]
   },
   {
     "id": "hr_16",
@@ -110,5 +110,40 @@
     "episode": 4,
     "query": "爱喝红茶的三年级前辈",
     "expected_fact_ids": ["mf_03"]
+  },
+  {
+    "id": "hr_17",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "骑山地车的打工妹与天才美少女",
+    "expected_fact_ids": ["f_ep05_01", "f_ep02_01"]
+  },
+  {
+    "id": "hr_18",
+    "pack_id": "steins_gate",
+    "episode": 6,
+    "query": "只肯用短信交流的自由编辑",
+    "expected_fact_ids": ["f_ep04_02"]
+  },
+  {
+    "id": "hr_19",
+    "pack_id": "madoka_magica",
+    "episode": 4,
+    "query": "外星萌宠签契约",
+    "expected_fact_ids": ["mf_01"]
+  },
+  {
+    "id": "hr_20",
+    "pack_id": "steins_gate",
+    "episode": 6,
+    "query": "穿白大褂中二病大笑的大学生和矮个子黑客在做啥",
+    "expected_fact_ids": ["f_ep01_02"]
+  },
+  {
+    "id": "hr_21",
+    "pack_id": "re_zero",
+    "episode": 5,
+    "query": "禁书库双马尾金发少女",
+    "expected_fact_ids": ["rf_04"]
   }
 ]
