@@ -7,6 +7,8 @@
 > **看悬疑番怕搜百科被剧透？开弹幕又怕原作党“珍惜现在”阴间暗示？**
 > **SpoilerLock** 通过 **时间切片 Hybrid RRF 检索 + 推理期实体盲化 + 第三层剧透审计护栏 + 133KB INT8 纯浏览器端侧弹幕护盾**，将 AI 记忆与 B 站弹幕严格锁死在你当前看到的集数之内。
 
+![SpoilerLock 世界线防剧透工作台同屏 PK 实景预览](docs/assets/dashboard_preview.png)
+
 ---
 
 ## 核心技术架构（为什么普通大模型锁不住剧透？）
@@ -81,7 +83,7 @@
 
 ### 方式 A：普通观众 1 分钟安装浏览器扩展（免 Python · 离线即用）
 
-1. 运行 `python scripts/build_extension_zip.py`（或直接从 Releases 下载 `spoiler-lock-extension.zip` 并解压，或直接使用仓库的 `extension/` 目录，仅 **161.8 KB**）；
+1. 前往 [**GitHub Releases (v1.0.0)**](https://github.com/HuiDuw/spoiler-lock/releases/latest) 直接下载 `spoiler-lock-extension.zip` 并解压（仅 **161.8 KB**，或本地运行 `python scripts/build_extension_zip.py` 打包 `extension/`）；
 2. 打开 `chrome://extensions`（或 `edge://extensions`）开启右上角「开发者模式」；
 3. 点击「加载已解压的扩展程序」选择解压目录 / `E:\spoiler-lock\extension`；
 4. 打开 B 站《命运石之门》《魔法少女小圆》《Re:从零开始的异世界生活》播放页即可零配置防剧透！

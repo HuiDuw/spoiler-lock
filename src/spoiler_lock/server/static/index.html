@@ -629,25 +629,27 @@
       const W = 700, H = 430, cx = W / 2, cy = H / 2;
       const nodes = snap.nodes;
       const pos = {};
-      const centerId = nodes[0]?.id;
+      const centerId = nodes.some(n => n.id === "okabe") ? "okabe"
+        : (nodes.some(n => n.id === "madoka") ? "madoka"
+        : (nodes.some(n => n.id === "subaru") ? "subaru" : nodes[0]?.id));
 
       nodes.forEach((n, idx) => {
         if (n.id === centerId) {
           pos[n.id] = { x: cx, y: cy, vx: 0, vy: 0, fixed: true };
         } else {
           const angle = (2 * Math.PI * idx) / Math.max(1, nodes.length) - Math.PI / 2;
-          pos[n.id] = { x: cx + 215 * Math.cos(angle), y: cy + 145 * Math.sin(angle), vx: 0, vy: 0, fixed: false };
+          pos[n.id] = { x: cx + 255 * Math.cos(angle), y: cy + 162 * Math.sin(angle), vx: 0, vy: 0, fixed: false };
         }
       });
 
-      // 40 步简单斥力+中心引力迭代
-      for (let step = 0; step < 40; step++) {
+      // 45 步轻量斥力与轻微向心拉力，确保外圈节点舒展分布且不互相遮挡关系标签
+      for (let step = 0; step < 45; step++) {
         for (let i = 0; i < nodes.length; i++) {
           for (let j = i + 1; j < nodes.length; j++) {
             const p1 = pos[nodes[i].id], p2 = pos[nodes[j].id];
             const dx = p1.x - p2.x, dy = p1.y - p2.y;
-            const distSq = Math.max(400, dx * dx + dy * dy);
-            const force = 5200 / distSq;
+            const distSq = Math.max(800, dx * dx + dy * dy);
+            const force = 12500 / distSq;
             const dist = Math.sqrt(distSq);
             const fx = (dx / dist) * force, fy = (dy / dist) * force;
             if (!p1.fixed) { p1.x += fx; p1.y += fy; }
@@ -657,10 +659,10 @@
         for (const n of nodes) {
           const p = pos[n.id];
           if (p.fixed) continue;
-          p.x += (cx - p.x) * 0.04;
-          p.y += (cy - p.y) * 0.04;
-          p.x = Math.max(58, Math.min(W - 58, p.x));
-          p.y = Math.max(48, Math.min(H - 52, p.y));
+          p.x += (cx - p.x) * 0.015;
+          p.y += (cy - p.y) * 0.015;
+          p.x = Math.max(66, Math.min(W - 66, p.x));
+          p.y = Math.max(48, Math.min(H - 50, p.y));
         }
       }
 
@@ -1005,7 +1007,12 @@
     });
 
     updateLLMPill();
-    loadPacks();
+    loadPacks().then(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("demo") === "arena") {
+        runArena();
+      }
+    });
   </script>
 </body>
 </html>
