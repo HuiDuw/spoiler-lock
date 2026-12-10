@@ -69,10 +69,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/packs/{pack_id}/graph", response_model=GraphSnapshot)
     async def get_graph(
         pack_id: str,
+        position_ms: int | None = Query(default=None, ge=0, le=2147483647),
         episode: int = Query(default=1, ge=1, description="当前观影集数进度"),
     ) -> GraphSnapshot:
         try:
-            return store.get_graph_snapshot(pack_id, episode)
+            return store.get_graph_snapshot(pack_id, episode, position_ms)
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 

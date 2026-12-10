@@ -1,25 +1,44 @@
 """SpoilerLock 全链路 Pydantic 数据模型定义。"""
 
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 
-class AliasEntry(BaseModel):
+Millis = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
+
+
+def moment(ep: int, ms: int | None) -> tuple[int, int]:
+    """未标注时刻的旧数据只在整集看完后生效，0 毫秒表示刚开播。"""
+    return ep, 2_147_483_648 if ms is None else ms
+
+
+class RevealTime(BaseModel):
+    revealed_at_ms: Millis | None = None
+
+
+class Evidence(BaseModel):
+    source: str
+    cue_ids: list[int] = Field(min_length=1)
+    start_ms: Millis | None = None
+    end_ms: Millis | None = None
+
+
+class AliasEntry(RevealTime):
     """带首次揭晓集数的实体别名条目。"""
 
     alias: str = Field(..., description="别名文本")
     revealed_at_ep: int = Field(..., ge=1, description="观众首次知晓该别名的集数")
 
 
-class EntityProfile(BaseModel):
+class EntityProfile(RevealTime):
     """按集数演化的角色/组织阶段性档案。"""
 
     revealed_at_ep: int = Field(..., ge=1, description="该阶段描述生效的起始集数")
     summary: str = Field(..., description="截至该集数不剧透的阶段简介")
 
 
-class Entity(BaseModel):
+class Entity(RevealTime):
     """知识图谱实体（角色或组织）。"""
 
     id: str = Field(..., description="标准实体唯一 ID")
@@ -37,14 +56,16 @@ class TemporalEdge(BaseModel):
     source: str
     target: str
     relation: str
+    valid_from_ms: Millis | None = None
     valid_from_ep: int = Field(..., ge=1)
     valid_to_ep: Optional[int] = Field(default=None, ge=1)
     evidence: str = ""
 
 
-class EpisodeFact(BaseModel):
+class EpisodeFact(RevealTime):
     """按首次观影揭晓集数标记的剧情事实单元。"""
 
+    evidence: Evidence | None = None
     id: str
     revealed_at_ep: int = Field(..., ge=1)
     entity_ids: list[str] = Field(default_factory=list)
@@ -57,13 +78,15 @@ class Foreshadowing(BaseModel):
 
     id: str
     title: str
+    planted_ms: Millis | None = None
+    resolved_ms: Millis | None = None
     planted_ep: int = Field(..., ge=1)
     resolved_ep: int = Field(..., ge=1)
     planted_desc: str
     resolved_desc: str
 
 
-class SpoilerTerm(BaseModel):
+class SpoilerTerm(RevealTime):
     """未来集数专属高危剧透词汇表条目。"""
 
     term: str
@@ -99,7 +122,7 @@ class PackSummary(BaseModel):
     fact_count: int
 
 
-class GraphNodeView(BaseModel):
+class GraphNodeView(RevealTime):
     """供前端渲染的截至指定集数的角色/组织节点视图。"""
 
     id: str
@@ -117,6 +140,7 @@ class GraphEdgeView(BaseModel):
     source: str
     target: str
     relation: str
+    valid_from_ms: Millis | None = None
     valid_from_ep: int
     evidence: str
 
@@ -136,6 +160,7 @@ class ForeshadowingView(BaseModel):
 class GraphSnapshot(BaseModel):
     """某一集数进度的完整动态知识图谱快照。"""
 
+    position_ms: Millis | None = None
     pack_id: str
     title: str
     episode: int
@@ -174,9 +199,10 @@ class GuardrailReport(BaseModel):
     original_leaked_preview: Optional[str] = None
 
 
-class RetrievedFactItem(BaseModel):
+class RetrievedFactItem(RevealTime):
     """检索命中的时间切片事实与相关性得分。"""
 
+    evidence: Evidence | None = None
     id: str
     revealed_at_ep: int
     summary: str
@@ -199,6 +225,7 @@ class RuntimeLLMConfig(BaseModel):
 class QARequest(BaseModel):
     """防剧透伴看问答请求。"""
 
+    position_ms: Millis | None = None
     pack_id: str = "steins_gate"
     episode: int = Field(..., ge=1)
     query: str = Field(..., min_length=1, max_length=500)
@@ -211,6 +238,7 @@ class QARequest(BaseModel):
 class QAResponse(BaseModel):
     """防剧透伴看问答完整响应（含防剧透链路审计信息）。"""
 
+    position_ms: Millis | None = None
     pack_id: str
     episode: int
     query: str
@@ -224,6 +252,7 @@ class QAResponse(BaseModel):
 class ArenaRequest(BaseModel):
     """裸奔 LLM vs SpoilerLock 同屏对比 PK 请求。"""
 
+    position_ms: Millis | None = None
     pack_id: str = "steins_gate"
     episode: int = Field(..., ge=1)
     query: str = Field(..., min_length=1, max_length=500)
@@ -250,7 +279,7 @@ class DanmakuItem(BaseModel):
 
     id: str = ""
     text: str = Field(..., min_length=1)
-    video_time_sec: Optional[float] = None
+    video_time_sec: Optional[float] = Field(None, ge=0, le=2147483, allow_inf_nan=False)
 
 
 class DanmakuDecision(BaseModel):
@@ -269,6 +298,7 @@ class DanmakuDecision(BaseModel):
 class DanmakuFilterRequest(BaseModel):
     """批量弹幕过滤请求。"""
 
+    position_ms: Millis | None = None
     pack_id: str = "generic"
     episode: int = Field(default=0, ge=0, description="已看完集数，0 表示未确认进度")
     items: list[DanmakuItem] = Field(..., min_length=1)
@@ -292,6 +322,7 @@ class DanmakuFilterStats(BaseModel):
 class DanmakuFilterResponse(BaseModel):
     """批量弹幕过滤响应。"""
 
+    position_ms: Millis | None = None
     pack_id: str
     episode: int
     decisions: list[DanmakuDecision]

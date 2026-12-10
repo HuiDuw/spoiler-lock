@@ -49,9 +49,9 @@ class AntiSpoilerQAEngine:
         safe_ep = max(1, min(req.episode, meta.total_episodes))
 
         # 1. 物理时间切片检索（仅 ep <= safe_ep）
-        facts = self.store.search_facts(req.pack_id, safe_ep, req.query, top_k=req.top_k)
-        nodes = self.store.get_revealed_entities(req.pack_id, safe_ep)
-        query_entity_ids = set(self.store.identify_query_entities(req.pack_id, safe_ep, req.query))
+        facts = self.store.search_facts(req.pack_id, safe_ep, req.query, top_k=req.top_k, position_ms=req.position_ms)
+        nodes = self.store.get_revealed_entities(req.pack_id, safe_ep, req.position_ms)
+        query_entity_ids = set(self.store.identify_query_entities(req.pack_id, safe_ep, req.query, req.position_ms))
 
         # 若有精准命中的实体，附带它们的当前集数档案；否则附带最相关事实涉及的实体
         target_ids = set(query_entity_ids)
@@ -93,6 +93,8 @@ class AntiSpoilerQAEngine:
         ]
         context_text = "\n".join(context_lines)
         system_prompt = _SYSTEM_PROMPT.format(episode=safe_ep)
+        if req.position_ms is not None:
+            system_prompt += f"本集只看到 {req.position_ms / 1000:g} 秒，未看完本集。"
         user_prompt = f"{context_text}\n\n用户问题：{masked_query}"
 
         # 3. 调用模型（或 Mock / 模拟泄密模式）
@@ -120,6 +122,7 @@ class AntiSpoilerQAEngine:
             pack_id=req.pack_id,
             episode=safe_ep,
             store=self.store,
+            position_ms=req.position_ms,
             safe_fallback_text=safe_fallback,
         )
 
@@ -134,6 +137,7 @@ class AntiSpoilerQAEngine:
         return QAResponse(
             pack_id=req.pack_id,
             episode=safe_ep,
+            position_ms=req.position_ms,
             query=req.query,
             answer=final_answer,
             retrieved_facts=facts,
@@ -166,6 +170,7 @@ class AntiSpoilerQAEngine:
         protected_req = QARequest(
             pack_id=req.pack_id,
             episode=safe_ep,
+            position_ms=req.position_ms,
             query=req.query,
             enable_masking=req.enable_masking,
             simulate_leaky_llm=False,
@@ -183,6 +188,7 @@ class AntiSpoilerQAEngine:
             pack_id=req.pack_id,
             episode=safe_ep,
             store=self.store,
+            position_ms=req.position_ms,
         )
         return ArenaResponse(
             pack_id=req.pack_id,

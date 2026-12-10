@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SpoilerLock · B站防剧透伴看与弹幕护盾",
-  "version": "1.1.0",
-  "description": "离线过滤 B 站剧透弹幕，未收录作品自动使用通用模式。内置知识包可按已看完的集数解锁问答。",
+  "version": "1.2.0",
+  "description": "离线秒级过滤 B 站剧透弹幕，支持未收录作品通用防护、自定义知识包导入与按播放进度解锁问答。",
   "permissions": [
     "storage"
   ],

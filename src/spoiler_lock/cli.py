@@ -45,25 +45,29 @@ def init_db() -> None:
 def ask(
     query: str = typer.Argument(..., help="想向动漫伴看助手提问的问题"),
     pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
-    ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完的集数"),
+    ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完集数（指定 --at-sec 时表示正在观看的集数）"),
+    at_sec: float | None = typer.Option(None, "--at-sec", min=0.0, help="正在观看该集时的播放秒数（秒级解锁）"),
     no_mask: bool = typer.Option(False, "--no-mask", help="关闭实体盲化调试开关"),
     leaky_demo: bool = typer.Option(False, "--leaky-demo", help="模拟管不住嘴的大模型以演示护栏拦截"),
 ) -> None:
-    """在严格锁死观影集数的前提下进行防剧透问答。"""
+    """在严格锁死观影集数或播放秒数的前提下进行防剧透问答。"""
     settings = get_settings()
     store = _load_store()
     engine = AntiSpoilerQAEngine(store=store, settings=settings)
 
+    position_ms = round(at_sec * 1000) if at_sec is not None else None
     req = QARequest(
         pack_id=pack,
         episode=ep,
+        position_ms=position_ms,
         query=query,
         enable_masking=not no_mask,
         simulate_leaky_llm=leaky_demo,
     )
     resp = asyncio.run(engine.answer(req))
 
-    title = f"SpoilerLock · {pack} · 锁定进度 EP{resp.episode:02d} · 耗时 {resp.latency_ms}ms"
+    pos_tag = f" ({at_sec:.1f}s)" if at_sec is not None else ""
+    title = f"SpoilerLock · {pack} · 锁定进度 EP{resp.episode:02d}{pos_tag} · 耗时 {resp.latency_ms}ms"
     console.print(Panel(resp.answer, title=title, border_style="yellow" if resp.guardrail_report.passed else "red"))
 
     if not resp.guardrail_report.passed:
@@ -84,13 +88,16 @@ def ask(
 @app.command("graph")
 def graph(
     pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
-    ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完的集数"),
+    ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完集数（指定 --at-sec 时表示正在观看的集数）"),
+    at_sec: float | None = typer.Option(None, "--at-sec", min=0.0, help="正在观看该集时的播放秒数（秒级解锁）"),
 ) -> None:
-    """查看截至指定集数已解锁的角色、关系与伏笔状态。"""
+    """查看截至指定集数或播放秒数已解锁的角色、关系与伏笔状态。"""
     store = _load_store()
-    snap = store.get_graph_snapshot(pack, ep)
+    position_ms = round(at_sec * 1000) if at_sec is not None else None
+    snap = store.get_graph_snapshot(pack, ep, position_ms)
 
-    console.print(f"\n[bold yellow]《{snap.title}》截至 EP{snap.episode:02d}/{snap.total_episodes} 知识快照[/bold yellow]")
+    pos_tag = f" ({at_sec:.1f}s)" if at_sec is not None else ""
+    console.print(f"\n[bold yellow]《{snap.title}》截至 EP{snap.episode:02d}/{snap.total_episodes}{pos_tag} 知识快照[/bold yellow]")
 
     node_table = Table(title="已登场实体与别名")
     node_table.add_column("ID", style="cyan")
@@ -164,7 +171,8 @@ def build_pack(
     table.add_row("构建模式", mode)
     table.add_row("总集数", str(pack.total_episodes))
     table.add_row("识别实体数", str(len(pack.entities)))
-    table.add_row("分集事实数", str(len(pack.facts)))
+    timed_facts = sum(1 for f in pack.facts if f.revealed_at_ms is not None)
+    table.add_row("分集事实数", f"{len(pack.facts)}（其中带毫秒时间轴 {timed_facts} 条）")
     table.add_row("自动生成关系边", str(len(pack.edges)))
     if builder.last_audit_report is not None:
         table.add_row("第二阶段自检清洗", f"核查 {builder.last_audit_report.checked_facts} 条事实，自动脱敏 {builder.last_audit_report.sanitized_count} 处")

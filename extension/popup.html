@@ -5,7 +5,7 @@
   <title>SpoilerLock 护盾控制台</title>
   <style>
     body {
-      width: 310px;
+      width: 320px;
       margin: 0;
       padding: 14px;
       background: #090b10;
@@ -56,11 +56,28 @@
       color: #e6edf7;
       border: 1px solid #252f45;
     }
-    #statusText { font-size: 12px; color: #34d399; }
+    button.danger-mini {
+      background: rgba(244, 63, 94, 0.15);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      padding: 2px 7px;
+      font-size: 11px;
+    }
+    .custom-pack-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #090b10;
+      border: 1px solid #252f45;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    #statusText, #importStatus { font-size: 12px; color: #34d399; }
   </style>
 </head>
 <body>
-  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v1.1</span></h2>
+  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v1.2</span></h2>
 
   <div class="card">
     <div class="row">
@@ -88,12 +105,22 @@
         <option value="balanced">宽松 · 放行未完成检测的弹幕</option>
       </select>
     </label>
-    <small>已确认的拦截结果始终保留。设置对后续请求生效，刷新播放页可重新过滤。</small>
+    <small style="color:#8b9bb4;">已确认的拦截结果始终保留。设置对后续请求生效，刷新播放页可重新过滤。</small>
     <div class="row" style="gap:8px;">
       <button id="btnSave" style="flex:1;">保存配置</button>
       <button id="btnPing" class="secondary">检测引擎</button>
     </div>
     <div id="statusText">点击「检测引擎」验证端侧模型或后端状态</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span style="color:#8b9bb4; font-size:12px;">自定义番剧知识包 (.json)</span>
+      <button id="btnImportPack" class="secondary" style="padding:4px 9px;">+ 导入 JSON</button>
+      <input type="file" id="packFileInput" accept=".json,application/json" style="display:none;" />
+    </div>
+    <div id="customPacksList" style="display:flex; flex-direction:column; gap:5px;"></div>
+    <div id="importStatus"></div>
   </div>
 
   <button id="btnOpenDashboard" class="secondary" style="width:100%;">打开世界线防剧透工作台 ↗</button>

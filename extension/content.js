@@ -5,6 +5,7 @@
   const defaults = { enabled: true, strict: true, protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
+  let bundled = {};
   let manualEpisode = null;
   let selectedPack = "";
   let lastPage = "";
@@ -14,9 +15,14 @@
   const $ = id => document.getElementById("sl-" + id);
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
+    chrome.storage.local.get("customPacks"),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
-      .then(r => r.json()).then(data => { packs = data; }).catch(() => {}),
-  ]).then(refresh);
+      .then(r => r.json()).catch(() => ({})),
+  ]).then(([, stored, builtIn]) => {
+    bundled = builtIn;
+    packs = { ...bundled, ...stored.customPacks };
+    refresh();
+  });
 
   function send(type, payload) {
     return chrome.runtime.sendMessage({ type, payload }).catch(() => ({ ok: false }));
@@ -48,8 +54,11 @@
       send("SET_BADGE", { count });
     }
     if (selectedPack) pack = packs[selectedPack] || null;
+    const timed = manualEpisode === null && pack && playing && playing <= pack.total_episodes;
+    const video = document.querySelector(".bpx-player-video-wrap video, #bilibili-player video, video");
+    const position_ms = timed ? Math.max(0, Math.floor((video?.currentTime || 0) * 1000)) : null;
     return {
-      pack, pack_id: pack?.pack_id || "generic", playing,
+      pack, pack_id: pack?.pack_id || "generic", playing, position_ms,
       episode: manualEpisode ?? (pack && playing > pack.total_episodes ? 0 : Math.max(0, playing - 1)),
     };
   }
@@ -76,14 +85,22 @@
     if (document.activeElement !== $("episode")) $("episode").value = ctx.episode;
     $("episode").max = ctx.pack?.total_episodes || 999;
     $("auto").disabled = manualEpisode === null;
-    $("qa").hidden = !config.enabled || !ctx.pack || !ctx.episode;
-    $("notice").textContent = warning || (ctx.pack && !ctx.episode
+    const hasTimeline = ctx.position_ms != null && ctx.pack.facts.some(f =>
+      f.revealed_at_ep === ctx.playing && f.revealed_at_ms != null);
+    $("clock").textContent = hasTimeline ? "本集按播放进度解锁 · " + Math.floor(ctx.position_ms / 1000) + " 秒" : "";
+    $("qa").hidden = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
+    $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
       ? "尚未解锁剧情。确认已看完的集数后可提问。" : "仅统计隐藏数量，不保存弹幕原文。");
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     for (const key in defaults) if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
+    if (changes.customPacks) {
+      packs = { ...bundled, ...changes.customPacks.newValue };
+      $("pack")?.replaceChildren();
+      lastPage = "";
+    }
     if (changes.protection) {
       selectedPack = "";
       manualEpisode = null;
@@ -111,13 +128,19 @@
         document.addEventListener("DOMContentLoaded", done);
       });
     }
-    const { pack_id, episode } = context();
+    const ctx = context();
+    const { pack_id, position_ms } = ctx;
+    const episode = position_ms == null ? ctx.episode : ctx.playing;
     const current = generation;
     jobs.set(requestId, current);
     const groups = new Map();
+    const byId = new Map();
     for (const item of items) {
-      if (!groups.has(item.text)) groups.set(item.text, { item, ids: [] });
-      groups.get(item.text).ids.push(item.id);
+      // Identical text before and after a reveal can have opposite decisions.
+      const key = position_ms == null ? item.text : JSON.stringify([item.text, item.video_time_sec]);
+      if (!groups.has(key)) groups.set(key, { item, ids: [] });
+      groups.get(key).ids.push(item.id);
+      byId.set(item.id, groups.get(key));
     }
     const unique = Array.from(groups.values(), g => g.item);
     const pending = new Map(unique.map(item => [item.id, item]));
@@ -128,17 +151,17 @@
         if (!item) continue;
         pending.delete(d.id);
         const target = d.blocked ? blockedIds : safeIds;
-        for (const id of groups.get(item.text).ids) target.push(id);
+        for (const id of byId.get(item.id).ids) target.push(id);
       }
       reply(requestId, { blockedIds, safeIds, done: !pending.size });
     }
 
     // Finish cheap decisions across the entire segment before the first model call.
-    const fast = engine.filterBatchStandalone(pack_id, episode, unique, packs, true);
+    const fast = engine.filterBatchStandalone(pack_id, episode, unique, packs, true, position_ms);
     publish(fast.decisions);
     const remaining = [...pending.values()];
     for (let i = 0; i < remaining.length; i += 96) {
-      const result = await send("FILTER_DANMAKU", { pack_id, episode, items: remaining.slice(i, i + 96) });
+      const result = await send("FILTER_DANMAKU", { pack_id, episode, position_ms, items: remaining.slice(i, i + 96) });
       if (!jobs.has(requestId)) return;
       if (!config.enabled) {
         jobs.delete(requestId);
@@ -184,7 +207,7 @@
       '#sl-progress,#sl-qa,#sl-notice{margin-top:12px}#sl-notice{color:#b2bfd1}#sl-query{width:68%}#sl-answer{max-height:28vh;overflow:auto;white-space:pre-wrap}</style>' +
       '<div id="sl-drawer" hidden><strong id="sl-mode"></strong>' +
       '<div style="margin-top:8px"><label>当前页面 <select id="sl-pack" style="max-width:75%;color:#e6edf7;background:#171d2b;border:1px solid #394356;padding:5px"></select></label></div>' +
-      '<div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label><button id="sl-auto">恢复自动</button></div>' +
+      '<div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label><button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>' +
       '<div id="sl-qa"><input id="sl-query" placeholder="询问已看完的剧情" maxlength="500"> <button id="sl-ask">提问</button><div id="sl-answer"></div></div>' +
       '<div id="sl-notice"></div></div><button id="sl-fab">护盾加载中</button>';
     document.body.appendChild(root);
@@ -204,18 +227,27 @@
     };
     $("auto").onclick = () => { manualEpisode = null; clearAnswer(); refresh(); };
     $("ask").onclick = async () => {
-      const { pack, episode } = context();
+      const ctx = context();
+      const { pack, position_ms } = ctx;
+      const episode = position_ms == null ? ctx.episode : ctx.playing;
       const query = $("query").value.trim();
       if (!query || !pack || !episode || !config.enabled) return;
       const version = generation;
       $("answer").textContent = "查询中…";
-      const result = await send("ASK_QA", { pack_id: pack.pack_id, episode, query });
+      const result = await send("ASK_QA", { pack_id: pack.pack_id, episode, position_ms, query });
       refresh();
-      if (version === generation) $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
+      if (version === generation && (position_ms == null || context().position_ms >= position_ms)) $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
     };
     refresh();
     // Bilibili switches episodes without a full navigation.
-    setInterval(() => { const before = lastPage; context(); if (before !== lastPage) refresh(); }, 500);
+    document.addEventListener("seeking", event => {
+      if (event.target instanceof HTMLVideoElement) clearAnswer();
+    }, true);
+    setInterval(() => {
+      const before = lastPage;
+      context();
+      if (before !== lastPage || !$("drawer").hidden) refresh();
+    }, 500);
   }
 
   if (document.body) mount();

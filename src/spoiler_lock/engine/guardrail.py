@@ -42,6 +42,7 @@ class SpoilerGuardrail:
         episode: int,
         store: TemporalStore,
         safe_fallback_text: str | None = None,
+        position_ms: int | None = None,
     ) -> tuple[str, GuardrailReport]:
         """对生成回答执行剧透审计。
 
@@ -49,7 +50,7 @@ class SpoilerGuardrail:
         2. 匹配剧透泄漏句式；
         若发现违规，绝不将原文本输出，自动降级为安全文本并记录违规详情。
         """
-        future_terms = store.get_future_spoiler_terms(pack_id, episode)
+        future_terms = store.get_future_spoiler_terms(pack_id, episode, position_ms)
         violations: list[str] = []
         answer_lower = answer.lower()
 
@@ -75,7 +76,7 @@ class SpoilerGuardrail:
 
         if pack_id == "steins_gate":
             for rule_name, reveal_ep, pat_a, pat_b in _COOCCURRENCE_RULES:
-                if episode < reveal_ep and pat_a.search(answer) and pat_b.search(answer):
+                if episode - int(position_ms is not None) < reveal_ep and pat_a.search(answer) and pat_b.search(answer):
                     violations.append(f"命中第 {reveal_ep} 集才揭晓的跨实体剧透关联「{rule_name}」")
 
         if not violations:

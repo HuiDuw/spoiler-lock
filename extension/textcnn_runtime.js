@@ -24,6 +24,11 @@
     return null;
   }
 
+  function visible(item, ep, ms) {
+    return item.revealed_at_ep < ep || (item.revealed_at_ep === ep &&
+      (ms == null || (item.revealed_at_ms != null && item.revealed_at_ms <= ms)));
+  }
+
   class StandaloneEngine {
     constructor() {
       this.loaded = false;
@@ -158,27 +163,12 @@
 
     getFutureTerms(pack, episode) {
       if (!pack) return [];
-      const terms = [];
-      const seen = new Set();
-      for (const item of pack.spoiler_lexicon || []) {
-        if (item.revealed_at_ep > episode && !seen.has(item.term)) {
-          seen.add(item.term);
-          terms.push({ term: item.term, revealed_at_ep: item.revealed_at_ep });
-        }
-      }
+      const terms = [...(pack.spoiler_lexicon || [])];
       for (const ent of pack.entities || []) {
-        if (ent.revealed_at_ep > episode && !seen.has(ent.name)) {
-          seen.add(ent.name);
-          terms.push({ term: ent.name, revealed_at_ep: ent.revealed_at_ep });
-        }
-        for (const al of ent.aliases || []) {
-          if (al.revealed_at_ep > episode && !seen.has(al.alias)) {
-            seen.add(al.alias);
-            terms.push({ term: al.alias, revealed_at_ep: al.revealed_at_ep });
-          }
-        }
+        terms.push({ term: ent.name, revealed_at_ep: ent.revealed_at_ep, revealed_at_ms: ent.revealed_at_ms });
+        for (const al of ent.aliases || []) terms.push({ ...al, term: al.alias });
       }
-      return terms;
+      return terms.filter(t => t.revealed_at_ep > episode);
     }
 
     isL1FastPass(text) {
@@ -189,13 +179,14 @@
       return false;
     }
 
-    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false) {
+    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null) {
       const t0 = Date.now();
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
       if (!pack) packId = "generic";
       const progress = Number.isInteger(episode) && episode > 0 ? episode : 0;
       const safeEp = pack ? Math.min(progress, pack.total_episodes) : progress;
-      const futureTerms = this.getFutureTerms(pack, safeEp).map(ft => {
+      const completedEp = positionMs == null ? safeEp : Math.max(0, safeEp - 1);
+      const futureTerms = this.getFutureTerms(pack, completedEp).map(ft => {
         const term = ft.term.normalize("NFKC").trim().toLowerCase();
         const boundary = /^[a-z0-9_]+$/.test(term)
           ? new RegExp('(?<![a-z0-9_])' + term + '(?![a-z0-9_])') : null;
@@ -213,7 +204,10 @@
         const lowered = cleaned.toLowerCase();
 
         // 检查未来集数专属词条与未并轨共现
-        const hitFuture = futureTerms.find(ft => ft.matches(lowered));
+        // seg.so is prefetched: compare with the scheduled display time, not network time.
+        const at = positionMs != null && Number.isFinite(item.video_time_sec)
+          ? Math.round(item.video_time_sec * 1000) : positionMs;
+        const hitFuture = futureTerms.find(ft => !visible(ft, safeEp, at) && ft.matches(lowered));
         if (hitFuture) {
           blockedCount++;
           decisions.push({
@@ -229,7 +223,7 @@
         }
 
         if (packId === "steins_gate") {
-          if (safeEp < 14 && /(铃羽|打工战士)/.test(cleaned) && /(约翰[·・]?提托|john\s*titor)/i.test(cleaned)) {
+          if (completedEp < 14 && /(铃羽|打工战士)/.test(cleaned) && /(约翰[·・]?提托|john\s*titor)/i.test(cleaned)) {
             blockedCount++;
             decisions.push({
               id, text: cleaned, label: "HARD_SPOILER", blocked: true,
@@ -238,7 +232,7 @@
             });
             continue;
           }
-          if (safeEp < 20 && /(店长|天王寺)/.test(cleaned) && /(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])/i.test(cleaned)) {
+          if (completedEp < 20 && /(店长|天王寺)/.test(cleaned) && /(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])/i.test(cleaned)) {
             blockedCount++;
             decisions.push({
               id, text: cleaned, label: "HARD_SPOILER", blocked: true,
@@ -330,7 +324,7 @@
       };
     }
 
-    answerStandalone(packId, episode, query, packsBundle) {
+    answerStandalone(packId, episode, query, packsBundle, positionMs = null) {
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
       if (!pack || !episode) {
         return { answer: "需要匹配知识包并确认已看完的集数才能查询剧情。", mode: "standalone" };
@@ -338,27 +332,28 @@
       const safeEp = Math.max(1, Math.min(episode, pack.total_episodes));
       const qLower = (query || "").toLowerCase();
 
-      // 1. 严格仅取 ep <= safeEp 的实体档案与事实
+      const unlocked = item => visible(item, safeEp, positionMs);
       const matchedEntities = [];
       for (const ent of pack.entities || []) {
-        if (ent.revealed_at_ep > safeEp) continue;
-        const terms = [ent.name, ...(ent.aliases || []).filter((a) => a.revealed_at_ep <= safeEp).map((a) => a.alias)];
+        if (!unlocked(ent)) continue;
+        const terms = [ent.name, ...(ent.aliases || []).filter(unlocked).map((a) => a.alias)];
         if (terms.some((t) => qLower.includes(t.toLowerCase()))) {
-          const profiles = (ent.profiles || []).filter((p) => p.revealed_at_ep <= safeEp);
+          const profiles = (ent.profiles || []).filter(unlocked).sort((a, b) =>
+            a.revealed_at_ep - b.revealed_at_ep || (a.revealed_at_ms ?? Infinity) - (b.revealed_at_ms ?? Infinity));
           const latest = profiles[profiles.length - 1];
           if (latest) matchedEntities.push(`${ent.name}：${latest.summary}`);
         }
       }
 
       const validFacts = (pack.facts || [])
-        .filter((f) => f.revealed_at_ep <= safeEp)
+        .filter(unlocked)
         .map((f) => {
           let score = 0;
           for (const ch of Array.from(qLower)) {
             if (ch.trim() && f.summary.toLowerCase().includes(ch)) score += 0.3;
           }
           for (const ent of pack.entities || []) {
-            if (ent.revealed_at_ep <= safeEp && f.entity_ids.includes(ent.id) && qLower.includes(ent.name.toLowerCase())) {
+            if (unlocked(ent) && f.entity_ids.includes(ent.id) && qLower.includes(ent.name.toLowerCase())) {
               score += 4.0;
             }
           }
@@ -369,6 +364,7 @@
         .slice(0, 3);
 
       const lines = [`[纯浏览器离线模式 · 锁定《${pack.title}》EP01~EP${String(safeEp).padStart(2, "0")}]`];
+      if (positionMs != null) lines.push("本集进度 " + (positionMs / 1000).toFixed(1) + " 秒");
       if (!matchedEntities.length && !validFacts.length) return { answer: "当前进度没有匹配的已知事实。", mode: "standalone" };
       if (matchedEntities.length) {
         lines.push("【已解锁角色档案】");

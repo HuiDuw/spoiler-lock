@@ -7,6 +7,7 @@ import re
 import time
 import unicodedata
 from abc import ABC, abstractmethod
+from bisect import bisect_right
 from typing import Literal
 
 from spoiler_lock.config import Settings, get_settings
@@ -242,7 +243,13 @@ class DanmakuShield:
                 pass  # 未收录作品只启用通用语言检测。
         pack_id = meta.pack_id if meta else "generic"
         safe_ep = min(req.episode, meta.total_episodes) if meta else req.episode
-        future_terms = self.store.get_future_spoiler_terms(pack_id, safe_ep) if meta else []
+        timed = meta is not None and req.position_ms is not None
+        completed_ep = max(0, safe_ep - 1) if timed else safe_ep
+        # A segment may span multiple reveals. Read once and cache per reveal interval.
+        terms = self.store.get_future_spoiler_terms(pack_id, completed_ep) if meta else []
+        boundaries = sorted({t.revealed_at_ms for t in terms
+                             if t.revealed_at_ep == safe_ep and t.revealed_at_ms is not None})
+        intervals = {0: terms}
         batch_scores = {}
 
         decisions: list[DanmakuDecision] = []
@@ -255,6 +262,14 @@ class DanmakuShield:
             text = unicodedata.normalize("NFKC", item.text)
             text = re.sub(r"[\u200b-\u200f\ufeff]", "", text).strip()
 
+            interval = 0
+            if timed:
+                at = req.position_ms if item.video_time_sec is None else round(item.video_time_sec * 1000)
+                interval = bisect_right(boundaries, at)
+                if interval not in intervals:
+                    intervals[interval] = [t for t in terms if t.revealed_at_ep > safe_ep
+                                           or t.revealed_at_ms is None or t.revealed_at_ms > at]
+            future_terms = intervals[interval]
             generic = generic_rule(text) if not meta else None
             if generic:
                 l2_count += 1
@@ -284,14 +299,15 @@ class DanmakuShield:
                 continue
 
             # --- L2：进度感知本地评分器 ---
-            if text not in batch_scores:
-                batch_scores[text] = self.l2_scorer.score(text, safe_ep, future_terms, pack_id=pack_id)
-            label, conf, reason, matched = batch_scores[text]
+            key = (interval, text)
+            if key not in batch_scores:
+                batch_scores[key] = self.l2_scorer.score(text, completed_ep, future_terms, pack_id=pack_id)
+            label, conf, reason, matched = batch_scores[key]
             if not meta and label == "MILD_HINT" and conf < 0.8:
                 label, reason = "SAFE", "通用模式下暗示证据不足"
 
             # --- L3：灰区复核与语义缓存 ---
-            cache_key = self._cache_key(pack_id, safe_ep, text)
+            cache_key = self._cache_key(f"{pack_id}:{timed}:{interval}", safe_ep, text)
             if 0.40 <= conf <= 0.70 and cache_key in self._l3_cache:
                 cached_label, cached_conf, cached_reason = self._l3_cache[cache_key]
                 l3_count += 1
@@ -310,7 +326,7 @@ class DanmakuShield:
                 continue
 
             if (
-                req.use_llm_l3 and meta is not None
+                req.use_llm_l3 and meta is not None and not timed
                 and 0.40 <= conf <= 0.70
                 and self.settings.llm_mode == "openai"
                 and self.settings.api_key.strip()
@@ -360,6 +376,7 @@ class DanmakuShield:
         return DanmakuFilterResponse(
             pack_id=pack_id,
             episode=safe_ep,
+            position_ms=req.position_ms,
             decisions=decisions,
             stats=DanmakuFilterStats(
                 total=len(decisions),

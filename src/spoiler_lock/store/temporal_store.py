@@ -22,6 +22,7 @@ from spoiler_lock.schemas import (
     RetrievedFactItem,
     SpoilerPack,
     SpoilerTerm,
+    moment,
 )
 from spoiler_lock.store.hybrid_retriever import (
     LocalSemanticEmbedder,
@@ -166,6 +167,20 @@ class TemporalStore:
                 """
             )
 
+            # 旧版数据库原地升级，NULL 时刻表示整集结束。
+            for table, columns in {
+                "entities": {"revealed_at_ms": "INTEGER"},
+                "entity_profiles": {"revealed_at_ms": "INTEGER"},
+                "spoiler_lexicon": {"revealed_at_ms": "INTEGER"},
+                "facts": {"revealed_at_ms": "INTEGER", "evidence_json": "TEXT"},
+                "edges": {"valid_from_ms": "INTEGER"},
+                "foreshadowings": {"planted_ms": "INTEGER", "resolved_ms": "INTEGER"},
+            }.items():
+                existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+                for name, kind in columns.items():
+                    if name not in existing:
+                        conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+
     def ingest_pack(self, pack: SpoilerPack) -> None:
         """幂等导入或更新一部番剧的时间切片知识包。"""
         with self._connect() as conn:
@@ -188,8 +203,8 @@ class TemporalStore:
                 aliases_payload = [a.model_dump() for a in entity.aliases]
                 conn.execute(
                     """
-                    INSERT INTO entities (pack_id, entity_id, name, role_type, revealed_at_ep, aliases_json)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO entities (pack_id, entity_id, name, role_type, revealed_at_ep, aliases_json, revealed_at_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pack.pack_id,
@@ -198,22 +213,23 @@ class TemporalStore:
                         entity.role_type,
                         entity.revealed_at_ep,
                         json.dumps(aliases_payload, ensure_ascii=False),
+                        entity.revealed_at_ms,
                     ),
                 )
                 for prof in entity.profiles:
                     conn.execute(
                         """
-                        INSERT INTO entity_profiles (pack_id, entity_id, revealed_at_ep, summary)
-                        VALUES (?, ?, ?, ?)
+                        INSERT INTO entity_profiles (pack_id, entity_id, revealed_at_ep, summary, revealed_at_ms)
+                        VALUES (?, ?, ?, ?, ?)
                         """,
-                        (pack.pack_id, entity.id, prof.revealed_at_ep, prof.summary),
+                        (pack.pack_id, entity.id, prof.revealed_at_ep, prof.summary, prof.revealed_at_ms),
                     )
 
             for edge in pack.edges:
                 conn.execute(
                     """
-                    INSERT INTO edges (pack_id, edge_id, source, target, relation, valid_from_ep, valid_to_ep, evidence)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO edges (pack_id, edge_id, source, target, relation, valid_from_ep, valid_to_ep, evidence, valid_from_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pack.pack_id,
@@ -224,14 +240,15 @@ class TemporalStore:
                         edge.valid_from_ep,
                         edge.valid_to_ep,
                         edge.evidence,
+                        edge.valid_from_ms,
                     ),
                 )
 
             for fact in pack.facts:
                 conn.execute(
                     """
-                    INSERT INTO facts (pack_id, fact_id, revealed_at_ep, entity_ids_json, tags_json, summary)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO facts (pack_id, fact_id, revealed_at_ep, entity_ids_json, tags_json, summary, revealed_at_ms, evidence_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pack.pack_id,
@@ -240,14 +257,16 @@ class TemporalStore:
                         json.dumps(fact.entity_ids, ensure_ascii=False),
                         json.dumps(fact.tags, ensure_ascii=False),
                         fact.summary,
+                        fact.revealed_at_ms,
+                        fact.evidence.model_dump_json() if fact.evidence else None,
                     ),
                 )
 
             for fs in pack.foreshadowings:
                 conn.execute(
                     """
-                    INSERT INTO foreshadowings (pack_id, fs_id, title, planted_ep, resolved_ep, planted_desc, resolved_desc)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO foreshadowings (pack_id, fs_id, title, planted_ep, resolved_ep, planted_desc, resolved_desc, planted_ms, resolved_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pack.pack_id,
@@ -257,14 +276,15 @@ class TemporalStore:
                         fs.resolved_ep,
                         fs.planted_desc,
                         fs.resolved_desc,
+                        fs.planted_ms, fs.resolved_ms,
                     ),
                 )
 
             for term in pack.spoiler_lexicon:
                 conn.execute(
                     """
-                    INSERT INTO spoiler_lexicon (pack_id, term, revealed_at_ep, category, entity_id)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO spoiler_lexicon (pack_id, term, revealed_at_ep, category, entity_id, revealed_at_ms)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pack.pack_id,
@@ -272,6 +292,7 @@ class TemporalStore:
                         term.revealed_at_ep,
                         term.category,
                         term.entity_id,
+                        term.revealed_at_ms,
                     ),
                 )
 
@@ -320,37 +341,38 @@ class TemporalStore:
                 return p
         raise ValueError(f"未找到知识包: {pack_id}")
 
-    def get_revealed_entities(self, pack_id: str, episode: int) -> list[GraphNodeView]:
+    def get_revealed_entities(self, pack_id: str, episode: int, position_ms: int | None = None) -> list[GraphNodeView]:
         """获取截至指定集数已登场的所有实体，并仅返回已揭晓别名与最新阶段简介。"""
         with self._connect() as conn:
             entity_rows = conn.execute(
                 """
                 SELECT * FROM entities
-                WHERE pack_id = ? AND revealed_at_ep <= ?
+                WHERE pack_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
                 ORDER BY revealed_at_ep ASC, entity_id ASC
                 """,
-                (pack_id, episode),
+                (pack_id, *moment(episode, position_ms)),
             ).fetchall()
 
             nodes: list[GraphNodeView] = []
             for row in entity_rows:
                 raw_aliases = json.loads(row["aliases_json"])
                 revealed_aliases = [
-                    a["alias"] for a in raw_aliases if a["revealed_at_ep"] <= episode
+                    a["alias"] for a in raw_aliases if moment(a["revealed_at_ep"], a.get("revealed_at_ms")) <= moment(episode, position_ms)
                 ]
                 prof_row = conn.execute(
                     """
                     SELECT summary FROM entity_profiles
-                    WHERE pack_id = ? AND entity_id = ? AND revealed_at_ep <= ?
-                    ORDER BY revealed_at_ep DESC
+                    WHERE pack_id = ? AND entity_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
+                    ORDER BY revealed_at_ep DESC, COALESCE(revealed_at_ms, 2147483648) DESC, id DESC
                     LIMIT 1
                     """,
-                    (pack_id, row["entity_id"], episode),
+                    (pack_id, row["entity_id"], *moment(episode, position_ms)),
                 ).fetchone()
                 nodes.append(
                     GraphNodeView(
                         id=row["entity_id"],
                         name=row["name"],
+                        revealed_at_ms=row["revealed_at_ms"],
                         role_type=row["role_type"],
                         revealed_at_ep=row["revealed_at_ep"],
                         aliases=revealed_aliases,
@@ -359,11 +381,11 @@ class TemporalStore:
                 )
         return nodes
 
-    def get_graph_snapshot(self, pack_id: str, episode: int) -> GraphSnapshot:
+    def get_graph_snapshot(self, pack_id: str, episode: int, position_ms: int | None = None) -> GraphSnapshot:
         """获取指定集数进度的动态知识图谱与伏笔状态快照。"""
         meta = self.get_pack_meta(pack_id)
         safe_ep = max(1, min(episode, meta.total_episodes))
-        nodes = self.get_revealed_entities(pack_id, safe_ep)
+        nodes = self.get_revealed_entities(pack_id, safe_ep, position_ms)
         visible_ids = {n.id for n in nodes}
 
         with self._connect() as conn:
@@ -371,20 +393,20 @@ class TemporalStore:
                 """
                 SELECT * FROM edges
                 WHERE pack_id = ?
-                  AND valid_from_ep <= ?
+                  AND (valid_from_ep, COALESCE(valid_from_ms, 2147483648)) <= (?, ?)
                   AND (valid_to_ep IS NULL OR valid_to_ep >= ?)
                 ORDER BY valid_from_ep ASC, edge_id ASC
                 """,
-                (pack_id, safe_ep, safe_ep),
+                (pack_id, *moment(safe_ep, position_ms), safe_ep),
             ).fetchall()
 
             fs_rows = conn.execute(
                 """
                 SELECT * FROM foreshadowings
-                WHERE pack_id = ? AND planted_ep <= ?
+                WHERE pack_id = ? AND (planted_ep, COALESCE(planted_ms, 2147483648)) <= (?, ?)
                 ORDER BY planted_ep ASC, fs_id ASC
                 """,
-                (pack_id, safe_ep),
+                (pack_id, *moment(safe_ep, position_ms)),
             ).fetchall()
 
         edges = [
@@ -393,6 +415,7 @@ class TemporalStore:
                 source=r["source"],
                 target=r["target"],
                 relation=r["relation"],
+                valid_from_ms=r["valid_from_ms"],
                 valid_from_ep=r["valid_from_ep"],
                 evidence=r["evidence"],
             )
@@ -402,7 +425,7 @@ class TemporalStore:
 
         foreshadowings: list[ForeshadowingView] = []
         for r in fs_rows:
-            is_resolved = r["resolved_ep"] <= safe_ep
+            is_resolved = moment(r["resolved_ep"], r["resolved_ms"]) <= moment(safe_ep, position_ms)
             foreshadowings.append(
                 ForeshadowingView(
                     id=r["fs_id"],
@@ -420,16 +443,17 @@ class TemporalStore:
             pack_id=meta.pack_id,
             title=meta.title,
             episode=safe_ep,
+            position_ms=position_ms,
             total_episodes=meta.total_episodes,
             nodes=nodes,
             edges=edges,
             foreshadowings=foreshadowings,
         )
 
-    def identify_query_entities(self, pack_id: str, episode: int, query: str) -> list[str]:
+    def identify_query_entities(self, pack_id: str, episode: int, query: str, position_ms: int | None = None) -> list[str]:
         """根据当前集数已揭晓的名称/别名，识别提问中指代的标准实体 ID。"""
         q_lower = query.lower()
-        nodes = self.get_revealed_entities(pack_id, episode)
+        nodes = self.get_revealed_entities(pack_id, episode, position_ms)
         matched: list[str] = []
         for node in nodes:
             candidates = [node.name, *node.aliases]
@@ -444,20 +468,21 @@ class TemporalStore:
         query: str,
         top_k: int = 6,
         mode: Literal["hybrid", "sparse_only"] = "hybrid",
+        position_ms: int | None = None,
     ) -> list[RetrievedFactItem]:
         """严格物理时间切片混合检索（Sparse BM25 + Dense 语义向量 + RRF 融合）。"""
         meta = self.get_pack_meta(pack_id)
         safe_ep = max(1, min(episode, meta.total_episodes))
-        query_entities = set(self.identify_query_entities(pack_id, safe_ep, query))
+        query_entities = set(self.identify_query_entities(pack_id, safe_ep, query, position_ms))
 
         with self._connect() as conn:
             rows = conn.execute(
                 """
                 SELECT * FROM facts
-                WHERE pack_id = ? AND revealed_at_ep <= ?
+                WHERE pack_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
                 ORDER BY revealed_at_ep ASC, fact_id ASC
                 """,
-                (pack_id, safe_ep),
+                (pack_id, *moment(safe_ep, position_ms)),
             ).fetchall()
 
         if not rows:
@@ -523,6 +548,8 @@ class TemporalStore:
                     id=fid,
                     revealed_at_ep=meta_by_id[fid][0]["revealed_at_ep"],
                     summary=meta_by_id[fid][0]["summary"],
+                    revealed_at_ms=meta_by_id[fid][0]["revealed_at_ms"],
+                    evidence=json.loads(meta_by_id[fid][0]["evidence_json"] or "null"),
                     score=round(sparse_map[fid], 4),
                     matched_entities=meta_by_id[fid][1],
                     retrieval_mode="sparse_bm25",
@@ -553,6 +580,8 @@ class TemporalStore:
                 id=fid,
                 revealed_at_ep=meta_by_id[fid][0]["revealed_at_ep"],
                 summary=meta_by_id[fid][0]["summary"],
+                revealed_at_ms=meta_by_id[fid][0]["revealed_at_ms"],
+                evidence=json.loads(meta_by_id[fid][0]["evidence_json"] or "null"),
                 score=round(rrf_scores[fid], 6),
                 matched_entities=meta_by_id[fid][1],
                 retrieval_mode="hybrid_rrf",
@@ -562,67 +591,29 @@ class TemporalStore:
             for fid in ordered_ids[:top_k]
         ]
 
-    def get_future_spoiler_terms(self, pack_id: str, episode: int) -> list[SpoilerTerm]:
+    def get_future_spoiler_terms(self, pack_id: str, episode: int, position_ms: int | None = None) -> list[SpoilerTerm]:
         """获取在当前集数之后（revealed_at_ep > episode）才首次揭晓的剧透词与未来别名。"""
-        terms: list[SpoilerTerm] = []
-        seen: set[str] = set()
-
+        cutoff = moment(episode, position_ms)
         with self._connect() as conn:
-            lex_rows = conn.execute(
-                """
-                SELECT term, revealed_at_ep, category, entity_id
-                FROM spoiler_lexicon
-                WHERE pack_id = ? AND revealed_at_ep > ?
-                ORDER BY revealed_at_ep ASC
-                """,
-                (pack_id, episode),
-            ).fetchall()
-
-            for r in lex_rows:
-                t = r["term"]
-                if t not in seen:
-                    seen.add(t)
-                    terms.append(
-                        SpoilerTerm(
-                            term=t,
-                            revealed_at_ep=r["revealed_at_ep"],
-                            category=r["category"],
-                            entity_id=r["entity_id"],
-                        )
-                    )
-
-            entity_rows = conn.execute(
-                """
-                SELECT entity_id, name, revealed_at_ep, aliases_json
-                FROM entities
-                WHERE pack_id = ?
-                """,
-                (pack_id,),
-            ).fetchall()
-
-            for r in entity_rows:
-                if r["revealed_at_ep"] > episode and r["name"] not in seen:
-                    seen.add(r["name"])
-                    terms.append(
-                        SpoilerTerm(
-                            term=r["name"],
-                            revealed_at_ep=r["revealed_at_ep"],
-                            category="future_entity",
-                            entity_id=r["entity_id"],
-                        )
-                    )
-                for a in json.loads(r["aliases_json"]):
-                    if a["revealed_at_ep"] > episode and a["alias"] not in seen:
-                        seen.add(a["alias"])
-                        terms.append(
-                            SpoilerTerm(
-                                term=a["alias"],
-                                revealed_at_ep=a["revealed_at_ep"],
-                                category="future_alias",
-                                entity_id=r["entity_id"],
-                            )
-                        )
-
+            rows = conn.execute(
+                """SELECT term, revealed_at_ep, revealed_at_ms, category, entity_id
+                   FROM spoiler_lexicon WHERE pack_id = ?
+                   AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) > (?, ?)""",
+                (pack_id, *cutoff),
+            )
+            terms = [SpoilerTerm(**dict(row)) for row in rows]
+            for row in conn.execute("SELECT * FROM entities WHERE pack_id = ?", (pack_id,)):
+                if moment(row["revealed_at_ep"], row["revealed_at_ms"]) > cutoff:
+                    terms.append(SpoilerTerm(
+                        term=row["name"], revealed_at_ep=row["revealed_at_ep"],
+                        revealed_at_ms=row["revealed_at_ms"], category="future_entity", entity_id=row["entity_id"],
+                    ))
+                for alias in json.loads(row["aliases_json"]):
+                    if moment(alias["revealed_at_ep"], alias.get("revealed_at_ms")) > cutoff:
+                        terms.append(SpoilerTerm(
+                            term=alias["alias"], revealed_at_ep=alias["revealed_at_ep"],
+                            revealed_at_ms=alias.get("revealed_at_ms"), category="future_alias", entity_id=row["entity_id"],
+                        ))
         return terms
 
     def get_pack_titles(self, pack_id: str) -> Iterable[str]:

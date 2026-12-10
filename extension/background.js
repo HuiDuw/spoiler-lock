@@ -10,6 +10,12 @@ const DEFAULT_CONFIG = {
 
 const standaloneEngine = new self.SpoilerLockStandalone.StandaloneEngine();
 let packsBundle = null;
+let bundled = {};
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.customPacks && packsBundle) {
+    packsBundle = { ...bundled, ...changes.customPacks.newValue };
+  }
+});
 let initPromise = null;
 
 async function ensureStandaloneLoaded() {
@@ -28,7 +34,9 @@ async function ensureStandaloneLoaded() {
       packsResp?.json().catch(() => ({})) ?? {},
     ]);
     standaloneEngine.loadModel(binBuf, metaJson);
-    packsBundle = packsJson;
+    bundled = packsJson;
+    const { customPacks } = await chrome.storage.local.get("customPacks");
+    packsBundle = { ...bundled, ...customPacks };
   })();
 
   try { await initPromise; } finally { initPromise = null; }
@@ -97,7 +105,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             packId,
             message.payload.episode,
             message.payload.items,
-            packsBundle
+            packsBundle, false, message.payload.position_ms
           );
           sendResponse({ ok: true, data: {
             decisions: data.decisions.map(({ id, blocked }) => ({ id, blocked })),
@@ -116,6 +124,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           body: JSON.stringify({
             pack_id: packId,
             episode: message.payload.episode,
+            position_ms: message.payload.position_ms,
             items: message.payload.items,
           }),
         });
@@ -137,7 +146,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             packId,
             message.payload.episode,
             message.payload.query,
-            packsBundle
+            packsBundle, message.payload.position_ms
           );
           sendResponse({ ok: true, data });
         } catch (err) {
@@ -153,6 +162,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           body: JSON.stringify({
             pack_id: packId,
             episode: message.payload.episode,
+            position_ms: message.payload.position_ms,
             query: message.payload.query,
             enable_masking: true,
           }),
