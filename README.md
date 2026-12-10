@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v1.1.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.3.0-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -111,7 +111,7 @@
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，点击「加载已解压的扩展程序」，选择含有 `manifest.json` 的目录。
 3. 刷新 B 站播放页，在右下角查看当前模式。扩展弹窗支持切换严格/宽松策略、强制通用模式、连接本地 Python 服务，或直接点击 **「+ 导入 JSON」** 加载由 `build-pack` 生成的自定义番剧知识包。
 
-### 秒级防剧透与 AI 字幕溯源构建（v1.2）
+### 秒级防剧透与 AI 字幕溯源构建（v0.3.0）
 
 - **播放秒级精准解锁**：带字幕时间轴的知识包会严格按照 `(episode, position_ms)` 解锁——预加载弹幕按各自计划出现的 `video_time_sec` 判定，同一集前 30 秒绝不泄露后 2 分钟才登场的角色或伏笔；CLI 支持 `spoiler-lock ask --pack <id> --ep 2 --at-sec 45 "..."`。
 - **AI 字幕编号溯源构建**：`spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm` 会切分完整对白（包含片尾）并强制要求模型引用真实字幕编号 `cue_ids`，由程序反查 `start_ms / end_ms` 写入 `Evidence`（杜绝编造时间戳），再经二阶段毫秒级防剧透审计清洗。

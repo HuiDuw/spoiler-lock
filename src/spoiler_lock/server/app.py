@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 
+from spoiler_lock import __version__
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.danmaku.shield import DanmakuShield, get_sample_danmakus
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
@@ -42,7 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="SpoilerLock API",
-        version="1.1.0",
+        version=__version__,
         description="进度锁死型防剧透动漫伴看与 B 站弹幕防剧透引擎",
         lifespan=lifespan,
     )
