@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -87,6 +88,64 @@ def parse_txt(content: str) -> list[str]:
     return [line.strip() for line in content.splitlines() if line.strip()]
 
 
+@dataclass
+class PackAuditReport:
+    """两阶段 Agentic 构建器的第二阶段防剧透自检审计结果。"""
+
+    checked_facts: int = 0
+    checked_profiles: int = 0
+    sanitized_count: int = 0
+    findings: list[str] = field(default_factory=list)
+
+
+class AntiSpoilerPackAuditor:
+    """第二阶段防剧透自检器：扫描 EP_k 摘要中是否误混入未来集数词条或未登场实体并自动清洗。"""
+
+    def audit_and_clean(self, pack: SpoilerPack) -> tuple[SpoilerPack, PackAuditReport]:
+        report = PackAuditReport()
+        # 收集每个词条的首次揭晓集数
+        future_rules: list[tuple[str, int]] = []
+        for ent in pack.entities:
+            if ent.revealed_at_ep > 1:
+                future_rules.append((ent.name, ent.revealed_at_ep))
+            for al in ent.aliases:
+                if al.revealed_at_ep > 1:
+                    future_rules.append((al.alias, al.revealed_at_ep))
+        for term in pack.spoiler_lexicon:
+            if term.revealed_at_ep > 1:
+                future_rules.append((term.term, term.revealed_at_ep))
+
+        # 去重按长词优先
+        dedup: dict[str, int] = {}
+        for term, ep in future_rules:
+            if term not in dedup or ep < dedup[term]:
+                dedup[term] = ep
+        sorted_rules = sorted(dedup.items(), key=lambda x: len(x[0]), reverse=True)
+
+        for fact in pack.facts:
+            report.checked_facts += 1
+            for term, reveal_ep in sorted_rules:
+                if reveal_ep > fact.revealed_at_ep and term in fact.summary:
+                    fact.summary = fact.summary.replace(term, "[未揭晓实体]")
+                    report.sanitized_count += 1
+                    report.findings.append(
+                        f"fact[{fact.id}]@EP{fact.revealed_at_ep} 误含第 {reveal_ep} 集词条「{term}」，已自动脱敏"
+                    )
+
+        for ent in pack.entities:
+            for prof in ent.profiles:
+                report.checked_profiles += 1
+                for term, reveal_ep in sorted_rules:
+                    if reveal_ep > prof.revealed_at_ep and term in prof.summary:
+                        prof.summary = prof.summary.replace(term, "[未揭晓实体]")
+                        report.sanitized_count += 1
+                        report.findings.append(
+                            f"profile[{ent.id}]@EP{prof.revealed_at_ep} 误含第 {reveal_ep} 集词条「{term}」，已自动脱敏"
+                        )
+
+        return pack, report
+
+
 def load_episode_dialogues(input_dir: str | Path) -> dict[int, list[str]]:
     """扫描输入目录内全部 .srt / .ass / .txt 文件并按集数归集。"""
     folder = Path(input_dir)
@@ -123,6 +182,8 @@ class PackBuilder:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
 
+        self.last_audit_report: PackAuditReport | None = None
+
     def build_from_dir(
         self,
         input_dir: str | Path,
@@ -131,13 +192,14 @@ class PackBuilder:
         mode: Literal["heuristic", "openai"] = "heuristic",
         character_hints: list[str] | None = None,
     ) -> SpoilerPack:
-        """读取目录并构建 SpoilerPack（支持零成本 heuristic 与 openai 抽取两种模式）。"""
+        """读取目录并执行两阶段构建：阶段一抽取结构化知识 -> 阶段二防剧透自检清洗。"""
         ep_lines = load_episode_dialogues(input_dir)
         total_ep = max(ep_lines.keys())
+        pack: SpoilerPack | None = None
 
         if mode == "openai" and self.settings.api_key.strip():
             try:
-                return self._build_with_openai(
+                pack = self._build_with_openai(
                     ep_lines=ep_lines,
                     pack_id=pack_id,
                     title=title,
@@ -145,16 +207,20 @@ class PackBuilder:
                     character_hints=character_hints or [],
                 )
             except Exception:
-                # 远程 LLM 失败时自动优雅降级至本地启发式构建，确保 CLI 不中断
-                pass
+                pack = None
 
-        return self._build_heuristic(
-            ep_lines=ep_lines,
-            pack_id=pack_id,
-            title=title,
-            total_ep=total_ep,
-            character_hints=character_hints or [],
-        )
+        if pack is None:
+            pack = self._build_heuristic(
+                ep_lines=ep_lines,
+                pack_id=pack_id,
+                title=title,
+                total_ep=total_ep,
+                character_hints=character_hints or [],
+            )
+
+        cleaned_pack, audit_report = AntiSpoilerPackAuditor().audit_and_clean(pack)
+        self.last_audit_report = audit_report
+        return cleaned_pack
 
     def _build_heuristic(
         self,

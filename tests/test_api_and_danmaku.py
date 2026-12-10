@@ -24,9 +24,10 @@ def test_api_end_to_end(tmp_path: Path) -> None:
         assert client.get("/health").status_code == 200
         assert client.get("/").status_code == 200
 
-        # 2. 知识包列表与图谱
+        # 2. 知识包列表与图谱（验证多番剧加载）
         packs = client.get("/api/packs").json()
-        assert len(packs) >= 1 and packs[0]["pack_id"] == "steins_gate"
+        pack_ids = {p["pack_id"] for p in packs}
+        assert {"steins_gate", "madoka_magica", "attack_on_titan"}.issubset(pack_ids)
 
         g5 = client.get("/api/packs/steins_gate/graph?episode=5").json()
         assert g5["episode"] == 5
@@ -138,3 +139,30 @@ def test_api_end_to_end(tmp_path: Path) -> None:
             assert "event: stage" in body_text
             assert "event: token" in body_text
             assert "event: done" in body_text
+
+        # 8. 《魔法少女小圆》与《进击的巨人》多番剧 Arena 与图谱验证
+        madoka_g2 = client.get("/api/packs/madoka_magica/graph?episode=2").json()
+        assert madoka_g2["episode"] == 2
+        madoka_arena = client.post(
+            "/api/arena",
+            json={
+                "pack_id": "madoka_magica",
+                "episode": 2,
+                "query": "晓美焰为什么一直阻止鹿目圆和丘比签约？",
+            },
+        ).json()
+        assert madoka_arena["naked_leaked"] is True
+        assert madoka_arena["protected"]["guardrail_report"]["passed"] is True
+        assert "轮回" not in madoka_arena["protected"]["answer"]
+
+        aot_arena = client.post(
+            "/api/arena",
+            json={
+                "pack_id": "attack_on_titan",
+                "episode": 10,
+                "query": "莱纳和贝尔托特有什么隐藏身份吗？",
+            },
+        ).json()
+        assert aot_arena["naked_leaked"] is True
+        assert aot_arena["protected"]["guardrail_report"]["passed"] is True
+        assert "铠之巨人" not in aot_arena["protected"]["answer"]

@@ -26,6 +26,12 @@
     if (title.includes("命运石之门") || title.includes("steins")) {
       return "steins_gate";
     }
+    if (title.includes("魔法少女小圆") || title.includes("madoka")) {
+      return "madoka_magica";
+    }
+    if (title.includes("进击的巨人") || title.includes("attack on titan")) {
+      return "attack_on_titan";
+    }
     return null;
   }
 
@@ -75,6 +81,7 @@
           text: dec.text,
           reason: dec.reason,
           label: dec.label,
+          stage: dec.stage,
           ep,
         });
       }
@@ -175,7 +182,7 @@
       .slice(0, 20)
       .map(
         (item) =>
-          `<div class="sl-dm-item"><div style="color:#fda4af;">[EP${item.ep}] ${item.text}</div><div style="color:#94a3b8;font-size:11px;">${item.reason}</div></div>`
+          `<div class="sl-dm-item"><div style="color:#fda4af;">[EP${item.ep}] ${item.text}</div><div style="color:#94a3b8;font-size:11px;">${item.stage || "L2"} · ${item.reason}</div></div>`
       )
       .join("");
   }

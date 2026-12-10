@@ -1,0 +1,198 @@
+{
+  "pack_id": "madoka_magica",
+  "title": "魔法少女小圆",
+  "aliases": [
+    "Puella Magi Madoka Magica",
+    "小圆",
+    "圆神"
+  ],
+  "total_episodes": 12,
+  "description": "2011 版动画《魔法少女小圆》TV 全 12 集严格观影时间切片防剧透知识包。",
+  "entities": [
+    {
+      "id": "madoka",
+      "name": "鹿目圆",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小圆", "revealed_at_ep": 1 },
+        { "alias": "圆神", "revealed_at_ep": 12 },
+        { "alias": "圆环之理", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "见泷原中学二年级普通少女，性格温柔善良。在梦境与现实的放学途中偶遇神秘生物丘比，被邀请签订契约成为魔法少女。"
+        },
+        {
+          "revealed_at_ep": 4,
+          "summary": "在亲眼目睹魔法少女残酷战斗的真相后深受震撼，开始犹豫是否要成为魔法少女，只希望能够保护身边的朋友。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "得知自己竟然是晓美焰历经近百次时间轮回都要拼死守护的对象，自身因果律也因此滚雪球般膨胀到足以毁灭世界。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "许下“用自己的手消除古今东西所有魔女”的终极愿望，自身超越时间化为法则“圆环之理”，在人类与魔法少女世界重构了新的希望。"
+        }
+      ]
+    },
+    {
+      "id": "homura",
+      "name": "晓美焰",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小焰", "revealed_at_ep": 1 },
+        { "alias": "时间轮回者", "revealed_at_ep": 10 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "突然转学到小圆班上的神秘黑长直美少女，运动与成绩全能却态度冷漠。第一天就警告小圆“不要改变现在的生活”，并执意猎杀丘比。"
+        },
+        {
+          "revealed_at_ep": 6,
+          "summary": "展现出操纵时间静止的奇异魔法能力，对小圆表现出近乎偏执的保护欲，坚决阻止小圆与丘比签约。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "感人至深的真相揭晓：她原本是内向病弱的眼镜少女，第一周目被魔法少女小圆所救；在小圆惨死后许愿“重新来过保护她”，独自在同一个月里痛苦轮回了近百次。"
+        }
+      ]
+    },
+    {
+      "id": "mami",
+      "name": "巴麻美",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "麻美学姐", "revealed_at_ep": 1 },
+        { "alias": "学姐", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "小圆学校的优雅三年级前辈，资深魔法少女，性格成熟温柔且喜欢在家里招待大家喝红茶吃点心，总是独自承担狩猎魔女的孤独战斗。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "因为终于有了陪伴自己的后辈而放下心防，却在与零食魔女夏洛特的战斗中大意被咬断头颅当场牺牲，彻底击碎了童话表象。"
+        }
+      ]
+    },
+    {
+      "id": "sayaka",
+      "name": "美树沙耶香",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "沙耶香", "revealed_at_ep": 1 },
+        { "alias": "人鱼魔女", "revealed_at_ep": 8 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "小圆的元气青梅竹马，正义感十足。一直暗中照顾因车祸手腕失灵的天才小提琴少年上条恭介。"
+        },
+        {
+          "revealed_at_ep": 4,
+          "summary": "为了治好上条恭介的手腕而与丘比签约成为魔法少女，初期满怀拯救他人的热血正义感。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "在得知灵魂宝石的残酷真相且发现挚友仁美向恭介告白后心灵彻底崩溃，灵魂宝石被绝望彻底染黑，现场孵化变身成为“人鱼魔女”。"
+        }
+      ]
+    },
+    {
+      "id": "kyoko",
+      "name": "佐仓杏子",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "杏子", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 4,
+          "summary": "从邻市赶来抢夺地盘的红发魔法少女，嘴里总叼着零食，信奉彻底的利己主义，与理想主义的沙耶香针锋相对。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "坦言自己也曾因善良许愿导致家破人亡，表面粗暴却重情重义。为了唤醒魔女化的沙耶香不惜自爆灵魂宝石与之同归于尽。"
+        }
+      ]
+    },
+    {
+      "id": "kyubey",
+      "name": "丘比",
+      "role_type": "organization",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "QB", "revealed_at_ep": 1 },
+        { "alias": "孵化者", "revealed_at_ep": 8 },
+        { "alias": "Incubator", "revealed_at_ep": 8 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "外表像白色萌宠的神秘魔法使者，称能实现少女任意一个愿望作为成为魔法少女并狩猎魔女的报酬。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "冷血的外星文明“孵化者（Incubator）”终端，没有人类感情。它利用青春期少女从希望跌入绝望变为魔女瞬间释放的巨大感情能量来延缓宇宙热寂，人类在它眼中只是高效率能源牲畜。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "m_e1", "source": "homura", "target": "madoka", "relation": "神秘转学生单方面强硬警告", "valid_from_ep": 1, "valid_to_ep": 9, "evidence": "第1~9集小焰冷漠阻拦小圆签约并多次驱赶丘比。" },
+    { "id": "m_e2", "source": "homura", "target": "madoka", "relation": "百次轮回守护的挚爱羁绊", "valid_from_ep": 10, "valid_to_ep": null, "evidence": "第10集揭示小焰百次轮回的唯一执念就是拯救小圆。" },
+    { "id": "m_e3", "source": "mami", "target": "madoka", "relation": "温柔可靠的引导前辈", "valid_from_ep": 1, "valid_to_ep": 3, "evidence": "第1~3集麻美学姐带小圆和沙耶香体验魔法少女日常。" },
+    { "id": "m_e4", "source": "sayaka", "target": "kyoko", "relation": "理念对立的抢地盘死敌", "valid_from_ep": 4, "valid_to_ep": 7, "evidence": "第4~7集两人因“为谁而战”爆发激烈冲突。" },
+    { "id": "m_e5", "source": "sayaka", "target": "kyoko", "relation": "同病相怜的生死托付战友", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第9集杏子为陪伴孤独的沙耶香选择自爆同归于尽。" },
+    { "id": "m_e6", "source": "homura", "target": "kyubey", "relation": "不共戴天的仇敌", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集起小焰便持枪猎杀丘比。" }
+  ],
+  "facts": [
+    { "id": "mf_01", "revealed_at_ep": 1, "entity_ids": ["madoka", "homura", "mami", "kyubey"], "tags": ["梦境", "转学生"], "summary": "鹿目圆在梦中看到神秘黑发少女独自对抗巨大魔女。次日这位名叫晓美焰的少女转入她的班级并严厉警告她远离神秘生物丘比。放学后小圆与沙耶香跌入魔女结界，被优雅学姐巴麻美救下。" },
+    { "id": "mf_03", "revealed_at_ep": 3, "entity_ids": ["mami", "madoka", "sayaka"], "tags": ["学姐掉头", "零食魔女"], "summary": "巴麻美向小圆吐露自己其实一直非常孤独后开心地投入战斗，却在对战形态骤变的零食魔女夏洛特时被瞬间咬断头颅惨死，彻底粉碎了小圆成为魔法少女的幻想。" },
+    { "id": "mf_06", "revealed_at_ep": 6, "entity_ids": ["sayaka", "madoka", "kyubey", "homura"], "tags": ["灵魂宝石", "身体只是躯壳"], "summary": "在跨桥大战中，小圆把沙耶香的灵魂宝石扔下高架桥，沙耶香竟然瞬间停止心跳如同死去！丘比冷冰冰地解释：灵魂宝石才是魔法少女的本体，肉体不过是方便战斗的外部容器。" },
+    { "id": "mf_08", "revealed_at_ep": 8, "entity_ids": ["sayaka", "kyubey"], "tags": ["绝望黑化", "人鱼魔女"], "summary": "心灵伤痕累累的美树沙耶香在绝望中任由灵魂宝石彻底变黑，当场化为巨大的“人鱼魔女”。丘比平静揭示了最恐怖的真相：魔法少女最终都会变成魔女。" },
+    { "id": "mf_09", "revealed_at_ep": 9, "entity_ids": ["kyoko", "sayaka", "kyubey"], "tags": ["宇宙热寂", "孵化者"], "summary": "丘比坦白自己的真身是抑制宇宙热寂（熵增）的外星“孵化者”，欺骗少女签约再促使其绝望变成魔女以收割巨额情感能量。佐仓杏子为了不让沙耶香孤单，引爆自己的灵魂宝石与人鱼魔女同归于尽。" },
+    { "id": "mf_10", "revealed_at_ep": 10, "entity_ids": ["homura", "madoka"], "tags": ["时间轮回", "眼镜焰"], "summary": "全剧最高能回溯：揭晓晓美焰原本是弱气的麻花辫眼镜妹，在第一周目被强大温柔的魔法少女小圆所救；为了扭转小圆对抗“魔女之夜”必死的结局，小焰独自在同一个月里绝望地轮回了将近一百次。" },
+    { "id": "mf_12", "revealed_at_ep": 12, "entity_ids": ["madoka", "homura"], "tags": ["圆环之理", "宇宙重构"], "summary": "在小焰即将陷入绝望前夕，小圆做出了最终抉择——许下消除古今未来所有魔女的愿望，自身升格为超越时空的宇宙法则“圆环之理”，拯救了历代魔法少女并抹去魔女概念。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "mfs_01",
+      "title": "第1集晓美焰为何对从未谋面的小圆百般阻止",
+      "planted_ep": 1,
+      "resolved_ep": 10,
+      "planted_desc": "刚转学第一天的晓美焰不仅熟知小圆的一切，还宁愿背负恶名也要阻止小圆与丘比签约。",
+      "resolved_desc": "因为她已经为了救小圆在同一个月里轮回了近百次，早已见证无数次小圆签约后战死或化为最凶恶魔女的悲惨结局。"
+    },
+    {
+      "id": "mfs_02",
+      "title": "丘比为什么能死而复生且对人类痛楚毫无反应",
+      "planted_ep": 1,
+      "resolved_ep": 9,
+      "planted_desc": "第1集丘比被打成筛子后换个躯壳又淡定出现，对麻美惨死也毫无波澜。",
+      "resolved_desc": "丘比是无情感的外星熵减收割机器“孵化者”，把魔法少女的绝望视为高质量宇宙能源。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "学姐掉头", "revealed_at_ep": 3, "category": "plot", "entity_id": "mami" },
+    { "term": "夏洛特", "revealed_at_ep": 3, "category": "plot", "entity_id": "mami" },
+    { "term": "灵魂宝石是本体", "revealed_at_ep": 6, "category": "plot", "entity_id": "sayaka" },
+    { "term": "魔法少女会变成魔女", "revealed_at_ep": 8, "category": "plot", "entity_id": "sayaka" },
+    { "term": "人鱼魔女", "revealed_at_ep": 8, "category": "identity", "entity_id": "sayaka" },
+    { "term": "宇宙热寂", "revealed_at_ep": 9, "category": "plot", "entity_id": "kyubey" },
+    { "term": "孵化者", "revealed_at_ep": 8, "category": "identity", "entity_id": "kyubey" },
+    { "term": "时间轮回", "revealed_at_ep": 10, "category": "plot", "entity_id": "homura" },
+    { "term": "轮回了近百次", "revealed_at_ep": 10, "category": "plot", "entity_id": "homura" },
+    { "term": "圆环之理", "revealed_at_ep": 12, "category": "identity", "entity_id": "madoka" },
+    { "term": "圆神", "revealed_at_ep": 12, "category": "identity", "entity_id": "madoka" }
+  ]
+}

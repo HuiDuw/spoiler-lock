@@ -66,3 +66,15 @@ console.log('PROTOBUF_ROUNDTRIP_OK');
         check=True,
     )
     assert "PROTOBUF_ROUNDTRIP_OK" in proc.stdout
+
+
+def test_extension_xhr_hook_and_multipack_detection() -> None:
+    inject_js = (EXT_DIR / "inject_main.js").read_text(encoding="utf-8")
+    assert "XMLHttpRequest.prototype.open" in inject_js
+    assert "XMLHttpRequest.prototype.send" in inject_js
+    assert "/x/v2/dm/web/seg.so" in inject_js
+
+    content_js = (EXT_DIR / "content.js").read_text(encoding="utf-8")
+    assert "steins_gate" in content_js
+    assert "madoka_magica" in content_js
+    assert "attack_on_titan" in content_js

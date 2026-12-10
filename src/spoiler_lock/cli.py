@@ -166,6 +166,8 @@ def build_pack(
     table.add_row("识别实体数", str(len(pack.entities)))
     table.add_row("分集事实数", str(len(pack.facts)))
     table.add_row("自动生成关系边", str(len(pack.edges)))
+    if builder.last_audit_report is not None:
+        table.add_row("第二阶段自检清洗", f"核查 {builder.last_audit_report.checked_facts} 条事实，自动脱敏 {builder.last_audit_report.sanitized_count} 处")
     console.print(table)
 
 

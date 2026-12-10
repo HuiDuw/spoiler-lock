@@ -355,7 +355,29 @@ class DanmakuShield:
 
 
 def get_sample_danmakus(pack_id: str) -> list[DanmakuItem]:
-    """返回供前端沙盒一键测试的《命运石之门》真实风格弹幕样本。"""
+    """返回供前端沙盒一键测试的对应番剧真实风格弹幕样本。"""
+    if pack_id == "madoka_magica":
+        return [
+            DanmakuItem(id="m_01", text="学姐好温柔！", video_time_sec=90.0),
+            DanmakuItem(id="m_02", text="哈哈哈哈QB好可爱想摸", video_time_sec=140.0),
+            DanmakuItem(id="m_03", text="小心第3集学姐掉头名场面", video_time_sec=210.0),
+            DanmakuItem(id="m_04", text="灵魂宝石是本体，肉体只是躯壳", video_time_sec=320.0),
+            DanmakuItem(id="m_05", text="沙耶香第8集黑化变成人鱼魔女太刀了", video_time_sec=440.0),
+            DanmakuItem(id="m_06", text="晓美焰其实已经时间轮回了近百次", video_time_sec=560.0),
+            DanmakuItem(id="m_07", text="珍惜现在还在笑着的小圆吧", video_time_sec=630.0),
+            DanmakuItem(id="m_08", text="记住这把伞，后面回来看你会破防的", video_time_sec=710.0),
+            DanmakuItem(id="m_09", text="这一幕作画好精致", video_time_sec=820.0),
+        ]
+    if pack_id == "attack_on_titan":
+        return [
+            DanmakuItem(id="a_01", text="兵长太帅了！", video_time_sec=85.0),
+            DanmakuItem(id="a_02", text="献出心脏！", video_time_sec=160.0),
+            DanmakuItem(id="a_03", text="阿尼是女巨人实锤", video_time_sec=270.0),
+            DanmakuItem(id="a_04", text="莱纳是铠之巨人，贝尔托特是超大型巨人", video_time_sec=390.0),
+            DanmakuItem(id="a_05", text="坐啊莱纳名场面倒计时", video_time_sec=480.0),
+            DanmakuItem(id="a_06", text="二周目看到莱纳这里细思极恐", video_time_sec=590.0),
+            DanmakuItem(id="a_07", text="这集好燃", video_time_sec=670.0),
+        ]
     if pack_id != "steins_gate":
         return [
             DanmakuItem(id="s1", text="哈哈哈哈哈哈"),

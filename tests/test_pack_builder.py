@@ -83,3 +83,33 @@ def test_pack_builder_end_to_end_and_ingest(tmp_path: Path) -> None:
     facts1 = store.search_facts("madoka_demo", 1, "晓美焰 轮回", top_k=5)
     assert all(f.revealed_at_ep <= 1 for f in facts1)
     assert not any("轮回" in f.summary for f in facts1)
+
+
+def test_anti_spoiler_pack_auditor_cleans_leaks() -> None:
+    from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor
+    from spoiler_lock.schemas import Entity, EpisodeFact, SpoilerPack, SpoilerTerm
+
+    dirty_pack = SpoilerPack(
+        pack_id="audit_demo",
+        title="测试番",
+        total_episodes=5,
+        entities=[
+            Entity(id="hero", name="主角", revealed_at_ep=1),
+            Entity(id="boss", name="真凶路人", revealed_at_ep=4),
+        ],
+        facts=[
+            EpisodeFact(
+                id="f1",
+                revealed_at_ep=1,
+                entity_ids=["hero"],
+                summary="第1集主角遇到了真凶路人，其实他是最终反派。",
+            )
+        ],
+        spoiler_lexicon=[
+            SpoilerTerm(term="最终反派", revealed_at_ep=5, category="identity")
+        ],
+    )
+    cleaned, report = AntiSpoilerPackAuditor().audit_and_clean(dirty_pack)
+    assert report.sanitized_count == 2
+    assert "真凶路人" not in cleaned.facts[0].summary
+    assert "最终反派" not in cleaned.facts[0].summary
