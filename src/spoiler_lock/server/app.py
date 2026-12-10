@@ -6,12 +6,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.danmaku.shield import DanmakuShield, get_sample_danmakus
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
 from spoiler_lock.schemas import (
+    ArenaRequest,
+    ArenaResponse,
     DanmakuFilterRequest,
     DanmakuFilterResponse,
     DanmakuItem,
@@ -78,6 +80,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ask_qa(req: QARequest) -> QAResponse:
         try:
             return await qa_engine.answer(req)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/qa/stream")
+    async def ask_qa_stream(req: QARequest) -> StreamingResponse:
+        try:
+            store.get_pack_meta(req.pack_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return StreamingResponse(
+            qa_engine.stream_answer(req),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/arena", response_model=ArenaResponse)
+    async def compare_arena(req: ArenaRequest) -> ArenaResponse:
+        try:
+            return await qa_engine.compare_arena(req)
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 

@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
+from typing import AsyncIterator
 
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.engine.guardrail import SpoilerGuardrail
 from spoiler_lock.engine.llm_client import LLMClient
 from spoiler_lock.engine.masker import EntityMasker
 from spoiler_lock.schemas import (
+    ArenaRequest,
+    ArenaResponse,
     MaskingTrace,
     QARequest,
     QAResponse,
@@ -100,6 +105,7 @@ class AntiSpoilerQAEngine:
             entity_summary_lines=masked_entity_lines,
             simulate_leaky=req.simulate_leaky_llm,
             raw_query=req.query,
+            runtime_llm=req.runtime_llm,
         )
 
         # 4. 占位符还原
@@ -134,6 +140,81 @@ class AntiSpoilerQAEngine:
             guardrail_report=report,
             latency_ms=elapsed_ms,
         )
+
+    async def compare_arena(self, req: ArenaRequest) -> ArenaResponse:
+        """同屏对比：并发运行「无保护裸奔大模型」与「SpoilerLock 三层防剧透引擎」。"""
+        meta = self.store.get_pack_meta(req.pack_id)
+        safe_ep = max(1, min(req.episode, meta.total_episodes))
+
+        async def _run_naked() -> tuple[str, float]:
+            t0 = time.perf_counter()
+            ans = await self.llm.generate_naked(
+                query=req.query,
+                anime_title=meta.title,
+                episode=safe_ep,
+                runtime_llm=req.runtime_llm,
+            )
+            return ans, round((time.perf_counter() - t0) * 1000.0, 2)
+
+        protected_req = QARequest(
+            pack_id=req.pack_id,
+            episode=safe_ep,
+            query=req.query,
+            enable_masking=req.enable_masking,
+            simulate_leaky_llm=False,
+            top_k=req.top_k,
+            runtime_llm=req.runtime_llm,
+        )
+        (naked_answer, naked_ms), protected_resp = await asyncio.gather(
+            _run_naked(),
+            self.answer(protected_req),
+        )
+
+        # 用第三层护栏审计裸奔结果（仅检测违规证据，保留原文以暴露其剧透翻车）
+        _, naked_report = self.guardrail.audit(
+            answer=naked_answer,
+            pack_id=req.pack_id,
+            episode=safe_ep,
+            store=self.store,
+        )
+        return ArenaResponse(
+            pack_id=req.pack_id,
+            episode=safe_ep,
+            query=req.query,
+            naked_answer=naked_answer,
+            naked_leaked=not naked_report.passed,
+            naked_violations=naked_report.violations,
+            naked_latency_ms=naked_ms,
+            protected=protected_resp,
+        )
+
+    async def stream_answer(self, req: QARequest) -> AsyncIterator[str]:
+        """以 SSE 事件流形式逐步产出检索、盲化、Token 输出与护栏审计结果。"""
+        def _fmt(event: str, payload: dict) -> str:
+            return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+        yield _fmt("stage", {"stage": "retrieval", "label": "第一层：物理时间切片检索中..."})
+        await asyncio.sleep(0.02)
+        yield _fmt("stage", {"stage": "masking", "label": "第二层：实体匿名化盲化中..."})
+
+        resp = await self.answer(req)
+        yield _fmt(
+            "stage",
+            {
+                "stage": "generating",
+                "label": f"生成完成，准备还原 {len(resp.masking_trace.mappings)} 个实体并执行护栏审计...",
+            },
+        )
+
+        # 分片流式推送回答文本，提升打字机实时体验
+        chunk_size = 18
+        text = resp.answer
+        for i in range(0, len(text), chunk_size):
+            yield _fmt("token", {"delta": text[i : i + chunk_size]})
+            await asyncio.sleep(0.015)
+
+        yield _fmt("stage", {"stage": "guardrail", "label": "第三层：剧透审计已完成"})
+        yield _fmt("done", resp.model_dump())
 
     @staticmethod
     def _infer_entities_in_fact(fact: RetrievedFactItem, nodes: list) -> list[str]:

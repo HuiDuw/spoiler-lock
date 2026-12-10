@@ -184,6 +184,15 @@ class RetrievedFactItem(BaseModel):
     matched_entities: list[str] = Field(default_factory=list)
 
 
+class RuntimeLLMConfig(BaseModel):
+    """前端临时下发的运行时大模型配置（不落盘）。"""
+
+    mode: Literal["mock", "openai"] = "mock"
+    api_base: str = "https://api.deepseek.com/v1"
+    api_key: str = ""
+    model: str = "deepseek-chat"
+
+
 class QARequest(BaseModel):
     """防剧透伴看问答请求。"""
 
@@ -193,6 +202,7 @@ class QARequest(BaseModel):
     enable_masking: bool = True
     simulate_leaky_llm: bool = False
     top_k: int = Field(default=6, ge=1, le=15)
+    runtime_llm: Optional[RuntimeLLMConfig] = None
 
 
 class QAResponse(BaseModel):
@@ -206,6 +216,30 @@ class QAResponse(BaseModel):
     masking_trace: MaskingTrace
     guardrail_report: GuardrailReport
     latency_ms: float
+
+
+class ArenaRequest(BaseModel):
+    """裸奔 LLM vs SpoilerLock 同屏对比 PK 请求。"""
+
+    pack_id: str = "steins_gate"
+    episode: int = Field(..., ge=1)
+    query: str = Field(..., min_length=1, max_length=500)
+    enable_masking: bool = True
+    top_k: int = Field(default=6, ge=1, le=15)
+    runtime_llm: Optional[RuntimeLLMConfig] = None
+
+
+class ArenaResponse(BaseModel):
+    """裸奔 LLM vs SpoilerLock 同屏对比结果。"""
+
+    pack_id: str
+    episode: int
+    query: str
+    naked_answer: str
+    naked_leaked: bool
+    naked_violations: list[str] = Field(default_factory=list)
+    naked_latency_ms: float
+    protected: QAResponse
 
 
 class DanmakuItem(BaseModel):

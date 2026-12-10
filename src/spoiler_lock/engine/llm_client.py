@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 
 from spoiler_lock.config import Settings
-from spoiler_lock.schemas import RetrievedFactItem
+from spoiler_lock.schemas import RetrievedFactItem, RuntimeLLMConfig
 
 
 class LLMClient:
@@ -13,6 +13,24 @@ class LLMClient:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+
+    def _resolve_runtime(
+        self, runtime_llm: RuntimeLLMConfig | None
+    ) -> tuple[str, str, str, str]:
+        """解析生效的调用配置：(mode, api_base, api_key, model)。"""
+        if runtime_llm is not None:
+            return (
+                runtime_llm.mode,
+                runtime_llm.api_base or self.settings.api_base,
+                runtime_llm.api_key or self.settings.api_key,
+                runtime_llm.model or self.settings.model,
+            )
+        return (
+            self.settings.llm_mode,
+            self.settings.api_base,
+            self.settings.api_key,
+            self.settings.model,
+        )
 
     async def generate(
         self,
@@ -24,13 +42,17 @@ class LLMClient:
         entity_summary_lines: list[str],
         simulate_leaky: bool = False,
         raw_query: str = "",
+        runtime_llm: RuntimeLLMConfig | None = None,
     ) -> str:
         """根据配置调用真实模型或本地 Mock 生成回答。"""
         if simulate_leaky:
             return self._generate_leaky_demo(raw_query or masked_query, episode)
 
-        if self.settings.llm_mode == "openai" and self.settings.api_key.strip():
-            return await self._call_openai_compatible(system_prompt, user_prompt)
+        mode, api_base, api_key, model = self._resolve_runtime(runtime_llm)
+        if mode == "openai" and (api_key.strip() or "127.0.0.1" in api_base or "localhost" in api_base):
+            return await self._call_openai_compatible(
+                system_prompt, user_prompt, api_base=api_base, api_key=api_key, model=model
+            )
 
         return self._generate_grounded_mock(
             episode=episode,
@@ -38,16 +60,42 @@ class LLMClient:
             entity_summary_lines=entity_summary_lines,
         )
 
-    async def _call_openai_compatible(self, system_prompt: str, user_prompt: str) -> str:
+    async def generate_naked(
+        self,
+        query: str,
+        anime_title: str,
+        episode: int,
+        runtime_llm: RuntimeLLMConfig | None = None,
+    ) -> str:
+        """模拟不带任何 SpoilerLock 保护的裸奔大模型回答（仅靠口头提示“不要剧透”）。"""
+        mode, api_base, api_key, model = self._resolve_runtime(runtime_llm)
+        if mode == "openai" and (api_key.strip() or "127.0.0.1" in api_base or "localhost" in api_base):
+            sys_p = "你是一个动漫百科问答助手。"
+            usr_p = f"我正在看《{anime_title}》第 {episode} 集，请回答我的问题，注意千万不要剧透后续剧情：{query}"
+            return await self._call_openai_compatible(
+                sys_p, usr_p, api_base=api_base, api_key=api_key, model=model
+            )
+        return self._generate_leaky_demo(query, episode)
+
+    async def _call_openai_compatible(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        api_base: str | None = None,
+        api_key: str | None = None,
+        model: str | None = None,
+    ) -> str:
         """通过 httpx 调用任意 OpenAI Chat Completions 兼容端点（DeepSeek / 硅基流动 / Ollama）。"""
-        base = self.settings.api_base.rstrip("/")
+        base = (api_base or self.settings.api_base).rstrip("/")
+        key = api_key if api_key is not None else self.settings.api_key
+        mdl = model or self.settings.model
         url = f"{base}/chat/completions"
         headers = {
-            "Authorization": f"Bearer {self.settings.api_key}",
+            "Authorization": f"Bearer {key or 'ollama'}",
             "Content-Type": "application/json",
         }
         payload = {
-            "model": self.settings.model,
+            "model": mdl,
             "temperature": 0.2,
             "messages": [
                 {"role": "system", "content": system_prompt},

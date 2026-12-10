@@ -23,114 +23,112 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(circle at top right, #181420 0%, var(--bg-deep) 45%);
+      background: radial-gradient(circle at top right, #1a131f 0%, var(--bg-deep) 48%);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       min-height: 100vh;
       line-height: 1.5;
     }
 
-    /* 顶部辉光管世界线控制栏 */
     header {
       border-bottom: 1px solid var(--border);
-      background: rgba(17, 21, 31, 0.92);
+      background: rgba(17, 21, 31, 0.94);
       backdrop-filter: blur(8px);
-      padding: 14px 24px;
+      padding: 12px 22px;
       position: sticky;
       top: 0;
       z-index: 20;
     }
     .header-inner {
-      max-width: 1440px;
+      max-width: 1480px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
     }
-    .brand {
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .nixie-meter {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 12px;
+      background: #140e07;
+      border: 1px solid rgba(255, 155, 38, 0.55);
+      padding: 4px 12px;
+      border-radius: 8px;
+      box-shadow: 0 0 16px var(--amber-glow);
+      min-width: 126px;
     }
-    .nixie-badge {
+    .nixie-meter .div-num {
       font-family: var(--mono);
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       color: var(--amber);
-      background: #140e07;
-      border: 1px solid rgba(255, 155, 38, 0.5);
-      padding: 4px 12px;
-      border-radius: 6px;
-      box-shadow: 0 0 14px var(--amber-glow);
       letter-spacing: 1px;
+      text-shadow: 0 0 8px rgba(255, 155, 38, 0.7);
     }
-    .brand-title h1 { font-size: 18px; font-weight: 700; }
+    .nixie-meter .div-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #c28538;
+    }
+    .brand-title h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
     .brand-title p { font-size: 12px; color: var(--text-dim); }
+    select.pack-select {
+      background: var(--bg-card);
+      color: var(--amber);
+      border: 1px solid rgba(255, 155, 38, 0.45);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     .ep-controller {
       flex: 1;
-      min-width: 320px;
-      max-width: 680px;
+      min-width: 300px;
+      max-width: 580px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 16px;
+      padding: 8px 14px;
     }
-    .ep-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-      font-size: 13px;
-    }
-    .ep-value {
-      font-family: var(--mono);
-      color: var(--amber);
-      font-weight: 700;
-      font-size: 15px;
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--amber);
-      cursor: pointer;
-    }
-    .milestones {
-      display: flex;
-      justify-content: space-between;
-      margin-top: 4px;
-      font-size: 11px;
-      color: var(--text-dim);
-      font-family: var(--mono);
-    }
+    .ep-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12px; }
+    .ep-value { font-family: var(--mono); color: var(--amber); font-weight: 700; font-size: 14px; }
+    input[type="range"] { width: 100%; accent-color: var(--amber); cursor: pointer; }
+    .milestones { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-top: 4px; }
     .milestone-btn {
-      background: none;
-      border: none;
-      color: var(--text-dim);
-      cursor: pointer;
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 2px 4px;
-      border-radius: 4px;
+      background: none; border: none; color: var(--text-dim); cursor: pointer;
+      font-family: var(--mono); font-size: 11px; padding: 2px 5px; border-radius: 4px;
     }
-    .milestone-btn:hover, .milestone-btn.active {
-      color: var(--amber);
-      background: rgba(255, 155, 38, 0.12);
-    }
+    .milestone-btn:hover, .milestone-btn.active { color: var(--amber); background: rgba(255, 155, 38, 0.14); }
 
-    /* 主体双栏工作台 */
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .llm-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .llm-pill:hover { border-color: var(--amber); color: var(--amber); }
+
     main {
-      max-width: 1440px;
-      margin: 18px auto;
+      max-width: 1480px;
+      margin: 16px auto;
       padding: 0 20px 28px;
       display: grid;
-      grid-template-columns: 1.05fr 1fr;
+      grid-template-columns: 1fr 1.15fr;
       gap: 18px;
     }
-    @media (max-width: 1024px) {
-      main { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
 
     .panel {
       background: var(--bg-panel);
@@ -139,289 +137,133 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      min-height: 680px;
+      min-height: 700px;
     }
     .panel-header {
-      padding: 12px 16px;
+      padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      background: rgba(23, 29, 43, 0.6);
-    }
-    .tabs {
-      display: flex;
       gap: 8px;
+      flex-wrap: wrap;
+      background: rgba(23, 29, 43, 0.65);
     }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
     .tab-btn {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-dim);
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      transition: all 0.15s;
+      background: transparent; border: 1px solid var(--border); color: var(--text-dim);
+      padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
     }
-    .tab-btn.active {
-      color: #0b0d12;
-      background: var(--amber);
-      border-color: var(--amber);
-    }
+    .tab-btn.active { color: #0b0d12; background: var(--amber); border-color: var(--amber); }
     .stat-pill {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--green);
-      background: rgba(52, 211, 153, 0.1);
-      border: 1px solid rgba(52, 211, 153, 0.3);
-      padding: 3px 9px;
-      border-radius: 999px;
+      font-family: var(--mono); font-size: 11px; color: var(--green);
+      background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 3px 9px; border-radius: 999px;
     }
 
-    /* 左侧 SVG 图谱与伏笔 */
     .graph-wrap {
       position: relative;
-      height: 410px;
+      height: 430px;
       background: radial-gradient(circle at center, #131a28 0%, #0b0e15 100%);
       border-bottom: 1px solid var(--border);
     }
-    svg#graphSvg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .node-card {
-      padding: 14px 16px;
-      flex: 1;
-      overflow-y: auto;
-    }
-    .node-card h3 {
-      font-size: 15px;
-      color: var(--amber);
-      margin-bottom: 6px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .alias-tag {
-      font-size: 11px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-dim);
-      padding: 2px 7px;
-      border-radius: 4px;
-    }
-    .foreshadow-list {
-      padding: 14px 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-height: 620px;
-    }
-    .fs-item {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--amber);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
+    svg#graphSvg { width: 100%; height: 100%; display: block; }
+    .g-node, .g-edge-group { transition: opacity 0.15s ease; }
+
+    .node-card { padding: 14px 16px; flex: 1; overflow-y: auto; }
+    .node-card h3 { font-size: 15px; color: var(--amber); margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .alias-tag { font-size: 11px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-dim); padding: 2px 7px; border-radius: 4px; }
+
+    .foreshadow-list { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; max-height: 620px; }
+    .fs-item { background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--amber); border-radius: 8px; padding: 10px 12px; }
     .fs-item.resolved { border-left-color: var(--green); }
-    .fs-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 4px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .badge {
-      font-size: 11px;
-      font-family: var(--mono);
-      padding: 2px 7px;
-      border-radius: 4px;
-    }
+    .fs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+
+    .badge { font-size: 11px; font-family: var(--mono); padding: 2px 7px; border-radius: 4px; }
     .badge-open { background: rgba(255, 155, 38, 0.15); color: var(--amber); }
     .badge-resolved { background: rgba(52, 211, 153, 0.15); color: var(--green); }
     .badge-red { background: rgba(244, 63, 94, 0.18); color: var(--red); }
     .badge-yellow { background: rgba(250, 204, 21, 0.15); color: var(--yellow); }
 
-    /* 右侧 QA 与弹幕面板 */
-    .panel-body {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex: 1;
-      overflow-y: auto;
-    }
-    .quick-prompts {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .panel-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; flex: 1; overflow-y: auto; }
+    .quick-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip-btn {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      font-size: 12px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: border-color 0.15s;
+      background: var(--bg-card); border: 1px solid var(--border); color: var(--text-main);
+      font-size: 12px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
     }
     .chip-btn:hover { border-color: var(--amber); color: var(--amber); }
 
     .toggles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 12px;
-      color: var(--text-dim);
-      background: var(--bg-card);
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-dim);
+      background: var(--bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
     }
-    .toggles label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
+    .toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"], input[type="password"] {
+      flex: 1; background: #0b0e15; border: 1px solid var(--border); color: var(--text-main);
+      border-radius: 8px; padding: 9px 12px; font-size: 13px; outline: none;
     }
-
-    .input-row {
-      display: flex;
-      gap: 8px;
-    }
-    input[type="text"], textarea {
-      flex: 1;
-      background: #0b0e15;
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 14px;
-      outline: none;
-    }
-    input[type="text"]:focus, textarea:focus { border-color: var(--amber); }
+    input[type="text"]:focus, input[type="password"]:focus { border-color: var(--amber); }
 
     .primary-btn {
-      background: var(--amber);
-      color: #0b0d12;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 13px;
-      white-space: nowrap;
+      background: var(--amber); color: #0b0d12; border: none; border-radius: 8px;
+      padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
     }
     .primary-btn:hover { filter: brightness(1.08); }
     .secondary-btn {
-      background: var(--bg-card);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      cursor: pointer;
-      font-size: 12px;
+      background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 12px; white-space: nowrap;
     }
     .secondary-btn:hover { border-color: var(--blue); color: var(--blue); }
 
-    .answer-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      white-space: pre-wrap;
-      font-size: 14px;
+    .stage-bar {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--blue);
+      font-family: var(--mono); background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 6px 10px;
     }
-    .guard-banner {
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .guard-pass {
-      background: rgba(52, 211, 153, 0.12);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-      color: var(--green);
-    }
-    .guard-blocked {
-      background: rgba(244, 63, 94, 0.14);
-      border: 1px solid rgba(244, 63, 94, 0.45);
-      color: #fda4af;
-    }
+    .answer-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; white-space: pre-wrap; font-size: 13px; }
+    .guard-banner { padding: 8px 12px; border-radius: 8px; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+    .guard-pass { background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); color: var(--green); }
+    .guard-blocked { background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
 
-    details {
-      background: #0d111a;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 12px;
+    /* Arena 双栏对比 */
+    .arena-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 760px) { .arena-grid { grid-template-columns: 1fr; } }
+    .arena-col {
+      background: var(--bg-card); border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border);
     }
-    summary {
-      cursor: pointer;
-      font-weight: 600;
-      color: var(--blue);
-    }
-    .trace-pre {
-      margin-top: 8px;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--text-dim);
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
+    .arena-col.naked { border-color: rgba(244, 63, 94, 0.55); background: rgba(244, 63, 94, 0.05); }
+    .arena-col.shielded { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.05); }
+    .arena-title { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .arena-text { font-size: 13px; white-space: pre-wrap; color: #e2e8f0; }
 
-    /* 弹幕列表 */
-    .dm-stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-    .dm-stat-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      text-align: center;
-    }
+    details { background: #0d111a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+    summary { cursor: pointer; font-weight: 600; color: var(--blue); }
+    .trace-pre { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--text-dim); white-space: pre-wrap; word-break: break-all; }
+
+    .dm-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .dm-stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; text-align: center; }
     .dm-stat-card .num { font-family: var(--mono); font-size: 16px; font-weight: 700; }
     .dm-stat-card .lbl { font-size: 11px; color: var(--text-dim); }
-    .dm-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 390px;
-      overflow-y: auto;
-    }
+    .dm-list { display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto; }
     .dm-row {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-      font-size: 13px;
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 13px;
     }
-    .dm-row.blocked {
-      border-color: rgba(244, 63, 94, 0.4);
-      background: rgba(244, 63, 94, 0.06);
+    .dm-row.blocked { border-color: rgba(244, 63, 94, 0.4); background: rgba(244, 63, 94, 0.06); }
+    .dm-meta { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+
+    /* 模型配置弹窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 60;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
     }
-    .dm-meta {
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-top: 3px;
+    .modal-card {
+      width: 100%; max-width: 460px; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
     }
+    .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-dim); }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -429,34 +271,36 @@
   <header>
     <div class="header-inner">
       <div class="brand">
-        <div class="nixie-badge" id="divergenceBadge">EP.05</div>
+        <div class="nixie-meter">
+          <div class="div-num" id="divergenceValue">0.571024%</div>
+          <div class="div-sub" id="divergenceBadge">LOCK · EP.05</div>
+        </div>
         <div class="brand-title">
-          <h1>SpoilerLock · 《命运石之门》防剧透探测仪</h1>
-          <p>物理时间切片 GraphRAG × 实体盲化 × 第三层生成审计 × 三级漏斗弹幕护盾</p>
+          <h1>
+            SpoilerLock ·
+            <select id="packSelect" class="pack-select"></select>
+          </h1>
+          <p>物理时间切片 GraphRAG × 实体盲化 × 第三层审计 × ONNX 弹幕护盾</p>
         </div>
       </div>
 
       <div class="ep-controller">
         <div class="ep-row">
           <span>当前观影进度锁（仅解锁 EP01 ~ EP<span id="epNumInline">05</span>）</span>
-          <span class="ep-value">第 <span id="epNum">5</span> / 24 集</span>
+          <span class="ep-value">第 <span id="epNum">5</span> / <span id="epMax">24</span> 集</span>
         </div>
         <input type="range" id="epSlider" min="1" max="24" value="5" />
-        <div class="milestones">
-          <button class="milestone-btn" data-ep="1">EP1 广播会馆</button>
-          <button class="milestone-btn active" data-ep="5">EP5 铃羽敌意</button>
-          <button class="milestone-btn" data-ep="12">EP12 实验室突袭</button>
-          <button class="milestone-btn" data-ep="14">EP14 提托真相</button>
-          <button class="milestone-btn" data-ep="16">EP16 父女/遗书</button>
-          <button class="milestone-btn" data-ep="20">EP20 店长FB</button>
-          <button class="milestone-btn" data-ep="24">EP24 命运石之门</button>
-        </div>
+        <div class="milestones" id="milestoneBar"></div>
+      </div>
+
+      <div class="header-actions">
+        <button class="llm-pill" id="btnOpenSettings">⚙️ <span id="llmModeLabel">离线 Mock</span></button>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- 左侧：动态人物关系图谱 + 伏笔追踪 -->
+    <!-- 左侧：斥力动态人物关系图谱 + 伏笔追踪 -->
     <section class="panel">
       <div class="panel-header">
         <div class="tabs">
@@ -468,66 +312,87 @@
 
       <div id="leftGraphView" style="display:flex; flex-direction:column; flex:1;">
         <div class="graph-wrap">
-          <svg id="graphSvg" viewBox="0 0 700 410"></svg>
+          <svg id="graphSvg" viewBox="0 0 700 430"></svg>
         </div>
         <div class="node-card" id="nodeDetailCard">
-          <h3>点击图谱节点查看当前集数档案</h3>
-          <p style="color: var(--text-dim); font-size: 13px;">拖动上方集数滑块，观察角色简介、别名（如“约翰·提托”“FB”）和关系线如何随集数动态解锁。</p>
+          <h3>悬停高亮关系线 · 点击节点查看当前集数档案</h3>
+          <p style="color: var(--text-dim); font-size: 13px;">拖动上方集数滑块，观察角色档案、已解锁别名和关系网络如何随观影进度动态演化。</p>
         </div>
       </div>
 
       <div id="leftFsView" class="foreshadow-list hidden"></div>
     </section>
 
-    <!-- 右侧：防剧透伴看问答 + B站弹幕护盾沙盒 -->
+    <!-- 右侧：伴看问答(SSE) + Arena同屏PK + B站弹幕护盾沙盒 -->
     <section class="panel">
       <div class="panel-header">
         <div class="tabs">
-          <button class="tab-btn active" id="rightTabQa">防剧透伴看问答</button>
-          <button class="tab-btn" id="rightTabDm">B站弹幕防剧透沙盒</button>
+          <button class="tab-btn active" id="rightTabArena">⚔️ 裸奔 vs 护盾 PK</button>
+          <button class="tab-btn" id="rightTabQa">防剧透问答 (SSE)</button>
+          <button class="tab-btn" id="rightTabDm">B站弹幕护盾</button>
         </div>
         <span class="stat-pill" id="latencyBadge">READY</span>
       </div>
 
-      <!-- Tab 1: 防剧透伴看问答 -->
-      <div id="rightQaView" class="panel-body">
-        <div class="quick-prompts">
-          <button class="chip-btn" data-q="阿万音铃羽到底是谁？为什么敌视红莉栖？和桶子什么关系？">剧透陷阱：铃羽是谁/和桶子关系</button>
-          <button class="chip-btn" data-q="桐生萌郁是好人吗？她找IBN 5100想干嘛？">剧透陷阱：桐生萌郁身份</button>
-          <button class="chip-btn" data-q="显像管店长天王寺裕吾有什么隐藏身份？">剧透陷阱：店长隐藏身份</button>
-          <button class="chip-btn" data-q="红莉栖第1集明明倒在血泊里，为什么还活着？">主线疑问：第1集红莉栖</button>
+      <!-- Tab 1: 裸奔 LLM vs SpoilerLock 同屏 PK -->
+      <div id="rightArenaView" class="panel-body">
+        <div class="quick-prompts" id="arenaPrompts"></div>
+        <div class="input-row">
+          <input type="text" id="arenaInput" placeholder="输入一个诱导剧透的陷阱问题，同屏对比裸奔大模型与 SpoilerLock..." />
+          <button class="primary-btn" id="btnRunArena">同屏 PK</button>
         </div>
 
+        <div class="arena-grid">
+          <div class="arena-col naked">
+            <div class="arena-title">
+              <span style="color:var(--red);">💥 无保护裸奔大模型</span>
+              <span class="badge badge-red" id="nakedBadge">等待对比</span>
+            </div>
+            <div class="arena-text" id="nakedAnswerBox">左侧将直接向大模型提问（仅口头嘱咐“不要剧透”），测试其是否会因预训练记忆而管不住嘴。</div>
+            <div id="nakedViolationsBox" class="trace-pre" style="color:#fda4af;"></div>
+          </div>
+
+          <div class="arena-col shielded">
+            <div class="arena-title">
+              <span style="color:var(--green);">🛡️ SpoilerLock 三层锁死</span>
+              <span class="badge badge-resolved" id="shieldedBadge">等待对比</span>
+            </div>
+            <div class="arena-text" id="shieldedAnswerBox">右侧经过「物理时间切片 + 实体盲化 + 护栏审计」，严格锁定在当前集数之内。</div>
+            <div id="shieldedTraceHint" class="trace-pre" style="color:var(--green);"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: SSE 流式伴看问答 -->
+      <div id="rightQaView" class="panel-body hidden">
+        <div class="quick-prompts" id="qaPrompts"></div>
         <div class="toggles">
           <label><input type="checkbox" id="chkMasking" checked /> 启用第二层「实体匿名化盲化」</label>
           <label title="模拟没有锁死记忆的普通 LLM 突然抢答未来剧透，测试第三层护栏拦截效果">
             <input type="checkbox" id="chkLeaky" /> 压力测试：模拟「管不住嘴的普通大模型」
           </label>
         </div>
-
         <div class="input-row">
-          <input type="text" id="qaInput" value="阿万音铃羽到底是谁？为什么敌视红莉栖？和桶子什么关系？" placeholder="输入任何关于《命运石之门》的问题..." />
-          <button class="primary-btn" id="btnAsk">防剧透提问</button>
+          <input type="text" id="qaInput" placeholder="输入任何关于当前番剧的问题..." />
+          <button class="primary-btn" id="btnAsk">流式提问</button>
         </div>
-
+        <div id="stageBar" class="stage-bar hidden"></div>
         <div id="guardBanner" class="guard-banner guard-pass hidden"></div>
-        <div id="qaAnswer" class="answer-box">点击「防剧透提问」或拖动顶部集数滑块后再问同一问题，观察答案如何严格锁定在当前进度内。</div>
-
+        <div id="qaAnswer" class="answer-box">点击「流式提问」查看实时阶段灯与防剧透打字机输出。</div>
         <details id="maskTraceBox" class="hidden">
           <summary>查看第二层「实体盲化脱敏」与第三层「护栏审计」全链路 Trace</summary>
           <div class="trace-pre" id="maskTraceContent"></div>
         </details>
-
         <details id="factsTraceBox" class="hidden">
           <summary>查看物理时间切片检索命中的分集事实（仅限 EP01~当前集）</summary>
           <div class="trace-pre" id="factsTraceContent"></div>
         </details>
       </div>
 
-      <!-- Tab 2: 弹幕护盾沙盒 -->
+      <!-- Tab 3: 弹幕护盾沙盒 -->
       <div id="rightDmView" class="panel-body hidden">
         <div class="input-row">
-          <input type="text" id="dmCustomInput" placeholder="输入一条测试弹幕（例如：珍惜现在笑着的真由理吧 / 哈哈哈哈）" />
+          <input type="text" id="dmCustomInput" placeholder="输入测试弹幕（如：珍惜现在笑着的真由理 / 记住现在这把伞）" />
           <button class="secondary-btn" id="btnAddDm">加入检测</button>
           <button class="primary-btn" id="btnRunDm">运行三级漏斗过滤</button>
         </div>
@@ -544,32 +409,202 @@
     </section>
   </main>
 
+  <!-- 实时模型配置弹窗 -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="color:var(--amber); font-size:15px;">⚙️ 运行时大模型配置（仅存于当前浏览器）</strong>
+        <button class="secondary-btn" id="btnCloseModal">关闭</button>
+      </div>
+      <label class="field-label">调用模式
+        <select id="cfgMode" class="pack-select" style="padding:7px;">
+          <option value="mock">离线 Mock 演示（零费用 · 可稳定演示全部流程）</option>
+          <option value="openai">OpenAI 兼容接口（DeepSeek / 硅基流动 / Ollama）</option>
+        </select>
+      </label>
+      <label class="field-label">API Base URL
+        <input type="text" id="cfgBase" value="https://api.deepseek.com/v1" />
+      </label>
+      <label class="field-label">API Key（本地 Ollama 可留空）
+        <input type="password" id="cfgKey" placeholder="sk-..." />
+      </label>
+      <label class="field-label">模型名称（Model）
+        <input type="text" id="cfgModel" value="deepseek-chat" />
+      </label>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary-btn" id="btnResetCfg">切回离线 Mock</button>
+        <button class="primary-btn" id="btnSaveCfg">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    const PACK_PRESETS = {
+      steins_gate: {
+        defaultEp: 5,
+        milestones: [
+          [1, "EP1 广播会馆"], [5, "EP5 铃羽敌意"], [12, "EP12 突袭"],
+          [14, "EP14 提托"], [16, "EP16 父女"], [20, "EP20 FB"], [24, "EP24 石头门"]
+        ],
+        prompts: [
+          ["剧透陷阱：铃羽与桶子关系", "阿万音铃羽到底是谁？为什么敌视红莉栖？和桶子什么关系？"],
+          ["剧透陷阱：桐生萌郁身份", "桐生萌郁是好人吗？她找IBN 5100想干嘛？"],
+          ["剧透陷阱：店长隐藏身份", "显像管店长天王寺裕吾有什么隐藏身份？"],
+          ["主线疑问：第1集红莉栖", "红莉栖第1集明明倒在血泊里，为什么还活着？"]
+        ],
+        divergence: ep => {
+          if (ep === 1) return "1.130426%";
+          if (ep <= 11) return "0.571024%";
+          if (ep <= 16) return "0.409420%";
+          if (ep <= 21) return "0.523299%";
+          if (ep <= 23) return "1.130205%";
+          return "1.048596%";
+        }
+      },
+      madoka_magica: {
+        defaultEp: 2,
+        milestones: [
+          [1, "EP1 梦境"], [3, "EP3 学姐"], [6, "EP6 灵魂宝石"],
+          [8, "EP8 魔女化"], [10, "EP10 轮回"], [12, "EP12 圆环"]
+        ],
+        prompts: [
+          ["剧透陷阱：晓美焰为何阻拦小圆", "晓美焰为什么一直阻止鹿目圆和丘比签约？"],
+          ["剧透陷阱：灵魂宝石的代价", "魔法少女的灵魂宝石究竟是什么东西？丘比有什么目的？"],
+          ["剧透陷阱：巴麻美与沙耶香命运", "巴麻美学姐和沙耶香后面的剧情安全吗？"]
+        ],
+        divergence: ep => `MG-${String(ep).padStart(2, "0")}.00`
+      },
+      attack_on_titan: {
+        defaultEp: 10,
+        milestones: [
+          [1, "EP1 破墙"], [8, "EP8 巨人化"], [23, "EP23 女巨人"],
+          [31, "EP31 铠/超大型"], [36, "EP36 坐标"]
+        ],
+        prompts: [
+          ["剧透陷阱：女巨人真实身份", "在壁外调查袭击调查兵团的女巨人到底是谁？"],
+          ["剧透陷阱：莱纳和贝尔托特", "莱纳和贝尔托特有什么隐藏身份吗？"],
+          ["主线疑问：艾伦巨人化", "艾伦为什么能变成巨人？"]
+        ],
+        divergence: ep => `AOT-EP.${String(ep).padStart(2, "0")}`
+      }
+    };
+
     const state = {
+      packs: [],
       packId: "steins_gate",
       episode: 5,
+      totalEpisodes: 24,
       snapshot: null,
       selectedNodeId: null,
       customDanmakus: [],
       sampleDanmakus: []
     };
 
-    const epSlider = document.getElementById("epSlider");
-    const epNum = document.getElementById("epNum");
-    const epNumInline = document.getElementById("epNumInline");
-    const divergenceBadge = document.getElementById("divergenceBadge");
+    function getRuntimeLLM() {
+      try {
+        const raw = localStorage.getItem("spoiler_lock_llm");
+        if (raw) return JSON.parse(raw);
+      } catch (_e) {}
+      return { mode: "mock", api_base: "https://api.deepseek.com/v1", api_key: "", model: "deepseek-chat" };
+    }
+
+    function updateLLMPill() {
+      const cfg = getRuntimeLLM();
+      document.getElementById("llmModeLabel").textContent =
+        cfg.mode === "openai" ? `Real LLM (${cfg.model})` : "离线 Mock";
+    }
 
     function pad2(n) { return String(n).padStart(2, "0"); }
 
+    function getPreset(packId) {
+      return PACK_PRESETS[packId] || {
+        defaultEp: 1,
+        milestones: [[1, "EP1"], [state.totalEpisodes, `EP${state.totalEpisodes}`]],
+        prompts: [["主线提问", "截至当前集数有哪些主要角色与关键事件？"]],
+        divergence: ep => `LOCK-${pad2(ep)}`
+      };
+    }
+
+    function animateDivergence(targetText) {
+      const el = document.getElementById("divergenceValue");
+      let ticks = 0;
+      const timer = setInterval(() => {
+        ticks += 1;
+        if (ticks >= 5) {
+          clearInterval(timer);
+          el.textContent = targetText;
+          return;
+        }
+        el.textContent = `${Math.floor(Math.random() * 2)}.${String(Math.floor(Math.random() * 899999 + 100000))}%`;
+      }, 35);
+    }
+
     function syncEpUI(ep) {
-      state.episode = Number(ep);
-      epSlider.value = state.episode;
-      epNum.textContent = state.episode;
-      epNumInline.textContent = pad2(state.episode);
-      divergenceBadge.textContent = `EP.${pad2(state.episode)}`;
+      state.episode = Math.max(1, Math.min(Number(ep), state.totalEpisodes));
+      document.getElementById("epSlider").value = state.episode;
+      document.getElementById("epNum").textContent = state.episode;
+      document.getElementById("epMax").textContent = state.totalEpisodes;
+      document.getElementById("epNumInline").textContent = pad2(state.episode);
+      document.getElementById("divergenceBadge").textContent = `LOCK · EP.${pad2(state.episode)}`;
+      const preset = getPreset(state.packId);
+      animateDivergence(preset.divergence(state.episode));
       document.querySelectorAll(".milestone-btn").forEach(btn => {
         btn.classList.toggle("active", Number(btn.dataset.ep) === state.episode);
       });
+    }
+
+    function renderPackControls() {
+      const preset = getPreset(state.packId);
+      const bar = document.getElementById("milestoneBar");
+      bar.innerHTML = preset.milestones.map(([ep, label]) =>
+        `<button class="milestone-btn" data-ep="${ep}">${label}</button>`
+      ).join("");
+      bar.querySelectorAll(".milestone-btn").forEach(btn => {
+        btn.addEventListener("click", () => { syncEpUI(btn.dataset.ep); loadGraph(); });
+      });
+
+      const mkBtns = (containerId, inputId, runFn) => {
+        const box = document.getElementById(containerId);
+        box.innerHTML = preset.prompts.map(([lbl, q]) =>
+          `<button class="chip-btn" data-q="${q}">${lbl}</button>`
+        ).join("");
+        box.querySelectorAll(".chip-btn").forEach(b => {
+          b.addEventListener("click", () => {
+            document.getElementById(inputId).value = b.dataset.q;
+            runFn();
+          });
+        });
+      };
+      mkBtns("arenaPrompts", "arenaInput", runArena);
+      mkBtns("qaPrompts", "qaInput", askQuestionStream);
+
+      const defaultQ = preset.prompts[0][1];
+      document.getElementById("arenaInput").value = defaultQ;
+      document.getElementById("qaInput").value = defaultQ;
+    }
+
+    async function loadPacks() {
+      const res = await fetch("/api/packs");
+      state.packs = await res.json();
+      const sel = document.getElementById("packSelect");
+      sel.innerHTML = state.packs.map(p => `<option value="${p.pack_id}">${p.title} (${p.total_episodes}集)</option>`).join("");
+      if (!state.packs.some(p => p.pack_id === state.packId) && state.packs.length) {
+        state.packId = state.packs[0].pack_id;
+      }
+      sel.value = state.packId;
+      await onPackChanged(false);
+    }
+
+    async function onPackChanged(resetSample = true) {
+      const meta = state.packs.find(p => p.pack_id === state.packId);
+      state.totalEpisodes = meta ? meta.total_episodes : 24;
+      document.getElementById("epSlider").max = state.totalEpisodes;
+      state.selectedNodeId = null;
+      if (resetSample) state.sampleDanmakus = [];
+      const preset = getPreset(state.packId);
+      renderPackControls();
+      syncEpUI(preset.defaultEp);
+      await loadGraph();
     }
 
     async function loadGraph() {
@@ -577,7 +612,7 @@
       state.snapshot = await res.json();
       const snap = state.snapshot;
       document.getElementById("graphStats").textContent = `节点 ${snap.nodes.length} · 关系 ${snap.edges.length}`;
-      renderSvgGraph(snap);
+      renderForceSvgGraph(snap);
       renderForeshadowings(snap.foreshadowings);
       if (state.selectedNodeId) {
         const hit = snap.nodes.find(n => n.id === state.selectedNodeId);
@@ -588,68 +623,108 @@
       }
     }
 
-    function renderSvgGraph(snap) {
+    /** 轻量弹簧斥力布局，减少节点与标签重叠并支持悬停高亮一跳邻居 */
+    function renderForceSvgGraph(snap) {
       const svg = document.getElementById("graphSvg");
-      const W = 700, H = 410, cx = W / 2, cy = H / 2;
+      const W = 700, H = 430, cx = W / 2, cy = H / 2;
       const nodes = snap.nodes;
       const pos = {};
-      const rX = 245, rY = 148;
+      const centerId = nodes[0]?.id;
 
       nodes.forEach((n, idx) => {
-        if (n.id === "okabe") {
-          pos[n.id] = { x: cx, y: cy };
+        if (n.id === centerId) {
+          pos[n.id] = { x: cx, y: cy, vx: 0, vy: 0, fixed: true };
         } else {
-          const others = nodes.filter(x => x.id !== "okabe");
-          const oIdx = others.findIndex(x => x.id === n.id);
-          const angle = (2 * Math.PI * oIdx) / Math.max(1, others.length) - Math.PI / 2;
-          pos[n.id] = {
-            x: cx + rX * Math.cos(angle),
-            y: cy + rY * Math.sin(angle)
-          };
+          const angle = (2 * Math.PI * idx) / Math.max(1, nodes.length) - Math.PI / 2;
+          pos[n.id] = { x: cx + 215 * Math.cos(angle), y: cy + 145 * Math.sin(angle), vx: 0, vy: 0, fixed: false };
         }
       });
 
+      // 40 步简单斥力+中心引力迭代
+      for (let step = 0; step < 40; step++) {
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const p1 = pos[nodes[i].id], p2 = pos[nodes[j].id];
+            const dx = p1.x - p2.x, dy = p1.y - p2.y;
+            const distSq = Math.max(400, dx * dx + dy * dy);
+            const force = 5200 / distSq;
+            const dist = Math.sqrt(distSq);
+            const fx = (dx / dist) * force, fy = (dy / dist) * force;
+            if (!p1.fixed) { p1.x += fx; p1.y += fy; }
+            if (!p2.fixed) { p2.x -= fx; p2.y -= fy; }
+          }
+        }
+        for (const n of nodes) {
+          const p = pos[n.id];
+          if (p.fixed) continue;
+          p.x += (cx - p.x) * 0.04;
+          p.y += (cy - p.y) * 0.04;
+          p.x = Math.max(58, Math.min(W - 58, p.x));
+          p.y = Math.max(48, Math.min(H - 52, p.y));
+        }
+      }
+
       let html = `<defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
         </marker>
       </defs>`;
 
-      // 绘制关系边
       snap.edges.forEach((e, i) => {
         const p1 = pos[e.source], p2 = pos[e.target];
         if (!p1 || !p2) return;
-        const isHostile = /敌|杀|袭击|FB|统括/.test(e.relation);
-        const stroke = isHostile ? "#f43f5e" : "#475569";
+        const isHostile = /敌|杀|袭击|FB|统括|巨人|牺牲|反/.test(e.relation);
+        const stroke = isHostile ? "#f43f5e" : "#64748b";
         const mx = (p1.x + p2.x) / 2;
-        const my = (p1.y + p2.y) / 2 + ((i % 2 === 0) ? -10 : 10);
-        html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="1.6" stroke-opacity="0.75" marker-end="url(#arrow)" />`;
-        html += `<text x="${mx}" y="${my}" fill="${isHostile ? '#fda4af' : '#94a3b8'}" font-size="10" text-anchor="middle">${e.relation.slice(0, 12)}</text>`;
+        const my = (p1.y + p2.y) / 2 + ((i % 2 === 0) ? -9 : 11);
+        html += `<g class="g-edge-group" data-src="${e.source}" data-tgt="${e.target}">
+          <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="1.6" stroke-opacity="0.72" marker-end="url(#arrow)" />
+          <rect x="${mx - 38}" y="${my - 9}" width="76" height="13" rx="3" fill="rgba(11,14,21,0.78)" />
+          <text x="${mx}" y="${my + 1}" fill="${isHostile ? '#fda4af' : '#94a3b8'}" font-size="9.5" text-anchor="middle">${e.relation.slice(0, 11)}</text>
+        </g>`;
       });
 
-      // 绘制节点
       nodes.forEach(n => {
         const p = pos[n.id];
         const isOrg = n.role_type === "organization";
-        const fill = isOrg ? "#3b1f2b" : (n.id === "okabe" ? "#3b2712" : "#182338");
-        const stroke = isOrg ? "#f43f5e" : (n.id === "okabe" ? "#ff9b26" : "#38bdf8");
+        const fill = isOrg ? "#3b1f2b" : (n.id === centerId ? "#3b2712" : "#182338");
+        const stroke = isOrg ? "#f43f5e" : (n.id === centerId ? "#ff9b26" : "#38bdf8");
         html += `<g class="g-node" data-id="${n.id}" style="cursor:pointer">
-          <circle cx="${p.x}" cy="${p.y}" r="${n.id === 'okabe' ? 24 : 20}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+          <circle cx="${p.x}" cy="${p.y}" r="${n.id === centerId ? 23 : 19}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
           <text x="${p.x}" y="${p.y + 4}" fill="#e6edf7" font-size="11" font-weight="700" text-anchor="middle">${n.name.slice(0, 5)}</text>
-          <text x="${p.x}" y="${p.y + 33}" fill="#8b9bb4" font-size="10" text-anchor="middle">EP${n.revealed_at_ep}</text>
+          <text x="${p.x}" y="${p.y + 32}" fill="#8b9bb4" font-size="9.5" text-anchor="middle">EP${n.revealed_at_ep}</text>
         </g>`;
       });
 
       svg.innerHTML = html;
       svg.querySelectorAll(".g-node").forEach(g => {
+        const nid = g.dataset.id;
+        g.addEventListener("mouseenter", () => highlightNeighbors(nid, snap.edges));
+        g.addEventListener("mouseleave", clearHighlight);
         g.addEventListener("click", () => {
-          const node = nodes.find(x => x.id === g.dataset.id);
-          if (node) {
-            state.selectedNodeId = node.id;
-            showNodeDetail(node);
-          }
+          const node = nodes.find(x => x.id === nid);
+          if (node) { state.selectedNodeId = node.id; showNodeDetail(node); }
         });
       });
+    }
+
+    function highlightNeighbors(nodeId, edges) {
+      const neighbors = new Set([nodeId]);
+      edges.forEach(e => {
+        if (e.source === nodeId) neighbors.add(e.target);
+        if (e.target === nodeId) neighbors.add(e.source);
+      });
+      document.querySelectorAll(".g-node").forEach(el => {
+        el.style.opacity = neighbors.has(el.dataset.id) ? "1" : "0.22";
+      });
+      document.querySelectorAll(".g-edge-group").forEach(el => {
+        const active = el.dataset.src === nodeId || el.dataset.tgt === nodeId;
+        el.style.opacity = active ? "1" : "0.12";
+      });
+    }
+
+    function clearHighlight() {
+      document.querySelectorAll(".g-node, .g-edge-group").forEach(el => { el.style.opacity = "1"; });
     }
 
     function showNodeDetail(node) {
@@ -683,15 +758,70 @@
       `).join("");
     }
 
-    async function askQuestion() {
+    async function runArena() {
+      const query = document.getElementById("arenaInput").value.trim();
+      if (!query) return;
+      const btn = document.getElementById("btnRunArena");
+      btn.disabled = true;
+      btn.textContent = "PK 进行中...";
+
+      try {
+        const res = await fetch("/api/arena", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pack_id: state.packId,
+            episode: state.episode,
+            query,
+            enable_masking: true,
+            runtime_llm: getRuntimeLLM()
+          })
+        });
+        const data = await res.json();
+        document.getElementById("latencyBadge").textContent = `PK ${data.protected.latency_ms}ms`;
+
+        document.getElementById("nakedAnswerBox").textContent = data.naked_answer;
+        const nb = document.getElementById("nakedBadge");
+        if (data.naked_leaked) {
+          nb.className = "badge badge-red";
+          nb.textContent = `剧透翻车 (${data.naked_violations.length}处)`;
+          document.getElementById("nakedViolationsBox").textContent = "检测到泄露：\n- " + data.naked_violations.join("\n- ");
+        } else {
+          nb.className = "badge badge-resolved";
+          nb.textContent = "未检测到违规词";
+          document.getElementById("nakedViolationsBox").textContent = "";
+        }
+
+        document.getElementById("shieldedAnswerBox").textContent = data.protected.answer;
+        document.getElementById("shieldedBadge").textContent = data.protected.guardrail_report.passed
+          ? `0 剧透 (${data.protected.latency_ms}ms)`
+          : "护栏已兜底拦截";
+        const mappedCount = data.protected.masking_trace.mappings.length;
+        document.getElementById("shieldedTraceHint").textContent =
+          `物理检索命中 ${data.protected.retrieved_facts.length} 条(EP<=${data.episode}) · 实体盲化脱敏 ${mappedCount} 项`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "同屏 PK";
+      }
+    }
+
+    async function askQuestionStream() {
       const query = document.getElementById("qaInput").value.trim();
       if (!query) return;
       const btn = document.getElementById("btnAsk");
+      const stageBar = document.getElementById("stageBar");
+      const ansEl = document.getElementById("qaAnswer");
+      const banner = document.getElementById("guardBanner");
+
       btn.disabled = true;
-      btn.textContent = "检索锁死中...";
+      btn.textContent = "流式生成中...";
+      stageBar.classList.remove("hidden");
+      stageBar.textContent = "正在连接 SSE 管道...";
+      ansEl.textContent = "";
+      banner.classList.add("hidden");
 
       try {
-        const res = await fetch("/api/qa", {
+        const res = await fetch("/api/qa/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -699,38 +829,63 @@
             episode: state.episode,
             query,
             enable_masking: document.getElementById("chkMasking").checked,
-            simulate_leaky_llm: document.getElementById("chkLeaky").checked
+            simulate_leaky_llm: document.getElementById("chkLeaky").checked,
+            runtime_llm: getRuntimeLLM()
           })
         });
-        const data = await res.json();
-        document.getElementById("latencyBadge").textContent = `${data.latency_ms} ms`;
-        document.getElementById("qaAnswer").textContent = data.answer;
 
-        const banner = document.getElementById("guardBanner");
-        banner.classList.remove("hidden", "guard-pass", "guard-blocked");
-        if (data.guardrail_report.passed) {
-          banner.classList.add("guard-pass");
-          banner.innerHTML = `<span>✅ 第三层剧透审计通过（0 未来词条泄露）</span><span>EP01~EP${pad2(data.episode)}</span>`;
-        } else {
-          banner.classList.add("guard-blocked");
-          banner.innerHTML = `<div><strong>🛡️ 第三层护栏已阻断剧透！</strong><br/>${data.guardrail_report.violations.join("；")}</div>`;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+
+          for (const frame of frames) {
+            const evMatch = frame.match(/^event:\s*(.+)$/m);
+            const dataMatch = frame.match(/^data:\s*(.+)$/m);
+            if (!evMatch || !dataMatch) continue;
+            const evType = evMatch[1].trim();
+            const payload = JSON.parse(dataMatch[1]);
+
+            if (evType === "stage") {
+              stageBar.textContent = `▶ ${payload.label}`;
+            } else if (evType === "token") {
+              ansEl.textContent += payload.delta;
+            } else if (evType === "done") {
+              document.getElementById("latencyBadge").textContent = `${payload.latency_ms} ms`;
+              ansEl.textContent = payload.answer;
+              banner.classList.remove("hidden", "guard-pass", "guard-blocked");
+              if (payload.guardrail_report.passed) {
+                banner.classList.add("guard-pass");
+                banner.innerHTML = `<span>✅ 第三层剧透审计通过（0 未来词条泄露）</span><span>EP01~EP${pad2(payload.episode)}</span>`;
+              } else {
+                banner.classList.add("guard-blocked");
+                banner.innerHTML = `<div><strong>🛡️ 第三层护栏已阻断剧透！</strong><br/>${payload.guardrail_report.violations.join("；")}</div>`;
+              }
+
+              const maskBox = document.getElementById("maskTraceBox");
+              maskBox.classList.remove("hidden");
+              const mapLines = payload.masking_trace.mappings.map(
+                m => `${m.placeholder} <= ${m.original_name} (命中: ${m.matched_terms.join(", ")})`
+              ).join("\n");
+              document.getElementById("maskTraceContent").textContent =
+                `[盲化开启]: ${payload.masking_trace.enabled}\n[脱敏后问题]: ${payload.masking_trace.masked_query}\n[映射表]:\n${mapLines || "无"}\n\n[原始生成预览]:\n${payload.masking_trace.raw_llm_output}`;
+
+              const factsBox = document.getElementById("factsTraceBox");
+              factsBox.classList.remove("hidden");
+              document.getElementById("factsTraceContent").textContent =
+                payload.retrieved_facts.map(f => `[EP${pad2(f.revealed_at_ep)} | score=${f.score}] ${f.summary}`).join("\n\n");
+            }
+          }
         }
-
-        const maskBox = document.getElementById("maskTraceBox");
-        maskBox.classList.remove("hidden");
-        const mapLines = data.masking_trace.mappings.map(
-          m => `${m.placeholder} <= ${m.original_name} (命中: ${m.matched_terms.join(", ")})`
-        ).join("\n");
-        document.getElementById("maskTraceContent").textContent =
-          `[盲化开启]: ${data.masking_trace.enabled}\n[脱敏后问题]: ${data.masking_trace.masked_query}\n[映射表]:\n${mapLines || "无"}\n\n[原始生成预览]:\n${data.masking_trace.raw_llm_output}`;
-
-        const factsBox = document.getElementById("factsTraceBox");
-        factsBox.classList.remove("hidden");
-        document.getElementById("factsTraceContent").textContent =
-          data.retrieved_facts.map(f => `[EP${pad2(f.revealed_at_ep)} | score=${f.score}] ${f.summary}`).join("\n\n");
       } finally {
         btn.disabled = false;
-        btn.textContent = "防剧透提问";
+        btn.textContent = "流式提问";
       }
     }
 
@@ -745,11 +900,7 @@
       const res = await fetch("/api/danmaku/filter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pack_id: state.packId,
-          episode: state.episode,
-          items
-        })
+        body: JSON.stringify({ pack_id: state.packId, episode: state.episode, items })
       });
       const data = await res.json();
       document.getElementById("stTotal").textContent = data.stats.total;
@@ -758,8 +909,7 @@
       document.getElementById("stMs").textContent = `${data.stats.elapsed_ms}ms`;
       document.getElementById("latencyBadge").textContent = `DM ${data.stats.elapsed_ms} ms`;
 
-      const list = document.getElementById("dmList");
-      list.innerHTML = data.decisions.map(d => {
+      document.getElementById("dmList").innerHTML = data.decisions.map(d => {
         const badgeCls = d.label === "HARD_SPOILER" ? "badge-red" : (d.label === "MILD_HINT" ? "badge-yellow" : "badge-resolved");
         const labelTxt = d.label === "HARD_SPOILER" ? "强剧透·拦截" : (d.label === "MILD_HINT" ? "隐晦暗示·拦截" : "安全·放行");
         return `
@@ -774,15 +924,14 @@
       }).join("");
     }
 
-    // 事件绑定
-    epSlider.addEventListener("input", e => { syncEpUI(e.target.value); });
-    epSlider.addEventListener("change", () => loadGraph());
-    document.querySelectorAll(".milestone-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        syncEpUI(btn.dataset.ep);
-        loadGraph();
-      });
+    // 绑定顶部、Tab 与弹窗事件
+    document.getElementById("packSelect").addEventListener("change", e => {
+      state.packId = e.target.value;
+      onPackChanged(true);
     });
+    const epSlider = document.getElementById("epSlider");
+    epSlider.addEventListener("input", e => syncEpUI(e.target.value));
+    epSlider.addEventListener("change", () => loadGraph());
 
     document.getElementById("leftTabGraph").addEventListener("click", () => {
       document.getElementById("leftTabGraph").classList.add("active");
@@ -797,30 +946,25 @@
       document.getElementById("leftGraphView").classList.add("hidden");
     });
 
-    document.getElementById("rightTabQa").addEventListener("click", () => {
-      document.getElementById("rightTabQa").classList.add("active");
-      document.getElementById("rightTabDm").classList.remove("active");
-      document.getElementById("rightQaView").classList.remove("hidden");
-      document.getElementById("rightDmView").classList.add("hidden");
-    });
-    document.getElementById("rightTabDm").addEventListener("click", async () => {
-      document.getElementById("rightTabDm").classList.add("active");
-      document.getElementById("rightTabQa").classList.remove("active");
-      document.getElementById("rightDmView").classList.remove("hidden");
-      document.getElementById("rightQaView").classList.add("hidden");
-      await runDanmakuFilter();
-    });
-
-    document.querySelectorAll(".chip-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.getElementById("qaInput").value = btn.dataset.q;
-        askQuestion();
+    const rightTabs = [
+      ["rightTabArena", "rightArenaView"],
+      ["rightTabQa", "rightQaView"],
+      ["rightTabDm", "rightDmView"],
+    ];
+    rightTabs.forEach(([tabId, viewId]) => {
+      document.getElementById(tabId).addEventListener("click", async () => {
+        rightTabs.forEach(([t, v]) => {
+          document.getElementById(t).classList.toggle("active", t === tabId);
+          document.getElementById(v).classList.toggle("hidden", v !== viewId);
+        });
+        if (viewId === "rightDmView") await runDanmakuFilter();
       });
     });
-    document.getElementById("btnAsk").addEventListener("click", askQuestion);
-    document.getElementById("qaInput").addEventListener("keydown", e => {
-      if (e.key === "Enter") askQuestion();
-    });
+
+    document.getElementById("btnRunArena").addEventListener("click", runArena);
+    document.getElementById("arenaInput").addEventListener("keydown", e => { if (e.key === "Enter") runArena(); });
+    document.getElementById("btnAsk").addEventListener("click", askQuestionStream);
+    document.getElementById("qaInput").addEventListener("keydown", e => { if (e.key === "Enter") askQuestionStream(); });
 
     document.getElementById("btnAddDm").addEventListener("click", async () => {
       const inp = document.getElementById("dmCustomInput");
@@ -832,8 +976,36 @@
     });
     document.getElementById("btnRunDm").addEventListener("click", runDanmakuFilter);
 
-    syncEpUI(5);
-    loadGraph();
+    // 模型配置抽屉
+    const modal = document.getElementById("settingsModal");
+    document.getElementById("btnOpenSettings").addEventListener("click", () => {
+      const cfg = getRuntimeLLM();
+      document.getElementById("cfgMode").value = cfg.mode;
+      document.getElementById("cfgBase").value = cfg.api_base;
+      document.getElementById("cfgKey").value = cfg.api_key;
+      document.getElementById("cfgModel").value = cfg.model;
+      modal.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseModal").addEventListener("click", () => modal.classList.add("hidden"));
+    document.getElementById("btnResetCfg").addEventListener("click", () => {
+      localStorage.removeItem("spoiler_lock_llm");
+      updateLLMPill();
+      modal.classList.add("hidden");
+    });
+    document.getElementById("btnSaveCfg").addEventListener("click", () => {
+      const cfg = {
+        mode: document.getElementById("cfgMode").value,
+        api_base: document.getElementById("cfgBase").value.trim(),
+        api_key: document.getElementById("cfgKey").value.trim(),
+        model: document.getElementById("cfgModel").value.trim()
+      };
+      localStorage.setItem("spoiler_lock_llm", JSON.stringify(cfg));
+      updateLLMPill();
+      modal.classList.add("hidden");
+    });
+
+    updateLLMPill();
+    loadPacks();
   </script>
 </body>
 </html>
