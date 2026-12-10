@@ -1,0 +1,145 @@
+"""真实 Chromium + MV3，所有页面和 seg.so 响应均使用本地夹具。"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from spoiler_lock.config import PROJECT_ROOT
+
+
+def test_mv3_player(tmp_path: Path) -> None:
+    playwright = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with playwright.sync_playwright() as pw:
+        with pw.chromium.launch_persistent_context(
+            str(tmp_path / "profile"),
+            channel="chromium",
+            headless=True,
+            args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+        ) as context:
+            context.set_default_timeout(6000)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            body = b""
+
+            def respond(route):
+                if "/x/v2/dm/web/seg.so" in route.request.url:
+                    route.fulfill(body=body, content_type="application/octet-stream")
+                elif "/bangumi/play/" in route.request.url:
+                    route.fulfill(body="<title>魔法少女小圆 第2话</title><body></body>", content_type="text/html; charset=utf-8")
+                else:
+                    route.abort()
+
+            context.route("https://**/*", respond)
+            page.goto("https://www.bilibili.com/bangumi/play/ep111")
+            page.locator("#sl-fab").click()
+            assert "魔法少女小圆" in page.title()
+            page.wait_for_function("document.querySelector('#sl-mode').textContent.includes('正在播放')")
+            page.wait_for_function("document.querySelector('#sl-episode').value === '1'")
+            worker = context.service_workers[0] if context.service_workers else context.wait_for_event("serviceworker")
+
+            def settings(**kwargs):
+                worker.evaluate("v => chrome.storage.local.set(v)", kwargs)
+
+            def segment(texts, xhr=False):
+                nonlocal body
+                body = bytes(page.evaluate("""texts => Array.from(SpoilerLockCodec.buildTestSegReply(
+                    texts.map((content, i) => ({id: i+1, progressMs:i*100, content}))))""", texts))
+                return page.evaluate("""async xhr => {
+                  const url = '/x/v2/dm/web/seg.so?segment_index=1';
+                  const decode = bytes => SpoilerLockCodec.decodeSegReply(bytes).elems.map(e => e.content);
+                  if (!xhr) return decode(await (await fetch(new URL(url, location.href))).arrayBuffer());
+                  return new Promise((resolve, reject) => {
+                    const req = new XMLHttpRequest(), events = [];
+                    req.onreadystatechange = () => { if (req.readyState === 4) events.push(decode(req.response)); };
+                    req.open('GET', url);
+                    req.responseType = 'arraybuffer';
+                    req.addEventListener('load', () => events.push(decode(req.response)));
+                    req.onloadend = () => { events.push(decode(req.response)); resolve(events); };
+                    req.onerror = reject;
+                    req.send();
+                  });
+                }""", xhr)
+
+            assert segment(["圆神", "哈哈哈", "圆神"]) == ["哈哈哈"]
+            assert segment(["圆神", "哈哈哈"], xhr=True) == [["哈哈哈"]] * 3
+            assert "圆神" not in page.locator("#sl-drawer").inner_text()
+            page.locator("#sl-episode").fill("12")
+            page.locator("#sl-episode").press("Tab")
+            assert segment(["圆神"]) == ["圆神"]
+            page.evaluate("history.pushState({}, '', '/bangumi/play/ep123'); document.title='魔法少女小圆'")
+            assert segment(["圆神"]) == []
+            page.wait_for_function("document.querySelector('#sl-episode').value === '0'")
+            assert not page.locator("#sl-qa").is_visible()
+
+            page.evaluate("document.title='命运石之门 第6话'")
+            page.wait_for_function("document.querySelector('#sl-episode').value === '5'")
+            examples = json.loads((PROJECT_ROOT / "eval/danmaku_cases.json").read_text(encoding="utf-8"))
+            dense = [examples[i % len(examples)]["text"] for i in range(500)]
+            assert len(segment(dense)) == 188
+            page.evaluate("document.title='Re:从零开始的异世界生活 第2话'")
+            page.wait_for_function("document.querySelector('#sl-mode').textContent.includes('异世界')")
+            assert segment(["鬼族", "哈哈哈"]) == ["哈哈哈"]
+            page.evaluate("document.title='新番示例 第3话'")
+            page.wait_for_function("document.querySelector('#sl-mode').textContent.includes('通用')")
+            page.locator("#sl-pack").select_option("madoka_magica")
+            assert segment(["圆神"]) == []
+            page.locator("#sl-pack").select_option("")
+            assert segment(["哈哈哈", "原作党笑而不语", "他下一集就会死", "圆神"]) == ["哈哈哈", "圆神"]
+            assert segment(["三刷才明白这里的用意", "哈哈哈"] * 250) == ["哈哈哈"] * 250
+            # Simulate an unresponsive inference worker after the synchronous policy pass.
+            worker.evaluate("""() => {
+              const realFetch = self.fetch;
+              self.fetch = (url, ...args) => String(url).endsWith('/api/danmaku/filter')
+                ? new Promise(resolve => setTimeout(() => resolve(Response.json({decisions:[]})), 1600))
+                : realFetch(url, ...args);
+            }""")
+            settings(runMode="local_backend")
+            mixed = ["原作党笑而不语", "哈哈哈", "三刷才明白这里的用意"]
+            assert segment(mixed) == ["哈哈哈"]
+            page.wait_for_function("document.querySelector('#sl-notice').textContent.includes('未完成')")
+            settings(strict=False)
+            assert segment(mixed) == mixed[1:]
+            settings(enabled=False)
+            page.wait_for_function("document.querySelector('#sl-fab').textContent.includes('关闭')")
+            assert segment(mixed) == mixed
+            assert not errors
+
+
+def test_dashboard_without_packs(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from spoiler_lock.config import Settings
+    from spoiler_lock.server.app import create_app
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    cfg = Settings(db_path=str(tmp_path / "dashboard.db"), packs_dir=str(tmp_path / "no-packs"))
+    with TestClient(create_app(cfg)) as client, playwright.sync_playwright() as pw:
+        with pw.chromium.launch(channel="chromium", headless=True) as browser:
+            page = browser.new_page()
+            page.set_default_timeout(6000)
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+
+            def respond(route):
+                request = route.request
+                if not request.url.startswith("http://testserver/"):
+                    return route.abort()
+                response = client.request(request.method, request.url, content=request.post_data_buffer,
+                                          headers={"Content-Type": "application/json"})
+                route.fulfill(status=response.status_code, body=response.content,
+                              content_type=response.headers.get("content-type", "text/plain"))
+
+            page.route("**/*", respond)
+            page.goto("http://testserver/")
+            page.wait_for_function("document.querySelector('#stTotal').textContent === '3'")
+            assert page.locator("#packSelect").input_value() == "generic"
+            assert page.locator("#rightTabQa").is_disabled()
+            page.locator("#dmCustomInput").fill("原作党笑而不语")
+            page.locator("#btnAddDm").click()
+            page.wait_for_function("document.querySelector('#stTotal').textContent === '4'")
+            assert "原作党笑而不语" not in page.locator("#dmList").inner_text()
+            assert "内容已隐藏" in page.locator("#dmList").inner_text()
+            assert not errors

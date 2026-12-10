@@ -42,7 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="SpoilerLock API",
-        version="0.1.0",
+        version="1.1.0",
         description="进度锁死型防剧透动漫伴看与 B 站弹幕防剧透引擎",
         lifespan=lifespan,
     )
@@ -105,7 +105,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/danmaku/filter", response_model=DanmakuFilterResponse)
     async def filter_danmaku(req: DanmakuFilterRequest) -> DanmakuFilterResponse:
         try:
-            return await danmaku_shield.filter_batch(req)
+            result = await danmaku_shield.filter_batch(req)
+            for decision in result.decisions:
+                if decision.blocked:
+                    decision.text = ""
+                    decision.reason = "已隐藏可能的剧透"
+                    decision.matched_terms = []
+            return result
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 

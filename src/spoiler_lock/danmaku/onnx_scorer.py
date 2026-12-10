@@ -82,9 +82,10 @@ class OnnxDanmakuScorer(L2ModelScorer):
         text: str,
         episode: int,
         future_terms: list[SpoilerTerm],
+        pack_id: str = "generic",
     ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
         if not self.available or self._session is None:
-            return self._fallback.score(text, episode, future_terms)
+            return self._fallback.score(text, episode, future_terms, pack_id)
 
         cleaned = text.strip()
         lowered = cleaned.lower()
@@ -113,14 +114,14 @@ class OnnxDanmakuScorer(L2ModelScorer):
                     matched_future,
                 )
 
-            if episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
+            if pack_id == "steins_gate" and episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
                 return (
                     "HARD_SPOILER",
                     0.96,
                     "第 14 集前提前关联「铃羽/打工战士」与「约翰·提托」身份",
                     ["铃羽", "约翰·提托"],
                 )
-            if episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
+            if pack_id == "steins_gate" and episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
                 return (
                     "HARD_SPOILER",
                     0.96,
@@ -142,7 +143,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
 
         # 当已跨过全剧高危期且处于安全时间切片时，避免把已揭晓剧情误杀为“未来剧透”
         # 但“二周目/珍惜现在/后面很刀”等元剧透与通用隐晦剧透仍由模型正常拦截
-        if self.enable_temporal_guard and label == "HARD_SPOILER":
+        if self.enable_temporal_guard and pack_id != "generic" and label == "HARD_SPOILER":
             # 若句子明确是在感叹已揭晓的旧事实（不含未来指向词），予以放行
             has_future_pointer = bool(
                 re.search(r"(后面|之后|接下来|下集|下一集|后期|最终|最后|其实|反派|卧底|真凶|死|杀|便当|自尽|黑化|背叛|叛徒|假死|欺骗)", cleaned)

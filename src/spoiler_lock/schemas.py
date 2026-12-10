@@ -269,8 +269,8 @@ class DanmakuDecision(BaseModel):
 class DanmakuFilterRequest(BaseModel):
     """批量弹幕过滤请求。"""
 
-    pack_id: str = "steins_gate"
-    episode: int = Field(..., ge=1)
+    pack_id: str = "generic"
+    episode: int = Field(default=0, ge=0, description="已看完集数，0 表示未确认进度")
     items: list[DanmakuItem] = Field(..., min_length=1)
     use_llm_l3: bool = False
 

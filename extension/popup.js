@@ -2,7 +2,8 @@ const DEFAULTS = {
   enabled: true,
   runMode: "standalone",
   apiBase: "http://127.0.0.1:8000",
-  packId: "steins_gate",
+  strict: true,
+  protection: "auto",
 };
 
 function syncVisibility(mode) {
@@ -15,7 +16,8 @@ async function init() {
   document.getElementById("chkEnabled").checked = cfg.enabled;
   document.getElementById("selRunMode").value = cfg.runMode;
   document.getElementById("inpApiBase").value = cfg.apiBase;
-  document.getElementById("inpPackId").value = cfg.packId;
+  document.getElementById("protection").value = cfg.protection;
+  document.getElementById("timeoutPolicy").value = cfg.strict ? "strict" : "balanced";
   syncVisibility(cfg.runMode);
   ping();
 }
@@ -24,8 +26,9 @@ async function save() {
   const enabled = document.getElementById("chkEnabled").checked;
   const runMode = document.getElementById("selRunMode").value;
   const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
-  const packId = document.getElementById("inpPackId").value.trim() || DEFAULTS.packId;
-  await chrome.storage.local.set({ enabled, runMode, apiBase, packId });
+  const protection = document.getElementById("protection").value;
+  const strict = document.getElementById("timeoutPolicy").value === "strict";
+  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict });
   syncVisibility(runMode);
   document.getElementById("statusText").style.color = "#34d399";
   document.getElementById("statusText").textContent = "配置已保存";

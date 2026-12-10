@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 import time
+import unicodedata
 from abc import ABC, abstractmethod
 from typing import Literal
 
@@ -72,6 +73,42 @@ _L2_IMPLICIT_PATTERNS: list[tuple[str, re.Pattern[str], float, Literal["MILD_HIN
 ]
 
 
+# 与扩展共享回归用例。无知识包时只判断措辞，不推断角色或关系已揭晓。
+_GENERIC_HARD = re.compile(
+    r"^(?:要?领便当|会死|要下线|会复活|是内鬼|是卧底|会黑化)[!。]*$|(?:后面|接下来|之后|下[一]?集|最终|最后|结局|第\d+[集话]).{0,16}"
+    r"(?:会死|死了|被杀|牺牲|领便当|下线|复活|黑化|反水|背叛|真凶|团灭|反派|刀了|杀了)"
+    r"|(?:其实|原来|真实身份|真凶|凶手|幕后黑手).{0,8}(?:是|就是).{0,10}(?:卧底|凶手|反派|内鬼|真凶|幕后黑手|最终boss)"
+    r"|(?:真凶|凶手|幕后黑手|真实身份)就?是(?!谁|什么|哪|[?？])\S+"
+    r"|(?:剧透一下|结局剧透|剧透:).{2,}", re.I,
+)
+_GENERIC_HINT = re.compile(
+    r"珍惜现在|好好珍惜|最后的笑容|前面有多甜|准备纸巾|便当预警|刀子预警|发刀预警"
+    r"|(?:二周目|多周目|原作党|漫画党|小说党|游戏党).{0,14}(?:泪目|破防|笑而不语|懂的都懂|伏笔|注意|别爱|细节)"
+    r"|(?:记住|注意看).{0,14}(?:后面|之后|伏笔|回来看|有用)"
+    r"|(?:后面|下[一]?集|接下来).{0,10}(?:有刀|很刀|高能|反转|泪目|爆哭)"
+)
+_GENERIC_SAFE = re.compile(
+    r"(?:请|求|大家)?(?:别|不要|禁止|拒绝)剧透[!啊啦]*|(?:这集|这一幕|这个)?(?:画风|作画|配音|bgm|op|ed)"
+    r"(?:真|太|好|很)?(?:好听|好看|棒|绝了|好棒|好强|好美|好帅|赞|不错|好喜欢)[!了啊]*", re.I,
+)
+
+
+def generic_rule(text: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | None:
+    compact = re.sub(r"\s+", "", text)
+    if _GENERIC_HARD.search(compact):
+        return "HARD_SPOILER"
+    if _GENERIC_HINT.search(compact):
+        return "MILD_HINT"
+    if re.fullmatch(
+        r"(?:(?:我猜|我觉得|难道|会不会|他不会|她不会).{0,8}(?:凶手|真凶|卧底|反派)(?:吧|吗)?"
+        r"|(?:凶手|真凶|卧底)是谁)[?？]*", compact,
+    ):
+        return "SAFE"
+    if _GENERIC_SAFE.fullmatch(compact):
+        return "SAFE"
+    return None
+
+
 class L2ModelScorer(ABC):
     """L2 本地弹幕剧透评分器抽象基类（预留以便 V1.5 无缝挂入量化 ONNX 小模型）。"""
 
@@ -81,6 +118,7 @@ class L2ModelScorer(ABC):
         text: str,
         episode: int,
         future_terms: list[SpoilerTerm],
+        pack_id: str = "generic",
     ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
         """返回 (label, confidence, reason, matched_terms)。"""
 
@@ -93,6 +131,7 @@ class HeuristicProgressScorer(L2ModelScorer):
         text: str,
         episode: int,
         future_terms: list[SpoilerTerm],
+        pack_id: str = "generic",
     ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
         cleaned = text.strip()
         lowered = cleaned.lower()
@@ -121,14 +160,14 @@ class HeuristicProgressScorer(L2ModelScorer):
             )
 
         # 1.5 进度感知高危身份共现检测（未到揭晓集数前，禁止在同一弹幕关联两个尚未并轨的身份）
-        if episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
+        if pack_id == "steins_gate" and episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
             return (
                 "HARD_SPOILER",
                 0.95,
                 "第 14 集前提前关联「铃羽/打工战士」与「约翰·提托」身份",
                 ["铃羽", "约翰·提托"],
             )
-        if episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
+        if pack_id == "steins_gate" and episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
             return (
                 "HARD_SPOILER",
                 0.96,
@@ -195,9 +234,16 @@ class DanmakuShield:
     async def filter_batch(self, req: DanmakuFilterRequest) -> DanmakuFilterResponse:
         """批量过滤弹幕分段并返回每条判定与漏斗耗时统计。"""
         start = time.perf_counter()
-        meta = self.store.get_pack_meta(req.pack_id)
-        safe_ep = max(1, min(req.episode, meta.total_episodes))
-        future_terms = self.store.get_future_spoiler_terms(req.pack_id, safe_ep)
+        meta = None
+        if req.pack_id != "generic":
+            try:
+                meta = self.store.get_pack_meta(req.pack_id)
+            except ValueError:
+                pass  # 未收录作品只启用通用语言检测。
+        pack_id = meta.pack_id if meta else "generic"
+        safe_ep = min(req.episode, meta.total_episodes) if meta else req.episode
+        future_terms = self.store.get_future_spoiler_terms(pack_id, safe_ep) if meta else []
+        batch_scores = {}
 
         decisions: list[DanmakuDecision] = []
         l1_count = 0
@@ -206,10 +252,22 @@ class DanmakuShield:
 
         for idx, item in enumerate(req.items):
             item_id = item.id or f"dm_{idx + 1}"
-            text = item.text.strip()
+            text = unicodedata.normalize("NFKC", item.text)
+            text = re.sub(r"[\u200b-\u200f\ufeff]", "", text).strip()
+
+            generic = generic_rule(text) if not meta else None
+            if generic:
+                l2_count += 1
+                decisions.append(DanmakuDecision(
+                    id=item_id, text=text, label=generic, blocked=generic != "SAFE",
+                    stage="L2_LOCAL_SCORER", confidence=0.9, reason="通用语言规则",
+                ))
+                continue
 
             # --- L1：极速规则快通 ---
-            if self._is_l1_fast_pass(text):
+            if self._is_l1_fast_pass(text) and not any(
+                term.term.casefold() in text.casefold() for term in future_terms
+            ):
                 l1_count += 1
                 decisions.append(
                     DanmakuDecision(
@@ -226,10 +284,14 @@ class DanmakuShield:
                 continue
 
             # --- L2：进度感知本地评分器 ---
-            label, conf, reason, matched = self.l2_scorer.score(text, safe_ep, future_terms)
+            if text not in batch_scores:
+                batch_scores[text] = self.l2_scorer.score(text, safe_ep, future_terms, pack_id=pack_id)
+            label, conf, reason, matched = batch_scores[text]
+            if not meta and label == "MILD_HINT" and conf < 0.8:
+                label, reason = "SAFE", "通用模式下暗示证据不足"
 
             # --- L3：灰区复核与语义缓存 ---
-            cache_key = self._cache_key(req.pack_id, safe_ep, text)
+            cache_key = self._cache_key(pack_id, safe_ep, text)
             if 0.40 <= conf <= 0.70 and cache_key in self._l3_cache:
                 cached_label, cached_conf, cached_reason = self._l3_cache[cache_key]
                 l3_count += 1
@@ -248,7 +310,7 @@ class DanmakuShield:
                 continue
 
             if (
-                req.use_llm_l3
+                req.use_llm_l3 and meta is not None
                 and 0.40 <= conf <= 0.70
                 and self.settings.llm_mode == "openai"
                 and self.settings.api_key.strip()
@@ -296,7 +358,7 @@ class DanmakuShield:
         hard_count = sum(1 for d in decisions if d.label == "HARD_SPOILER")
 
         return DanmakuFilterResponse(
-            pack_id=req.pack_id,
+            pack_id=pack_id,
             episode=safe_ep,
             decisions=decisions,
             stats=DanmakuFilterStats(

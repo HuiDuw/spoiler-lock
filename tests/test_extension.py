@@ -68,13 +68,8 @@ console.log('PROTOBUF_ROUNDTRIP_OK');
     assert "PROTOBUF_ROUNDTRIP_OK" in proc.stdout
 
 
-def test_extension_xhr_hook_and_multipack_detection() -> None:
-    inject_js = (EXT_DIR / "inject_main.js").read_text(encoding="utf-8")
-    assert "XMLHttpRequest.prototype.open" in inject_js
-    assert "XMLHttpRequest.prototype.send" in inject_js
-    assert "/x/v2/dm/web/seg.so" in inject_js
-
-    content_js = (EXT_DIR / "content.js").read_text(encoding="utf-8")
-    assert "steins_gate" in content_js
-    assert "madoka_magica" in content_js
-    assert "re_zero" in content_js
+def test_bridge_registered_before_player_requests() -> None:
+    manifest = json.loads((EXT_DIR / "manifest.json").read_text(encoding="utf-8"))
+    scripts = {cs["world"]: cs for cs in manifest["content_scripts"]}
+    assert scripts["MAIN"]["run_at"] == scripts["ISOLATED"]["run_at"] == "document_start"
+    assert scripts["ISOLATED"]["js"] == ["textcnn_runtime.js", "content.js"]

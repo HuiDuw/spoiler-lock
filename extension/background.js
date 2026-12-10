@@ -1,18 +1,13 @@
-/**
- * SpoilerLock MV3 Background Service Worker：
- * 默认以「纯浏览器离线独立模式（standalone）」运行，内置 133KB INT8 TextCNN 与番剧知识包，
- * 无需启动 Python 后端即可直接在 B 站 0 闪烁拦截剧透弹幕；也支持切换为连接本地 Python 完整引擎。
- */
 importScripts("textcnn_runtime.js");
 
 const DEFAULT_CONFIG = {
   enabled: true,
   runMode: "standalone", // "standalone" | "local_backend"
   apiBase: "http://127.0.0.1:8000",
-  packId: "steins_gate",
+  strict: true,
+  protection: "auto",
 };
 
-const tabBlockedCounts = new Map();
 const standaloneEngine = new self.SpoilerLockStandalone.StandaloneEngine();
 let packsBundle = null;
 let initPromise = null;
@@ -25,18 +20,18 @@ async function ensureStandaloneLoaded() {
     const [binResp, metaResp, packsResp] = await Promise.all([
       fetch(chrome.runtime.getURL("assets/textcnn_int8.bin")),
       fetch(chrome.runtime.getURL("assets/textcnn_meta.json")),
-      fetch(chrome.runtime.getURL("assets/packs_bundle.json")),
+      fetch(chrome.runtime.getURL("assets/packs_bundle.json")).catch(() => null),
     ]);
     const [binBuf, metaJson, packsJson] = await Promise.all([
       binResp.arrayBuffer(),
       metaResp.json(),
-      packsResp.json(),
+      packsResp?.json().catch(() => ({})) ?? {},
     ]);
     standaloneEngine.loadModel(binBuf, metaJson);
     packsBundle = packsJson;
   })();
 
-  return initPromise;
+  try { await initPromise; } finally { initPromise = null; }
 }
 
 async function getConfig() {
@@ -44,17 +39,15 @@ async function getConfig() {
   return { ...DEFAULT_CONFIG, ...stored };
 }
 
-function updateBadge(tabId, delta) {
-  if (!tabId || !delta) return;
-  const prev = tabBlockedCounts.get(tabId) || 0;
-  const next = prev + delta;
-  tabBlockedCounts.set(tabId, next);
-  chrome.action.setBadgeText({ tabId, text: String(next) });
-  chrome.action.setBadgeBackgroundColor({ tabId, color: "#f43f5e" });
-}
-
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (message.type === "SET_BADGE" && sender.tab?.id) {
+      const tabId = sender.tab.id;
+      const count = message.payload.count;
+      await chrome.action.setBadgeText({ tabId, text: count ? String(count) : "" });
+      sendResponse({ ok: true });
+      return;
+    }
     const cfg = await getConfig();
 
     if (message.type === "GET_CONFIG") {
@@ -95,8 +88,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: false, disabled: true });
         return;
       }
-      const packId = message.payload.pack_id || cfg.packId;
-      const tabId = sender?.tab?.id;
+      const packId = message.payload.pack_id || "generic";
 
       if (cfg.runMode === "standalone") {
         try {
@@ -107,8 +99,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             message.payload.items,
             packsBundle
           );
-          updateBadge(tabId, data.stats.blocked_count);
-          sendResponse({ ok: true, data });
+          sendResponse({ ok: true, data: {
+            decisions: data.decisions.map(({ id, blocked }) => ({ id, blocked })),
+          } });
         } catch (err) {
           sendResponse({ ok: false, error: String(err) });
         }
@@ -119,6 +112,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/danmaku/filter`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(850),
           body: JSON.stringify({
             pack_id: packId,
             episode: message.payload.episode,
@@ -126,7 +120,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }),
         });
         const data = await r.json();
-        updateBadge(tabId, data?.stats?.blocked_count || 0);
         sendResponse({ ok: r.ok, data });
       } catch (err) {
         sendResponse({ ok: false, error: String(err) });
@@ -135,7 +128,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "ASK_QA") {
-      const packId = message.payload.pack_id || cfg.packId;
+      const packId = message.payload.pack_id || "generic";
 
       if (cfg.runMode === "standalone") {
         try {
@@ -170,11 +163,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: false, error: String(err) });
       }
     }
-  })();
-
+  })().catch(err => sendResponse({ ok: false, error: String(err) }));
   return true;
-});
-
-chrome.tabs.onRemoved.addListener((tabId) => {
-  tabBlockedCounts.delete(tabId);
 });

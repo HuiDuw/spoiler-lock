@@ -60,7 +60,7 @@
   </style>
 </head>
 <body>
-  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v1.0</span></h2>
+  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v1.1</span></h2>
 
   <div class="card">
     <div class="row">
@@ -76,9 +76,19 @@
     <label id="apiBaseWrap">本地服务地址（仅本地引擎模式使用）
       <input type="text" id="inpApiBase" value="http://127.0.0.1:8000" />
     </label>
-    <label>默认番剧知识包 ID
-      <input type="text" id="inpPackId" value="steins_gate" />
+    <label>作品识别
+      <select id="protection">
+        <option value="auto">自动匹配，未收录时使用通用模式</option>
+        <option value="generic">始终使用通用模式</option>
+      </select>
     </label>
+    <label>超时或引擎不可用时
+      <select id="timeoutPolicy">
+        <option value="strict">严格 · 隐藏未完成检测的弹幕</option>
+        <option value="balanced">宽松 · 放行未完成检测的弹幕</option>
+      </select>
+    </label>
+    <small>已确认的拦截结果始终保留。设置对后续请求生效，刷新播放页可重新过滤。</small>
     <div class="row" style="gap:8px;">
       <button id="btnSave" style="flex:1;">保存配置</button>
       <button id="btnPing" class="secondary">检测引擎</button>

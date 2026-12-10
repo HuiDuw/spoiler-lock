@@ -45,7 +45,7 @@ def init_db() -> None:
 def ask(
     query: str = typer.Argument(..., help="想向动漫伴看助手提问的问题"),
     pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
-    ep: int = typer.Option(5, "--ep", "-e", min=1, help="当前观影集数进度"),
+    ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完的集数"),
     no_mask: bool = typer.Option(False, "--no-mask", help="关闭实体盲化调试开关"),
     leaky_demo: bool = typer.Option(False, "--leaky-demo", help="模拟管不住嘴的大模型以演示护栏拦截"),
 ) -> None:
@@ -84,7 +84,7 @@ def ask(
 @app.command("graph")
 def graph(
     pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
-    ep: int = typer.Option(5, "--ep", "-e", min=1, help="当前观影集数进度"),
+    ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完的集数"),
 ) -> None:
     """查看截至指定集数已解锁的角色、关系与伏笔状态。"""
     store = _load_store()

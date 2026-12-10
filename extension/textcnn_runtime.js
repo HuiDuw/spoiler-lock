@@ -2,13 +2,27 @@
  * SpoilerLock 零依赖纯 JS 端侧 INT8 TextCNN 推理与离线防剧透引擎。
  * 无需任何 Python 后端即可直接在 Chrome/Edge MV3 Service Worker 内毫秒级运行：
  *   1. 反量化 INT8 权重 -> 执行多尺度 Conv1d(k=2,3,4)+ReLU+GlobalMaxPool+Linear+Softmax；
- *   2. 复现三级漏斗弹幕防剧透（L1 极速快通 + 进度时间切片护栏 + L2_BROWSER_INT8 神经网络）；
- *   3. 离线执行严格时间切片检索，提供零成本伴看问答与可选实体盲化远程 LLM 调用。
+ *   2. 优先执行进度和通用规则，再对剩余弹幕执行端侧模型推理；
+ *   3. 离线执行严格时间切片检索，仅展示已解锁的角色与事实。
  */
 (function (root) {
   const L1_SAFE_RE = /^(?:[哈呵嘿嘿哇呜啊哦喔嗯草]+|awsl|233+|666+|888+|nb|tql|yyds|打卡|签到|来了|前排|op好听|ed好听|嘟嘟噜[！!~]*|一切都是命运石之门的选择[！!]*|el psy kongroo[！!]*|神作|名场面|泪目|高能|核能|前方高能|好可爱|真可爱|太帅了|笑死我了|笑死|好燃|这集好燃|致郁|治愈|完结撒花|emt[!！]*|献出心脏[!！]*)$/i;
   const RISK_POINTER_RE = /(后面|之后|接下来|下集|下一集|以后|将来|未来|结局|最终|最后|其实|原来|伏笔|回收|珍惜|别爱|刀|寄|死|杀|死去|黑化|背叛|叛徒|卧底|反派|真凶|凶手|幕后|boss|统括|二周目|三周目|多周目|原作|游戏党|漫画党|动画党|新人|第一次看|失忆|父女|女儿|父亲|骗|假血|替身|轮回|白鲸|怠惰|流星锤)/i;
   const CURRENT_REACTION_SAFE_RE = /^(?:这一幕|这集|这画风|这配音|这个眼神|这BGM|助手|真由理|桶子|凶真|冈伦|琉华子|菲利斯|店长|小圆|学姐|晓美焰|蕾姆|拉姆|艾米莉亚).{0,10}(?:好可爱|太帅了|笑死|封神|好燃|好听|绝了|绷不住|真香|太萌了|好温柔)$/;
+
+  // Keep the language policy in sync with generic_rule via the shared test corpus.
+  const GENERIC_HARD = /^(?:要?领便当|会死|要下线|会复活|是内鬼|是卧底|会黑化)[!。]*$|(?:后面|接下来|之后|下一?集|最终|最后|结局|第\d+[集话]).{0,16}(?:会死|死了|被杀|牺牲|领便当|下线|复活|黑化|反水|背叛|真凶|团灭|反派|刀了|杀了)|(?:其实|原来|真实身份|真凶|凶手|幕后黑手).{0,8}(?:是|就是).{0,10}(?:卧底|凶手|反派|内鬼|真凶|幕后黑手|最终boss)|(?:真凶|凶手|幕后黑手|真实身份)就?是(?!谁|什么|哪|[?？])\S+|(?:剧透一下|结局剧透|剧透:).{2,}/i;
+  const GENERIC_HINT = /珍惜现在|好好珍惜|最后的笑容|前面有多甜|准备纸巾|便当预警|刀子预警|发刀预警|(?:二周目|多周目|原作党|漫画党|小说党|游戏党).{0,14}(?:泪目|破防|笑而不语|懂的都懂|伏笔|注意|别爱|细节)|(?:记住|注意看).{0,14}(?:后面|之后|伏笔|回来看|有用)|(?:后面|下一?集|接下来).{0,10}(?:有刀|很刀|高能|反转|泪目|爆哭)/;
+  const GENERIC_SAFE = /^(?:(?:请|求|大家)?(?:别|不要|禁止|拒绝)剧透[!啊啦]*|(?:这集|这一幕|这个)?(?:画风|作画|配音|bgm|op|ed)(?:真|太|好|很)?(?:好听|好看|棒|绝了|好棒|好强|好美|好帅|赞|不错|好喜欢)[!了啊]*)$/i;
+
+  function genericRule(text) {
+    const compact = text.replace(/\s+/g, "");
+    if (GENERIC_HARD.test(compact)) return "HARD_SPOILER";
+    if (GENERIC_HINT.test(compact)) return "MILD_HINT";
+    if (/^(?:(?:我猜|我觉得|难道|会不会|他不会|她不会).{0,8}(?:凶手|真凶|卧底|反派)(?:吧|吗)?|(?:凶手|真凶|卧底)是谁)[?？]*$/.test(compact)) return "SAFE";
+    if (GENERIC_SAFE.test(compact)) return "SAFE";
+    return null;
+  }
 
   class StandaloneEngine {
     constructor() {
@@ -35,6 +49,9 @@
         }
         this.weights[name] = { data: f32, shape: info.shape };
       }
+      // 每个字符在每个卷积核位置的点积只计算一次。缓存与模型同寿命。
+      this.projections = new Map();
+      this.predictions = new Map();
       this.loaded = true;
     }
 
@@ -48,55 +65,55 @@
       return ids;
     }
 
-    /**
-     * 前向推理单条弹幕（完全对齐 PyTorch DanmakuTextCNN）。
-     */
-    predict(text) {
-      if (!this.loaded) {
-        return { label: "SAFE", confidence: 0.5, probs: [1, 0, 0] };
-      }
-      const ids = this.encodeText(text);
-      const embW = this.weights["embedding.weight"].data;
-      const embDim = this.weights["embedding.weight"].shape[1]; // 96
-      const L = this.maxLen;
-
-      // 构造 [embDim, L] 特征矩阵
-      const x = new Float32Array(embDim * L);
-      for (let t = 0; t < L; t++) {
-        const tok = ids[t];
-        const rowOff = tok * embDim;
-        for (let c = 0; c < embDim; c++) {
-          x[c * L + t] = embW[rowOff + c];
-        }
-      }
-
-      // 多尺度 Conv1d(k=2,3,4) + ReLU + GlobalMaxPool
-      const pooled = [];
-      for (let convIdx = 0; convIdx < 3; convIdx++) {
-        const wInfo = this.weights[`convs.${convIdx}.weight`];
-        const bData = this.weights[`convs.${convIdx}.bias`].data;
-        const [outCh, inCh, kSize] = wInfo.shape;
-        const wData = wInfo.data;
-        const outLen = L - kSize + 1;
-
-        for (let o = 0; o < outCh; o++) {
-          let maxVal = -1e9;
-          const bias = bData[o];
-          const wOutBase = o * inCh * kSize;
-          for (let t = 0; t < outLen; t++) {
-            let acc = bias;
-            for (let c = 0; c < inCh; c++) {
-              const xBase = c * L + t;
-              const wCBase = wOutBase + c * kSize;
-              for (let k = 0; k < kSize; k++) {
-                acc += x[xBase + k] * wData[wCBase + k];
-              }
-            }
-            if (acc > 0 && acc > maxVal) {
-              maxVal = acc;
+    project(token) {
+      if (this.projections.has(token)) return this.projections.get(token);
+      const emb = this.weights["embedding.weight"].data;
+      const projected = [0, 1, 2].map(i => {
+        const { data, shape: [channels, dim, k] } = this.weights["convs." + i + ".weight"];
+        const values = new Float64Array(channels * k);
+        for (let o = 0; o < channels; o++) {
+          for (let c = 0; c < dim; c++) {
+            const v = emb[token * dim + c];
+            for (let j = 0; j < k; j++) {
+              values[o * k + j] += v * data[(o * dim + c) * k + j];
             }
           }
-          pooled.push(maxVal > 0 ? maxVal : 0);
+        }
+        return values;
+      });
+      this.projections.set(token, projected);
+      return projected;
+    }
+
+    predict(text) {
+      if (!this.loaded) throw new Error("模型未加载");
+      const key = text.toLowerCase().slice(0, this.maxLen * 2);
+      const cached = this.predictions.get(key);
+      if (cached) {
+        this.predictions.delete(key);
+        this.predictions.set(key, cached);
+        return cached;
+      }
+      // 全部为 padding 的窗口相同，保留一个即可。只缓存模型输出，进度规则每次重算。
+      const ids = this.encodeText(key);
+      const length = Math.min(Array.from(key).length, this.maxLen);
+      const x = Array.from(ids.subarray(0, length), id => this.project(id));
+      const padding = this.project(0);
+      const pooled = [];
+      for (let i = 0; i < 3; i++) {
+        const bias = this.weights["convs." + i + ".bias"].data;
+        const k = this.weights["convs." + i + ".weight"].shape[2];
+        const windows = Math.min(length + 1, this.maxLen - k + 1);
+        for (let o = 0; o < bias.length; o++) {
+          let best = 0;
+          for (let t = 0; t < windows; t++) {
+            let sum = bias[o];
+            for (let j = 0; j < k; j++) {
+              sum += (x[t + j] || padding)[i][o * k + j];
+            }
+            best = Math.max(best, sum);
+          }
+          pooled.push(best);
         }
       }
 
@@ -129,11 +146,14 @@
         if (probs[c] > probs[bestCls]) bestCls = c;
       }
 
-      return {
+      const prediction = {
         label: this.labels[bestCls],
         confidence: Number(probs[bestCls].toFixed(4)),
         probs,
       };
+      if (this.predictions.size >= 2048) this.predictions.delete(this.predictions.keys().next().value);
+      this.predictions.set(key, prediction);
+      return prediction;
     }
 
     getFutureTerms(pack, episode) {
@@ -169,11 +189,18 @@
       return false;
     }
 
-    filterBatchStandalone(packId, episode, items, packsBundle) {
+    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false) {
       const t0 = Date.now();
-      const pack = packsBundle ? packsBundle[packId] : null;
-      const safeEp = pack ? Math.max(1, Math.min(episode, pack.total_episodes)) : Math.max(1, episode);
-      const futureTerms = this.getFutureTerms(pack, safeEp);
+      const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
+      if (!pack) packId = "generic";
+      const progress = Number.isInteger(episode) && episode > 0 ? episode : 0;
+      const safeEp = pack ? Math.min(progress, pack.total_episodes) : progress;
+      const futureTerms = this.getFutureTerms(pack, safeEp).map(ft => {
+        const term = ft.term.normalize("NFKC").trim().toLowerCase();
+        const boundary = /^[a-z0-9_]+$/.test(term)
+          ? new RegExp('(?<![a-z0-9_])' + term + '(?![a-z0-9_])') : null;
+        return { ...ft, matches: text => term && (boundary ? boundary.test(text) : text.includes(term)) };
+      });
 
       const decisions = [];
       let blockedCount = 0;
@@ -182,37 +209,11 @@
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const id = item.id || `dm_${i + 1}`;
-        const cleaned = (item.text || "").trim();
+        const cleaned = (item.text || "").normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g, "").trim();
         const lowered = cleaned.toLowerCase();
 
-        if (this.isL1FastPass(cleaned)) {
-          l1Count++;
-          decisions.push({
-            id,
-            text: cleaned,
-            label: "SAFE",
-            blocked: false,
-            stage: "L1_FAST_PASS",
-            confidence: 0.99,
-            reason: "L1 极速快通放行",
-          });
-          continue;
-        }
-
         // 检查未来集数专属词条与未并轨共现
-        let hitFuture = null;
-        for (const ft of futureTerms) {
-          const term = (ft.term || "").trim();
-          if (!term) continue;
-          const isAscii = /^[A-Za-z0-9_]+$/.test(term);
-          const matched = isAscii
-            ? new RegExp(`(?<![A-Za-z0-9_])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_])`, "i").test(cleaned)
-            : lowered.includes(term.toLowerCase());
-          if (matched) {
-            hitFuture = ft;
-            break;
-          }
-        }
+        const hitFuture = futureTerms.find(ft => ft.matches(lowered));
         if (hitFuture) {
           blockedCount++;
           decisions.push({
@@ -248,6 +249,29 @@
           }
         }
 
+        const generic = !pack && genericRule(cleaned);
+        if (generic) {
+          const blocked = generic !== "SAFE";
+          if (blocked) blockedCount++;
+          decisions.push({ id, text: cleaned, label: generic, blocked,
+            stage: "GENERIC_RULE", confidence: 0.9, reason: "通用语言规则" });
+          continue;
+        }
+
+        if (this.isL1FastPass(cleaned)) {
+          l1Count++;
+          decisions.push({
+            id,
+            text: cleaned,
+            label: "SAFE",
+            blocked: false,
+            stage: "L1_FAST_PASS",
+            confidence: 0.99,
+            reason: "L1 极速快通放行",
+          });
+          continue;
+        }
+
         if (CURRENT_REACTION_SAFE_RE.test(cleaned) && !RISK_POINTER_RE.test(cleaned)) {
           decisions.push({
             id, text: cleaned, label: "SAFE", blocked: false,
@@ -257,13 +281,14 @@
           continue;
         }
 
+        if (rulesOnly) continue;
         const pred = this.predict(cleaned);
         let finalLabel = pred.label;
         let reason = finalLabel !== "SAFE"
           ? `浏览器端侧 INT8 TextCNN 判定 ${finalLabel} (${pred.confidence.toFixed(2)})`
           : "浏览器端侧 INT8 模型判定安全";
 
-        if (finalLabel === "HARD_SPOILER") {
+        if (pack && finalLabel === "HARD_SPOILER") {
           const hasFuturePtr = /(后面|之后|接下来|下集|下一集|后期|最终|最后|其实|反派|卧底|真凶|死|杀|便当|自尽|黑化|背叛|叛徒|假死|欺骗)/.test(cleaned);
           if (!hasFuturePtr) {
             finalLabel = "SAFE";
@@ -274,6 +299,11 @@
           }
         }
 
+        // Model-only hints are noisy on unseen shows. Explicit rules above always win.
+        if (!pack && finalLabel === "MILD_HINT" && pred.confidence < 0.8) {
+          finalLabel = "SAFE";
+          reason = "通用模式下暗示证据不足";
+        }
         const blocked = finalLabel !== "SAFE";
         if (blocked) blockedCount++;
         decisions.push({
@@ -301,12 +331,9 @@
     }
 
     answerStandalone(packId, episode, query, packsBundle) {
-      const pack = packsBundle ? packsBundle[packId] : null;
-      if (!pack) {
-        return {
-          answer: `当前离线内置包暂未收录「${packId}」，可切换至本地 Python 服务模式或导入自定义知识包。`,
-          mode: "standalone",
-        };
+      const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
+      if (!pack || !episode) {
+        return { answer: "需要匹配知识包并确认已看完的集数才能查询剧情。", mode: "standalone" };
       }
       const safeEp = Math.max(1, Math.min(episode, pack.total_episodes));
       const qLower = (query || "").toLowerCase();
@@ -326,7 +353,7 @@
       const validFacts = (pack.facts || [])
         .filter((f) => f.revealed_at_ep <= safeEp)
         .map((f) => {
-          let score = 0.05 * f.revealed_at_ep;
+          let score = 0;
           for (const ch of Array.from(qLower)) {
             if (ch.trim() && f.summary.toLowerCase().includes(ch)) score += 0.3;
           }
@@ -337,10 +364,12 @@
           }
           return { fact: f, score };
         })
+        .filter(hit => hit.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, 3);
 
       const lines = [`[纯浏览器离线模式 · 锁定《${pack.title}》EP01~EP${String(safeEp).padStart(2, "0")}]`];
+      if (!matchedEntities.length && !validFacts.length) return { answer: "当前进度没有匹配的已知事实。", mode: "standalone" };
       if (matchedEntities.length) {
         lines.push("【已解锁角色档案】");
         matchedEntities.slice(0, 3).forEach((l) => lines.push(`- ${l}`));

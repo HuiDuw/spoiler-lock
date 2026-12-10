@@ -1,195 +1,223 @@
-/**
- * SpoilerLock 隔离世界（ISOLATED world）内容脚本：
- * 1. 自动感知 B 站当前番剧名称与集数进度；
- * 2. 桥接 MAIN world 弹幕过滤请求与 Background Service Worker；
- * 3. 注入右下角暗黑辉光管风伴看悬浮窗（支持防剧透提问与被拦弹幕审计）。
- */
+/** ISOLATED world. Register the bridge at document_start, mount the panel later. */
 (function () {
-  const blockedLog = [];
+  const engine = new SpoilerLockStandalone.StandaloneEngine();
+  const jobs = new Map();
+  const defaults = { enabled: true, strict: true, protection: "auto", runMode: "standalone" };
+  let config = { ...defaults };
+  let packs = {};
   let manualEpisode = null;
+  let selectedPack = "";
+  let lastPage = "";
+  let count = 0;
+  let warning = "";
+  let generation = 0;
+  const $ = id => document.getElementById("sl-" + id);
+  const ready = Promise.all([
+    chrome.storage.local.get(defaults).then(value => { config = value; }),
+    fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
+      .then(r => r.json()).then(data => { packs = data; }).catch(() => {}),
+  ]).then(refresh);
 
-  function detectEpisodeFromPage() {
-    if (manualEpisode !== null) return manualEpisode;
-    const title = document.title || "";
-    const match = title.match(/第\s*(\d{1,3})\s*[话集]/);
-    if (match) return Number(match[1]);
+  function send(type, payload) {
+    return chrome.runtime.sendMessage({ type, payload }).catch(() => ({ ok: false }));
+  }
+
+  function context() {
+    const title = document.title.normalize("NFKC").toLowerCase();
     const epItem = document.querySelector("[class*='ep-item'][class*='cursor'], [class*='numberListItem'][class*='select']");
-    if (epItem) {
-      const m2 = (epItem.textContent || "").match(/(\d{1,3})/);
-      if (m2) return Number(m2[1]);
+    const match = title.match(/第\s*(\d{1,3})\s*[话集]/) || epItem?.textContent.match(/^\s*(\d{1,3})\b/);
+    const playing = Number(match?.[1]) || 0;
+    // Avoid binding sequels, unrelated videos and unrecognised titles to the original series.
+    let pack = null;
+    if (config.protection === "auto" && !/第[二三四五六七八九十2-9]季|第二期|剧场版|外传|命运石之门\s*0|steins;?gate\s*0/i.test(title)) {
+      const name = title.replace(/[《》\s]/g, "");
+      pack = Object.values(packs).find(p => [p.title, ...(p.aliases || [])].some(alias => {
+        const key = alias.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+        return key && name.startsWith(key) && /^(?:$|第\d+[话集]|[-_:：【(]|ep\d)/i.test(name.slice(key.length));
+      }));
     }
-    return 5;
+    if (pack && playing > pack.total_episodes) pack = null;
+    const page = [location.pathname, new URLSearchParams(location.search).get("p"), pack?.pack_id, playing].join("|");
+    if (lastPage !== page) {
+      lastPage = page;
+      manualEpisode = null;
+      selectedPack = "";
+      count = 0;
+      warning = "";
+      clearAnswer();
+      send("SET_BADGE", { count });
+    }
+    if (selectedPack) pack = packs[selectedPack] || null;
+    return {
+      pack, pack_id: pack?.pack_id || "generic", playing,
+      episode: manualEpisode ?? (pack && playing > pack.total_episodes ? 0 : Math.max(0, playing - 1)),
+    };
   }
 
-  function detectPackIdFromPage() {
-    const title = (document.title || "").toLowerCase();
-    if (title.includes("命运石之门") || title.includes("steins")) {
-      return "steins_gate";
-    }
-    if (title.includes("魔法少女小圆") || title.includes("madoka")) {
-      return "madoka_magica";
-    }
-    if (title.includes("从零开始") || title.includes("re:0") || title.includes("re:zero")) {
-      return "re_zero";
-    }
-    return null;
+  function clearAnswer() {
+    generation++;
+    if ($("answer")) $("answer").textContent = "";
+    if ($("query")) $("query").value = "";
   }
 
-  function sendBg(message) {
-    return new Promise((resolve) => {
-      try {
-        chrome.runtime.sendMessage(message, (res) => {
-          resolve(res || { ok: false });
-        });
-      } catch (_err) {
-        resolve({ ok: false });
-      }
-    });
+  function refresh() {
+    const ctx = context();
+    if (!$("fab")) return;
+    $("fab").textContent = !config.enabled ? "护盾已关闭" : "🛡 " + (ctx.pack ? "进度保护" : "通用保护") + " · 已隐藏 " + count;
+    $("mode").textContent = !config.enabled ? "护盾已关闭" : ctx.pack
+      ? "《" + ctx.pack.title + "》 · " + (ctx.playing ? "正在播放第 " + ctx.playing + " 集" : "未识别集数")
+      : "通用模式 · 识别剧透措辞和暗示，无法核实剧情";
+    if ($("pack").options.length !== Object.keys(packs).length + 2) {
+      $("pack").replaceChildren(new Option("跟随扩展设置", ""), new Option("通用模式", "generic"),
+        ...Object.values(packs).map(p => new Option(p.title, p.pack_id)));
+    }
+    $("pack").value = selectedPack;
+    $("progress").hidden = !ctx.pack;
+    if (document.activeElement !== $("episode")) $("episode").value = ctx.episode;
+    $("episode").max = ctx.pack?.total_episodes || 999;
+    $("auto").disabled = manualEpisode === null;
+    $("qa").hidden = !config.enabled || !ctx.pack || !ctx.episode;
+    $("notice").textContent = warning || (ctx.pack && !ctx.episode
+      ? "尚未解锁剧情。确认已看完的集数后可提问。" : "仅统计隐藏数量，不保存弹幕原文。");
   }
 
-  // 监听 MAIN world 发来的 seg.so 过滤请求
-  window.addEventListener("message", async (event) => {
-    if (event.source !== window || !event.data) return;
-    if (event.data.type !== "SPOILER_LOCK_FILTER_REQUEST") return;
-
-    const { requestId, items } = event.data;
-    const ep = detectEpisodeFromPage();
-    const detectedPack = detectPackIdFromPage();
-
-    const res = await sendBg({
-      type: "FILTER_DANMAKU",
-      payload: {
-        pack_id: detectedPack,
-        episode: ep,
-        items,
-      },
-    });
-
-    if (!res.ok || !res.data) {
-      window.postMessage(
-        { type: "SPOILER_LOCK_FILTER_RESULT", requestId, ok: false, blockedIds: [] },
-        "*"
-      );
-      return;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    for (const key in defaults) if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
+    if (changes.protection) {
+      selectedPack = "";
+      manualEpisode = null;
     }
-
-    const blockedIds = [];
-    for (const dec of res.data.decisions || []) {
-      if (dec.blocked) {
-        blockedIds.push(dec.id);
-        blockedLog.unshift({
-          text: dec.text,
-          reason: dec.reason,
-          label: dec.label,
-          stage: dec.stage,
-          ep,
-        });
-      }
-    }
-    if (blockedLog.length > 80) blockedLog.length = 80;
-    refreshDrawerBlockedList();
-
-    window.postMessage(
-      { type: "SPOILER_LOCK_FILTER_RESULT", requestId, ok: true, blockedIds },
-      "*"
-    );
+    clearAnswer();
+    refresh();
   });
 
-  // 注入右下角伴看悬浮球与抽屉 UI
-  function mountOverlayUI() {
-    if (document.getElementById("sl-overlay-root")) return;
+  function reply(requestId, patch) {
+    window.postMessage({ type: "SPOILER_LOCK_FILTER_RESULT", requestId, strict: config.strict, ...patch }, location.origin);
+  }
+
+  async function run(requestId, items) {
+    await ready;
+    if (!config.enabled) return reply(requestId, { disabled: true });
+    if (!document.title && document.readyState === "loading") {
+      // Early player requests can precede the title; bound the wait within the segment budget.
+      await new Promise(resolve => {
+        const timer = setTimeout(done, 120);
+        function done() {
+          clearTimeout(timer);
+          document.removeEventListener("DOMContentLoaded", done);
+          resolve();
+        }
+        document.addEventListener("DOMContentLoaded", done);
+      });
+    }
+    const { pack_id, episode } = context();
+    const current = generation;
+    jobs.set(requestId, current);
+    const groups = new Map();
+    for (const item of items) {
+      if (!groups.has(item.text)) groups.set(item.text, { item, ids: [] });
+      groups.get(item.text).ids.push(item.id);
+    }
+    const unique = Array.from(groups.values(), g => g.item);
+    const pending = new Map(unique.map(item => [item.id, item]));
+    function publish(decisions) {
+      const blockedIds = [], safeIds = [];
+      for (const d of decisions) {
+        const item = pending.get(d.id);
+        if (!item) continue;
+        pending.delete(d.id);
+        const target = d.blocked ? blockedIds : safeIds;
+        for (const id of groups.get(item.text).ids) target.push(id);
+      }
+      reply(requestId, { blockedIds, safeIds, done: !pending.size });
+    }
+
+    // Finish cheap decisions across the entire segment before the first model call.
+    const fast = engine.filterBatchStandalone(pack_id, episode, unique, packs, true);
+    publish(fast.decisions);
+    const remaining = [...pending.values()];
+    for (let i = 0; i < remaining.length; i += 96) {
+      const result = await send("FILTER_DANMAKU", { pack_id, episode, items: remaining.slice(i, i + 96) });
+      if (!jobs.has(requestId)) return;
+      if (!config.enabled) {
+        jobs.delete(requestId);
+        return reply(requestId, { disabled: true });
+      }
+      if (current !== generation || !result?.ok || !result.data?.decisions) break;
+      publish(result.data.decisions);
+    }
+    if (pending.size) reply(requestId, { done: true });
+  }
+
+  window.addEventListener("message", event => {
+    if (event.source !== window || !event.data) return;
+    const { type, requestId, items } = event.data;
+    if (type === "SPOILER_LOCK_DECODE_ERROR") {
+      warning = "无法解析弹幕，此段未过滤。";
+      refresh();
+    } else if (type === "SPOILER_LOCK_FILTER_REQUEST" && Array.isArray(items)) {
+      run(requestId, items).catch(() => reply(requestId, { done: true }));
+    } else if (type === "SPOILER_LOCK_APPLIED" && jobs.has(requestId)) {
+      const current = jobs.get(requestId);
+      jobs.delete(requestId);
+      if (current !== generation) return;
+      count += event.data.count;
+      if (event.data.undecided) {
+        warning = "部分弹幕未完成检测，已" + (event.data.strict ? "隐藏" : "放行") + " " + event.data.undecided + " 条。";
+      }
+      send("SET_BADGE", { count });
+      refresh();
+    }
+  });
+
+  function mount() {
     const root = document.createElement("div");
     root.id = "sl-overlay-root";
-    root.innerHTML = `
-      <style>
-        #sl-fab {
-          position: fixed; right: 20px; bottom: 24px; z-index: 99999;
-          background: #140e07; color: #ff9b26; border: 1px solid #ff9b26;
-          border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 700;
-          cursor: pointer; box-shadow: 0 4px 20px rgba(0,0,0,0.5); font-family: monospace;
-        }
-        #sl-drawer {
-          position: fixed; right: 20px; bottom: 70px; width: 340px; max-height: 460px;
-          z-index: 99999; background: #11151f; color: #e6edf7;
-          border: 1px solid #252f45; border-radius: 12px; padding: 14px;
-          display: none; flex-direction: column; gap: 10px;
-          box-shadow: 0 12px 36px rgba(0,0,0,0.65); font-size: 12px;
-        }
-        #sl-drawer.open { display: flex; }
-        .sl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        #sl-ep-input { width: 58px; background: #090b10; color: #ff9b26; border: 1px solid #252f45; border-radius: 6px; padding: 4px; text-align: center; }
-        #sl-q-input { flex: 1; background: #090b10; color: #e6edf7; border: 1px solid #252f45; border-radius: 6px; padding: 6px 8px; }
-        #sl-q-btn { background: #ff9b26; color: #090b10; border: none; border-radius: 6px; padding: 6px 10px; font-weight: 700; cursor: pointer; }
-        #sl-q-ans { background: #171d2b; border-radius: 8px; padding: 8px; max-height: 130px; overflow-y: auto; white-space: pre-wrap; color: #cbd5e1; }
-        #sl-dm-log { max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-        .sl-dm-item { background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.35); border-radius: 6px; padding: 6px; }
-      </style>
-      <button id="sl-fab">🛡️ SpoilerLock · 0 拦</button>
-      <div id="sl-drawer">
-        <div class="sl-row">
-          <strong style="color:#ff9b26;">SpoilerLock 伴看护盾</strong>
-          <label>锁定集数 EP <input id="sl-ep-input" type="number" min="1" max="999" value="${detectEpisodeFromPage()}" /></label>
-        </div>
-        <div class="sl-row">
-          <input id="sl-q-input" type="text" placeholder="输入防剧透问题（如：铃羽是谁？）" />
-          <button id="sl-q-btn">提问</button>
-        </div>
-        <div id="sl-q-ans">进度已锁定，回答绝不泄露后续剧情。</div>
-        <div style="color:#8b9bb4; font-weight:600;">已拦截剧透弹幕日志</div>
-        <div id="sl-dm-log"><span style="color:#64748b;">暂未拦截到剧透弹幕</span></div>
-      </div>
-    `;
+    root.innerHTML = '<style>' +
+      '#sl-overlay-root{position:fixed;right:20px;bottom:24px;z-index:99999;font:13px/1.6 system-ui;color:#e6edf7;text-align:right}' +
+      '#sl-overlay-root [hidden]{display:none!important}#sl-overlay-root button,#sl-overlay-root input{border-radius:7px;padding:6px 10px;font:inherit}' +
+      '#sl-overlay-root button{background:#ffac49;color:#211404;cursor:pointer;border:0}#sl-overlay-root button:disabled{opacity:.5}' +
+      '#sl-overlay-root input{background:#090b10;color:white;border:1px solid #394356}#sl-episode{width:52px}' +
+      '#sl-overlay-root #sl-fab{border-radius:20px;background:#19150f;color:#ffac49;border:1px solid #ffac49}' +
+      '#sl-drawer{width:min(330px,85vw);background:#11151f;text-align:left;border:1px solid #313b4e;border-radius:14px;padding:16px;margin-bottom:10px;box-shadow:0 8px 30px #0005}' +
+      '#sl-progress,#sl-qa,#sl-notice{margin-top:12px}#sl-notice{color:#b2bfd1}#sl-query{width:68%}#sl-answer{max-height:28vh;overflow:auto;white-space:pre-wrap}</style>' +
+      '<div id="sl-drawer" hidden><strong id="sl-mode"></strong>' +
+      '<div style="margin-top:8px"><label>当前页面 <select id="sl-pack" style="max-width:75%;color:#e6edf7;background:#171d2b;border:1px solid #394356;padding:5px"></select></label></div>' +
+      '<div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label><button id="sl-auto">恢复自动</button></div>' +
+      '<div id="sl-qa"><input id="sl-query" placeholder="询问已看完的剧情" maxlength="500"> <button id="sl-ask">提问</button><div id="sl-answer"></div></div>' +
+      '<div id="sl-notice"></div></div><button id="sl-fab">护盾加载中</button>';
     document.body.appendChild(root);
-
-    const fab = document.getElementById("sl-fab");
-    const drawer = document.getElementById("sl-drawer");
-    fab.addEventListener("click", () => drawer.classList.toggle("open"));
-
-    document.getElementById("sl-ep-input").addEventListener("change", (e) => {
-      const val = Number(e.target.value);
-      if (val >= 1) manualEpisode = val;
-    });
-
-    document.getElementById("sl-q-btn").addEventListener("click", async () => {
-      const q = document.getElementById("sl-q-input").value.trim();
-      if (!q) return;
-      const ansBox = document.getElementById("sl-q-ans");
-      ansBox.textContent = "时间切片检索中...";
-      const res = await sendBg({
-        type: "ASK_QA",
-        payload: {
-          pack_id: detectPackIdFromPage(),
-          episode: detectEpisodeFromPage(),
-          query: q,
-        },
-      });
-      if (res.ok && res.data) {
-        ansBox.textContent = res.data.answer;
-      } else {
-        ansBox.textContent = "未能连接本地 SpoilerLock 服务（请先运行 spoiler-lock serve）。";
-      }
-    });
+    $("fab").onclick = () => { refresh(); $("drawer").hidden = !$("drawer").hidden; };
+    $("pack").onchange = e => {
+      selectedPack = e.target.value;
+      manualEpisode = null;
+      clearAnswer();
+      refresh();
+    };
+    $("episode").onchange = e => {
+      const n = e.target.valueAsNumber;
+      if (Number.isInteger(n) && n >= 0 && n <= Number(e.target.max)) manualEpisode = n;
+      e.target.blur();
+      clearAnswer();
+      refresh();
+    };
+    $("auto").onclick = () => { manualEpisode = null; clearAnswer(); refresh(); };
+    $("ask").onclick = async () => {
+      const { pack, episode } = context();
+      const query = $("query").value.trim();
+      if (!query || !pack || !episode || !config.enabled) return;
+      const version = generation;
+      $("answer").textContent = "查询中…";
+      const result = await send("ASK_QA", { pack_id: pack.pack_id, episode, query });
+      refresh();
+      if (version === generation) $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
+    };
+    refresh();
+    // Bilibili switches episodes without a full navigation.
+    setInterval(() => { const before = lastPage; context(); if (before !== lastPage) refresh(); }, 500);
   }
 
-  function refreshDrawerBlockedList() {
-    const fab = document.getElementById("sl-fab");
-    if (fab) {
-      fab.textContent = `🛡️ SpoilerLock · ${blockedLog.length} 拦`;
-    }
-    const logEl = document.getElementById("sl-dm-log");
-    if (!logEl || !blockedLog.length) return;
-    logEl.innerHTML = blockedLog
-      .slice(0, 20)
-      .map(
-        (item) =>
-          `<div class="sl-dm-item"><div style="color:#fda4af;">[EP${item.ep}] ${item.text}</div><div style="color:#94a3b8;font-size:11px;">${item.stage || "L2"} · ${item.reason}</div></div>`
-      )
-      .join("");
-  }
-
-  if (document.body) {
-    mountOverlayUI();
-  } else {
-    window.addEventListener("DOMContentLoaded", mountOverlayUI);
-  }
+  if (document.body) mount();
+  else document.addEventListener("DOMContentLoaded", mount, { once: true });
 })();

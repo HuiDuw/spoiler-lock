@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SpoilerLock · B站防剧透伴看与弹幕护盾",
-  "version": "1.0.0",
-  "description": "零Python开箱即用！端侧INT8模型毫秒拦截 B 站 seg.so 剧透弹幕，支持《命运石之门》《魔法少女小圆》《Re:0》。",
+  "version": "1.1.0",
+  "description": "离线过滤 B 站剧透弹幕，未收录作品自动使用通用模式。内置知识包可按已看完的集数解锁问答。",
   "permissions": [
     "storage"
   ],
@@ -32,21 +32,20 @@
         "https://www.bilibili.com/video/*"
       ],
       "js": [
+        "textcnn_runtime.js",
         "content.js"
       ],
       "world": "ISOLATED",
-      "run_at": "document_idle"
+      "run_at": "document_start"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": [
-        "assets/textcnn_int8.bin",
-        "assets/textcnn_meta.json",
         "assets/packs_bundle.json"
       ],
       "matches": [
-        "<all_urls>"
+        "https://www.bilibili.com/*"
       ]
     }
   ],

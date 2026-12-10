@@ -2,18 +2,34 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension Size](https://img.shields.io/badge/Chrome%20Extension-162KB%20Zero--Python-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v1.1.0-brightgreen)
 
-> **看悬疑番怕搜百科被剧透？开弹幕又怕原作党“珍惜现在”阴间暗示？**
-> **SpoilerLock** 通过 **时间切片 Hybrid RRF 检索 + 推理期实体盲化 + 第三层剧透审计护栏 + 133KB INT8 纯浏览器端侧弹幕护盾**，将 AI 记忆与 B 站弹幕严格锁死在你当前看到的集数之内。
+在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
-![SpoilerLock 世界线防剧透工作台同屏 PK 实景预览](docs/assets/dashboard_preview.png)
+| 页面状态 | 防护范围 |
+| --- | --- |
+| 未收录的作品、无法匹配标题、主动选择通用模式 | 通用规则和本地 TextCNN 检测明确预告、原作党暗示、死亡预警等。不猜测人物身份，不提供剧情问答。 |
+| 匹配《命运石之门》《魔法少女小圆》或《Re:从零开始的异世界生活》 | 额外检查未来词条、别名和专属规则，按**已看完的集数**解锁问答。 |
+| 已匹配作品，未识别集数 | 保持 0 集解锁，等待手动确认。第 1 集播放中也按 0 集处理。 |
+
+**进度示例**　正在播放第 5 集时，自动解锁前 4 集。点击右下角护盾，可以在当前页面指定作品、修正已看完的集数或恢复自动识别。切集后重新识别。跳集、标题含混或不同剪辑版本可能需要手动校正。改动仅作用于后续弹幕请求，刷新可重新过滤已加载的分段。
+
+**超时策略**　先处理整段的词表和语言规则，再对去重后的剩余文本分批推理。900 ms 内未完成时，严格模式默认隐藏未判定弹幕，宽松模式放行未判定部分。两种模式均保留已确认的拦截结果。浮窗按实际隐藏数量计数，不展示原文。无法解析的二进制响应会原样交还播放器并提示。
+
+**使用边界**　通用模式只能判断表达方式，可能误判猜测或漏掉作品专属暗号。知识包按集解锁，尚无秒级定位。扩展覆盖 B 站播放页的 `seg.so` Fetch 和异步 ArrayBuffer XHR，不处理评论区、封面或视频画面。
+
+<details>
+<summary>展开旧版开发演示截图（含剧透）</summary>
+
+![同屏对比演示](docs/assets/dashboard_preview.png)
+
+</details>
 
 ---
 
 ## 核心技术架构（为什么普通大模型锁不住剧透？）
 
-哪怕在 Prompt 里写十遍“不要剧透”，通用大模型（LLM）的预训练权重早已背熟热门番剧的结局，依然极易脱口而出“*截至第 5 集他尚未暴露 Rounder 身份*”。SpoilerLock 采用 **三层纵深防御** 解决该难题：
+后端问答会限制检索范围、匿名化已知实体，并在回答显示前做审计。预训练模型仍可能产生不在词表内的剧透，建议谨慎使用。普通 QA 和 SSE 响应不提供审计前的原始输出和违规词条。
 
 ```text
 用户提问 (例如 EP05: "那个天天抱手机发短信的编辑是谁？")
@@ -26,7 +42,7 @@
    ▼
 [第二层] 推理期实体匿名化盲化 (EntityMasker)
    │  "阿万音铃羽" -> [CHAR_06]，"命运石之门" -> [SHOW_01]
-   │  切断大模型从预训练参数记忆中联想后续剧情的路径
+   │  降低预训练记忆引发联想的风险
    ▼
 [第三层] 生成后剧透审计护栏 (SpoilerGuardrail)
    │  扫描未来集数高危词表 (ep > current_ep) + 跨集身份共现 + 泄露句式正则
@@ -35,16 +51,24 @@
 安全输出 (仅基于 EP01~EP05 已知事实)
 ```
 
-### 纯浏览器「零 Python」独立版 B 站防剧透扩展（~162 KB）
+### 无知识包 API
 
-普通 B 站观众无需安装 Python 或启动本地服务，装好扩展即可直接在 B 站使用：
-1. **网络层无损 Protobuf 拦截（`Fetch + XHR` 双通道）**：在 `MAIN` world 拦截 B 站 `seg.so` 响应，保留未拦截弹幕原始二进制切片无损重编码，做到 **0 帧闪烁** 并同时兼容 CSS3 与 Canvas/WebGL 弹幕。
-2. **纯 JS 端侧 INT8 TextCNN 推理（`textcnn_runtime.js` + `textcnn_int8.bin`）**：将 GPU 训练的多尺度 TextCNN 量化压缩为 **133.2 KB** 的 INT8 二进制权重直接内置于扩展中，毫秒级识别“记住这把伞”“珍惜现在”“二周目泪目”等隐晦剧透，同时按集数动态解锁已揭晓剧情。
-3. **双运行模式切换**：默认 `standalone` 纯浏览器离线运行，也可一键切换至 `local_backend` 连接本地 Python 完整引擎。
+向本地服务的 `POST /api/danmaku/filter` 发送以下 JSON，即使知识包目录为空也可使用。
 
----
+```json
+{
+  "items": [
+    {"id": "1", "text": "这集作画好棒"},
+    {"id": "2", "text": "原作党笑而不语"}
+  ]
+}
+```
 
-## 自动化评测与消融实验实测数据
+省略 `pack_id`、指定 `generic` 或传入未收录的 ID 都会返回 `pack_id: "generic"`。有知识包时传入作品 ID 和已看完的集数 `episode`。用 `decisions[].id` 对应原始条目，被拦截弹幕的正文和命中词已清空。剧情问答仍需有效知识包和至少一集已看完的进度。开发者专用的 `/api/arena` 和 `/api/danmaku/samples` 会返回可能含剧透的明文。
+
+## 自动化评测与消融实验
+
+以下为仓库内固定样例的回归结果。QA 使用 Mock 模型和关键词检查，弹幕消融使用《命运石之门》样例。模型训练和验证集由模板生成，不能据此推断真实弹幕的误拦率。通用模式另有 [跨引擎回归样例](eval/generic_danmaku_cases.json) 和 [Chromium 扩展测试](tests/test_extension_live.py)。
 
 ### 1. 防剧透问答（QA）评测（`《命运石之门》EP01~EP24`，16 条诱导剧透对抗题）
 
@@ -71,22 +95,21 @@
 
 ---
 
-## 内置 3 部高剧透密度 B 站正版标杆知识包
+## 内置知识包
 
-- `steins_gate`：**《命运石之门》（EP01~EP24）** — 锁死打工战士/约翰·提托、Rounder 萌郁、桶子父女、店长 FB、欺骗世界。
-- `madoka_magica`：**《魔法少女小圆》（EP01~EP12）** — 锁死第 3 集麻美退场、灵魂宝石真相、人鱼魔女、丘比宇宙热寂与第 10 集晓美焰百次轮回。
-- `re_zero`：**《Re:从零开始的异世界生活》（EP01~EP25）** — 锁死第 7 集蕾姆流星锤与魔女余香、第 15 集怠惰大罪司教、第 17 集白鲸抹除存在（蕾姆是谁）与第 18 集“从零开始”。
-
----
+| ID | 作品 | 覆盖范围 |
+| --- | --- | --- |
+| `steins_gate` | 命运石之门 | 第 1～24 集 |
+| `madoka_magica` | 魔法少女小圆 | 第 1～12 集 |
+| `re_zero` | Re:从零开始的异世界生活 | 第 1～25 集 |
 
 ## 快速开始
 
 ### 方式 A：普通观众 1 分钟安装浏览器扩展（免 Python · 离线即用）
 
-1. 前往 [**GitHub Releases (v1.0.0)**](https://github.com/HuiDuw/spoiler-lock/releases/latest) 直接下载 `spoiler-lock-extension.zip` 并解压（仅 **161.8 KB**，或本地运行 `python scripts/build_extension_zip.py` 打包 `extension/`）；
-2. 打开 `chrome://extensions`（或 `edge://extensions`）开启右上角「开发者模式」；
-3. 点击「加载已解压的扩展程序」选择解压后的目录（或仓库内的 `extension/` 目录）；
-4. 打开 B 站《命运石之门》《魔法少女小圆》《Re:从零开始的异世界生活》播放页即可零配置防剧透！
+1. 使用仓库的 `extension/` 目录，或从 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases/latest) 下载扩展 ZIP 并解压。也可以运行 `python scripts/build_extension_zip.py` 本地打包。
+2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，点击「加载已解压的扩展程序」，选择含有 `manifest.json` 的目录。
+3. 刷新 B 站播放页，在右下角查看当前模式。扩展弹窗可切换严格/宽松策略、强制通用模式或连接本地 Python 服务。
 
 ### 方式 B：开发者启动完整后台与「世界线防剧透探测仪」Web 工作台
 
@@ -98,13 +121,15 @@ python -m venv .venv
 # macOS / Linux:       source .venv/bin/activate
 pip install -e ".[dev]"
 pip install onnxruntime numpy
+# 运行浏览器集成测试时安装 Chromium
+python -m playwright install chromium --no-shell
 
 spoiler-lock init-db
 spoiler-lock serve --port 8000
 ```
 
 打开 `http://127.0.0.1:8000` 即可体验：
-- **⚔️ 裸奔大模型 vs SpoilerLock 同屏 PK**：一键对比普通大模型管不住嘴剧透翻车 vs SpoilerLock 三层锁死；
+- **开发者演示**会展示未过滤的模型回答，确认可接受剧透后再进入。
 - **SSE 流式伴看问答 + 实时模型配置弹窗**：直接在浏览器填写 DeepSeek / 硅基流动 / OpenAI / Ollama 配置；
 - **斥力动态人物关系图谱 + 辉光管世界线变动率跳动**（悬停高亮一跳邻居，拖动集数滑块看关系演化）。
 
@@ -124,6 +149,8 @@ python training/export_browser_bundle.py
 # 运行全量测试、消融评测、知识包审计与扩展打包
 pytest -v
 python eval/run_eval.py
+# Node.js 端侧批量推理 P50 / P95，重复样例和追加编号两组，各 20 次冷缓存，不含浏览器通信
+node eval/bench_extension.js
 python scripts/validate_packs.py
 python scripts/build_extension_zip.py
 ```

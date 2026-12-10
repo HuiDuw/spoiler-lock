@@ -273,7 +273,7 @@
       <div class="brand">
         <div class="nixie-meter">
           <div class="div-num" id="divergenceValue">0.571024%</div>
-          <div class="div-sub" id="divergenceBadge">LOCK · EP.05</div>
+          <div class="div-sub" id="divergenceBadge">LOCK · EP.01</div>
         </div>
         <div class="brand-title">
           <h1>
@@ -286,10 +286,10 @@
 
       <div class="ep-controller">
         <div class="ep-row">
-          <span>当前观影进度锁（仅解锁 EP01 ~ EP<span id="epNumInline">05</span>）</span>
-          <span class="ep-value">第 <span id="epNum">5</span> / <span id="epMax">24</span> 集</span>
+          <span>当前观影进度锁（仅解锁 EP01 ~ EP<span id="epNumInline">01</span>）</span>
+          <span class="ep-value">第 <span id="epNum">1</span> / <span id="epMax">24</span> 集</span>
         </div>
-        <input type="range" id="epSlider" min="1" max="24" value="5" />
+        <input type="range" id="epSlider" min="1" max="24" value="1" />
         <div class="milestones" id="milestoneBar"></div>
       </div>
 
@@ -327,15 +327,15 @@
     <section class="panel">
       <div class="panel-header">
         <div class="tabs">
-          <button class="tab-btn active" id="rightTabArena">⚔️ 裸奔 vs 护盾 PK</button>
-          <button class="tab-btn" id="rightTabQa">防剧透问答 (SSE)</button>
-          <button class="tab-btn" id="rightTabDm">B站弹幕护盾</button>
+          <button class="tab-btn" id="rightTabArena">⚠️ 剧透演示</button>
+          <button class="tab-btn active" id="rightTabQa">防剧透问答 (SSE)</button>
+          <button class="tab-btn" id="rightTabDm">弹幕沙盒</button>
         </div>
         <span class="stat-pill" id="latencyBadge">READY</span>
       </div>
 
       <!-- Tab 1: 裸奔 LLM vs SpoilerLock 同屏 PK -->
-      <div id="rightArenaView" class="panel-body">
+      <div id="rightArenaView" class="panel-body hidden">
         <div class="quick-prompts" id="arenaPrompts"></div>
         <div class="input-row">
           <input type="text" id="arenaInput" placeholder="输入一个诱导剧透的陷阱问题，同屏对比裸奔大模型与 SpoilerLock..." />
@@ -364,7 +364,7 @@
       </div>
 
       <!-- Tab 2: SSE 流式伴看问答 -->
-      <div id="rightQaView" class="panel-body hidden">
+      <div id="rightQaView" class="panel-body">
         <div class="quick-prompts" id="qaPrompts"></div>
         <div class="toggles">
           <label><input type="checkbox" id="chkMasking" checked /> 启用第二层「实体匿名化盲化」</label>
@@ -392,7 +392,7 @@
       <!-- Tab 3: 弹幕护盾沙盒 -->
       <div id="rightDmView" class="panel-body hidden">
         <div class="input-row">
-          <input type="text" id="dmCustomInput" placeholder="输入测试弹幕（如：珍惜现在笑着的真由理 / 记住现在这把伞）" />
+          <input type="text" id="dmCustomInput" placeholder="输入测试弹幕，例如「原作党笑而不语」" />
           <button class="secondary-btn" id="btnAddDm">加入检测</button>
           <button class="primary-btn" id="btnRunDm">运行三级漏斗过滤</button>
         </div>
@@ -492,7 +492,7 @@
     const state = {
       packs: [],
       packId: "steins_gate",
-      episode: 5,
+      episode: 1,
       totalEpisodes: 24,
       snapshot: null,
       selectedNodeId: null,
@@ -540,7 +540,18 @@
     }
 
     function syncEpUI(ep) {
-      state.episode = Math.max(1, Math.min(Number(ep), state.totalEpisodes));
+      state.revision = (state.revision || 0) + 1;
+      state.selectedNodeId = null;
+      state.snapshot = null;
+      for (const id of ["guardBanner", "stageBar", "maskTraceBox", "factsTraceBox"]) {
+        document.getElementById(id).classList.add("hidden");
+      }
+      for (const id of ["nodeDetailCard", "graphSvg", "leftFsView", "qaAnswer", "guardBanner",
+                        "maskTraceContent", "factsTraceContent", "dmList", "nakedAnswerBox",
+                        "nakedViolationsBox", "shieldedAnswerBox", "shieldedTraceHint", "stageBar"]) {
+        document.getElementById(id).replaceChildren();
+      }
+      state.episode = state.packId === "generic" ? 0 : Math.max(1, Math.min(Number(ep), state.totalEpisodes));
       document.getElementById("epSlider").value = state.episode;
       document.getElementById("epNum").textContent = state.episode;
       document.getElementById("epMax").textContent = state.totalEpisodes;
@@ -556,8 +567,8 @@
     function renderPackControls() {
       const preset = getPreset(state.packId);
       const bar = document.getElementById("milestoneBar");
-      bar.innerHTML = preset.milestones.map(([ep, label]) =>
-        `<button class="milestone-btn" data-ep="${ep}">${label}</button>`
+      bar.innerHTML = preset.milestones.map(([ep]) =>
+        `<button class="milestone-btn" data-ep="${ep}">EP${ep}</button>`
       ).join("");
       bar.querySelectorAll(".milestone-btn").forEach(btn => {
         btn.addEventListener("click", () => { syncEpUI(btn.dataset.ep); loadGraph(); });
@@ -576,18 +587,20 @@
         });
       };
       mkBtns("arenaPrompts", "arenaInput", runArena);
-      mkBtns("qaPrompts", "qaInput", askQuestionStream);
+      document.getElementById("qaPrompts").textContent = "仅选择已看完的集数。演示和弹幕沙盒可能包含未解锁剧情。";
 
       const defaultQ = preset.prompts[0][1];
       document.getElementById("arenaInput").value = defaultQ;
-      document.getElementById("qaInput").value = defaultQ;
+      document.getElementById("qaInput").value = "";
     }
 
     async function loadPacks() {
       const res = await fetch("/api/packs");
       state.packs = await res.json();
+      state.packs.push({pack_id: "generic", title: "通用弹幕检测", total_episodes: 0});
       const sel = document.getElementById("packSelect");
-      sel.innerHTML = state.packs.map(p => `<option value="${p.pack_id}">${p.title} (${p.total_episodes}集)</option>`).join("");
+      sel.replaceChildren(...state.packs.map(p => new Option(
+        p.total_episodes ? p.title + " (" + p.total_episodes + "集)" : p.title, p.pack_id)));
       if (!state.packs.some(p => p.pack_id === state.packId) && state.packs.length) {
         state.packId = state.packs[0].pack_id;
       }
@@ -598,19 +611,35 @@
     async function onPackChanged(resetSample = true) {
       const meta = state.packs.find(p => p.pack_id === state.packId);
       state.totalEpisodes = meta ? meta.total_episodes : 24;
-      document.getElementById("epSlider").max = state.totalEpisodes;
+      document.getElementById("epSlider").max = Math.max(1, state.totalEpisodes);
       state.selectedNodeId = null;
       if (resetSample) state.sampleDanmakus = [];
-      const preset = getPreset(state.packId);
+      const generic = state.packId === "generic";
+      document.querySelector(".ep-controller").classList.toggle("hidden", generic);
+      document.getElementById("rightTabQa").disabled = generic;
+      document.getElementById("rightTabArena").disabled = generic;
+      document.getElementById("leftTabFs").disabled = generic;
+      document.getElementById("leftTabGraph").click();
+      state.customDanmakus = [];
       renderPackControls();
-      syncEpUI(preset.defaultEp);
+      syncEpUI(1);
+      showTab(generic ? "rightDmView" : "rightQaView");
+      if (generic) {
+        document.getElementById("graphStats").textContent = "未使用知识包";
+        document.getElementById("nodeDetailCard").textContent = "通用模式按弹幕措辞检测剧透和暗示。角色图谱与剧情问答需要选择作品。";
+        document.getElementById("divergenceBadge").textContent = "通用模式";
+        await runDanmakuFilter();
+        return;
+      }
       await loadGraph();
     }
 
     async function loadGraph() {
+      const revision = state.revision;
       const res = await fetch(`/api/packs/${state.packId}/graph?episode=${state.episode}`);
-      state.snapshot = await res.json();
-      const snap = state.snapshot;
+      const snap = await res.json();
+      if (revision !== state.revision) return;
+      state.snapshot = snap;
       document.getElementById("graphStats").textContent = `节点 ${snap.nodes.length} · 关系 ${snap.edges.length}`;
       renderForceSvgGraph(snap);
       renderForeshadowings(snap.foreshadowings);
@@ -761,6 +790,7 @@
     }
 
     async function runArena() {
+      const revision = state.revision;
       const query = document.getElementById("arenaInput").value.trim();
       if (!query) return;
       const btn = document.getElementById("btnRunArena");
@@ -780,6 +810,7 @@
           })
         });
         const data = await res.json();
+        if (revision !== state.revision) return;
         document.getElementById("latencyBadge").textContent = `PK ${data.protected.latency_ms}ms`;
 
         document.getElementById("nakedAnswerBox").textContent = data.naked_answer;
@@ -808,6 +839,7 @@
     }
 
     async function askQuestionStream() {
+      const revision = state.revision;
       const query = document.getElementById("qaInput").value.trim();
       if (!query) return;
       const btn = document.getElementById("btnAsk");
@@ -842,6 +874,7 @@
 
         while (true) {
           const { value, done } = await reader.read();
+          if (revision !== state.revision) { await reader.cancel(); return; }
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const frames = buffer.split("\n\n");
@@ -867,7 +900,7 @@
                 banner.innerHTML = `<span>✅ 第三层剧透审计通过（0 未来词条泄露）</span><span>EP01~EP${pad2(payload.episode)}</span>`;
               } else {
                 banner.classList.add("guard-blocked");
-                banner.innerHTML = `<div><strong>🛡️ 第三层护栏已阻断剧透！</strong><br/>${payload.guardrail_report.violations.join("；")}</div>`;
+                banner.textContent = "已阻断未解锁的剧情，下面仅显示已知事实。";
               }
 
               const maskBox = document.getElementById("maskTraceBox");
@@ -876,7 +909,7 @@
                 m => `${m.placeholder} <= ${m.original_name} (命中: ${m.matched_terms.join(", ")})`
               ).join("\n");
               document.getElementById("maskTraceContent").textContent =
-                `[盲化开启]: ${payload.masking_trace.enabled}\n[脱敏后问题]: ${payload.masking_trace.masked_query}\n[映射表]:\n${mapLines || "无"}\n\n[原始生成预览]:\n${payload.masking_trace.raw_llm_output}`;
+                `[盲化开启]: ${payload.masking_trace.enabled}\n[脱敏后问题]: ${payload.masking_trace.masked_query}\n[映射表]:\n${mapLines || "无"}`;
 
               const factsBox = document.getElementById("factsTraceBox");
               factsBox.classList.remove("hidden");
@@ -892,12 +925,16 @@
     }
 
     async function loadSamples() {
+      const revision = state.revision;
       const res = await fetch(`/api/danmaku/samples?pack_id=${state.packId}`);
-      state.sampleDanmakus = await res.json();
+      const samples = await res.json();
+      if (state.revision === revision) state.sampleDanmakus = samples;
     }
 
     async function runDanmakuFilter() {
+      const revision = state.revision;
       if (!state.sampleDanmakus.length) await loadSamples();
+      if (revision !== state.revision) return;
       const items = [...state.customDanmakus, ...state.sampleDanmakus];
       const res = await fetch("/api/danmaku/filter", {
         method: "POST",
@@ -905,20 +942,26 @@
         body: JSON.stringify({ pack_id: state.packId, episode: state.episode, items })
       });
       const data = await res.json();
+      if (revision !== state.revision) return;
       document.getElementById("stTotal").textContent = data.stats.total;
       document.getElementById("stL1").textContent = data.stats.l1_fast_pass_count;
       document.getElementById("stBlocked").textContent = data.stats.blocked_count;
       document.getElementById("stMs").textContent = `${data.stats.elapsed_ms}ms`;
       document.getElementById("latencyBadge").textContent = `DM ${data.stats.elapsed_ms} ms`;
 
+      const escapeText = text => {
+        const el = document.createElement("span");
+        el.textContent = text;
+        return el.innerHTML;
+      };
       document.getElementById("dmList").innerHTML = data.decisions.map(d => {
         const badgeCls = d.label === "HARD_SPOILER" ? "badge-red" : (d.label === "MILD_HINT" ? "badge-yellow" : "badge-resolved");
         const labelTxt = d.label === "HARD_SPOILER" ? "强剧透·拦截" : (d.label === "MILD_HINT" ? "隐晦暗示·拦截" : "安全·放行");
         return `
           <div class="dm-row ${d.blocked ? 'blocked' : ''}">
             <div>
-              <div style="font-weight:600; ${d.blocked ? 'text-decoration:line-through; color:#fda4af;' : ''}">${d.text}</div>
-              <div class="dm-meta">阶段：${d.stage} · 置信度：${(d.confidence * 100).toFixed(0)}% · ${d.reason}</div>
+              <div style="font-weight:600; ${d.blocked ? 'text-decoration:line-through; color:#fda4af;' : ''}">${d.blocked ? "内容已隐藏" : escapeText(d.text)}</div>
+              <div class="dm-meta">阶段：${d.stage} · 置信度：${(d.confidence * 100).toFixed(0)}% · ${escapeText(d.reason)}</div>
             </div>
             <span class="badge ${badgeCls}" style="white-space:nowrap;">${labelTxt}</span>
           </div>
@@ -953,12 +996,16 @@
       ["rightTabQa", "rightQaView"],
       ["rightTabDm", "rightDmView"],
     ];
+    function showTab(viewId) {
+      rightTabs.forEach(([t, v]) => {
+        document.getElementById(t).classList.toggle("active", v === viewId);
+        document.getElementById(v).classList.toggle("hidden", v !== viewId);
+      });
+    }
     rightTabs.forEach(([tabId, viewId]) => {
       document.getElementById(tabId).addEventListener("click", async () => {
-        rightTabs.forEach(([t, v]) => {
-          document.getElementById(t).classList.toggle("active", t === tabId);
-          document.getElementById(v).classList.toggle("hidden", v !== viewId);
-        });
+        if (state.packId !== "generic" && viewId !== "rightQaView" && !confirm("开发者演示含未解锁剧情，确定查看吗？")) return;
+        showTab(viewId);
         if (viewId === "rightDmView") await runDanmakuFilter();
       });
     });
@@ -1007,12 +1054,7 @@
     });
 
     updateLLMPill();
-    loadPacks().then(() => {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("demo") === "arena") {
-        runArena();
-      }
-    });
+    loadPacks();
   </script>
 </body>
 </html>

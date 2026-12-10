@@ -123,6 +123,13 @@ class AntiSpoilerQAEngine:
             safe_fallback_text=safe_fallback,
         )
 
+        # 观众接口（含 SSE done）不回传审计前原文、命中词或未来集数。
+        if not report.passed:
+            report = report.model_copy(update={
+                "violations": ["检测到未解锁的剧情信息"],
+                "original_leaked_preview": None,
+            })
+
         elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
         return QAResponse(
             pack_id=req.pack_id,
@@ -134,7 +141,7 @@ class AntiSpoilerQAEngine:
                 enabled=req.enable_masking,
                 masked_query=masked_query,
                 masked_context_preview=context_text[:600],
-                raw_llm_output=raw_output,
+                raw_llm_output="",
                 mappings=masker.get_active_mappings() if req.enable_masking else [],
             ),
             guardrail_report=report,

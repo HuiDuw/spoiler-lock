@@ -32,6 +32,7 @@ jobs:
           python -m pip install --upgrade pip setuptools wheel
           pip install -e ".[dev]"
           pip install onnxruntime numpy
+          python -m playwright install --with-deps chromium --no-shell
 
       - name: Run unit & integration tests (Python + Node Protobuf + INT8)
         run: pytest -v
