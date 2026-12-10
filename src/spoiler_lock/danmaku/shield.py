@@ -182,7 +182,13 @@ class DanmakuShield:
     ) -> None:
         self.store = store
         self.settings = settings or get_settings()
-        self.l2_scorer = l2_scorer or HeuristicProgressScorer()
+        if l2_scorer is not None:
+            self.l2_scorer = l2_scorer
+        else:
+            from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
+
+            onnx_scorer = OnnxDanmakuScorer()
+            self.l2_scorer = onnx_scorer if onnx_scorer.available else HeuristicProgressScorer()
         self.llm = LLMClient(self.settings)
         self._l3_cache: dict[str, tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str]] = {}
 
@@ -265,13 +271,19 @@ class DanmakuShield:
                 continue
 
             l2_count += 1
+            l2_stage = (
+                "L2_ONNX_MODEL"
+                if self.l2_scorer.__class__.__name__ == "OnnxDanmakuScorer"
+                and getattr(self.l2_scorer, "available", False)
+                else "L2_LOCAL_SCORER"
+            )
             decisions.append(
                 DanmakuDecision(
                     id=item_id,
                     text=text,
                     label=label,
                     blocked=label != "SAFE",
-                    stage="L2_LOCAL_SCORER",
+                    stage=l2_stage,
                     confidence=conf,
                     reason=reason,
                     matched_terms=matched,
