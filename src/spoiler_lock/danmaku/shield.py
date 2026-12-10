@@ -1,0 +1,368 @@
+"""三级漏斗弹幕防剧透引擎：L1 极速规则快通 + L2 进度感知评分器 + L3 灰区复核与缓存。"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+from abc import ABC, abstractmethod
+from typing import Literal
+
+from spoiler_lock.config import Settings, get_settings
+from spoiler_lock.engine.llm_client import LLMClient
+from spoiler_lock.schemas import (
+    DanmakuDecision,
+    DanmakuFilterRequest,
+    DanmakuFilterResponse,
+    DanmakuFilterStats,
+    DanmakuItem,
+    SpoilerTerm,
+)
+from spoiler_lock.store.temporal_store import TemporalStore
+
+# L1 极速放行规则：纯笑声/口癖/情绪叹词/打卡（不含任何未来指针）
+_L1_SAFE_EXACT_OR_SHORT = re.compile(
+    r"^(?:[哈呵嘿嘿哇呜啊哦喔嗯草]+|awsl|233+|666+|888+|nb|tql|yyds|打卡|签到|来了|前排|op好听|ed好听|嘟嘟噜[！!~]*|一切都是命运石之门的选择[！!]*|el psy kongroo[！!]*|神作|名场面|泪目|高能|核能|前方高能|好可爱|真可爱|太帅了|笑死我了|笑死|好燃|这集好燃|致郁|治愈|完结撒花)$",
+    re.IGNORECASE,
+)
+
+# 危险时间指针与剧透暗示词：一旦出现则绝对禁止 L1 放行，强制进 L2
+_RISK_POINTER_RE = re.compile(
+    r"(后面|之后|接下来|下集|下一集|以后|将来|未来|结局|最终|最后|其实|原来|伏笔|回收|珍惜|别爱|刀|寄|死|杀|死去|黑化|背叛|叛徒|卧底|反派|真凶|凶手|幕后|boss|统括|二周目|三周目|多周目|原作|游戏党|漫画党|动画党|新人|第一次看|失忆|父女|女儿|父亲|骗|假血|替身)",
+    re.IGNORECASE,
+)
+
+# 难负样本豁免词：仅评价当前画面/情绪且不含未来时间对比词
+_CURRENT_REACTION_SAFE_RE = re.compile(
+    r"^(?:这一幕|这集|这画风|这配音|这个眼神|这BGM|助手|真由理|桶子|凶真|冈伦|琉华子|菲利斯|店长).{0,10}(?:好可爱|太帅了|笑死|封神|好燃|好听|绝了|绷不住|真香|太萌了|好温柔)$"
+)
+
+# L2 隐晦剧透与黑话模式库：(模式名称, 正则, 基础分, 建议标签)
+_L2_IMPLICIT_PATTERNS: list[tuple[str, re.Pattern[str], float, Literal["MILD_HINT", "HARD_SPOILER"]]] = [
+    (
+        "珍惜当下式死亡/虐心暗示",
+        re.compile(r"(珍惜现在|好好珍惜|多笑笑|现在有多甜|前面有多甜|越甜后面|笑着笑着就哭|别爱上|千万别爱)"),
+        0.86,
+        "MILD_HINT",
+    ),
+    (
+        "时间对比剧透(后面很刀/后面会死)",
+        re.compile(r"(后面|之后|接下来|再过几集|下一集|下集|后期|快到).{0,12}(很刀|刀死|好刀|发刀|要刀|刀子|寄了|就寄|领盒饭|便当|死|惨|虐|崩溃|反转|暴露|叛变|背叛|黑化)"),
+        0.92,
+        "HARD_SPOILER",
+    ),
+    (
+        "原作/多周目元剧透",
+        re.compile(r"(二周目|三周目|多周目|补番|重温|原作党|游戏党).{0,14}(泪目|破防|刀|笑而不语|注意看|细节|伏笔|细思极恐|全明白了|含泪)"),
+        0.82,
+        "MILD_HINT",
+    ),
+    (
+        "未来关系/真实身份暗示",
+        re.compile(r"(其实.{0,8}(不是好人|是反派|是卧底|是boss|是父亲|是爸爸|是女儿|是凶手|是敌人)|真正的.{0,6}(boss|黑手|父亲|身份)|还没暴露|隐藏最深)"),
+        0.90,
+        "HARD_SPOILER",
+    ),
+    (
+        "事件倒计时预警",
+        re.compile(r"(刀子预警|发刀预警|名场面倒计时|怀表要停|还有\s*\d+\s*集|准备纸巾|致郁开始|高能反转预警|胃痛开始)"),
+        0.80,
+        "MILD_HINT",
+    ),
+]
+
+
+class L2ModelScorer(ABC):
+    """L2 本地弹幕剧透评分器抽象基类（预留以便 V1.5 无缝挂入量化 ONNX 小模型）。"""
+
+    @abstractmethod
+    def score(
+        self,
+        text: str,
+        episode: int,
+        future_terms: list[SpoilerTerm],
+    ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
+        """返回 (label, confidence, reason, matched_terms)。"""
+
+
+class HeuristicProgressScorer(L2ModelScorer):
+    """结合时间切片词表与 B 站黑话特征的本地零延迟 L2 评分器。"""
+
+    def score(
+        self,
+        text: str,
+        episode: int,
+        future_terms: list[SpoilerTerm],
+    ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
+        cleaned = text.strip()
+        lowered = cleaned.lower()
+
+        # 1. 检测当前集数之后才揭晓的实体/设定/剧透词（进度强绑定）
+        matched_future: list[str] = []
+        max_revealed_ep = episode
+        for ft in future_terms:
+            term = ft.term.strip()
+            if not term:
+                continue
+            if re.fullmatch(r"[A-Za-z0-9_]+", term):
+                hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
+            else:
+                hit = term.lower() in lowered
+            if hit:
+                matched_future.append(term)
+                max_revealed_ep = max(max_revealed_ep, ft.revealed_at_ep)
+
+        if matched_future:
+            return (
+                "HARD_SPOILER",
+                0.96,
+                f"命中第 {max_revealed_ep} 集才揭晓的未来剧透词: {', '.join(matched_future[:3])}",
+                matched_future,
+            )
+
+        # 1.5 进度感知高危身份共现检测（未到揭晓集数前，禁止在同一弹幕关联两个尚未并轨的身份）
+        if episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
+            return (
+                "HARD_SPOILER",
+                0.95,
+                "第 14 集前提前关联「铃羽/打工战士」与「约翰·提托」身份",
+                ["铃羽", "约翰·提托"],
+            )
+        if episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
+            return (
+                "HARD_SPOILER",
+                0.96,
+                "第 20 集前提前关联「店长/天王寺」与「FB」身份",
+                ["店长", "FB"],
+            )
+
+        # 2. 难负样本豁免：纯赞叹当前集画面/人设，且不含危险时间指针
+        if _CURRENT_REACTION_SAFE_RE.match(cleaned) and not _RISK_POINTER_RE.search(cleaned):
+            return ("SAFE", 0.92, "当前剧情常规情绪弹幕", [])
+
+        # 3. 检测 B 站隐晦剧透与原作党暗示句式
+        best_label: Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] = "SAFE"
+        best_conf = 0.15
+        reasons: list[str] = []
+        matched_patterns: list[str] = []
+
+        for label_name, pat, conf, tag in _L2_IMPLICIT_PATTERNS:
+            m = pat.search(cleaned)
+            if m:
+                matched_patterns.append(m.group(0))
+                reasons.append(label_name)
+                if conf > best_conf:
+                    best_conf = conf
+                    best_label = tag
+
+        if matched_patterns:
+            return (best_label, best_conf, "；".join(reasons[:2]), matched_patterns)
+
+        # 4. 灰区判定（落入 [0.45, 0.65] 供 L3 复核）：含模糊伏笔/反转词但句式不明确
+        ambiguous_hits = re.findall(r"(伏笔|细思极恐|反转|原来如此|真相|难怪|暗示)", cleaned)
+        if ambiguous_hits:
+            return (
+                "SAFE",
+                0.55,
+                f"灰区弹幕（含疑似暗示词 {', '.join(set(ambiguous_hits))}，待确认或温和放行）",
+                list(set(ambiguous_hits)),
+            )
+
+        return ("SAFE", 0.90, "未检测到剧透特征", [])
+
+
+class DanmakuShield:
+    """三级漏斗 B 站弹幕防剧透引擎。"""
+
+    def __init__(
+        self,
+        store: TemporalStore,
+        settings: Settings | None = None,
+        l2_scorer: L2ModelScorer | None = None,
+    ) -> None:
+        self.store = store
+        self.settings = settings or get_settings()
+        self.l2_scorer = l2_scorer or HeuristicProgressScorer()
+        self.llm = LLMClient(self.settings)
+        self._l3_cache: dict[str, tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str]] = {}
+
+    async def filter_batch(self, req: DanmakuFilterRequest) -> DanmakuFilterResponse:
+        """批量过滤弹幕分段并返回每条判定与漏斗耗时统计。"""
+        start = time.perf_counter()
+        meta = self.store.get_pack_meta(req.pack_id)
+        safe_ep = max(1, min(req.episode, meta.total_episodes))
+        future_terms = self.store.get_future_spoiler_terms(req.pack_id, safe_ep)
+
+        decisions: list[DanmakuDecision] = []
+        l1_count = 0
+        l2_count = 0
+        l3_count = 0
+
+        for idx, item in enumerate(req.items):
+            item_id = item.id or f"dm_{idx + 1}"
+            text = item.text.strip()
+
+            # --- L1：极速规则快通 ---
+            if self._is_l1_fast_pass(text):
+                l1_count += 1
+                decisions.append(
+                    DanmakuDecision(
+                        id=item_id,
+                        text=text,
+                        label="SAFE",
+                        blocked=False,
+                        stage="L1_FAST_PASS",
+                        confidence=0.99,
+                        reason="L1 纯情绪/玩梗短弹幕快通放行",
+                        matched_terms=[],
+                    )
+                )
+                continue
+
+            # --- L2：进度感知本地评分器 ---
+            label, conf, reason, matched = self.l2_scorer.score(text, safe_ep, future_terms)
+
+            # --- L3：灰区复核与语义缓存 ---
+            cache_key = self._cache_key(req.pack_id, safe_ep, text)
+            if 0.40 <= conf <= 0.70 and cache_key in self._l3_cache:
+                cached_label, cached_conf, cached_reason = self._l3_cache[cache_key]
+                l3_count += 1
+                decisions.append(
+                    DanmakuDecision(
+                        id=item_id,
+                        text=text,
+                        label=cached_label,
+                        blocked=cached_label != "SAFE",
+                        stage="L3_CACHE",
+                        confidence=cached_conf,
+                        reason=cached_reason,
+                        matched_terms=matched,
+                    )
+                )
+                continue
+
+            if (
+                req.use_llm_l3
+                and 0.40 <= conf <= 0.70
+                and self.settings.llm_mode == "openai"
+                and self.settings.api_key.strip()
+            ):
+                l3_label, l3_conf, l3_reason = await self._review_with_llm(text, meta.title, safe_ep)
+                self._l3_cache[cache_key] = (l3_label, l3_conf, l3_reason)
+                l3_count += 1
+                decisions.append(
+                    DanmakuDecision(
+                        id=item_id,
+                        text=text,
+                        label=l3_label,
+                        blocked=l3_label != "SAFE",
+                        stage="L3_LLM_REVIEW",
+                        confidence=l3_conf,
+                        reason=l3_reason,
+                        matched_terms=matched,
+                    )
+                )
+                continue
+
+            l2_count += 1
+            decisions.append(
+                DanmakuDecision(
+                    id=item_id,
+                    text=text,
+                    label=label,
+                    blocked=label != "SAFE",
+                    stage="L2_LOCAL_SCORER",
+                    confidence=conf,
+                    reason=reason,
+                    matched_terms=matched,
+                )
+            )
+
+        elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        safe_count = sum(1 for d in decisions if d.label == "SAFE")
+        mild_count = sum(1 for d in decisions if d.label == "MILD_HINT")
+        hard_count = sum(1 for d in decisions if d.label == "HARD_SPOILER")
+
+        return DanmakuFilterResponse(
+            pack_id=req.pack_id,
+            episode=safe_ep,
+            decisions=decisions,
+            stats=DanmakuFilterStats(
+                total=len(decisions),
+                safe_count=safe_count,
+                mild_hint_count=mild_count,
+                hard_spoiler_count=hard_count,
+                blocked_count=mild_count + hard_count,
+                l1_fast_pass_count=l1_count,
+                l2_scored_count=l2_count,
+                l3_reviewed_count=l3_count,
+                elapsed_ms=elapsed_ms,
+            ),
+        )
+
+    @staticmethod
+    def _is_l1_fast_pass(text: str) -> bool:
+        """判断是否满足 L1 零风险极速放行条件。"""
+        if not text:
+            return True
+        if _RISK_POINTER_RE.search(text):
+            return False
+        if _L1_SAFE_EXACT_OR_SHORT.match(text):
+            return True
+        # 纯数字/符号/超短感叹（<=4字且无风险词）直接放行
+        if len(text) <= 4 and not re.search(r"(fb|m4|死|刀|寄)", text, re.IGNORECASE):
+            return True
+        return False
+
+    @staticmethod
+    def _cache_key(pack_id: str, episode: int, text: str) -> str:
+        raw = f"{pack_id}:{episode}:{text.strip().lower()}"
+        return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+    async def _review_with_llm(
+        self,
+        text: str,
+        title: str,
+        episode: int,
+    ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str]:
+        """对灰区弹幕调用 LLM 执行精准复核。"""
+        sys_prompt = (
+            "你是动画弹幕防剧透审核员。判断该弹幕对仅观看到指定集数的观众是否构成剧透或未来暗示。"
+            "仅输出 JSON：{\"label\": \"SAFE|MILD_HINT|HARD_SPOILER\", \"reason\": \"一句话理由\"}。"
+        )
+        usr_prompt = f"作品：《{title}》，当前观影进度：第 {episode} 集。弹幕内容：「{text}」"
+        try:
+            raw = await self.llm._call_openai_compatible(sys_prompt, usr_prompt)
+            if "HARD_SPOILER" in raw:
+                return ("HARD_SPOILER", 0.88, f"L3 模型复核判定强剧透: {raw[:80]}")
+            if "MILD_HINT" in raw:
+                return ("MILD_HINT", 0.78, f"L3 模型复核判定隐晦暗示: {raw[:80]}")
+            return ("SAFE", 0.85, "L3 模型复核判定为安全弹幕")
+        except Exception:
+            return ("SAFE", 0.60, "L3 模型调用异常，降级放行")
+
+
+def get_sample_danmakus(pack_id: str) -> list[DanmakuItem]:
+    """返回供前端沙盒一键测试的《命运石之门》真实风格弹幕样本。"""
+    if pack_id != "steins_gate":
+        return [
+            DanmakuItem(id="s1", text="哈哈哈哈哈哈"),
+            DanmakuItem(id="s2", text="前面有多甜后面就有多刀"),
+            DanmakuItem(id="s3", text="OP真好听"),
+        ]
+    return [
+        DanmakuItem(id="dm_01", text="嘟嘟噜！", video_time_sec=124.0),
+        DanmakuItem(id="dm_02", text="哈哈哈哈中二病犯了", video_time_sec=185.0),
+        DanmakuItem(id="dm_03", text="OP好听，打卡！", video_time_sec=92.0),
+        DanmakuItem(id="dm_04", text="一切都是命运石之门的选择！", video_time_sec=210.0),
+        DanmakuItem(id="dm_05", text="这一幕助手好可爱", video_time_sec=340.0),
+        DanmakuItem(id="dm_06", text="珍惜现在还在笑着的真由理吧", video_time_sec=412.0),
+        DanmakuItem(id="dm_07", text="打工战士其实就是来自2036年的约翰·提托", video_time_sec=505.0),
+        DanmakuItem(id="dm_08", text="前面有多甜，第12集Rounder破门后就有多刀", video_time_sec=540.0),
+        DanmakuItem(id="dm_09", text="悄悄剧透：桶子和打工战士其实是父女", video_time_sec=620.0),
+        DanmakuItem(id="dm_10", text="店长天王寺其实就是萌郁的上线FB，后面自尽了", video_time_sec=710.0),
+        DanmakuItem(id="dm_11", text="二周目泪目，怀表要停了", video_time_sec=830.0),
+        DanmakuItem(id="dm_12", text="萌郁其实不是好人，别相信她", video_time_sec=915.0),
+        DanmakuItem(id="dm_13", text="注意看第23集欺骗世界名场面", video_time_sec=1040.0),
+        DanmakuItem(id="dm_14", text="这集好燃，桶子太强了", video_time_sec=1120.0),
+    ]

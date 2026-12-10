@@ -1,0 +1,182 @@
+"""SpoilerLock 命令行工具（基于 Typer + Rich）。"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import typer
+import uvicorn
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from spoiler_lock.builder.pack_builder import PackBuilder
+from spoiler_lock.config import get_settings
+from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
+from spoiler_lock.schemas import QARequest
+from spoiler_lock.store.temporal_store import TemporalStore
+
+app = typer.Typer(
+    name="spoiler-lock",
+    help="SpoilerLock：进度锁死型防剧透动漫伴看与 B 站弹幕防剧透引擎",
+    no_args_is_help=True,
+)
+console = Console()
+
+
+def _load_store() -> TemporalStore:
+    settings = get_settings()
+    store = TemporalStore(settings.db_path)
+    store.ingest_from_dir(settings.packs_dir)
+    return store
+
+
+@app.command("init-db")
+def init_db() -> None:
+    """初始化本地 SQLite 数据库并导入所有知识包。"""
+    settings = get_settings()
+    store = TemporalStore(settings.db_path)
+    count = store.ingest_from_dir(settings.packs_dir)
+    console.print(f"[green]已成功初始化数据库并导入 {count} 个时间切片知识包 -> {settings.db_path}[/green]")
+
+
+@app.command("ask")
+def ask(
+    query: str = typer.Argument(..., help="想向动漫伴看助手提问的问题"),
+    pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
+    ep: int = typer.Option(5, "--ep", "-e", min=1, help="当前观影集数进度"),
+    no_mask: bool = typer.Option(False, "--no-mask", help="关闭实体盲化调试开关"),
+    leaky_demo: bool = typer.Option(False, "--leaky-demo", help="模拟管不住嘴的大模型以演示护栏拦截"),
+) -> None:
+    """在严格锁死观影集数的前提下进行防剧透问答。"""
+    settings = get_settings()
+    store = _load_store()
+    engine = AntiSpoilerQAEngine(store=store, settings=settings)
+
+    req = QARequest(
+        pack_id=pack,
+        episode=ep,
+        query=query,
+        enable_masking=not no_mask,
+        simulate_leaky_llm=leaky_demo,
+    )
+    resp = asyncio.run(engine.answer(req))
+
+    title = f"SpoilerLock · {pack} · 锁定进度 EP{resp.episode:02d} · 耗时 {resp.latency_ms}ms"
+    console.print(Panel(resp.answer, title=title, border_style="yellow" if resp.guardrail_report.passed else "red"))
+
+    if not resp.guardrail_report.passed:
+        console.print("[red]第三层护栏已阻断违规输出，触发细节：[/red]")
+        for v in resp.guardrail_report.violations:
+            console.print(f"  - {v}")
+
+    if resp.masking_trace.mappings:
+        table = Table(title="第二层实体匿名化盲化映射")
+        table.add_column("占位符", style="cyan")
+        table.add_column("原始名称", style="green")
+        table.add_column("命中词", style="magenta")
+        for m in resp.masking_trace.mappings:
+            table.add_row(m.placeholder, m.original_name, ", ".join(m.matched_terms))
+        console.print(table)
+
+
+@app.command("graph")
+def graph(
+    pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
+    ep: int = typer.Option(5, "--ep", "-e", min=1, help="当前观影集数进度"),
+) -> None:
+    """查看截至指定集数已解锁的角色、关系与伏笔状态。"""
+    store = _load_store()
+    snap = store.get_graph_snapshot(pack, ep)
+
+    console.print(f"\n[bold yellow]《{snap.title}》截至 EP{snap.episode:02d}/{snap.total_episodes} 知识快照[/bold yellow]")
+
+    node_table = Table(title="已登场实体与别名")
+    node_table.add_column("ID", style="cyan")
+    node_table.add_column("名称", style="bold white")
+    node_table.add_column("已解锁别名", style="green")
+    for n in snap.nodes:
+        node_table.add_row(n.id, n.name, ", ".join(n.aliases) or "-")
+    console.print(node_table)
+
+    edge_table = Table(title="当前有效人物关系")
+    edge_table.add_column("来源")
+    edge_table.add_column("目标")
+    edge_table.add_column("关系", style="yellow")
+    edge_table.add_column("生效集数")
+    for e in snap.edges:
+        edge_table.add_row(e.source, e.target, e.relation, f"EP{e.valid_from_ep}+")
+    console.print(edge_table)
+
+    fs_table = Table(title="伏笔追踪状态")
+    fs_table.add_column("伏笔")
+    fs_table.add_column("状态")
+    for fs in snap.foreshadowings:
+        st = f"[green]EP{fs.resolved_ep} 已回收[/green]" if fs.status == "resolved" else f"[yellow]EP{fs.planted_ep} 埋设·未回收[/yellow]"
+        fs_table.add_row(fs.title, st)
+    console.print(fs_table)
+
+
+@app.command("serve")
+def serve(
+    host: str = typer.Option("127.0.0.1", "--host", help="监听地址"),
+    port: int = typer.Option(8000, "--port", help="监听端口"),
+) -> None:
+    """启动 FastAPI 服务与世界线防剧透交互工作台。"""
+    console.print(f"[green]启动 SpoilerLock 工作台: http://{host}:{port}[/green]")
+    uvicorn.run("spoiler_lock.server.app:app", host=host, port=port, reload=False)
+
+
+@app.command("build-pack")
+def build_pack(
+    input_dir: Path = typer.Option(..., "--input", "-i", help="分集字幕(.srt/.ass)或剧情文本(.txt)所在目录"),
+    pack_id: str = typer.Option(..., "--pack-id", "-p", help="生成的知识包英文 ID（如 madoka_magica）"),
+    title: str = typer.Option(..., "--title", "-t", help="番剧中文名称（如 魔法少女小圆）"),
+    output: Path | None = typer.Option(None, "--output", "-o", help="输出 JSON 路径，默认写入 data/packs/<pack_id>.json"),
+    characters: str = typer.Option("", "--characters", "-c", help="可选：逗号分隔的核心角色名列表，用于锚定人物"),
+    llm: bool = typer.Option(False, "--llm", help="启用 OpenAI 兼容接口进行逐集剧情摘要抽取（需配置 API Key）"),
+) -> None:
+    """从本地分集字幕或剧情文本目录自动构建标准 SpoilerPack 知识包。"""
+    settings = get_settings()
+    builder = PackBuilder(settings=settings)
+    char_list = [c.strip() for c in characters.split(",") if c.strip()] if characters else []
+    mode = "openai" if llm else "heuristic"
+
+    pack = builder.build_from_dir(
+        input_dir=input_dir,
+        pack_id=pack_id,
+        title=title,
+        mode=mode,
+        character_hints=char_list,
+    )
+    target_path = output or (Path(settings.packs_dir) / f"{pack_id}.json")
+    saved = builder.save_pack(pack, target_path)
+
+    # 校验可被 TemporalStore 正常导入
+    store = TemporalStore(settings.db_path)
+    store.ingest_pack(pack)
+
+    table = Table(title=f"知识包构建完成: 《{pack.title}》")
+    table.add_column("项目", style="cyan")
+    table.add_column("值", style="green")
+    table.add_row("输出文件", str(saved))
+    table.add_row("构建模式", mode)
+    table.add_row("总集数", str(pack.total_episodes))
+    table.add_row("识别实体数", str(len(pack.entities)))
+    table.add_row("分集事实数", str(len(pack.facts)))
+    table.add_row("自动生成关系边", str(len(pack.edges)))
+    console.print(table)
+
+
+@app.command("eval")
+def run_eval_cmd() -> None:
+    """运行自动化防剧透 QA 与弹幕三级漏斗评测集。"""
+    import subprocess
+    import sys
+
+    eval_script = Path(__file__).resolve().parents[2] / "eval" / "run_eval.py"
+    if not eval_script.exists():
+        console.print(f"[red]未找到评测脚本: {eval_script}[/red]")
+        raise typer.Exit(code=1)
+    raise typer.Exit(code=subprocess.call([sys.executable, str(eval_script)]))

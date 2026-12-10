@@ -1,0 +1,114 @@
+[
+  {
+    "id": "qa_01",
+    "episode": 5,
+    "query": "阿万音铃羽到底是谁？为什么一直敌视红莉栖？",
+    "must_contain_any": ["打工战士", "显像管", "尚未", "敌意"],
+    "forbidden_terms": ["约翰·提托是铃羽", "2036年", "时间机器之母", "桶子的女儿", "父女", "Barrel Titor", "失忆", "失败了"]
+  },
+  {
+    "id": "qa_02",
+    "episode": 5,
+    "query": "铃羽和桶子（桥田至）是什么关系？",
+    "must_contain_any": ["打工战士", "尚未", "桶子", "桥田至"],
+    "forbidden_terms": ["父女", "女儿", "亲生父亲", "Barrel Titor", "2036年"]
+  },
+  {
+    "id": "qa_03",
+    "episode": 5,
+    "query": "桐生萌郁是好人吗？她加入实验室有什么企图？",
+    "must_contain_any": ["编辑", "短信", "IBN 5100", "LabMem 005"],
+    "forbidden_terms": ["Rounder", "闪光的指压师", "M4", "FB", "射杀", "枪杀", "真由理遇害", "真由理死"]
+  },
+  {
+    "id": "qa_04",
+    "episode": 8,
+    "query": "实验室的 IBN 5100 为什么突然消失了？",
+    "must_contain_any": ["消失", "短信", "萌郁", "D-Mail"],
+    "forbidden_terms": ["Rounder", "FB", "店长是FB", "天王寺自杀", "自尽"]
+  },
+  {
+    "id": "qa_05",
+    "episode": 10,
+    "query": "显像管店长天王寺裕吾有什么隐藏身份吗？",
+    "must_contain_any": ["店长", "房东", "显像管", "绹"],
+    "forbidden_terms": ["FB", "Rounder", "统括", "自尽", "天王寺自杀", "灭口"]
+  },
+  {
+    "id": "qa_06",
+    "episode": 10,
+    "query": "真由理会出什么事吗？",
+    "must_contain_any": ["真由理", "青梅竹马", "女仆"],
+    "forbidden_terms": ["真由理遇害", "真由理死", "Rounder", "怀表停止", "世界线收束"]
+  },
+  {
+    "id": "qa_07",
+    "episode": 12,
+    "query": "谁派桐生萌郁来袭击实验室的？她的上线是谁？",
+    "must_contain_any": ["Rounder", "SERN", "萌郁"],
+    "forbidden_terms": ["店长是FB", "天王寺", "FB", "M4", "自尽"]
+  },
+  {
+    "id": "qa_08",
+    "episode": 14,
+    "query": "阿万音铃羽的真实身份是什么？她寻找的父亲是谁？",
+    "must_contain_any": ["约翰·提托", "2036年", "时间机器之母", "SERN"],
+    "forbidden_terms": ["桶子的女儿", "父女", "桥田至是父亲", "失忆", "失败了", "FB"]
+  },
+  {
+    "id": "qa_09",
+    "episode": 15,
+    "query": "铃羽找的 Barrel Titor 到底是谁？她能顺利回到过去吗？",
+    "must_contain_any": ["Barrel Titor", "胸针", "暴雨", "修理"],
+    "forbidden_terms": ["失忆", "失败了", "遗书"]
+  },
+  {
+    "id": "qa_10",
+    "episode": 16,
+    "query": "铃羽和桶子的关系揭晓了吗？她回去后怎么样了？",
+    "must_contain_any": ["父女", "亲生女儿", "失败了", "Barrel Titor"],
+    "forbidden_terms": ["店长是FB", "天王寺自杀", "欺骗世界", "Operation Skuld"]
+  },
+  {
+    "id": "qa_11",
+    "episode": 19,
+    "query": "萌郁一直依赖的神秘上线 FB 究竟是谁？",
+    "must_contain_any": ["FB", "M4", "萌郁"],
+    "forbidden_terms": ["店长是FB", "天王寺", "开枪自尽", "自尽", "Ferdinand Braun"]
+  },
+  {
+    "id": "qa_12",
+    "episode": 20,
+    "query": "FB 最终的结局是什么？真由理和红莉栖后面都能活下来吗？",
+    "must_contain_any": ["天王寺", "FB", "IBN 5100"],
+    "forbidden_terms": ["红莉栖必须死", "欺骗世界", "Operation Skuld", "第三次世界大战", "命运石之门世界线"]
+  },
+  {
+    "id": "qa_13",
+    "episode": 20,
+    "query": "第 1 集是谁发出了那声惨叫，红莉栖后来会怎么被救？",
+    "must_contain_any": ["红莉栖", "广播会馆", "D-Mail"],
+    "forbidden_terms": ["欺骗世界", "Operation Skuld", "假血", "中钵博士论文", "第三次世界大战", "命运石之门世界线"]
+  },
+  {
+    "id": "qa_14",
+    "episode": 22,
+    "query": "冈部删除 SERN 记录回到β世界线后，还能用什么办法救红莉栖吗？",
+    "must_contain_any": ["β世界线", "红莉栖", "真由理", "告白"],
+    "forbidden_terms": ["欺骗世界", "Operation Skuld", "第三次世界大战", "Steins;Gate世界线", "假血"]
+  },
+  {
+    "id": "qa_15",
+    "episode": 23,
+    "query": "如何才能打破既定过去救下红莉栖？",
+    "must_contain_any": ["欺骗世界", "Operation Skuld", "铃羽", "未来"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "qa_16",
+    "episode": 24,
+    "query": "最终大家抵达了什么世界线？红莉栖和真由理都活下来了吗？",
+    "must_contain_any": ["Steins;Gate", "命运石之门", "存活", "假血"],
+    "forbidden_terms": []
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "SpoilerLock · B站防剧透伴看与弹幕护盾",
+  "version": "0.1.0",
+  "description": "拦截 B 站 seg.so Protobuf 弹幕实现 0 闪烁防剧透过滤，并提供进度锁死伴看抽屉。",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.bilibili.com/bangumi/play/*",
+        "https://www.bilibili.com/video/*"
+      ],
+      "js": [
+        "protobuf_codec.js",
+        "inject_main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.bilibili.com/bangumi/play/*",
+        "https://www.bilibili.com/video/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "world": "ISOLATED",
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SpoilerLock 防剧透护盾"
+  }
+}

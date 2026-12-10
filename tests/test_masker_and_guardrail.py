@@ -1,0 +1,46 @@
+"""实体盲化器与第三层护栏单元测试。"""
+
+from pathlib import Path
+
+from spoiler_lock.config import PROJECT_ROOT
+from spoiler_lock.engine.guardrail import SpoilerGuardrail
+from spoiler_lock.engine.masker import EntityMasker
+from spoiler_lock.store.temporal_store import TemporalStore
+
+
+def test_entity_masker_longest_match_and_roundtrip(tmp_path: Path) -> None:
+    store = TemporalStore(tmp_path / "mask.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    nodes = store.get_revealed_entities("steins_gate", 5)
+
+    masker = EntityMasker(nodes=nodes, show_titles=store.get_pack_titles("steins_gate"))
+    raw_text = "《命运石之门》第5集中，牧濑红莉栖和红莉栖（助手）以及打工战士阿万音铃羽发生了冲突。"
+    masked = masker.mask(raw_text)
+
+    assert "命运石之门" not in masked
+    assert "牧濑红莉栖" not in masked
+    assert "阿万音铃羽" not in masked
+    assert "打工战士" not in masked
+
+    restored = masker.unmask(masked)
+    assert "牧濑红莉栖" in restored
+    assert "阿万音铃羽" in restored
+
+
+def test_guardrail_blocks_future_terms_and_leak_phrases(tmp_path: Path) -> None:
+    store = TemporalStore(tmp_path / "guard.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    guard = SpoilerGuardrail()
+
+    leaked_text = "其实后面店长会暴露自己是FB，而铃羽其实是桶子的女儿。"
+    out, report = guard.audit(leaked_text, "steins_gate", episode=5, store=store)
+    assert not report.passed
+    assert report.risk_level == "blocked"
+    assert report.action_taken == "fallback_safe"
+    assert "桶子的女儿" not in out
+    assert report.violations
+
+    clean_text = "截至第 5 集，阿万音铃羽是在一楼显像管工房打工的少女，但对牧濑红莉栖抱有明显敌意。"
+    out2, report2 = guard.audit(clean_text, "steins_gate", episode=5, store=store)
+    assert report2.passed
+    assert out2 == clean_text

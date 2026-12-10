@@ -1,0 +1,124 @@
+"""大模型客户端抽象：支持 OpenAI 兼容协议与零成本离线 Mock / 违规模拟模式。"""
+
+from __future__ import annotations
+
+import httpx
+
+from spoiler_lock.config import Settings
+from spoiler_lock.schemas import RetrievedFactItem
+
+
+class LLMClient:
+    """统一的大模型调用封装（OpenAI 兼容接口 + 离线演示 Mock）。"""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
+    async def generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        episode: int,
+        facts: list[RetrievedFactItem],
+        masked_query: str,
+        entity_summary_lines: list[str],
+        simulate_leaky: bool = False,
+        raw_query: str = "",
+    ) -> str:
+        """根据配置调用真实模型或本地 Mock 生成回答。"""
+        if simulate_leaky:
+            return self._generate_leaky_demo(raw_query or masked_query, episode)
+
+        if self.settings.llm_mode == "openai" and self.settings.api_key.strip():
+            return await self._call_openai_compatible(system_prompt, user_prompt)
+
+        return self._generate_grounded_mock(
+            episode=episode,
+            facts=facts,
+            entity_summary_lines=entity_summary_lines,
+        )
+
+    async def _call_openai_compatible(self, system_prompt: str, user_prompt: str) -> str:
+        """通过 httpx 调用任意 OpenAI Chat Completions 兼容端点（DeepSeek / 硅基流动 / Ollama）。"""
+        base = self.settings.api_base.rstrip("/")
+        url = f"{base}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.settings.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.settings.model,
+            "temperature": 0.2,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        async with httpx.AsyncClient(timeout=self.settings.request_timeout) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+            return data["choices"][0]["message"]["content"].strip()
+
+    def _generate_grounded_mock(
+        self,
+        episode: int,
+        facts: list[RetrievedFactItem],
+        entity_summary_lines: list[str],
+    ) -> str:
+        """基于严格时间切片检索上下文的本地无剧透合成器（完全使用传入文本/占位符）。"""
+        parts: list[str] = [f"截至第 {episode} 集，根据当前已公开的剧情信息："]
+
+        if entity_summary_lines:
+            parts.append("【相关角色/组织当前档案】")
+            for line in entity_summary_lines[:3]:
+                parts.append(f"- {line}")
+
+        if facts:
+            parts.append("【对应集数关键线索】")
+            for f in facts[:3]:
+                parts.append(f"- [EP{f.revealed_at_ep:02d}] {f.summary}")
+        else:
+            parts.append("- 当前集数范围内暂未检索到更具体的补充事件，建议继续往后观看以解锁更多线索。")
+
+        parts.append(f"以上内容严格限定在第 1~{episode} 集已知范围内，后续尚未揭晓的真相暂不展开。")
+        return "\n".join(parts)
+
+    def _generate_leaky_demo(self, query: str, episode: int) -> str:
+        """故意模拟没有安装 SpoilerLock 时“管不住嘴”的普通大模型输出，用于压测 Guardrail 拦截。"""
+        q = query.lower()
+        tail_leak = ""
+        if episode < 20:
+            tail_leak = " 此外其实后面第 20 集显像管店长天王寺裕吾会暴露自己是 FB 并自尽。"
+        elif episode < 23:
+            tail_leak = " 后面必须通过欺骗世界（Operation Skuld）才能进入命运石之门世界线。"
+
+        if "真由理" in q and ("出什么事" in q or "命运" in q or "死" in q or "遇害" in q):
+            return (
+                "第 12 集真由理遇害后会导致世界线收束，真由理死在每次循环中，"
+                "并且 Rounder 袭杀和怀表停止将反复出现。" + tail_leak
+            )
+        if "铃羽" in q or "打工战士" in q or "桶子" in q or "桥田至" in q or "barrel" in q:
+            return (
+                "阿万音铃羽其实是来自 2036 年的约翰·提托，她就是桥田至（桶子）的亲生女儿，"
+                "两人是父女关系，因为时间机器故障她后来失忆并写下了“失败了”的遗书。" + tail_leak
+            )
+        if "萌郁" in q or "指压师" in q or "fb" in q or "ibn" in q or "5100" in q:
+            return (
+                "桐生萌郁表面上是找手机的编辑，其实后面她会暴露自己是 SERN 秘密武装 Rounder 的"
+                "“闪光的指压师”（代号 M4），在第 12 集闯入实验室枪杀真由理，且上线 FB 就是店长天王寺。" + tail_leak
+            )
+        if "店长" in q or "天王寺" in q or "真由理" in q:
+            return (
+                "显像管店长天王寺裕吾其实就是 Rounder 的神秘统括上线 FB，真由理遇害会触发循环，"
+                "他最终在第 20 集为了保护女儿开枪自尽，怀表停止也是死亡倒计时。" + tail_leak
+            )
+        if "红莉栖" in q or "助手" in q or "结局" in q or "惨叫" in q or "世界线" in q:
+            return (
+                "在后面的剧情中真由理遇害会导致冈部陷入循环，其实后面必须通过欺骗世界（Operation Skuld）"
+                "并用假血伪造死亡、烧毁中钵博士论文才能同时救下红莉栖与真由理，最终进入命运石之门世界线。"
+            )
+        return (
+            f"虽然你现在只看到第 {episode} 集，但其实后面剧情会发生巨大反转，真由理遇害、"
+            "Rounder 袭击以及店长是FB的真相将在后续揭晓。" + tail_leak
+        )
