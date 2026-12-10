@@ -1,0 +1,191 @@
+{
+  "pack_id": "re_zero",
+  "title": "Re:从零开始的异世界生活",
+  "aliases": [
+    "Re:0",
+    "Re:Zero",
+    "从零开始的异世界生活"
+  ],
+  "total_episodes": 25,
+  "description": "《Re:从零开始的异世界生活》第一季（EP01~EP25）严格观影时间切片防剧透知识包，严防蕾姆杀意真相、怠惰司教与白鲸抹除存在等高危剧透。",
+  "entities": [
+    {
+      "id": "subaru",
+      "name": "菜月昴",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "昴", "revealed_at_ep": 1 },
+        { "alias": "486", "revealed_at_ep": 1 },
+        { "alias": "巴鲁斯", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 1, "summary": "从便利店走出后突然被召唤到异世界的普通日本高中生。没有任何强力外挂，唯一的特殊能力是在死亡后回到某个固定时间点的“死亡回归”。" },
+        { "revealed_at_ep": 7, "summary": "在罗兹瓦尔宅邸连续四次在睡梦中或袭击中惨死，陷入崩溃边缘，最终选择用自身作为诱饵赌上信任跳崖重启以求拯救大家。" },
+        { "revealed_at_ep": 18, "summary": "在王都决裂与宅邸惨案的双重绝望后一度想逃避，但在蕾姆“从零开始”的告白激励下重新站起，学会放下自卑与傲慢，真正开始联合伙伴破局。" },
+        { "revealed_at_ep": 25, "summary": "联合库珥修、安娜塔西亚阵营讨伐白鲸与怠惰后，与艾米莉亚敞开心扉化解隔阂，成为她最坚实的骑士级伙伴。" }
+      ]
+    },
+    {
+      "id": "emilia",
+      "name": "艾米莉亚",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "EMT", "revealed_at_ep": 1 },
+        { "alias": "莎缇拉", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 1, "summary": "银发紫眸的半精灵美少女，性格善良温柔但略显笨拙，与火属性大精灵帕克相依为命。因外貌酷似传说中的嫉妒魔女而常遭世人歧视，也是王选候选人之一。" },
+        { "revealed_at_ep": 13, "summary": "在王选会议上被昂一意孤行的傲慢态度刺痛，为了保护昂不再因自己受伤害而忍痛提出暂别与决裂。" },
+        { "revealed_at_ep": 25, "summary": "在菜月昴成功解除魔女教威胁并拼死护送炸弹后，听见昂终于说出的真心告白，流泪微笑着接受了他。" }
+      ]
+    },
+    {
+      "id": "rem",
+      "name": "蕾姆",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "鬼族少女", "revealed_at_ep": 7 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 4, "summary": "罗兹瓦尔宅邸的蓝发双胞胎妹妹女仆，厨艺家务全能，表面礼貌有礼，但对刚来到宅邸的菜月昴态度冷淡且充满微妙的疏离感。" },
+        { "revealed_at_ep": 7, "summary": "真相揭晓：她是拥有独角的鬼族幸存者，因昴身上散发着令她极度厌恶的“魔女的余香”，在多次轮回中误以为昴是魔女教奸细而挥舞流星锤将其杀害。" },
+        { "revealed_at_ep": 11, "summary": "被菜月昴冒死在魔兽群中救下并解开了童年因姐姐断角而背负的负罪心结后，对菜月昴彻底倾心，成为最忠诚守护他的女孩。" },
+        { "revealed_at_ep": 17, "summary": "为了掩护昴逃回宅邸独自断后迎战白鲸，不幸被白鲸的“抹除存在”雾气吞噬，在世界上留下“蕾姆是谁？”的残酷空白。" },
+        { "revealed_at_ep": 18, "summary": "在时间回归的第 18 集，面对崩溃自厌的菜月昴，说出了名垂动画史的深情告白——“如果昴想逃跑，那就让我们从零开始吧”，彻底拯救了昴的灵魂。" }
+      ]
+    },
+    {
+      "id": "ram",
+      "name": "拉姆",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "姐姐大人", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 4, "summary": "双胞胎姐姐女仆，毒舌傲娇，家务水平远不如妹妹却深得信赖。给菜月昴起了外号“巴鲁斯”。" },
+        { "revealed_at_ep": 11, "summary": "幼年曾是鬼族百年一遇的天才，却在魔女教袭击村落时被斩断唯一的角导致力量大损。" }
+      ]
+    },
+    {
+      "id": "roswaal",
+      "name": "罗兹瓦尔",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "边境伯", "revealed_at_ep": 4 },
+        { "alias": "小丑", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 4, "summary": "露格尼卡王国首屈一指的大魔法师兼边境伯爵，艾米莉亚的王选资助者。穿着小丑装束、语调诡异，深不可测。" }
+      ]
+    },
+    {
+      "id": "beatrice",
+      "name": "碧翠丝",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "贝蒂", "revealed_at_ep": 4 },
+        { "alias": "禁书库管理员", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 4, "summary": "守护宅邸“机遇门”内禁书库的金发双马尾精灵少女，嘴硬心软，口癖是“……的说”，实际上非常照顾屡次受创的菜月昴。" }
+      ]
+    },
+    {
+      "id": "petelgeuse",
+      "name": "培提尔其乌斯",
+      "role_type": "character",
+      "revealed_at_ep": 15,
+      "aliases": [
+        { "alias": "怠惰", "revealed_at_ep": 15 },
+        { "alias": "怠惰大罪司教", "revealed_at_ep": 15 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 15, "summary": "魔女教大罪司教“怠惰”担当，性格极度疯狂扭曲，口头禅是“真是怠惰呢”，能操控常人看不见的“不可视之手”残忍折磨并屠杀宅邸众人。" },
+        { "revealed_at_ep": 23, "summary": "具备将自身灵魂“附身”转移到其他手指容器乃至菜月昴体内的诡异权能，直至第 25 集才被彻底讨伐。" }
+      ]
+    },
+    {
+      "id": "white_whale",
+      "name": "白鲸",
+      "role_type": "organization",
+      "revealed_at_ep": 17,
+      "aliases": [
+        { "alias": "三大魔兽", "revealed_at_ep": 17 },
+        { "alias": "暴食的产物", "revealed_at_ep": 17 }
+      ],
+      "profiles": [
+        { "revealed_at_ep": 17, "summary": "盘踞在利法乌斯街道浓雾中的恐怖巨大飞行魔兽。它不仅能用物理力量碾碎商队，其喷吐的消散之雾更能将受害者的“存在”从所有人的记忆与历史中彻底抹除。" },
+        { "revealed_at_ep": 21, "summary": "在菜月昴的精准情报、库珥修军团与前剑圣威尔海姆的联手决死讨伐下，成功被伏击斩杀。" }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "rz_e1", "source": "subaru", "target": "emilia", "relation": "一见钟情的守护与仰慕", "valid_from_ep": 1, "valid_to_ep": 12, "evidence": "第1集艾米莉亚温柔搭救昂，昂甘愿为其冒死奔走。" },
+    { "id": "rz_e2", "source": "subaru", "target": "emilia", "relation": "理念决裂与痛苦疏远", "valid_from_ep": 13, "valid_to_ep": 24, "evidence": "第13集王选后艾米莉亚为了昂不再受伤主动割席。" },
+    { "id": "rz_e3", "source": "subaru", "target": "emilia", "relation": "解开心结的骑士与挚爱", "valid_from_ep": 25, "valid_to_ep": null, "evidence": "第25集大树下两人终于相互理解并彼此认可。" },
+    { "id": "rz_e4", "source": "rem", "target": "subaru", "relation": "冷淡戒备（暗藏怀疑与杀意）", "valid_from_ep": 4, "valid_to_ep": 10, "evidence": "第4~7集蕾姆因察觉魔女余香而对他高度戒备。" },
+    { "id": "rz_e5", "source": "rem", "target": "subaru", "relation": "绝对信赖与深情告白的挚爱", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11集森林破局与第18集“从零开始”确立终极羁绊。" },
+    { "id": "rz_e6", "source": "rem", "target": "ram", "relation": "生死相依的双胞胎姐妹", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "共同在宅邸侍奉罗兹瓦尔的双子。" },
+    { "id": "rz_e7", "source": "subaru", "target": "beatrice", "relation": "拌嘴但暗中守护的契约友人", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "第6~7集碧翠丝多次在禁书库庇护崩溃的昴。" },
+    { "id": "rz_e8", "source": "subaru", "target": "petelgeuse", "relation": "不共戴天的血海深仇死敌", "valid_from_ep": 15, "valid_to_ep": null, "evidence": "第15集怠惰虐杀蕾姆并屠灭宅邸，逼入绝境。" }
+  ],
+  "facts": [
+    { "id": "rf_01", "revealed_at_ep": 1, "entity_ids": ["subaru", "emilia"], "tags": ["异世界召唤", "死亡回归"], "summary": "菜月昴穿越到王都后被银发半精灵少女艾米莉亚所救。两人在追回徽章的贫民窟仓库中双双被猎肠者杀害，昴却在死亡瞬间回到了刚穿越时的水果摊前，首次发现自己拥有“死亡回归”能力。" },
+    { "id": "rf_04", "revealed_at_ep": 4, "entity_ids": ["subaru", "emilia", "rem", "ram", "roswaal", "beatrice"], "tags": ["罗兹瓦尔宅邸", "双子入驻"], "summary": "受伤后的昴在艾米莉亚所属的罗兹瓦尔宅邸醒来，结识了双胞胎女仆拉姆与蕾姆、禁书库管理员碧翠丝以及边境伯罗兹瓦尔，并主动选择留在宅邸当杂役。" },
+    { "id": "rf_07", "revealed_at_ep": 7, "entity_ids": ["subaru", "rem", "ram", "beatrice"], "tags": ["流星锤", "鬼族", "魔女的余香"], "summary": "昴在宅邸接连莫名死亡后彻底陷入疑神疑鬼。第7集终于揭开部分残酷真相：双子中的蕾姆是拥有鬼族血统的少女，因嗅到昴身上浓烈的“魔女的余香”而误认他为仇敌，曾在走廊用流星锤亲手虐杀过昴；但同时另一股死亡原因源自森林魔兽的咒术。昴选择跳崖以证明信任并重启轮回。" },
+    { "id": "rf_11", "revealed_at_ep": 11, "entity_ids": ["subaru", "rem", "ram"], "tags": ["森林魔兽", "乌鲁嘎鲁姆", "解开心结"], "summary": "昴联合拉姆、蕾姆杀入森林讨伐诅咒元凶魔兽乌鲁嘎鲁姆。战斗中昴用身体护住失去理智的蕾姆并喊出“明天见”的约定，解开了蕾姆自幼认为自己只是姐姐替代品的深重愧疚。从这集起，蕾姆真正爱上了菜月昴。" },
+    { "id": "rf_13", "revealed_at_ep": 13, "entity_ids": ["subaru", "emilia"], "tags": ["王选决裂", "自大崩塌"], "summary": "重返王都的王选大殿上，昴自大失控地与骑士团决斗受辱，对艾米莉亚喊出“你欠我的人情可是还不清的”。失望透顶的艾米莉亚痛心与昴暂时分开。" },
+    { "id": "rf_15", "revealed_at_ep": 15, "entity_ids": ["subaru", "rem", "petelgeuse"], "tags": ["怠惰司教", "不可视之手", "终焉之兽"], "summary": "全剧最窒息的绝望回：魔女教大罪司教“怠惰”培提尔其乌斯袭击宅邸，用“不可视之手”将奋力前来救昴的蕾姆折磨致死！绝望的昴抱着蕾姆尸体走出宅邸，看到暴走的终焉之兽帕克冻结整个世界。" },
+    { "id": "rf_17", "revealed_at_ep": 17, "entity_ids": ["subaru", "rem", "white_whale"], "tags": ["白鲸", "蕾姆是谁", "抹除存在"], "summary": "昴带蕾姆逃离王都遭遇三大魔兽之一的“白鲸”。蕾姆牺牲自己独自断后掩护昴逃脱，结果遭白鲸消散之雾吞噬——当昴逃回宅邸求援时，竟惊恐地发现无论是拉姆还是所有村民，没有一个人记得世界上曾经存在过“蕾姆”！" },
+    { "id": "rf_18", "revealed_at_ep": 18, "entity_ids": ["subaru", "rem"], "tags": ["从零开始", "神回告白"], "summary": "再次死亡回归到王都果摊的昴精神彻底崩溃，跪在街道请求蕾姆带自己逃到天涯海角。蕾姆虽满心憧憬与昴私奔的生活，却依然微笑着告诉他她深爱的那个永不放弃的英雄菜月昴，说出了“让我们从零开始吧”，令昴彻底重燃斗志。" },
+    { "id": "rf_21", "revealed_at_ep": 21, "entity_ids": ["subaru", "rem", "white_whale"], "tags": ["白鲸讨伐战", "盟友集结"], "summary": "昂利用死亡回归换来的精确情报，与库珥修阵营及剑鬼威尔海姆达成同盟，在弗琉盖尔大树下设下绝杀阵型，成功将三大魔兽之一的白鲸彻底讨伐斩杀。" },
+    { "id": "rf_25", "revealed_at_ep": 25, "entity_ids": ["subaru", "emilia", "petelgeuse"], "tags": ["讨伐怠惰", "附身破解", "和解结局"], "summary": "在经历第23集怠惰“附身”进菜月昴体内的惨烈试错后，昂最终率领讨伐队彻底消灭培提尔其乌斯并拆除了龙车上的爆炸魔矿石，在花海中向艾米莉亚倾诉全部真心并迎来圆满和解。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "rfs_01",
+      "title": "菜月昴为何在宅邸睡梦中屡次莫名其妙惨死，走廊袭击者又是谁",
+      "planted_ep": 5,
+      "resolved_ep": 7,
+      "planted_desc": "明明刚和宅邸大家友好相处、约定好明天去村里采买，半夜却身体衰弱吐血或被铁链钝器偷袭致死。",
+      "resolved_desc": "第7集揭晓衰弱来自森林魔兽的咬伤咒术，而走廊铁链流星锤正是怀疑昴带有魔女余香的蕾姆所挥下。"
+    },
+    {
+      "id": "rfs_02",
+      "title": "每次死亡回归醒来时周围人为何感到隐隐不安甚至莫名排斥",
+      "planted_ep": 4,
+      "resolved_ep": 7,
+      "planted_desc": "菜月昴越是急切想说出真相或频繁轮回，宅邸成员（尤其是蕾姆与贝蒂）眼神就越冰冷。",
+      "resolved_desc": "每次触发“死亡回归”与强行说出禁忌，都会在昴身上叠加浓烈的“魔女的余香”，令敏感的鬼族和精灵本能厌恶。"
+    },
+    {
+      "id": "rfs_03",
+      "title": "王都与罗兹瓦尔宅邸之间突然出现的巨大浓雾怪物是什么",
+      "planted_ep": 16,
+      "resolved_ep": 17,
+      "planted_desc": "利法乌斯街道上每当大雾降临就会传出类似鲸鸣的恐怖咆哮，许多商队与同伴瞬间无影无踪。",
+      "resolved_desc": "第17集揭露那是三大魔兽“白鲸”，其白雾不仅致命，更会从所有存活者的记忆中抹除受害者的存在。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "流星锤", "revealed_at_ep": 7, "category": "plot", "entity_id": "rem" },
+    { "term": "魔女的余香", "revealed_at_ep": 7, "category": "plot", "entity_id": "subaru" },
+    { "term": "鬼族", "revealed_at_ep": 7, "category": "identity", "entity_id": "rem" },
+    { "term": "乌鲁嘎鲁姆", "revealed_at_ep": 10, "category": "plot", "entity_id": "rem" },
+    { "term": "培提尔其乌斯", "revealed_at_ep": 15, "category": "identity", "entity_id": "petelgeuse" },
+    { "term": "怠惰", "revealed_at_ep": 15, "category": "identity", "entity_id": "petelgeuse" },
+    { "term": "不可视之手", "revealed_at_ep": 15, "category": "plot", "entity_id": "petelgeuse" },
+    { "term": "终焉之兽", "revealed_at_ep": 15, "category": "plot", "entity_id": "emilia" },
+    { "term": "白鲸", "revealed_at_ep": 17, "category": "organization", "entity_id": "white_whale" },
+    { "term": "蕾姆是谁", "revealed_at_ep": 17, "category": "meme", "entity_id": "rem" },
+    { "term": "抹除存在", "revealed_at_ep": 17, "category": "plot", "entity_id": "white_whale" },
+    { "term": "从零开始", "revealed_at_ep": 18, "category": "plot", "entity_id": "rem" },
+    { "term": "附身", "revealed_at_ep": 23, "category": "plot", "entity_id": "petelgeuse" }
+  ]
+}

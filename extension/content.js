@@ -29,8 +29,8 @@
     if (title.includes("魔法少女小圆") || title.includes("madoka")) {
       return "madoka_magica";
     }
-    if (title.includes("进击的巨人") || title.includes("attack on titan")) {
-      return "attack_on_titan";
+    if (title.includes("从零开始") || title.includes("re:0") || title.includes("re:zero")) {
+      return "re_zero";
     }
     return null;
   }

@@ -368,15 +368,16 @@ def get_sample_danmakus(pack_id: str) -> list[DanmakuItem]:
             DanmakuItem(id="m_08", text="记住这把伞，后面回来看你会破防的", video_time_sec=710.0),
             DanmakuItem(id="m_09", text="这一幕作画好精致", video_time_sec=820.0),
         ]
-    if pack_id == "attack_on_titan":
+    if pack_id == "re_zero":
         return [
-            DanmakuItem(id="a_01", text="兵长太帅了！", video_time_sec=85.0),
-            DanmakuItem(id="a_02", text="献出心脏！", video_time_sec=160.0),
-            DanmakuItem(id="a_03", text="阿尼是女巨人实锤", video_time_sec=270.0),
-            DanmakuItem(id="a_04", text="莱纳是铠之巨人，贝尔托特是超大型巨人", video_time_sec=390.0),
-            DanmakuItem(id="a_05", text="坐啊莱纳名场面倒计时", video_time_sec=480.0),
-            DanmakuItem(id="a_06", text="二周目看到莱纳这里细思极恐", video_time_sec=590.0),
-            DanmakuItem(id="a_07", text="这集好燃", video_time_sec=670.0),
+            DanmakuItem(id="r_01", text="EMT！！", video_time_sec=80.0),
+            DanmakuItem(id="r_02", text="蕾姆真可爱，好喜欢蓝发妹", video_time_sec=145.0),
+            DanmakuItem(id="r_03", text="第7集蕾姆流星锤预警，486身上有魔女的余香", video_time_sec=240.0),
+            DanmakuItem(id="r_04", text="第15集怠惰培提尔其乌斯的不可视之手太绝望了", video_time_sec=360.0),
+            DanmakuItem(id="r_05", text="白鲸抹除存在，全员都在问蕾姆是谁", video_time_sec=470.0),
+            DanmakuItem(id="r_06", text="珍惜现在还在笑着的蕾姆吧", video_time_sec=560.0),
+            DanmakuItem(id="r_07", text="记住这把伞，后面回来看你会破防的", video_time_sec=630.0),
+            DanmakuItem(id="r_08", text="这一幕作画经费爆炸", video_time_sec=710.0),
         ]
     if pack_id != "steins_gate":
         return [

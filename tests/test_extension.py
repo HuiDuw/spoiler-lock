@@ -77,4 +77,4 @@ def test_extension_xhr_hook_and_multipack_detection() -> None:
     content_js = (EXT_DIR / "content.js").read_text(encoding="utf-8")
     assert "steins_gate" in content_js
     assert "madoka_magica" in content_js
-    assert "attack_on_titan" in content_js
+    assert "re_zero" in content_js

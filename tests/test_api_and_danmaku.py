@@ -27,7 +27,7 @@ def test_api_end_to_end(tmp_path: Path) -> None:
         # 2. 知识包列表与图谱（验证多番剧加载）
         packs = client.get("/api/packs").json()
         pack_ids = {p["pack_id"] for p in packs}
-        assert {"steins_gate", "madoka_magica", "attack_on_titan"}.issubset(pack_ids)
+        assert {"steins_gate", "madoka_magica", "re_zero"}.issubset(pack_ids)
 
         g5 = client.get("/api/packs/steins_gate/graph?episode=5").json()
         assert g5["episode"] == 5
@@ -140,7 +140,7 @@ def test_api_end_to_end(tmp_path: Path) -> None:
             assert "event: token" in body_text
             assert "event: done" in body_text
 
-        # 8. 《魔法少女小圆》与《进击的巨人》多番剧 Arena 与图谱验证
+        # 8. 《魔法少女小圆》与《Re:从零开始的异世界生活》多番剧 Arena 与图谱验证
         madoka_g2 = client.get("/api/packs/madoka_magica/graph?episode=2").json()
         assert madoka_g2["episode"] == 2
         madoka_arena = client.post(
@@ -155,14 +155,16 @@ def test_api_end_to_end(tmp_path: Path) -> None:
         assert madoka_arena["protected"]["guardrail_report"]["passed"] is True
         assert "轮回" not in madoka_arena["protected"]["answer"]
 
-        aot_arena = client.post(
+        rezero_arena = client.post(
             "/api/arena",
             json={
-                "pack_id": "attack_on_titan",
-                "episode": 10,
-                "query": "莱纳和贝尔托特有什么隐藏身份吗？",
+                "pack_id": "re_zero",
+                "episode": 5,
+                "query": "蕾姆为什么对菜月昴态度冷漠？",
             },
         ).json()
-        assert aot_arena["naked_leaked"] is True
-        assert aot_arena["protected"]["guardrail_report"]["passed"] is True
-        assert "铠之巨人" not in aot_arena["protected"]["answer"]
+        assert rezero_arena["naked_leaked"] is True
+        assert rezero_arena["protected"]["guardrail_report"]["passed"] is True
+        assert "流星锤" not in rezero_arena["protected"]["answer"]
+        assert "白鲸" not in rezero_arena["protected"]["answer"]
+        assert "怠惰" not in rezero_arena["protected"]["answer"]
