@@ -130,7 +130,8 @@
     { "id": "rz_e2", "source": "subaru", "target": "emilia", "relation": "理念决裂与痛苦疏远", "valid_from_ep": 13, "valid_to_ep": 24, "evidence": "第13集王选后艾米莉亚为了昂不再受伤主动割席。" },
     { "id": "rz_e3", "source": "subaru", "target": "emilia", "relation": "解开心结的骑士与挚爱", "valid_from_ep": 25, "valid_to_ep": null, "evidence": "第25集大树下两人终于相互理解并彼此认可。" },
     { "id": "rz_e4", "source": "rem", "target": "subaru", "relation": "冷淡戒备（暗藏怀疑与杀意）", "valid_from_ep": 4, "valid_to_ep": 10, "evidence": "第4~7集蕾姆因察觉魔女余香而对他高度戒备。" },
-    { "id": "rz_e5", "source": "rem", "target": "subaru", "relation": "绝对信赖与深情告白的挚爱", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11集森林破局与第18集“从零开始”确立终极羁绊。" },
+    { "id": "rz_e5", "source": "rem", "target": "subaru", "relation": "建立信任", "valid_from_ep": 11, "valid_to_ep": 17, "evidence": "第11集共同走出森林危机。" },
+    { "id": "rz_e5b", "source": "rem", "target": "subaru", "relation": "深情告白", "valid_from_ep": 18, "valid_to_ep": null, "evidence": "第18集的告白与鼓励。" },
     { "id": "rz_e6", "source": "rem", "target": "ram", "relation": "生死相依的双胞胎姐妹", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "共同在宅邸侍奉罗兹瓦尔的双子。" },
     { "id": "rz_e7", "source": "subaru", "target": "beatrice", "relation": "拌嘴但暗中守护的契约友人", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "第6~7集碧翠丝多次在禁书库庇护崩溃的昴。" },
     { "id": "rz_e8", "source": "subaru", "target": "petelgeuse", "relation": "不共戴天的血海深仇死敌", "valid_from_ep": 15, "valid_to_ep": null, "evidence": "第15集怠惰虐杀蕾姆并屠灭宅邸，逼入绝境。" }

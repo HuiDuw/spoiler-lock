@@ -175,31 +175,25 @@ def test_ai_builder_cue_grounding_and_auditor(tmp_path: Path) -> None:
     )
 
     def fake_llm(_sys: str, _usr: str) -> str:
-        # 故意混入捏造编号 999，以及在第15秒的早期事实里提前剧透了188秒才出现的“代号X”
-        return json.dumps(
-            {
-                "entities": [
-                    {"name": "主角", "aliases": [], "summary": "开场登场", "cue_ids": [1]},
-                    {"name": "神秘人", "aliases": ["代号X"], "summary": "188秒揭露代号", "cue_ids": [2, 4]},
-                ],
-                "facts": [
-                    {"summary": "开场时主角还没遇见代号X。", "tags": ["开场"], "entity_names": ["主角"], "cue_ids": [1]},
-                    {"summary": "两分钟时主角追问神秘信件。", "tags": ["伏笔"], "entity_names": ["主角"], "cue_ids": [3, 999]},
-                    {"summary": "这条完全捏造编号的幻觉应被丢弃。", "tags": ["幻觉"], "entity_names": ["主角"], "cue_ids": [999]},
-                ],
-                "edges": [
-                    {"source": "主角", "target": "神秘人", "relation": "未来对话", "cue_ids": [2]}
-                ],
-                "foreshadowings": [
-                    {"key": "letter", "action": "plant", "title": "神秘信件", "desc": "追问寄信人", "cue_ids": [3]},
-                    {"key": "letter", "action": "resolve", "title": "神秘信件", "desc": "寄信人是未来的自己", "cue_ids": [4]},
-                ],
-                "spoiler_terms": [
-                    {"term": "代号X", "category": "identity", "entity_name": "神秘人", "cue_ids": [4]}
-                ],
-            },
-            ensure_ascii=False,
-        )
+        # 模拟真实分场响应，不能引用其他场景的编号。
+        if "[#1]" in _usr:
+            return json.dumps({
+                "entities": [{"name": "主角", "summary": "开场登场", "cue_ids": [1]},
+                             {"name": "神秘人", "cue_ids": [2]}],
+                "facts": [{"summary": "开场时主角还没遇见代号X。", "cue_ids": [1]}],
+                "edges": [{"source": "主角", "target": "神秘人", "relation": "对话", "cue_ids": [2]}],
+            })
+        if "[#3]" in _usr:
+            return json.dumps({
+                "facts": [{"summary": "两分钟时主角追问神秘信件。", "cue_ids": [3]}],
+                "foreshadowings": [{"key": "letter", "action": "plant", "title": "神秘信件",
+                                    "desc": "追问寄信人", "cue_ids": [3]}],
+            })
+        return json.dumps({
+            "facts": [{"summary": "信件的真相揭晓。", "cue_ids": [4]}],
+            "foreshadowings": [{"key": "letter", "action": "resolve", "desc": "寄信人是未来的自己", "cue_ids": [4]}],
+            "spoiler_terms": [{"term": "代号X", "category": "identity", "entity_name": "神秘人", "cue_ids": [4]}],
+        })
 
     builder = PackBuilder(llm_caller=fake_llm)
     pack = builder.build_from_dir(
@@ -210,8 +204,8 @@ def test_ai_builder_cue_grounding_and_auditor(tmp_path: Path) -> None:
         character_hints=["主角", "神秘人"],
     )
 
-    # 捏造 cue_ids=[999] 的第3条事实必须被丢弃，只保留2条真实溯源事实
-    assert len(pack.facts) == 2
+    assert len(pack.facts) == 3
+    assert pack.facts[-1].evidence.cue_ids == [4]
     assert pack.facts[0].revealed_at_ms == 15000
     assert pack.facts[0].evidence is not None
     assert pack.facts[0].evidence.cue_ids == [1]

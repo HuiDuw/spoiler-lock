@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.3.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.3.1-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -10,13 +10,13 @@
 | --- | --- |
 | 未收录的作品、无法匹配标题、主动选择通用模式 | 通用规则和本地 TextCNN 检测明确预告、原作党暗示、死亡预警等。不猜测人物身份，不提供剧情问答。 |
 | 匹配《命运石之门》《魔法少女小圆》或《Re:从零开始的异世界生活》 | 额外检查未来词条、别名和专属规则，按**已看完的集数**解锁问答。 |
-| 已匹配作品，未识别集数 | 保持 0 集解锁，等待手动确认。第 1 集播放中也按 0 集处理。 |
+| 已匹配作品，未识别集数 | 保持 0 集解锁，等待手动确认。识别到第 1 集并且有时间轴时，按本集秒数解锁。 |
 
 **进度示例**　正在播放第 5 集时，自动解锁前 4 集。点击右下角护盾，可以在当前页面指定作品、修正已看完的集数或恢复自动识别。切集后重新识别。跳集、标题含混或不同剪辑版本可能需要手动校正。改动仅作用于后续弹幕请求，刷新可重新过滤已加载的分段。
 
 **超时策略**　先处理整段的词表和语言规则，再对去重后的剩余文本分批推理。900 ms 内未完成时，严格模式默认隐藏未判定弹幕，宽松模式放行未判定部分。两种模式均保留已确认的拦截结果。浮窗按实际隐藏数量计数，不展示原文。无法解析的二进制响应会原样交还播放器并提示。
 
-**使用边界**　通用模式只能判断表达方式，可能误判猜测或漏掉作品专属暗号。知识包按集解锁，尚无秒级定位。扩展覆盖 B 站播放页的 `seg.so` Fetch 和异步 ArrayBuffer XHR，不处理评论区、封面或视频画面。
+**使用边界**　通用模式只能判断表达方式，可能误判猜测或漏掉作品专属暗号。带时间轴的知识包按毫秒解锁。三部内置包暂时只有集级数据，不会推测未知时间。扩展覆盖 B 站播放页的 `seg.so` Fetch 和异步 ArrayBuffer XHR，不处理评论区、封面或视频画面。
 
 <details>
 <summary>展开旧版开发演示截图（含剧透）</summary>
@@ -64,7 +64,7 @@
 }
 ```
 
-省略 `pack_id`、指定 `generic` 或传入未收录的 ID 都会返回 `pack_id: "generic"`。有知识包时传入作品 ID 和已看完的集数 `episode`。用 `decisions[].id` 对应原始条目，被拦截弹幕的正文和命中词已清空。剧情问答仍需有效知识包和至少一集已看完的进度。开发者专用的 `/api/arena` 和 `/api/danmaku/samples` 会返回可能含剧透的明文。
+省略 `pack_id`、指定 `generic` 或传入未收录的 ID 都会返回 `pack_id: "generic"`。有知识包时传入作品 ID 和已看完的集数 `episode`。用 `decisions[].id` 对应原始条目，被拦截弹幕的正文和命中词已清空。剧情问答需要有效知识包。提供 position_ms 时，episode 表示正在播放的集数。开发者专用的 `/api/arena` 和 `/api/danmaku/samples` 会返回可能含剧透的明文。
 
 ## 自动化评测与消融实验
 
@@ -113,8 +113,13 @@
 
 ### 秒级防剧透与 AI 字幕溯源构建（v0.3.0）
 
-- **播放秒级精准解锁**：带字幕时间轴的知识包会严格按照 `(episode, position_ms)` 解锁——预加载弹幕按各自计划出现的 `video_time_sec` 判定，同一集前 30 秒绝不泄露后 2 分钟才登场的角色或伏笔；CLI 支持 `spoiler-lock ask --pack <id> --ep 2 --at-sec 45 "..."`。
+- **播放秒级精准解锁**：带字幕时间轴的知识包会严格按照 `(episode, position_ms)` 解锁——预加载弹幕按各自计划出现的 `video_time_sec` 判定，未标时间的本集内容仅在看完整集后解锁；CLI 支持 `spoiler-lock ask --pack <id> --ep 2 --at-sec 45 "..."`。
 - **AI 字幕编号溯源构建**：`spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm` 会切分完整对白（包含片尾）并强制要求模型引用真实字幕编号 `cue_ids`，由程序反查 `start_ms / end_ms` 写入 `Evidence`（杜绝编造时间戳），再经二阶段毫秒级防剧透审计清洗。
+
+工作台勾选「按本集秒数解锁」后，图谱、问答和沙盒均使用选定时间。弹幕有计划出现时间时以该时间为准。切集时秒数归零。
+
+**构建失败与续跑**　字幕按 UTF-8 读取，文件名需含 EP01、S01E02 等集号。同集的多个文件各自保留编号，每条事实引用一个原文件。TXT 仅在整集看完后解锁。
+AI 模式需要在服务器配置 OpenAI 兼容地址、模型及密钥（本机服务可免密钥）。字幕会发送到该地址。空结果或任意无效引用都会导致整个片段重试，默认重试一次。可用 --retries 2 调整，--checkpoint .pytest_cache/pack-cache 可复用已验证的片段，缓存含剧情请勿公开。只有显式传入 --allow-fallback 才允许整包降级。命令行显示实际模式及逐集引用覆盖。引用校验无法证明摘要完全符合原文，发布前需人工核对。
 
 ### 方式 B：开发者启动完整后台与「世界线防剧透探测仪」Web 工作台
 

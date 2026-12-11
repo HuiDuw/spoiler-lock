@@ -183,6 +183,9 @@ class TemporalStore:
 
     def ingest_pack(self, pack: SpoilerPack) -> None:
         """幂等导入或更新一部番剧的时间切片知识包。"""
+        from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor
+
+        pack, _ = AntiSpoilerPackAuditor().audit_and_clean(pack.model_copy(deep=True))
         with self._connect() as conn:
             conn.execute("DELETE FROM packs WHERE pack_id = ?", (pack.pack_id,))
             conn.execute(

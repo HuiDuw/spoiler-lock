@@ -142,7 +142,10 @@ def build_pack(
     title: str = typer.Option(..., "--title", "-t", help="番剧中文名称（如 魔法少女小圆）"),
     output: Path | None = typer.Option(None, "--output", "-o", help="输出 JSON 路径，默认写入 data/packs/<pack_id>.json"),
     characters: str = typer.Option("", "--characters", "-c", help="可选：逗号分隔的核心角色名列表，用于锚定人物"),
-    llm: bool = typer.Option(False, "--llm", help="启用 OpenAI 兼容接口进行逐集剧情摘要抽取（需配置 API Key）"),
+    llm: bool = typer.Option(False, "--llm", help="按场景调用已配置的 OpenAI 兼容服务"),
+    allow_fallback: bool = typer.Option(False, "--allow-fallback", help="AI 提取失败时允许整包改用离线方式"),
+    retries: int = typer.Option(1, "--retries", min=0, max=5, help="每个失败片段的重试次数"),
+    checkpoint: Path | None = typer.Option(None, "--checkpoint", help="复用已校验的 AI 场景结果，目录含剧情文本"),
 ) -> None:
     """从本地分集字幕或剧情文本目录自动构建标准 SpoilerPack 知识包。"""
     settings = get_settings()
@@ -150,13 +153,16 @@ def build_pack(
     char_list = [c.strip() for c in characters.split(",") if c.strip()] if characters else []
     mode = "openai" if llm else "heuristic"
 
-    pack = builder.build_from_dir(
-        input_dir=input_dir,
-        pack_id=pack_id,
-        title=title,
-        mode=mode,
-        character_hints=char_list,
-    )
+    try:
+        pack = builder.build_from_dir(
+            input_dir, pack_id, title, mode, char_list,
+            allow_fallback=allow_fallback, retries=retries, checkpoint=checkpoint,
+        )
+    except ValueError as exc:
+        typer.echo(f"构建失败：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    for warning in builder.warnings:
+        typer.echo(warning, err=True)
     target_path = output or (Path(settings.packs_dir) / f"{pack_id}.json")
     saved = builder.save_pack(pack, target_path)
 
@@ -168,7 +174,9 @@ def build_pack(
     table.add_column("项目", style="cyan")
     table.add_column("值", style="green")
     table.add_row("输出文件", str(saved))
-    table.add_row("构建模式", mode)
+    table.add_row("实际构建模式", builder.actual_mode)
+    for ep, stats in builder.coverage.items():
+        table.add_row(f"EP{ep:02d} 引用覆盖", f"{stats['cited']}/{stats['cues']} 条字幕，{stats['facts']} 条事实")
     table.add_row("总集数", str(pack.total_episodes))
     table.add_row("识别实体数", str(len(pack.entities)))
     timed_facts = sum(1 for f in pack.facts if f.revealed_at_ms is not None)

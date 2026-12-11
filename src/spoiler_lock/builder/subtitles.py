@@ -12,6 +12,7 @@ class Cue:
     text: str
     start_ms: int | None = None
     end_ms: int | None = None
+    source: str = ""
 
 
 _CLOCK = r"(\d+:[0-5]\d:[0-5]\d[,.]\d{1,3})"
@@ -38,7 +39,7 @@ def parse_cues(filename: str, content: str) -> list[Cue]:
         text = re.sub(r"\{[^}]*\}|<[^>]+>", "", raw)
         text = re.sub(r"\\[Nnh]|\s+", " ", text).strip()
         if text:
-            cues.append(Cue(number, text, a, b))
+            cues.append(Cue(number, text, a, b, filename))
 
     if suffix == ".srt":
         # Some exporters omit the blank line separating consecutive cues.
@@ -61,7 +62,7 @@ def parse_cues(filename: str, content: str) -> list[Cue]:
                 raise ValueError(f"{filename} 第 {number} 行 Dialogue 格式无效")
             add(number, fields[1], fields[2], fields[9])
     elif suffix == ".txt":
-        return [Cue(n, line.strip()) for n, line in enumerate(lines, 1) if line.strip()]
+        return [Cue(n, line.strip(), source=filename) for n, line in enumerate(lines, 1) if line.strip()]
     else:
         raise ValueError(f"不支持的格式：{suffix}")
     if len({c.number for c in cues}) != len(cues):
@@ -74,7 +75,9 @@ def scenes(cues: list[Cue], *, ai: bool) -> Iterator[list[Cue]]:
     group = []
     size = 0
     for cue in cues:
-        if group and (len(group) >= (60 if ai else 4)
+        if group and (cue.source != group[-1].source
+                      or (cue.end_ms is None) != (group[-1].end_ms is None)
+                      or len(group) >= (60 if ai else 4)
                       or size + len(cue.text) > (3200 if ai else 320)
                       or (cue.start_ms or 0) - (group[-1].end_ms or 0) > (20000 if ai else 5000)
                       or (cue.end_ms or 0) - (group[0].start_ms or 0) > (120000 if ai else 12000)):

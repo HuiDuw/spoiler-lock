@@ -111,16 +111,7 @@ document.getElementById("packFileInput").addEventListener("change", async (e) =>
   const importStatus = document.getElementById("importStatus");
   if (!file) return;
   try {
-    const parsed = JSON.parse(await file.text());
-    if (
-      !parsed ||
-      typeof parsed.pack_id !== "string" ||
-      typeof parsed.title !== "string" ||
-      typeof parsed.total_episodes !== "number" ||
-      !Array.isArray(parsed.facts)
-    ) {
-      throw new Error("缺少 pack_id / title / total_episodes / facts 必需字段");
-    }
+    const parsed = validatePack(JSON.parse(await file.text()));
     const stored = await chrome.storage.local.get({ customPacks: {} });
     const next = { ...(stored.customPacks || {}), [parsed.pack_id]: parsed };
     await chrome.storage.local.set({ customPacks: next });
