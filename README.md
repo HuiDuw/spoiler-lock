@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.3.1-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.4.0-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -109,9 +109,9 @@
 
 1. 使用仓库的 `extension/` 目录，或从 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases/latest) 下载扩展 ZIP 并解压。也可以运行 `python scripts/build_extension_zip.py` 本地打包。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，点击「加载已解压的扩展程序」，选择含有 `manifest.json` 的目录。
-3. 刷新 B 站播放页，在右下角查看当前模式。扩展弹窗支持切换严格/宽松策略、强制通用模式、连接本地 Python 服务，或直接点击 **「+ 导入 JSON」** 加载由 `build-pack` 生成的自定义番剧知识包。
+3. 刷新 B 站播放页，在右下角查看当前模式。扩展弹窗支持切换严格/宽松策略、强制通用模式、连接本地 Python 服务，或直接点击 **「+ 导入 JSON」** 加载由 SpoilerPack Studio 或 `build-pack` 生成的自定义番剧知识包。
 
-### 秒级防剧透与 AI 字幕溯源构建（v0.3.0）
+### 秒级防剧透与 AI 字幕溯源构建（v0.3.1）
 
 - **播放秒级精准解锁**：带字幕时间轴的知识包会严格按照 `(episode, position_ms)` 解锁——预加载弹幕按各自计划出现的 `video_time_sec` 判定，未标时间的本集内容仅在看完整集后解锁；CLI 支持 `spoiler-lock ask --pack <id> --ep 2 --at-sec 45 "..."`。
 - **AI 字幕编号溯源构建**：`spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm` 会切分完整对白（包含片尾）并强制要求模型引用真实字幕编号 `cue_ids`，由程序反查 `start_ms / end_ms` 写入 `Evidence`（杜绝编造时间戳），再经二阶段毫秒级防剧透审计清洗。
@@ -144,6 +144,20 @@ spoiler-lock serve --port 8000
 - **斥力动态人物关系图谱 + 辉光管世界线变动率跳动**（悬停高亮一跳邻居，拖动集数滑块看关系演化）。
 
 ---
+
+## SpoilerPack Studio（v0.4.0）
+
+按上方方式 B 启动本地服务，打开 [SpoilerPack Studio](http://127.0.0.1:8000/studio)。点击「载入双集示例」和「开始构建」，可离线体验完整流程。
+
+![Studio 按集审核与字幕溯源](docs/assets/studio_review.png)
+
+1. **导入字幕**　拖入 UTF-8 编码的 SRT、ASS、SSA 或 TXT 文件。文件名包含集号，每次最多 200 个文件、1000 万字符。填写作品名称、唯一包 ID，可选填角色名。
+2. **选择提取方式**　本地规则按场景拼接原文。AI 提取会将字幕发送到本地服务配置的 OpenAI 兼容接口，可能产生费用。在项目 `.env` 设置 `SPOILER_LOCK_API_BASE`、`SPOILER_LOCK_MODEL`、`SPOILER_LOCK_API_KEY` 后重启服务。Studio 不读取伴看台浏览器中保存的密钥。仅在勾选允许降级后才会改用本地规则。
+3. **对照证据**　按集切换或点击时间线，核对文件名、字幕编号和毫秒范围。修改摘要、标签、关联角色及解锁秒数。重新提取仅使用这条事实引用的字幕，会替换该条摘要和标签。修改会撤销该条审核。
+4. **分次审核**　点「保存本地草稿」会将原字幕、知识包和审核进度保存在当前浏览器的 IndexedDB 中。同一站点只保留一份草稿，可在导入页继续或删除。未保存的修改在刷新后丢失。
+5. **导出与导入**　全部确认后导出 JSON。服务器会重新核对字幕引用、解锁顺序和已知未来词条。扩展弹窗选择「+ 导入 JSON」，选中导出的文件。要在本地伴看台使用，可将 JSON 放入 `data/packs` 后重启服务。
+
+审核页用于制作知识包，可能直接展示后续剧情。词条检查无法判断模型是否曲解了原文。人物档案、关系和伏笔会自动审计，目前仅支持逐条编辑剧情事实。请只在可信本地环境运行服务，避免公开暴露带模型密钥的接口。
 
 ## 社区贡献、CI 门禁与复现训练
 

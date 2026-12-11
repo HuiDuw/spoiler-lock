@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpoilerPack Studio · SpoilerLock</title>
+  <link rel="stylesheet" href="/studio-assets/studio.css">
+  <script defer src="/studio-assets/studio.js"></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><svg viewBox="0 0 36 36" width="34" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#fa6c3c"/><path d="M8 12h20M8 18h14M8 24h8" stroke="#152d2b" stroke-width="3.5"/><circle cx="26" cy="24" r="3" fill="#fff"/></svg>SpoilerPack <b>Studio</b></div>
+    <nav><button id="restart" hidden>重新导入</button><a href="/">返回伴看台 ↗</a></nav>
+  </div>
+</header>
+<main>
+  <div id="notice" hidden role="alert"></div>
+  <section id="setup">
+    <div class="intro">
+      <div><small>01 / 02　 ·　 字幕导入</small><h1>制作防剧透知识包</h1>
+      <p>从分集字幕提取剧情，逐条对照原文，决定每条事实何时解锁。</p></div>
+      <button id="demo">载入双集示例 <span>↗</span></button>
+    </div>
+    <div id="saved" class="row" hidden>
+      <div><b id="savedTitle"></b><p>草稿含原字幕，仅保存在此浏览器。</p></div>
+      <div class="actions"><button id="resume">继续审核</button><button id="forget">删除草稿</button></div>
+    </div>
+    <form id="create">
+      <article>
+        <div class="row"><h2>字幕文件</h2><small id="fileCount">0 个文件</small></div>
+        <label id="drop" for="files">
+          <svg width="84" height="60" viewBox="0 0 84 60" fill="none" aria-hidden="true">
+            <g stroke="currentColor" stroke-width="2"><rect x="14" y="13" width="48" height="35" rx="5" transform="rotate(-10 14 13)" fill="#b0d5ca"/>
+            <rect x="24" y="15" width="48" height="35" rx="5" fill="#fff"/><path d="M32 37h11m3 0h17M32 42h23M42 27l6-6 6 6m-6-6v11"/></g>
+          </svg>
+          <strong>拖入字幕，或<span> 选择文件</span></strong>
+          <p>SRT · ASS · SSA · TXT　/　UTF-8 编码</p>
+          <input id="files" type="file" accept=".srt,.ass,.ssa,.txt" multiple>
+        </label>
+        <div id="fileList"></div>
+        <p class="hint">文件名需包含集数，如 EP01.srt 或 S01E02.ass。可混合导入同集的多个来源。纯文本只在集末解锁。</p>
+      </article>
+      <article class="fields">
+        <h2>构建设置</h2>
+        <div class="pair"><label>作品名称<input id="title" required maxlength="160" placeholder="例如，潮汐来信"></label>
+        <label>知识包 ID<input id="slug" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" placeholder="tide_letters" title="字母或数字开头，可使用下划线和连字符"></label></div>
+        <label>角色提示 <em>选填</em><input id="hints" placeholder="用逗号分隔，留空自动识别"></label>
+        <fieldset><legend>提取方式</legend>
+          <div class="pair"><label><input type="radio" name="mode" value="heuristic" checked> 本地规则</label>
+          <label><input type="radio" name="mode" value="openai"> AI 提取</label></div>
+        </fieldset>
+        <p id="privacy"></p>
+        <label id="fallbackWrap" hidden><input type="checkbox" id="fallback"> AI 失败时允许整包改用本地规则</label>
+        <button class="primary" id="build">开始构建 <span>→</span></button>
+      </article>
+    </form>
+    <p class="foot">刷新会丢失未保存的进度。可在审核页将草稿保存到本机浏览器。导出的知识包包含剧情，请妥善保存。</p>
+  </section>
+  <section id="review" hidden>
+    <div class="intro"><div><small id="mode"></small><h1 id="name"></h1><p id="stats"></p></div>
+      <div class="actions"><button id="save">保存本地草稿</button><progress id="progress"></progress><b id="count"></b>
+        <button class="primary" id="export" disabled>导出 JSON ↓</button></div></div>
+    <details id="audit" hidden><summary id="auditTitle"></summary><div id="auditLines"></div></details>
+    <div class="desk">
+      <article class="queue"><div class="row"><h2>审核队列</h2><label><input type="checkbox" id="pending"> 仅待审</label></div>
+        <select id="episode" aria-label="选择集数"></select><div id="facts"></div>
+      </article>
+      <article class="editor fields">
+        <div class="row"><h2>剧情事实</h2><small id="status"></small></div>
+        <div id="timeline" aria-label="当前集解锁时间线"></div>
+        <label>剧情摘要<textarea id="summary" rows="5"></textarea></label>
+        <div class="pair">
+          <label>解锁秒数<input id="seconds" type="number" step="0.001" min="0" max="2147483.647"></label>
+          <label class="end"><input id="end" type="checkbox"> 看完整集后解锁</label>
+        </div>
+        <label>标签<input id="tags" placeholder="用逗号分隔"></label>
+        <div>关联角色<div id="cast"></div></div>
+        <div id="risk" role="status"></div>
+        <div class="row">
+          <button id="redo">重新提取</button>
+          <button id="approve" class="primary">确认并继续 →</button>
+        </div>
+      </article>
+      <article class="source"><h2>字幕证据</h2><p id="sourceName"></p><div id="lines"></div>
+        <p class="hint">解锁时间不得早于最后一条证据的结束时间。重新提取只更新本条摘要和标签，保留原始引用。</p>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>

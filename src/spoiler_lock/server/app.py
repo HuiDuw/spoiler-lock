@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 
 from spoiler_lock import __version__
@@ -23,6 +24,7 @@ from spoiler_lock.schemas import (
     QARequest,
     QAResponse,
 )
+from spoiler_lock.server.studio import router as studio_router
 from spoiler_lock.store.temporal_store import TemporalStore
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -51,6 +53,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.qa_engine = qa_engine
     app.state.danmaku_shield = danmaku_shield
     app.state.settings = cfg
+    app.include_router(studio_router)
+    app.mount('/studio-assets', StaticFiles(directory=_STATIC_DIR / 'studio'), name='studio-assets')
 
     @app.get("/health")
     async def health() -> dict[str, str]:

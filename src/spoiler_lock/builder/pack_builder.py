@@ -47,6 +47,12 @@ _CJK_NAME_STOPWORDS = {
 }
 
 
+def valid_pack_id(pack_id: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", pack_id)) and pack_id not in {
+        "generic", "constructor", "prototype",
+    }
+
+
 def parse_episode_number(filename: str) -> int | None:
     """从文件名中自动识别集数（支持 EP01 / S01E02 / 第12集 / [05] 等格式）。"""
     stem = Path(filename).stem
@@ -253,7 +259,7 @@ class PackBuilder:
         self.warnings = []
         self.coverage = {}
         self.retries, self.checkpoint = retries, checkpoint
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", pack_id) or pack_id in {"generic", "constructor", "prototype"}:
+        if not valid_pack_id(pack_id):
             raise ValueError("知识包 ID 须为 1–64 位字母、数字、下划线或连字符，首位为字母或数字，且不能使用保留名")
         if not title.strip() or not ep_cues or mode not in {"heuristic", "openai"}:
             raise ValueError("请检查作品名、字幕和构建模式")
@@ -448,11 +454,11 @@ class PackBuilder:
                     if not isinstance(item, dict) or not all(isinstance(item.get(k), str) and item[k].strip() for k in required):
                         raise ValueError("条目格式错误")
                     ids = item.get("cue_ids")
-                    if not isinstance(ids, list) or not ids or any(type(n) is not int or n not in cues for n in ids):
+                    if not isinstance(ids, list) or not ids or any(type(n) is not int or n not in cues for n in ids) or len(set(ids)) != len(ids):
                         raise ValueError("引用不存在的字幕编号")
                     for field_name in ("tags", "aliases", "entity_names"):
                         values = item.get(field_name, [])
-                        if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
+                        if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
                             raise ValueError("列表格式错误")
             return parsed
 
@@ -543,7 +549,7 @@ class PackBuilder:
                             id=eid,
                             name=name,
                             role_type=item.get("role_type", "character")
-                            if item.get("role_type") in {"character", "organization", "concept"}
+                            if item.get("role_type") in ("character", "organization", "concept")
                             else "character",
                             revealed_at_ep=ep,
                             revealed_at_ms=end_ms,
