@@ -1,0 +1,139 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const engine = new SpoilerLockStandalone.StandaloneEngine();
+const demo = ["这集好燃", "居然有人看", "第八集队长退场"];
+const names = {protect:"保护优先", balanced:"平衡", off:"基础"};
+const trial = SpoilerTrial;
+let selected = "protect";
+let state = null;
+
+async function load() {
+  const saved = await chrome.storage.local.get({riskMode:"protect", enabled:true});
+  selected = Object.hasOwn(names, saved.riskMode) ? saved.riskMode : "protect";
+  document.querySelector('input[value="' + selected + '"]').checked = true;
+  $("current").textContent = "当前策略 · " + names[selected] + (saved.enabled ? "" : " · 护盾已关闭");
+  $("apply").disabled = false;
+  try {
+    const [weights, meta] = await Promise.all([
+      fetch("assets/textcnn_int8.bin").then(r => r.arrayBuffer()),
+      fetch("assets/textcnn_meta.json").then(r => r.json()),
+    ]);
+    engine.loadModel(weights, meta);
+    $("engine").textContent = "离线引擎就绪";
+    preview();
+  } catch {
+    $("engine").textContent = "加载失败，请重新加载扩展";
+  }
+}
+
+function preview() {
+  if (!engine.loaded) return;
+  const items = demo.map((text,i) => ({text, id:String(i), video_time_sec:80+i}));
+  const {decisions} = engine.filterBatchStandalone("generic", 3, items, {}, false, 0, true, selected);
+  $("samples").replaceChildren(...decisions.map((d, i) => {
+    const line = document.createElement("div");
+    const verdict = document.createElement("b");
+    line.className = "sample row";
+    line.dataset.blocked = String(d.blocked);
+    line.textContent = demo[i];
+    verdict.textContent = d.blocked ? "将隐藏" : "将保留";
+    line.append(verdict);
+    return line;
+  }));
+  $("summary").textContent = "预计隐藏 " + decisions.filter(d => d.blocked).length + " / 3 条";
+}
+
+document.querySelector("fieldset").onchange = event => {
+  selected = event.target.value;
+  $("current").textContent = "正在预览 · " + names[selected] + "，尚未保存";
+  preview();
+};
+
+$("apply").onclick = async () => {
+  try {
+    await chrome.storage.local.set({riskMode:selected, guideSeen:true});
+    const {enabled} = await chrome.storage.local.get({enabled:true});
+    $("current").textContent = "已保存 · " + names[selected] +
+      (enabled ? "，刷新已打开的播放页即可使用。" : "，请在扩展弹窗开启护盾。");
+  } catch {
+    $("current").textContent = "保存失败，请重试。";
+  }
+};
+
+const ratings = {good:"体验不错", over:"误拦偏多", miss:"漏了剧透", slow:"加载慢"};
+function render() {
+  const on = trial.active(state);
+  $("begin").hidden = !!state;
+  $("stop").hidden = !on;
+  $("records").hidden = $("clear").hidden = $("export").hidden = !state;
+  $("phase").textContent = !state ? "默认关闭" : on ? "第 " + (trial.day()-state.start+1) + " 天" :
+    state.enabled ? "试用已结束" : "已停止";
+  if (!state) {
+    $("week").replaceChildren();
+    $("totals").textContent = "";
+    return;
+  }
+  const {days} = trial.report(state);
+  const today = days[trial.day()-state.start];
+  const sum = key => days.reduce((n,r) => n+r[key],0);
+  $("totals").textContent = "有弹幕请求的天数 " + days.filter(r => r.segments).length +
+    " / 7　·　处理 " + sum("total") + " 条　·　隐藏 " + sum("hidden") + " 条　·　未完成 " + sum("pending") + " 条";
+  $("week").replaceChildren(...days.map(row => {
+    const cell = document.createElement("div");
+    const value = document.createElement("b");
+    const note = document.createElement("small");
+    cell.textContent = "第 " + row.day + " 天";
+    value.textContent = row.segments ? row.total + " 条" : "—";
+    note.textContent = ratings[row.rating] || (row.segments ? "未评价" : "");
+    cell.append(value, note);
+    if (today === row && on) cell.className = "today";
+    return cell;
+  }));
+  $("rating").hidden = !on || !today?.segments;
+  for (const button of document.querySelectorAll("[data-rate]")) {
+    button.setAttribute("aria-pressed", String(today?.rating === button.dataset.rate));
+  }
+}
+
+async function refresh() {
+  state = (await chrome.storage.local.get("trial")).trial;
+  render();
+}
+
+async function act(type, value) {
+  $("notice").textContent = "";
+  try {
+    const res = await chrome.runtime.sendMessage({type:"TRIAL", payload:{type, value}});
+    if (!res?.ok) throw new Error();
+    await refresh();
+    if (type === "rate") {
+      $("notice").textContent = state?.days[trial.day()-state.start]?.rating === value ?
+        "本次评价已保存在设备上。" : "当天尚无可评价的记录。";
+    }
+  } catch {
+    $("notice").textContent = "操作失败，请重新打开本页。";
+  }
+}
+$("begin").onclick = () => act("start");
+$("stop").onclick = () => act("stop");
+$("clear").onclick = () => {
+  if (confirm("删除全部七天记录并停止统计？已导出的文件会保留。")) act("clear");
+};
+$("votes").onclick = event => {
+  if (event.target.dataset.rate) act("rate", event.target.dataset.rate);
+};
+$("export").onclick = () => {
+  const link = document.createElement("a");
+  const file = new Blob([JSON.stringify(trial.report(state), null, 2)], {type:"application/json"});
+  link.href = URL.createObjectURL(file);
+  link.download = "spoilerlock-trial.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.trial) refresh();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setInterval(render, 60000);
+load();
+refresh();

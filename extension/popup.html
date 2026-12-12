@@ -1,156 +1,70 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <title>SpoilerLock 护盾控制台</title>
-  <style>
-    body {
-      width: 320px;
-      margin: 0;
-      padding: 14px;
-      background: #090b10;
-      color: #e6edf7;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-      font-size: 13px;
-    }
-    h2 {
-      margin: 0 0 10px;
-      font-size: 15px;
-      color: #ff9b26;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .card {
-      background: #11151f;
-      border: 1px solid #252f45;
-      border-radius: 8px;
-      padding: 10px;
-      margin-bottom: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    label { display: flex; flex-direction: column; gap: 4px; color: #8b9bb4; font-size: 12px; }
-    input[type="text"], select {
-      background: #090b10;
-      border: 1px solid #252f45;
-      border-radius: 6px;
-      color: #e6edf7;
-      padding: 6px 8px;
-      font-size: 12px;
-    }
-    .row { display: flex; justify-content: space-between; align-items: center; }
-    button {
-      background: #ff9b26;
-      color: #090b10;
-      border: none;
-      border-radius: 6px;
-      padding: 7px 10px;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 12px;
-    }
-    button.secondary {
-      background: #171d2b;
-      color: #e6edf7;
-      border: 1px solid #252f45;
-    }
-    button.danger-mini {
-      background: rgba(244, 63, 94, 0.15);
-      color: #fda4af;
-      border: 1px solid rgba(244, 63, 94, 0.35);
-      padding: 2px 7px;
-      font-size: 11px;
-    }
-    .custom-pack-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #090b10;
-      border: 1px solid #252f45;
-      border-radius: 6px;
-      padding: 5px 8px;
-      font-size: 12px;
-    }
-    #statusText, #importStatus { font-size: 12px; color: #34d399; }
-  </style>
+<meta charset="utf-8">
+<title>SpoilerLock 护盾控制台</title>
+<link rel="stylesheet" href="viewer.css">
+<script defer src="pack_validation.js"></script>
+<script defer src="popup.js"></script>
 </head>
-<body>
-  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v0.10.0</span></h2>
-
-  <button id="openHub" style="width:100%;margin-bottom:10px">知识包中心 · Knowledge Hub ↗</button>
-
-  <div class="card">
-    <div class="row">
-      <span>启用 B 站实时弹幕护盾</span>
-      <input type="checkbox" id="chkEnabled" checked />
-    </div>
-    <label>推理运行模式
-      <select id="selRunMode">
-        <option value="standalone">纯浏览器离线模式（免Python·INT8端侧模型）</option>
-        <option value="local_backend">连接本地 Python 完整引擎</option>
-      </select>
-    </label>
-    <label id="apiBaseWrap">本地服务地址（仅本地引擎模式使用）
-      <input type="text" id="inpApiBase" value="http://127.0.0.1:8000" />
-    </label>
-    <label>作品识别
-      <select id="protection">
-        <option value="auto">自动匹配，未收录时使用通用模式</option>
-        <option value="generic">始终使用通用模式</option>
-      </select>
-    </label>
-    <label>通用模式 · 语义复核
+<body class="popup">
+<header class="bar">
+  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.11.0</small></div>
+  <a href="start.html" target="_blank">使用指南 ↗</a>
+</header>
+<main>
+  <a class="intro row" id="firstRun" href="start.html" target="_blank" hidden>
+    <span><b>第一次使用？</b><br>用三条示例弹幕体验防护</span><b>开始体验 →</b>
+  </a>
+  <section>
+    <label class="row primary">弹幕护盾<input id="chkEnabled" type="checkbox" role="switch" checked></label>
+    <div class="row engine"><span id="statusText" role="status">正在检测引擎…</span><button id="btnPing">重检</button></div>
+    <label>通用模式 · 全局策略
       <select id="riskMode">
-        <option value="protect">保护优先 · 只补拦疑似剧透</option>
+        <option value="protect">保护优先 · 尽量拦住暗示</option>
         <option value="balanced">平衡 · 减少误拦，可能漏掉暗示</option>
-        <option value="off">关闭新分类器 · 沿用 v0.7 判定</option>
+        <option value="off">基础 · 关闭新增分类器</option>
       </select>
     </label>
-    <label class="row"><span>按当前集号复核</span>
-      <input type="checkbox" id="useContext" checked />
-    </label>
-    <label class="row"><span>同时参考前 12 秒弹幕（实验）</span>
-      <input type="checkbox" id="useHistory" />
-    </label>
-    <label class="row"><span>通用模式 · 逐条纠错</span>
-      <input type="checkbox" id="collectCorrections" />
-    </label>
-    <small>开启后在播放页内存暂存最近处理的 4000 条弹幕。仅手动确认的原文保存到本机。保存配置后刷新播放页生效。</small>
-    <label>超时或引擎不可用时
-      <select id="timeoutPolicy">
-        <option value="strict">严格 · 隐藏未完成检测的弹幕</option>
-        <option value="balanced">宽松 · 放行未完成检测的弹幕</option>
-      </select>
-    </label>
-    <small style="color:#8b9bb4;">已确认的拦截结果始终保留。设置对后续请求生效，刷新播放页可重新过滤。</small>
-    <div class="row" style="gap:8px;">
-      <button id="btnSave" style="flex:1;">保存配置</button>
-      <button id="btnPing" class="secondary">检测引擎</button>
+    <label class="row">按当前集号复核<input type="checkbox" id="useContext" checked></label>
+    <label class="row">同时参考前 12 秒弹幕（实验）<input type="checkbox" id="useHistory"></label>
+  </section>
+  <section>
+    <div class="row"><b>播放页</b><a href="start.html#trial" target="_blank">七天试用记录 ↗</a></div>
+    <label class="row">护盾位置<select id="dock"><option value="right">右下角</option><option value="left">左下角</option></select></label>
+    <label class="row">收起时只显示图标<input type="checkbox" id="compact"></label>
+    <label class="row">通用模式 · 逐条纠错<input type="checkbox" id="collectCorrections"></label>
+    <small>开启后在播放页内存暂存最近处理的 4000 条弹幕，只有确认的原文会保存在本机。</small>
+  </section>
+  <details id="advanced"><summary>引擎、作品识别与超时</summary>
+    <label>运行方式<select id="selRunMode">
+      <option value="standalone">浏览器离线 · 无需 Python</option>
+      <option value="local_backend">连接本地 Python 引擎</option>
+    </select></label>
+    <label id="apiBaseWrap">本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000"></label>
+    <label>作品识别<select id="protection">
+      <option value="auto">自动匹配，未收录时使用通用模式</option>
+      <option value="generic">始终使用通用模式</option>
+    </select></label>
+    <label>超时或引擎不可用时<select id="timeoutPolicy">
+      <option value="strict">严格 · 隐藏未完成检测的弹幕</option>
+      <option value="balanced">宽松 · 放行未完成检测的弹幕</option>
+    </select></label>
+    <small>已经确认的拦截结果始终保留。</small>
+    <button id="btnOpenDashboard">打开本地工作台 ↗</button>
+  </details>
+  <section>
+    <div class="row"><button id="openHub">知识包中心 ↗</button><button id="btnImportPack">导入 JSON</button></div>
+    <input type="file" id="packFileInput" accept=".json,application/json" hidden>
+    <div id="customPacksList"></div><div id="importStatus" role="status"></div>
+  </section>
+  <section>
+    <div class="row"><b id="feedbackCount">进度反馈</b>
+      <div><button id="downloadFeedback">导出</button> <button id="clearFeedback">清空</button></div>
     </div>
-    <div id="statusText">点击「检测引擎」验证端侧模型或后端状态</div>
-  </div>
-
-  <div class="card">
-    <div class="row">
-      <span style="color:#8b9bb4; font-size:12px;">自定义番剧知识包 (.json)</span>
-      <button id="btnImportPack" class="secondary" style="padding:4px 9px;">+ 导入 JSON</button>
-      <input type="file" id="packFileInput" accept=".json,application/json" style="display:none;" />
-    </div>
-    <div id="customPacksList" style="display:flex; flex-direction:column; gap:5px;"></div>
-    <div id="importStatus"></div>
-  </div>
-
-  <div class="card">
-    <div class="row"><b id="feedbackCount">本地反馈</b>
-      <button class="secondary" id="downloadFeedback">导出</button>
-      <button class="secondary" id="clearFeedback">清空</button></div>
-    <small>最近 500 次进度反馈仅保存在此设备。导出包含包 ID、集数、进度、模式与反馈类型，不含原文和账号。</small>
-  </div>
-  <button id="manageCorrections" class="secondary" style="width:100%;margin-bottom:10px">管理逐条纠错 · 含原文 ↗</button>
-  <button id="btnOpenDashboard" class="secondary" style="width:100%;">打开世界线防剧透工作台 ↗</button>
-  <script src="pack_validation.js"></script>
-  <script src="popup.js"></script>
-</body>
-</html>
+    <small>最多 500 条，仅含包 ID、进度、模式与反馈类型。</small>
+    <button id="manageCorrections">单独管理逐条纠错 · 含原文 ↗</button>
+  </section>
+</main>
+<footer><div id="saveStatus" role="status">保存后刷新播放页可重新过滤。</div><button class="cta" id="btnSave" disabled>保存配置</button></footer>
+</body></html>

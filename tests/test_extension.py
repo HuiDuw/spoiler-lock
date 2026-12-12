@@ -20,6 +20,8 @@ def test_extension_manifest_and_referenced_files() -> None:
     assert (EXT_DIR / manifest["action"]["default_popup"]).exists()
 
     for cs in manifest["content_scripts"]:
+        for css_file in cs.get("css", []):
+            assert (EXT_DIR / css_file).exists()
         for js_file in cs["js"]:
             assert (EXT_DIR / js_file).exists(), f"缺少内容脚本: {js_file}"
 
@@ -72,4 +74,4 @@ def test_bridge_registered_before_player_requests() -> None:
     manifest = json.loads((EXT_DIR / "manifest.json").read_text(encoding="utf-8"))
     scripts = {cs["world"]: cs for cs in manifest["content_scripts"]}
     assert scripts["MAIN"]["run_at"] == scripts["ISOLATED"]["run_at"] == "document_start"
-    assert scripts["ISOLATED"]["js"] == ["semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "content.js"]
+    assert scripts["ISOLATED"]["js"] == ["semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "trial.js", "content.js"]

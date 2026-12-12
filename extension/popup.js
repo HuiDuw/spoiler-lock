@@ -1,4 +1,6 @@
 const DEFAULTS = {
+  dock: "right",
+  compact: false,
   enabled: true,
   runMode: "standalone",
   apiBase: "http://127.0.0.1:8000",
@@ -20,7 +22,7 @@ function renderCustomPacks(customPacks) {
   const listEl = document.getElementById("customPacksList");
   const entries = Object.values(customPacks || {});
   if (!entries.length) {
-    listEl.innerHTML = `<span style="color:#64748b; font-size:11px;">尚未导入自定义知识包（可直接用 spoiler-lock build-pack 生成）</span>`;
+    listEl.innerHTML = "<small>尚未导入自定义知识包。</small>";
     return;
   }
   listEl.innerHTML = "";
@@ -60,7 +62,10 @@ for (const id of ["riskMode", "useContext"]) {
 }
 
 async function init() {
-  const cfg = await chrome.storage.local.get(DEFAULTS);
+  const cfg = await chrome.storage.local.get({...DEFAULTS, guideSeen:false});
+  document.getElementById("firstRun").hidden = cfg.guideSeen;
+  document.getElementById("dock").value = cfg.dock;
+  document.getElementById("compact").checked = cfg.compact;
   document.getElementById("chkEnabled").checked = cfg.enabled;
   document.getElementById("selRunMode").value = cfg.runMode;
   document.getElementById("inpApiBase").value = cfg.apiBase;
@@ -73,10 +78,13 @@ async function init() {
   document.getElementById("timeoutPolicy").value = cfg.strict ? "strict" : "balanced";
   syncVisibility(cfg.runMode);
   renderCustomPacks(cfg.customPacks);
+  document.getElementById("btnSave").disabled = false;
   ping();
 }
 
 async function save() {
+  const dock = document.getElementById("dock").value;
+  const compact = document.getElementById("compact").checked;
   const enabled = document.getElementById("chkEnabled").checked;
   const runMode = document.getElementById("selRunMode").value;
   const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
@@ -86,27 +94,29 @@ async function save() {
   const useContext = document.getElementById("useContext").checked;
   const riskMode = document.getElementById("riskMode").value;
   const strict = document.getElementById("timeoutPolicy").value === "strict";
-  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict, riskMode, useContext, useHistory, collectCorrections });
+  await chrome.storage.local.set({ dock, compact, enabled, runMode, apiBase, protection, strict, riskMode, useContext, useHistory, collectCorrections });
   syncVisibility(runMode);
-  document.getElementById("statusText").style.color = "#34d399";
-  document.getElementById("statusText").textContent = "配置已保存";
+  document.getElementById("saveStatus").textContent = "配置已保存 · 新弹幕请求生效";
 }
 
+let probe = 0;
 function ping() {
+  const ticket = ++probe;
   const statusEl = document.getElementById("statusText");
-  statusEl.style.color = "#facc15";
+  statusEl.style.color = "#79521f";
   statusEl.textContent = "检测中...";
   chrome.runtime.sendMessage({ type: "HEALTH_CHECK" }, (res) => {
+    if (ticket !== probe) return;
     if (res && res.ok) {
-      statusEl.style.color = "#34d399";
+      statusEl.style.color = "#14644f";
       if (res.data?.mode === "standalone") {
         statusEl.textContent = `离线引擎就绪 · 已加载 ${(res.data.packs || []).length} 部番剧 + INT8 模型`;
       } else {
-        statusEl.textContent = `本地后端正常 (模式: ${res.data?.llm_mode || "ok"})`;
+        statusEl.textContent = `本地后端正常 (${res.data?.llm_mode || "ok"})`;
       }
     } else {
-      statusEl.style.color = "#f43f5e";
-      statusEl.textContent = "连接失败：若为本地后端模式请先运行 spoiler-lock serve";
+      statusEl.style.color = "#ac2434";
+      statusEl.textContent = "引擎不可用。离线模式请重新加载扩展，本地模式请先启动服务。";
     }
   });
 }
@@ -115,8 +125,16 @@ document.getElementById("selRunMode").addEventListener("change", (e) => {
   syncVisibility(e.target.value);
 });
 document.getElementById("btnSave").addEventListener("click", async () => {
-  await save();
-  ping();
+  const button = document.getElementById("btnSave");
+  button.disabled = true;
+  try {
+    await save();
+    ping();
+  } catch {
+    document.getElementById("saveStatus").textContent = "保存失败，请重试";
+  } finally {
+    button.disabled = false;
+  }
 });
 document.getElementById("btnPing").addEventListener("click", ping);
 document.getElementById("btnOpenDashboard").addEventListener("click", async () => {
@@ -138,11 +156,11 @@ document.getElementById("packFileInput").addEventListener("change", async (e) =>
     const next = { ...(stored.customPacks || {}), [parsed.pack_id]: parsed };
     await chrome.storage.local.set({ customPacks: next });
     renderCustomPacks(next);
-    importStatus.style.color = "#34d399";
+    importStatus.style.color = "#14644f";
     importStatus.textContent = `已导入「${parsed.title}」(${parsed.pack_id})`;
     ping();
   } catch (err) {
-    importStatus.style.color = "#f43f5e";
+    importStatus.style.color = "#ac2434";
     importStatus.textContent = `导入失败: ${err.message || err}`;
   } finally {
     e.target.value = "";
@@ -153,7 +171,7 @@ init();
 
 async function renderFeedback() {
   const {feedback} = await chrome.storage.local.get({feedback:[]});
-  document.getElementById("feedbackCount").textContent = "本地反馈 · " + feedback.length;
+  document.getElementById("feedbackCount").textContent = "进度反馈 · " + feedback.length;
   for (const id of ["downloadFeedback", "clearFeedback"]) document.getElementById(id).disabled = !feedback.length;
 }
 document.getElementById("downloadFeedback").onclick = async () => {

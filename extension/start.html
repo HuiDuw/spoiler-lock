@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>开始使用 · SpoilerLock</title>
+  <link rel="stylesheet" href="viewer.css">
+  <script defer src="semantic_data.js"></script>
+  <script defer src="semantic.js"></script>
+  <script defer src="context.js"></script>
+  <script defer src="textcnn_runtime.js"></script>
+  <script defer src="trial.js"></script>
+  <script defer src="start.js"></script>
+</head>
+<body class="guide">
+<header class="bar"><div class="wrap row">
+  <div class="brand"><img src="mark.svg" width="34" height="34" alt="">SpoilerLock</div>
+  <nav><a href="#trial">试用记录</a><a href="hub.html">知识包中心 ↗</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">01　/　试试离线护盾</div>
+      <h1>让剧情留到<br>该出现的那一刻<span>。</span></h1>
+      <p>这里有三条虚构作品的弹幕。切换策略，看看浏览器里的模型会留下哪些讨论。</p>
+    </div>
+    <section class="demo">
+      <div class="row"><b>第 3 集 · 模拟播放</b><span id="engine" role="status">加载离线模型…</span></div>
+      <div id="samples"></div>
+      <div class="line"><span></span></div>
+      <div class="row"><small>01:24 / 24:00</small><small id="summary"></small></div>
+    </section>
+  </div>
+  <section class="choice">
+    <fieldset><legend>选择通用模式的默认策略</legend>
+      <div class="profiles">
+        <label><input type="radio" name="policy" value="protect">保护优先<small>初次观看，宁可多隐藏几条。</small></label>
+        <label><input type="radio" name="policy" value="balanced">平衡<small>保留更多讨论，可能漏掉暗示。</small></label>
+        <label><input type="radio" name="policy" value="off">基础<small>保留规则与原有模型，关闭新增分类器。</small></label>
+      </div>
+    </fieldset>
+    <div class="row actions">
+      <div><p id="current" role="status"></p><small>仅更改全局策略。演示使用离线引擎，实际播放还会受知识包及个人设置影响。</small></div>
+      <button class="cta" id="apply" disabled>保存策略</button>
+    </div>
+  </section>
+  <div class="eyebrow">02　/　去播放页</div>
+  <h2>看见护盾，就能检查防护状态</h2>
+  <div class="steps">
+    <section><b>刷新已打开的视频</b><p>支持 B 站番剧和普通视频。打开弹幕，在页面下角找到护盾。旧分段需刷新后重新加载。</p></section>
+    <section><b>确认作品和进度</b><p>匹配知识包会按进度解锁。集号有误时手动校正。未收录作品会用通用模式判断表达风险。</p></section>
+    <section><b>按需要调整</b><p>本页策略只影响后续弹幕，切集后恢复全局。要更改默认策略、图标位置或开启逐条纠错，请打开扩展弹窗。</p></section>
+  </div>
+  <section id="trial">
+    <div class="eyebrow">03　/　可选体验</div>
+    <div class="row"><h2>七天试用记录</h2><span id="phase"></span></div>
+    <p>从开启当日算起，连续七个本地自然日。只在本机按天汇总弹幕分段数、处理量、隐藏量、未完成量和自选评价。不会记录作品、账号、网址或原文，也不会上传。</p>
+    <div id="records" hidden>
+      <div id="totals"></div>
+      <div id="week"></div>
+      <small>统计包含预取和重复请求。未完成的弹幕可能已按超时设置隐藏。数字不能衡量观看时长或判断准确率。</small>
+      <div id="rating" hidden>
+        <b>今天看得怎么样？</b>
+        <div id="votes" class="row">
+          <button data-rate="good">体验不错</button><button data-rate="over">误拦偏多</button>
+          <button data-rate="miss">漏了剧透</button><button data-rate="slow">加载慢</button>
+        </div>
+        <small>每天保留最后一次选择，点击可改。</small>
+      </div>
+    </div>
+    <div class="row tools">
+      <button class="cta" id="begin" hidden>开启本机试用记录</button>
+      <button id="export" hidden>导出七日汇总</button>
+      <button id="stop" hidden>停止记录</button>
+      <button id="clear" hidden>删除记录</button>
+    </div>
+    <div id="notice" role="status"></div>
+  </section>
+</main>
+</body></html>

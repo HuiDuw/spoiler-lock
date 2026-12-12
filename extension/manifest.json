@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SpoilerLock · B站防剧透伴看与弹幕护盾",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "离线秒级过滤 B 站剧透弹幕，支持未收录作品通用防护、自定义知识包导入与按播放进度解锁问答。",
   "permissions": [
     "storage"
@@ -38,8 +38,10 @@
         "context.js",
         "textcnn_runtime.js",
         "hub_core.js",
+        "trial.js",
         "content.js"
       ],
+      "css": ["player.css"],
       "world": "ISOLATED",
       "run_at": "document_start"
     }

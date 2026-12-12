@@ -1,4 +1,4 @@
-importScripts("semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
+importScripts("trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
 
 const DEFAULT_CONFIG = {
   enabled: true,
@@ -10,6 +10,15 @@ const DEFAULT_CONFIG = {
 };
 
 let feedbackQueue = Promise.resolve();
+let trialQueue = Promise.resolve();
+
+async function recordTrial(action) {
+  const {trial = null} = await chrome.storage.local.get("trial");
+  const next = SpoilerTrial.update(trial, action);
+  if (next === trial) return;
+  if (next) await chrome.storage.local.set({trial:next});
+  else await chrome.storage.local.remove("trial");
+}
 const standaloneEngine = new self.SpoilerLockStandalone.StandaloneEngine();
 let packsBundle = null;
 let bundled = {}, localRegistry;
@@ -57,6 +66,18 @@ async function getConfig() {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (message.type === "TRIAL") {
+      const fromGuide = sender.url?.split("#")[0] === chrome.runtime.getURL("start.html");
+      const action = message.payload;
+      if (action?.type === "segment" ? !sender.tab || fromGuide : !fromGuide) {
+        sendResponse({ok:false});
+        return;
+      }
+      trialQueue = trialQueue.catch(() => {}).then(() => recordTrial(action));
+      await trialQueue;
+      sendResponse({ok:true});
+      return;
+    }
     if (message.type === "OPEN_HUB" && sender.tab && /^[A-Za-z0-9_-]{1,64}$/.test(message.id)) {
       await chrome.tabs.create({url:chrome.runtime.getURL("hub.html") + "#" + message.id});
       sendResponse({ok:true});
@@ -109,7 +130,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
       try {
-        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/health`);
+        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/health`, {signal: AbortSignal.timeout(3500)});
         const data = await r.json();
         sendResponse({ ok: r.ok, data });
       } catch (err) {
@@ -119,6 +140,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "FILTER_DANMAKU") {
+      const override = message.payload.riskMode;
+      const riskMode = ["protect", "balanced", "off"].includes(override) ? override : cfg.riskMode;
       if (!cfg.enabled) {
         sendResponse({ ok: false, disabled: true });
         return;
@@ -133,7 +156,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             packId,
             message.payload.episode,
             message.payload.items,
-            packsBundle, false, message.payload.position_ms, true, cfg.riskMode, false
+            packsBundle, false, message.payload.position_ms, true, riskMode, false
           );
           sendResponse({ ok: true, data: {
             decisions: data.decisions.map(({ id, blocked }) => ({ id, blocked })),
@@ -154,7 +177,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             episode: message.payload.episode,
             position_ms: message.payload.position_ms,
             items: message.payload.items,
-            risk_mode: cfg.riskMode,
+            risk_mode: riskMode,
             use_context: false,  // already evaluated on the full segment in content.js
           }),
         });

@@ -12,4 +12,5 @@ build/
 
 eval/private/
 spoilerlock-corrections*.json
+spoilerlock-trial*.json
 .studio-cache/

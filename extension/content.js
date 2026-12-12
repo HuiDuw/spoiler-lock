@@ -4,10 +4,13 @@
   const jobs = new Map();
   // Only the opt-in correction flow keeps recent decisions in this isolated world.
   let recent = [];
+  let pageRisk = "";
+  let total = 0, incomplete = 0;
+  let trial = null;
   const session = crypto.randomUUID();
   let sequence = 0;
   const videoElement = () => document.querySelector(".bpx-player-video-wrap video, #bilibili-player video, video");
-  const defaults = { enabled: true, strict: true, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone" };
+  const defaults = { dock: "right", compact: false, enabled: true, strict: true, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
   let bundled = {}, localRegistry, catalog = [], storage = {};
@@ -20,12 +23,13 @@
   const $ = id => document.getElementById("sl-" + id);
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
-    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog"]),
+    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial"]),
     fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
       .then(r => r.json()).catch(() => ({})),
   ]).then(([, stored, registry, builtIn]) => {
     bundled = builtIn;
+    trial = stored.trial;
     storage = {...stored,...storage};
     localRegistry = registry;
     catalog = SpoilerHub.latest(registry,storage.hubCatalog).packs;
@@ -53,7 +57,9 @@
       recent = [];
       manualEpisode = null;
       selectedPack = "";
-      count = 0;
+      count = total = incomplete = 0;
+      pageRisk = "";
+      if ($("policy-note")) $("policy-note").textContent = "";
       if ($("feedback")) $("feedback").textContent = "";
       warning = "";
       clearAnswer();
@@ -79,7 +85,21 @@
   function refresh() {
     const ctx = context();
     if (!$("fab")) return;
-    $("fab").textContent = !config.enabled ? "护盾已关闭" : "🛡 " + (ctx.pack ? "进度保护" : "通用保护") + " · 已隐藏 " + count;
+    const root = $("overlay-root");
+    root.dataset.dock = config.dock === "left" ? "left" : "right";
+    root.dataset.enabled = String(config.enabled);
+    const label = !config.enabled ? "护盾已关闭" : (ctx.pack ? "进度保护" : "通用保护") + " · 已隐藏 " + count;
+    $("fab-label").textContent = label;
+    $("fab-label").hidden = config.compact;
+    $("fab").setAttribute("aria-label", label);
+    $("fab").title = label;
+    $("checked").textContent = total;
+    $("hidden").textContent = count;
+    $("pending").textContent = incomplete;
+    $("quick").hidden = !config.enabled || !!ctx.pack;
+    const globalLabel = "跟随全局 · " + ({protect:"保护优先", balanced:"平衡", off:"基础"})[config.riskMode];
+    if ($("risk").options[0].text !== globalLabel) $("risk").options[0].text = globalLabel;
+    if ($("risk").value !== pageRisk) $("risk").value = pageRisk;
     $("mode").textContent = !config.enabled ? "护盾已关闭" : ctx.pack
       ? "《" + ctx.pack.title + "》 · " + (ctx.playing ? "正在播放第 " + ctx.playing + " 集" : "未识别集数")
       : "通用模式 · 识别剧透措辞和暗示，无法核实剧情";
@@ -100,12 +120,18 @@
     $("correct").hidden = !config.enabled || !config.collectCorrections || !!ctx.pack;
     $("qa").hidden = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
     $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
-      ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "仅统计隐藏数量，不保存弹幕原文。");
+      ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "仅统计弹幕数量，不保存弹幕原文。");
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || Object.keys(changes).every(key => key === "feedback" || key === "corrections")) return;
+    if (area !== "local") return;
+    if (changes.trial) trial = changes.trial.newValue;
+    // Feedback, trial counters and visual preferences must not invalidate in-flight filtering.
+    const keys = Object.keys(changes).filter(k => Object.hasOwn(defaults, k) ||
+      ["customPacks","hubPacks","hubCatalog"].includes(k));
+    if (!keys.length) return;
     for (const key in defaults) if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
+    if (keys.every(k => k === "dock" || k === "compact")) return refresh();
     for (const key of ["customPacks","hubPacks","hubCatalog"]) {
       if (changes[key]) storage[key] = changes[key].newValue;
     }
@@ -169,15 +195,16 @@
     const ctx = context();
     const { pack_id } = ctx;
     // The first pass sees the original segment. Never rebuild a window from worker chunks.
-    const genericTimed = !ctx.pack && manualEpisode === null && ctx.playing && config.useContext && config.riskMode !== "off";
+    const riskMode = !ctx.pack && pageRisk ? pageRisk : config.riskMode;
+    const genericTimed = !ctx.pack && manualEpisode === null && ctx.playing && config.useContext && riskMode !== "off";
     const position_ms = genericTimed ? 0 : ctx.position_ms;
     const episode = position_ms == null ? ctx.episode : ctx.playing;
     const current = generation;
     const capture = config.collectCorrections && !ctx.pack ? new Map() : null;
     jobs.set(requestId, {current, capture, items: capture ? items : null, episode: ctx.playing,
-      risk_mode: config.riskMode, mode: config.runMode});
+      risk_mode: riskMode, size: items.length, mode: config.runMode});
     // A discarded page request may never send an acknowledgement.
-    if (capture) setTimeout(() => jobs.delete(requestId), 5000);
+    setTimeout(() => jobs.delete(requestId), 5000);
     const groups = new Map();
     const byId = new Map();
     for (const item of items) {
@@ -207,12 +234,12 @@
     // Finish cheap decisions across the entire segment before the first model call.
     const fast = engine.filterBatchStandalone(
       pack_id, episode, genericTimed && config.useHistory ? items : unique, packs, true,
-      position_ms, true, config.riskMode, config.useContext, config.useHistory
+      position_ms, true, riskMode, config.useContext, config.useHistory
     );
     publish(fast.decisions);
     const remaining = [...pending.values()];
     for (let i = 0; i < remaining.length; i += 96) {
-      const result = await send("FILTER_DANMAKU", { pack_id, episode, position_ms, items: remaining.slice(i, i + 96) });
+      const result = await send("FILTER_DANMAKU", { pack_id, episode, position_ms, riskMode, items: remaining.slice(i, i + 96) });
       if (!jobs.has(requestId)) return;
       if (!config.enabled) {
         jobs.delete(requestId);
@@ -246,7 +273,12 @@
         }
         recent = recent.slice(-4000);
       }
-      count += event.data.count;
+      const {count:hidden, undecided:pending} = event.data;
+      if (![hidden,pending].every(n => Number.isInteger(n) && n >= 0 && n <= job.size)) return;
+      total += job.size;
+      incomplete += pending;
+      count += hidden;
+      if (SpoilerTrial.active(trial)) send("TRIAL", {type:"segment", total:job.size, hidden, pending});
       if (event.data.undecided) {
         warning = "部分弹幕未完成检测，已" + (event.data.strict ? "隐藏" : "放行") + " " + event.data.undecided + " 条。";
       }
@@ -258,22 +290,36 @@
   function mount() {
     const root = document.createElement("div");
     root.id = "sl-overlay-root";
-    root.innerHTML = '<style>' +
-      '#sl-overlay-root{position:fixed;right:20px;bottom:24px;z-index:99999;font:13px/1.6 system-ui;color:#e6edf7;text-align:right}' +
-      '#sl-overlay-root [hidden]{display:none!important}#sl-overlay-root button,#sl-overlay-root input{border-radius:7px;padding:6px 10px;font:inherit}' +
-      '#sl-overlay-root button{background:#ffac49;color:#211404;cursor:pointer;border:0}#sl-overlay-root button:disabled{opacity:.5}' +
-      '#sl-overlay-root input{background:#090b10;color:white;border:1px solid #394356}#sl-episode{width:52px}' +
-      '#sl-overlay-root #sl-fab{border-radius:20px;background:#19150f;color:#ffac49;border:1px solid #ffac49}' +
-      '#sl-drawer{width:min(330px,85vw);background:#11151f;text-align:left;border:1px solid #313b4e;border-radius:14px;padding:16px;margin-bottom:10px;box-shadow:0 8px 30px #0005}' +
-      '#sl-progress,#sl-qa,#sl-notice{margin-top:12px}#sl-notice{color:#b2bfd1}#sl-query{width:68%}#sl-answer{max-height:28vh;overflow:auto;white-space:pre-wrap}</style>' +
-      '<div id="sl-drawer" hidden><strong id="sl-mode"></strong>' +
-      '<div style="margin-top:8px"><label>当前页面 <select id="sl-pack" style="max-width:75%;color:#e6edf7;background:#171d2b;border:1px solid #394356;padding:5px"></select></label></div>' +
-      '<button hidden id="sl-hub" style="margin-top:10px"></button>' +
-      '<div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label><button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>' +
-      '<div id="sl-qa"><input id="sl-query" placeholder="询问已看完的剧情" maxlength="500"> <button id="sl-ask">提问</button><div id="sl-answer"></div></div>' +
-      '<div style="margin-top:10px"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button> <span id="sl-feedback" role="status"></span></div>' +
-      '<button id="sl-correct" hidden style="margin-top:10px">逐条纠错 · 最近 30 秒</button>' +
-      '<div id="sl-notice"></div></div><button id="sl-fab">护盾加载中</button>';
+    root.innerHTML = `
+      <section id="sl-drawer" role="region" aria-label="防剧透设置" hidden>
+        <div class="sl-line"><b>SpoilerLock</b><button id="sl-close" aria-label="收起护盾">×</button></div>
+        <strong id="sl-mode"></strong>
+        <div id="sl-stats">
+          <div><b id="sl-checked">0</b>本页处理</div>
+          <div><b id="sl-hidden">0</b>已隐藏</div>
+          <div><b id="sl-pending">0</b>未完成</div>
+        </div>
+        <label class="sl-line">当前页面<select id="sl-pack"></select></label>
+        <div id="sl-quick"><label class="sl-line">本页策略<select id="sl-risk">
+          <option value="">跟随全局</option><option value="protect">保护优先</option>
+          <option value="balanced">平衡</option><option value="off">基础</option>
+        </select></label><div id="sl-policy-note" role="status"></div></div>
+        <button hidden id="sl-hub"></button>
+        <div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label>
+          <button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>
+        <div id="sl-qa"><div class="sl-line"><input id="sl-query" aria-label="剧情问题" placeholder="询问已看完的剧情" maxlength="500">
+          <button id="sl-ask">提问</button></div><div id="sl-answer" role="status"></div></div>
+        <div id="sl-signals"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button>
+          <span id="sl-feedback" role="status"></span></div>
+        <button id="sl-correct" hidden>逐条纠错 · 最近 30 秒</button>
+        <div id="sl-notice"></div>
+      </section>
+      <button id="sl-fab" aria-controls="sl-drawer" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2 21 5v6q-1 7-9 11-8-4-9-11V5Z" stroke="currentColor" stroke-width="2"/>
+          <path d="m8 12 3 3 5-6" stroke="currentColor" stroke-width="2"/>
+        </svg><span id="sl-fab-label">护盾加载中</span>
+      </button>`;
     document.body.appendChild(root);
     for (const id of ["fp", "fn"]) $(id).onclick = async event => {
       if (!event.isTrusted) return;
@@ -290,9 +336,30 @@
       const entry = context().suggestion;
       if (event.isTrusted && entry) chrome.runtime.sendMessage({type:"OPEN_HUB",id:entry.id});
     };
-    $("fab").onclick = () => { refresh(); $("drawer").hidden = !$("drawer").hidden; };
+    function expand(open) {
+      $("drawer").hidden = !open;
+      $("fab").setAttribute("aria-expanded", String(open));
+      if (open) refresh();
+      (open ? $("close") : $("fab")).focus({preventScroll:true});
+    }
+    $("fab").onclick = () => expand($("drawer").hidden);
+    $("close").onclick = () => expand(false);
+    root.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !$("drawer").hidden) {
+        event.stopPropagation();
+        expand(false);
+      }
+      if (event.key === "Enter" && event.target === $("query")) $("ask").click();
+    });
+    $("risk").onchange = event => {
+      if (!event.isTrusted || context().pack) return;
+      pageRisk = event.target.value;
+      $("policy-note").textContent = pageRisk ? "仅对后续弹幕生效，刷新或切集后重置。" : "已恢复全局设置。";
+      refresh();
+    };
     $("pack").onchange = e => {
       selectedPack = e.target.value;
+      recent = [];
       manualEpisode = null;
       clearAnswer();
       refresh();
