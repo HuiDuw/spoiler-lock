@@ -10,7 +10,7 @@
   const session = crypto.randomUUID();
   let sequence = 0;
   const videoElement = () => document.querySelector(".bpx-player-video-wrap video, #bilibili-player video, video");
-  const defaults = { dock: "right", compact: false, enabled: true, strict: true, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone" };
+  const defaults = { dock: "right", compact: false, enabled: true, strict: true, offlineFallback: false, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
   let bundled = {}, localRegistry, catalog = [], storage = {};
@@ -72,7 +72,6 @@
       pageRisk = "";
       if ($("policy-note")) $("policy-note").textContent = "";
       if ($("feedback")) $("feedback").textContent = "";
-      warning = "";
       clearAnswer();
       send("SET_BADGE", { count });
     }
@@ -95,7 +94,10 @@
   }
 
   function clearAnswer(resetBatch = true) {
-    if (resetBatch) generation++;
+    if (resetBatch) {
+      generation++;
+      warning = "";
+    }
     question++;
     if ($("answer")) $("answer").textContent = "";
     if ($("query")) $("query").value = "";
@@ -208,6 +210,7 @@
   }
 
   async function run(requestId, items) {
+    const startedAt = Date.now();
     await ready;
     if (!config.enabled) return reply(requestId, { disabled: true });
     if (!document.title && document.readyState === "loading") {
@@ -231,8 +234,9 @@
     const episode = position_ms == null ? ctx.episode : ctx.playing;
     const current = generation;
     const capture = config.collectCorrections && !ctx.pack ? new Map() : null;
-    jobs.set(requestId, {current, capture, items: capture ? items : null, episode: ctx.playing,
-      risk_mode: riskMode, size: items.length, mode: config.runMode});
+    const job = {current, capture, items: capture ? items : null, episode: ctx.playing,
+      risk_mode: riskMode, size: items.length, mode: config.runMode, fallback: 0};
+    jobs.set(requestId, job);
     // A discarded page request may never send an acknowledgement.
     setTimeout(() => jobs.delete(requestId), 5000);
     const groups = new Map();
@@ -259,7 +263,10 @@
         const target = d.blocked ? blockedIds : safeIds;
         for (const id of byId.get(item.id).ids) {
           target.push(id);
-          if (capture) capture.set(id, d.blocked ? "fp" : "fn");
+          if (d.fallback) job.fallback++;
+          if (job.capture) job.capture.set(id, {
+            kind: d.blocked ? "fp" : "fn", mode: d.fallback ? "standalone" : job.mode
+          });
         }
       }
       reply(requestId, { blockedIds, safeIds, done: !pending.size });
@@ -273,7 +280,10 @@
     publish(fast.decisions);
     const remaining = [...pending.values()];
     for (let i = 0; i < remaining.length; i += 96) {
-      const result = await send("FILTER_DANMAKU", { pack_id, episode, position_ms, riskMode, items: remaining.slice(i, i + 96) });
+      const result = await send("FILTER_DANMAKU", {
+        pack_id, episode, position_ms, riskMode, items: remaining.slice(i, i + 96),
+        startedAt, offlineOnly: job.fallback > 0
+      });
       if (!jobs.has(requestId)) return;
       if (!config.enabled) {
         jobs.delete(requestId);
@@ -305,11 +315,11 @@
       }
       if (job.capture && config.collectCorrections && !event.data.undecided) {
         for (const item of job.items) {
-          const kind = job.capture.get(item.id);
+          const {kind, mode} = job.capture.get(item.id) || {};
           if (!kind || !Number.isFinite(item.video_time_sec) || typeof item.text !== "string" ||
               item.text.length > 192) continue;
           recent.push({id:session + '-' + (++sequence), kind, episode:job.episode, position_ms:Math.round(item.video_time_sec * 1000),
-            mode:job.mode, risk_mode:job.risk_mode, text:item.text.trim()});
+            mode, risk_mode:job.risk_mode, text:item.text.trim()});
         }
         recent = recent.slice(-4000);
       }
@@ -319,8 +329,10 @@
       incomplete += pending;
       count += hidden;
       if (SpoilerTrial.active(trial)) send("TRIAL", {type:"segment", total:job.size, hidden, pending});
-      if (event.data.undecided) {
-        warning = "部分弹幕未完成检测，已" + (event.data.strict ? "隐藏" : "放行") + " " + event.data.undecided + " 条。";
+      if (pending) {
+        warning = "部分弹幕未完成检测，已" + (event.data.strict ? "隐藏" : "放行") + " " + pending + " 条。";
+      } else {
+        warning = job.fallback ? "本段有 " + job.fallback + " 条弹幕改用离线模型检测。下一段会重试本地服务。" : "";
       }
       send("SET_BADGE", { count });
       refresh();

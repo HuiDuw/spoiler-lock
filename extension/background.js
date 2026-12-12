@@ -5,6 +5,7 @@ const DEFAULT_CONFIG = {
   runMode: "standalone", // "standalone" | "local_backend"
   apiBase: "http://127.0.0.1:8000",
   strict: true,
+  offlineFallback: false,
   protection: "auto",
   riskMode: "protect",
 };
@@ -132,9 +133,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/health`, {signal: AbortSignal.timeout(3500)});
         const data = await r.json();
-        sendResponse({ ok: r.ok, data });
+        sendResponse({ ok: r.ok, data, offlineFallback: cfg.offlineFallback });
       } catch (err) {
-        sendResponse({ ok: false, error: String(err) });
+        sendResponse({ ok: false, error: String(err), offlineFallback: cfg.offlineFallback });
       }
       return;
     }
@@ -149,43 +150,66 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const packId = message.payload.pack_id || "generic";
       await loadStorage;
 
+      const {items, episode, position_ms, startedAt, offlineOnly} = message.payload;
+      async function offline(batch) {
+        await ensureStandaloneLoaded();
+        const data = standaloneEngine.filterBatchStandalone(
+          packId, episode, batch, packsBundle, false, position_ms, true, riskMode, false
+        );
+        return data.decisions.map(({id, blocked}) => ({id, blocked}));
+      }
+
       if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
-        try {
-          await ensureStandaloneLoaded();
-          const data = standaloneEngine.filterBatchStandalone(
-            packId,
-            message.payload.episode,
-            message.payload.items,
-            packsBundle, false, message.payload.position_ms, true, riskMode, false
-          );
-          sendResponse({ ok: true, data: {
-            decisions: data.decisions.map(({ id, blocked }) => ({ id, blocked })),
-          } });
-        } catch (err) {
-          sendResponse({ ok: false, error: String(err) });
-        }
+        sendResponse({ok:true, data:{decisions:await offline(items)}});
         return;
       }
 
-      try {
-        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/danmaku/filter`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(850),
-          body: JSON.stringify({
-            pack_id: packId,
-            episode: message.payload.episode,
-            position_ms: message.payload.position_ms,
-            items: message.payload.items,
-            risk_mode: riskMode,
-            use_context: false,  // already evaluated on the full segment in content.js
-          }),
-        });
-        const data = await r.json();
-        sendResponse({ ok: r.ok, data });
-      } catch (err) {
-        sendResponse({ ok: false, error: String(err) });
+      // A server's knowledge pack can have a newer timeline. Only generic batches
+      // may switch engines, and the budget is shared by all chunks of the segment.
+      const backup = packId === "generic" && cfg.offlineFallback === true;
+      const elapsed = startedAt ? Math.max(0, Date.now() - startedAt) : 0;
+      const timeout = backup ? 450 - elapsed : 850;
+      const confirmed = new Map();
+      if (timeout > 0 && !(backup && offlineOnly)) {
+        try {
+          const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/danmaku/filter`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(timeout),
+            body: JSON.stringify({
+              pack_id: packId, episode, position_ms, items, risk_mode: riskMode,
+              use_context: false,  // already evaluated on the full segment in content.js
+            }),
+          });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          const {decisions} = await r.json();
+          if (!Array.isArray(decisions)) throw new Error("Invalid backend response");
+          // Never infer "safe" from a missing flag or an ambiguous duplicate.
+          for (const row of decisions) {
+            if (typeof row?.id !== "string") continue;
+            if (confirmed.get(row.id) === true) continue;
+            if (row.blocked === true) confirmed.set(row.id, true);
+            else if (row.blocked === false && !confirmed.has(row.id)) confirmed.set(row.id, false);
+            else confirmed.set(row.id, null);
+          }
+        } catch (err) {
+          if (!backup) throw err;
+        }
       }
+      const decisions = [], missing = [];
+      for (const item of items) {
+        const blocked = confirmed.get(item.id);
+        if (typeof blocked === "boolean") decisions.push({id:item.id, blocked});
+        else missing.push(item);
+      }
+      if (backup && missing.length) {
+        try {
+          for (const d of await offline(missing)) decisions.push({...d, fallback:true});
+        } catch {
+          // Keep confirmed results. The page's timeout policy handles the rest.
+        }
+      }
+      sendResponse({ok:true, data:{decisions}});
       return;
     }
 

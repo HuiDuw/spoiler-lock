@@ -5,6 +5,7 @@ const DEFAULTS = {
   runMode: "standalone",
   apiBase: "http://127.0.0.1:8000",
   strict: true,
+  offlineFallback: false,
   protection: "auto",
   riskMode: "protect",
   useContext: true,
@@ -15,7 +16,7 @@ const DEFAULTS = {
 
 function syncVisibility(mode) {
   const wrap = document.getElementById("apiBaseWrap");
-  wrap.style.display = mode === "local_backend" ? "flex" : "none";
+  wrap.hidden = mode !== "local_backend";
 }
 
 function renderCustomPacks(customPacks) {
@@ -69,6 +70,7 @@ async function init() {
   document.getElementById("chkEnabled").checked = cfg.enabled;
   document.getElementById("selRunMode").value = cfg.runMode;
   document.getElementById("inpApiBase").value = cfg.apiBase;
+  document.getElementById("offlineFallback").checked = cfg.offlineFallback;
   document.getElementById("protection").value = cfg.protection;
   document.getElementById("riskMode").value = cfg.riskMode;
   document.getElementById("useContext").checked = cfg.useContext;
@@ -88,13 +90,14 @@ async function save() {
   const enabled = document.getElementById("chkEnabled").checked;
   const runMode = document.getElementById("selRunMode").value;
   const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
+  const offlineFallback = document.getElementById("offlineFallback").checked;
   const protection = document.getElementById("protection").value;
   const collectCorrections = document.getElementById("collectCorrections").checked;
   const useHistory = document.getElementById("useHistory").checked;
   const useContext = document.getElementById("useContext").checked;
   const riskMode = document.getElementById("riskMode").value;
   const strict = document.getElementById("timeoutPolicy").value === "strict";
-  await chrome.storage.local.set({ dock, compact, enabled, runMode, apiBase, protection, strict, riskMode, useContext, useHistory, collectCorrections });
+  await chrome.storage.local.set({ dock, compact, enabled, runMode, apiBase, offlineFallback, protection, strict, riskMode, useContext, useHistory, collectCorrections });
   syncVisibility(runMode);
   document.getElementById("saveStatus").textContent = "配置已保存 · 新弹幕请求生效";
 }
@@ -114,6 +117,8 @@ function ping() {
       } else {
         statusEl.textContent = `本地后端正常 (${res.data?.llm_mode || "ok"})`;
       }
+    } else if (res?.offlineFallback) {
+      statusEl.textContent = "本地服务不可用。通用弹幕将尝试离线检测，知识包和问答请先启动服务。";
     } else {
       statusEl.style.color = "#ac2434";
       statusEl.textContent = "引擎不可用。离线模式请重新加载扩展，本地模式请先启动服务。";

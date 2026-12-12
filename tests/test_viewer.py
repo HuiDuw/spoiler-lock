@@ -149,6 +149,112 @@ def test_guide_and_tab_preferences(tmp_path: Path):
         assert not errors
 
 
+def test_optional_offline_fallback(tmp_path: Path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(6000)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        worker.evaluate("""() => {
+          const realFetch = self.fetch;
+          self.calls = [];
+          self.behavior = "partial";
+          self.fetch = async (url, options) => {
+            if (String(url).endsWith("/health")) return new Response("", {status:503});
+            if (!String(url).endsWith("/api/danmaku/filter")) return realFetch(url, options);
+            const {items, risk_mode, pack_id} = JSON.parse(options.body);
+            self.calls.push([items.length, risk_mode, pack_id]);
+            if (behavior === "down") return new Response("", {status:503});
+            if (behavior === "slow") return new Promise((_, reject) =>
+              options.signal.addEventListener("abort", () => reject(options.signal.reason)));
+            if (behavior === "partial") return Response.json({decisions:[
+              {id:items[0].id,blocked:false}, {id:items[0].id,blocked:true},
+              {id:items[1].id}, {id:"foreign",blocked:false}
+            ]});
+            return Response.json({decisions:items.map(({id}) => ({id,blocked:true}))});
+          };
+        }""")
+        popup = ctx.new_page()
+        popup.goto(worker.url.rsplit("/", 1)[0] + "/popup.html")
+        popup.click("#advanced summary")
+        backup = popup.locator("#offlineFallback")
+        pw.expect(backup).to_be_hidden()
+        popup.select_option("#selRunMode", "local_backend")
+        pw.expect(backup).to_be_visible()
+        pw.expect(backup).not_to_be_checked()
+        popup.click("#btnSave")
+        pw.expect(popup.locator("#saveStatus")).to_contain_text("已保存")
+
+        page = ctx.new_page()
+        page.route("https://www.bilibili.com/video/**", lambda route: route.fulfill(
+            body="<title>示例 第3集</title><body><video></video></body>", content_type="text/html; charset=utf-8"))
+        page.goto("https://www.bilibili.com/video/BV123")
+        page.click("#sl-fab")
+        page.locator("#sl-risk").press("ArrowDown")
+        page.locator("#sl-risk").press("ArrowDown")
+        pw.expect(page.locator("#sl-risk")).to_have_value("balanced")
+        notice = page.locator("#sl-notice")
+        page.route("**/seg.so*", lambda route: route.fulfill(body=raw, content_type="application/octet-stream"))
+        texts = ["居然有人看啊", "居然有人看", "居然有人看", "他下一集就会死"]
+
+        def segment(rows):
+            nonlocal raw
+            raw = bytes(page.evaluate("""rows => Array.from(SpoilerLockCodec.buildTestSegReply(
+              rows.map((content,i) => ({id:i+1,content,progressMs:5000+i}))))""", rows))
+            return page.evaluate("""async () => {
+              const resp = await fetch('/x/v2/dm/web/seg.so?segment_index=1');
+              return SpoilerLockCodec.decodeSegReply(await resp.arrayBuffer()).elems.map(e => e.content);
+            }""")
+
+        raw = b""
+        # An absent flag is not a safe verdict. A confirmed block wins over a duplicate.
+        assert segment(texts) == []
+        pw.expect(notice).to_contain_text("隐藏 2 条")
+        backup.check()
+        popup.check("#collectCorrections")
+        popup.click("#btnSave")
+        pw.expect(page.locator("#sl-correct")).to_be_visible()
+        popup.reload()
+        popup.click("#advanced summary")
+        pw.expect(backup).to_be_checked()
+        pw.expect(popup.locator("#statusText")).to_contain_text("通用弹幕将尝试离线检测")
+        assert segment(texts) == texts[1:3]
+        pw.expect(notice).to_contain_text("2 条弹幕改用离线模型")
+        page.evaluate("document.querySelector('video').currentTime=6")
+        with ctx.expect_page() as opened:
+            page.click("#sl-correct")
+        editor = opened.value
+        editor.select_option("#kind", "fn")
+        editor.click("#recent button:first-of-type")
+        editor.fill("#work", "Demo01")
+        editor.click("#save")
+        pw.expect(editor.locator("#count")).to_contain_text("已保存 1 条")
+        mode = worker.evaluate("async () => (await chrome.storage.local.get('corrections')).corrections[0].mode")
+        assert mode == "standalone"
+        editor.close()
+
+        worker.evaluate("self.behavior = 'slow'")
+        assert segment(texts) == texts[:3]
+        pw.expect(notice).to_contain_text("3 条弹幕改用离线模型")
+        worker.evaluate("self.behavior = 'down'; self.calls = []")
+        many = ["居然有人看啊" + str(i) for i in range(115)]
+        assert segment(many) == many
+        pw.expect(notice).to_contain_text("115 条弹幕改用离线模型")
+        assert worker.evaluate("self.calls") == [[96, "balanced", "generic"]]
+        worker.evaluate("self.behavior = 'up'")
+        assert segment(texts) == []
+        pw.expect(notice).not_to_contain_text("离线模型")
+        pw.expect(page.locator("#sl-pending")).to_have_text("2")
+        worker.evaluate("self.behavior = 'down'")
+        page.select_option("#sl-pack", "tide_letters")
+        assert segment(texts[:1]) == []
+        pw.expect(notice).to_contain_text("隐藏 1 条")
+        assert worker.evaluate("self.calls.at(-1)[2]") == "tide_letters"
+
+
 def test_local_trial_summary_rejects_raw_feedback(tmp_path):
     from eval.trial_report import summarize
 

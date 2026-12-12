@@ -9,7 +9,7 @@
 </head>
 <body class="popup">
 <header class="bar">
-  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.11.2</small></div>
+  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.11.3</small></div>
   <a href="start.html" target="_blank">使用指南 ↗</a>
 </header>
 <main>
@@ -41,7 +41,11 @@
       <option value="standalone">浏览器离线 · 无需 Python</option>
       <option value="local_backend">连接本地 Python 引擎</option>
     </select></label>
-    <label id="apiBaseWrap">本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000"></label>
+    <div id="apiBaseWrap" hidden>
+      <label>本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000"></label>
+      <label class="row">服务异常时改用离线模型<input type="checkbox" id="offlineFallback"></label>
+      <small>仅适用于通用弹幕。等待本地服务最多 450 毫秒，下一段自动重试。知识包和问答不切换。</small>
+    </div>
     <label>作品识别<select id="protection">
       <option value="auto">自动匹配，未收录时使用通用模式</option>
       <option value="generic">始终使用通用模式</option>

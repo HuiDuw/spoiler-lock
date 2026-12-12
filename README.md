@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.2-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.3-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -19,6 +19,10 @@
 拖动进度会清空问题和答案。进行中的弹幕检测仍按每条弹幕计划显示的时间判定。连续提问时只显示最后一次请求的回答。
 
 **超时策略**　先处理整段的词表和语言规则，再对去重后的剩余文本分批推理。900 ms 内未完成时，严格模式默认隐藏未判定弹幕，宽松模式放行未判定部分。两种模式均保留已确认的拦截结果。浮窗按实际隐藏数量计数，不展示原文。无法解析的二进制响应会原样交还播放器并提示。
+
+**本地服务异常时**　在扩展弹窗展开「引擎、作品识别与超时」，选择「连接本地 Python 引擎」后可勾选「服务异常时改用离线模型」并保存。默认关闭。开启后，通用模式每段弹幕的所有批次共用前 450 ms 等待本地服务。连接失败、超时或返回缺项时，保留有效判定，剩余弹幕沿用本页策略在浏览器检测。浮窗显示本段改用离线模型的条数，下一段重新尝试本地服务。900 ms 总时限和未判定弹幕的处理方式保持不变。
+
+此选项不会切换知识包或问答引擎，也不会阻止向配置的本地服务发送请求。只想在浏览器内处理弹幕时，请选择「浏览器离线」。
 
 **使用边界**　通用模式只能判断表达方式，可能误判猜测或漏掉作品专属暗号。带时间轴的知识包按毫秒解锁。三部动画内置包暂时只有集级数据，不会推测未知时间。扩展覆盖 B 站播放页的 `seg.so` Fetch 和异步 ArrayBuffer XHR，不处理评论区、封面或视频画面。
 
