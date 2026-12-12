@@ -31,7 +31,7 @@
   function context() {
     const title = document.title.normalize("NFKC").toLowerCase();
     const epItem = document.querySelector("[class*='ep-item'][class*='cursor'], [class*='numberListItem'][class*='select']");
-    const match = title.match(/第\s*(\d{1,3})\s*[话集]/) || epItem?.textContent.match(/^\s*(\d{1,3})\b/);
+    const match = title.match(/第\s*(\d{1,3})\s*[话集]/) || title.match(/\bEP\s*(\d{1,3})\b/i) || epItem?.textContent.match(/^\s*(\d{1,3})\b/);
     const playing = Number(match?.[1]) || 0;
     // Avoid binding sequels, unrelated videos and unrecognised titles to the original series.
     let pack = null;
@@ -49,6 +49,7 @@
       manualEpisode = null;
       selectedPack = "";
       count = 0;
+      if ($("feedback")) $("feedback").textContent = "";
       warning = "";
       clearAnswer();
       send("SET_BADGE", { count });
@@ -209,8 +210,17 @@
       '<div style="margin-top:8px"><label>当前页面 <select id="sl-pack" style="max-width:75%;color:#e6edf7;background:#171d2b;border:1px solid #394356;padding:5px"></select></label></div>' +
       '<div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label><button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>' +
       '<div id="sl-qa"><input id="sl-query" placeholder="询问已看完的剧情" maxlength="500"> <button id="sl-ask">提问</button><div id="sl-answer"></div></div>' +
+      '<div style="margin-top:10px"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button> <span id="sl-feedback" role="status"></span></div>' +
       '<div id="sl-notice"></div></div><button id="sl-fab">护盾加载中</button>';
     document.body.appendChild(root);
+    for (const id of ["fp", "fn"]) $(id).onclick = async event => {
+      if (!event.isTrusted) return;
+      const ctx = context();
+      const row = {kind: id, pack_id: ctx.pack_id, episode: ctx.position_ms == null ? ctx.episode : ctx.playing,
+        position_ms: ctx.position_ms, mode: config.runMode, strict: config.strict};
+      const result = await send("LOCAL_FEEDBACK", row);
+      $("feedback").textContent = result.ok ? "已记录进度，不含原文" : "保存失败";
+    };
     $("fab").onclick = () => { refresh(); $("drawer").hidden = !$("drawer").hidden; };
     $("pack").onchange = e => {
       selectedPack = e.target.value;

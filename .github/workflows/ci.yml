@@ -40,6 +40,9 @@ jobs:
       - name: Run Anti-Spoiler & Hybrid Retrieval & Ablation Eval Gate
         run: python eval/run_eval.py
 
+      - name: Replay SpoilerBench on both engines
+        run: python eval/spoilerbench.py run --strict
+
       - name: Validate SpoilerPacks Schema & Zero Forward-Leak
         run: python scripts/validate_packs.py
 

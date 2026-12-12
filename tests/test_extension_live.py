@@ -1,6 +1,9 @@
 """真实 Chromium + MV3，所有页面和 seg.so 响应均使用本地夹具。"""
 
 import json
+import time
+import statistics
+import os
 from pathlib import Path
 
 import pytest
@@ -43,10 +46,10 @@ def test_mv3_player(tmp_path: Path) -> None:
             def settings(**kwargs):
                 worker.evaluate("v => chrome.storage.local.set(v)", kwargs)
 
-            def segment(texts, xhr=False):
+            def segment(texts, xhr=False, times=None):
                 nonlocal body
-                body = bytes(page.evaluate("""texts => Array.from(SpoilerLockCodec.buildTestSegReply(
-                    texts.map((content, i) => ({id: i+1, progressMs:i*100, content}))))""", texts))
+                body = bytes(page.evaluate("""([texts,times]) => Array.from(SpoilerLockCodec.buildTestSegReply(
+                    texts.map((content, i) => ({id: i+1, progressMs:times?.[i] ?? i*100, content}))))""", [texts,times]))
                 return page.evaluate("""async xhr => {
                   const url = '/x/v2/dm/web/seg.so?segment_index=1';
                   const decode = bytes => SpoilerLockCodec.decodeSegReply(bytes).elems.map(e => e.content);
@@ -74,11 +77,42 @@ def test_mv3_player(tmp_path: Path) -> None:
             page.wait_for_function("document.querySelector('#sl-episode').value === '0'")
             assert not page.locator("#sl-qa").is_visible()
 
+            page.evaluate("""() => {
+                const v = document.body.appendChild(document.createElement("video"));
+                v.playbackRate = 2; v.currentTime = 70;
+                document.title = "潮汐来信 第2集";
+            }""")
+            page.wait_for_function("document.querySelector('#sl-clock').textContent.includes('70 秒')")
+            assert segment(["海图"] * 3, times=[64999,65000,65001]) == ["海图"] * 2
+            page.click("#sl-fn")
+            page.wait_for_function("document.querySelector('#sl-feedback').textContent.includes('已记录')")
+            rows = worker.evaluate("async () => (await chrome.storage.local.get('feedback')).feedback")
+            assert rows == [dict(kind="fn", pack_id="tide_letters", episode=2, position_ms=70000,
+                                 mode="standalone", strict=True)]
+            page.fill("#sl-query", "海图")
+            page.evaluate("""() => {
+                const v = document.querySelector('video'); v.currentTime = 2;
+                v.dispatchEvent(new Event('seeking'));
+            }""")
+            assert not page.input_value("#sl-query")
+            assert segment(["海图"] * 2, times=[64000,65000], xhr=True) == [["海图"]] * 3
+            page.evaluate("document.title='潮汐来信 第二季 第2话'")
+            assert segment(["海图"]) == ["海图"]
             page.evaluate("document.title='命运石之门 第6话'")
             page.wait_for_function("document.querySelector('#sl-episode').value === '5'")
             examples = json.loads((PROJECT_ROOT / "eval/danmaku_cases.json").read_text(encoding="utf-8"))
             dense = [examples[i % len(examples)]["text"] for i in range(500)]
             assert len(segment(dense)) == 188
+            if os.getenv("SPOILER_BENCH"):
+                for size in (500, 2000):
+                    samples = []
+                    for _ in range(20):
+                        start = time.perf_counter()
+                        kept = segment(dense * (size // 500))
+                        samples.append((time.perf_counter() - start) * 1000)
+                        assert len(kept) == 188 * (size // 500)
+                    print(f"MV3 {size} 条 20 次 p50={statistics.median(samples):.1f}ms "
+                          f"p95={sorted(samples)[18]:.1f}ms")
             page.evaluate("document.title='Re:从零开始的异世界生活 第2话'")
             page.wait_for_function("document.querySelector('#sl-mode').textContent.includes('异世界')")
             assert segment(["鬼族", "哈哈哈"]) == ["哈哈哈"]

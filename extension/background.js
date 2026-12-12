@@ -8,6 +8,7 @@ const DEFAULT_CONFIG = {
   protection: "auto",
 };
 
+let feedbackQueue = Promise.resolve();
 const standaloneEngine = new self.SpoilerLockStandalone.StandaloneEngine();
 let packsBundle = null;
 let bundled = {};
@@ -49,6 +50,15 @@ async function getConfig() {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (message.type === "LOCAL_FEEDBACK" && sender.tab) {
+      feedbackQueue = feedbackQueue.catch(() => {}).then(async () => {
+        const {feedback} = await chrome.storage.local.get({feedback: []});
+        await chrome.storage.local.set({feedback: [...feedback.slice(-499), message.payload]});
+      });
+      await feedbackQueue;
+      sendResponse({ok:true});
+      return;
+    }
     if (message.type === "SET_BADGE" && sender.tab?.id) {
       const tabId = sender.tab.id;
       const count = message.payload.count;

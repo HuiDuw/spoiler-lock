@@ -9,3 +9,6 @@ build/
 *.sqlite
 *.sqlite3
 .pytest_cache/
+
+eval/private/
+.studio-cache/

@@ -77,7 +77,7 @@
   </style>
 </head>
 <body>
-  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v0.4.0</span></h2>
+  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v0.4.1</span></h2>
 
   <div class="card">
     <div class="row">
@@ -123,6 +123,12 @@
     <div id="importStatus"></div>
   </div>
 
+  <div class="card">
+    <div class="row"><b id="feedbackCount">本地反馈</b>
+      <button class="secondary" id="downloadFeedback">导出</button>
+      <button class="secondary" id="clearFeedback">清空</button></div>
+    <small>最近 500 次反馈仅保存在此设备。导出包含包 ID、集数、进度、模式与反馈类型，不含原文和账号。</small>
+  </div>
   <button id="btnOpenDashboard" class="secondary" style="width:100%;">打开世界线防剧透工作台 ↗</button>
   <script src="pack_validation.js"></script>
   <script src="popup.js"></script>

@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.4.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.4.1-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -16,7 +16,7 @@
 
 **超时策略**　先处理整段的词表和语言规则，再对去重后的剩余文本分批推理。900 ms 内未完成时，严格模式默认隐藏未判定弹幕，宽松模式放行未判定部分。两种模式均保留已确认的拦截结果。浮窗按实际隐藏数量计数，不展示原文。无法解析的二进制响应会原样交还播放器并提示。
 
-**使用边界**　通用模式只能判断表达方式，可能误判猜测或漏掉作品专属暗号。带时间轴的知识包按毫秒解锁。三部内置包暂时只有集级数据，不会推测未知时间。扩展覆盖 B 站播放页的 `seg.so` Fetch 和异步 ArrayBuffer XHR，不处理评论区、封面或视频画面。
+**使用边界**　通用模式只能判断表达方式，可能误判猜测或漏掉作品专属暗号。带时间轴的知识包按毫秒解锁。三部动画内置包暂时只有集级数据，不会推测未知时间。扩展覆盖 B 站播放页的 `seg.so` Fetch 和异步 ArrayBuffer XHR，不处理评论区、封面或视频画面。
 
 <details>
 <summary>展开旧版开发演示截图（含剧透）</summary>
@@ -95,6 +95,21 @@
 
 ---
 
+### SpoilerBench 双引擎回放
+
+默认固定样例与真实导入分组统计。报告给出严重剧透召回率、正常与已揭晓误拦率、各组错误行号和跨引擎分歧的全局行号。缺少相应标签时指标留空。严格模式仅对两端分歧报错。训练作品隔离检查可在 run 时追加 --train 同格式标注文件，跨季作品请统一 work 名。导入只提取弹幕文本和进度，保留原文的标注文件请放在已忽略的 eval/private 下。
+
+    python eval/spoilerbench.py run --strict
+    python eval/spoilerbench.py import EP02.xml eval/private/ep02.json --work 潮汐来信 --pack tide_letters --episode 2
+    python eval/spoilerbench.py label eval/private/ep02.json
+    python eval/spoilerbench.py run eval/private/ep02.json
+
+支持 B 站 XML、每行一条的 TXT（按整集结束判断）、含 text 与可选 position_ms 的 JSON 数组。未收录作品省略 --pack。标注每条自动保存，按 q 暂停。请使用有权处理的数据。
+
+浏览器基准在 PowerShell 设置 $env:SPOILER_BENCH=1 后运行 pytest -s tests/test_extension_live.py::test_mv3_player。计时包含本地夹具编码、Playwright、Chromium Fetch、扩展过滤和解码，使用重复的 500 / 2000 条样例，排除真实公网延迟。
+
+播放页可点击「反馈误拦 / 反馈漏拦」，在扩展弹窗导出或清空最近 500 条反馈。仅记录点击时的进度、包 ID、模式和反馈类型，无法还原单条弹幕，不会自动上传。
+
 ## 内置知识包
 
 | ID | 作品 | 覆盖范围 |
@@ -102,6 +117,7 @@
 | `steins_gate` | 命运石之门 | 第 1～24 集 |
 | `madoka_magica` | 魔法少女小圆 | 第 1～12 集 |
 | `re_zero` | Re:从零开始的异世界生活 | 第 1～25 集 |
+| `tide_letters` | 潮汐来信（原创秒级示例） | 第 1～2 集，附原字幕 |
 
 ## 快速开始
 

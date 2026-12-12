@@ -128,3 +128,24 @@ document.getElementById("packFileInput").addEventListener("change", async (e) =>
 });
 
 init();
+
+async function renderFeedback() {
+  const {feedback} = await chrome.storage.local.get({feedback:[]});
+  document.getElementById("feedbackCount").textContent = "本地反馈 · " + feedback.length;
+  for (const id of ["downloadFeedback", "clearFeedback"]) document.getElementById(id).disabled = !feedback.length;
+}
+document.getElementById("downloadFeedback").onclick = async () => {
+  const {feedback} = await chrome.storage.local.get({feedback:[]});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(feedback,null,2)],{type:"application/json"}));
+  link.download = "spoilerlock-feedback.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),10000);
+};
+document.getElementById("clearFeedback").onclick = async () => {
+  if (confirm("删除全部本地反馈？")) {
+    await chrome.storage.local.remove("feedback");
+    await renderFeedback();
+  }
+};
+renderFeedback();

@@ -1,0 +1,219 @@
+{
+  "pack_id": "tide_letters",
+  "title": "潮汐来信",
+  "aliases": [
+    "潮汐来信"
+  ],
+  "total_episodes": 2,
+  "description": "原创双集秒级示例，原字幕见 data/examples/tide_letters。",
+  "entities": [
+    {
+      "revealed_at_ms": 5200,
+      "id": "char_01",
+      "name": "小满",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        {
+          "revealed_at_ms": 5200,
+          "alias": "小满",
+          "revealed_at_ep": 1
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ms": 5200,
+          "revealed_at_ep": 1,
+          "summary": "于第 1 集首次登场的角色「小满」。"
+        }
+      ]
+    },
+    {
+      "revealed_at_ms": 9500,
+      "id": "char_02",
+      "name": "阿澈",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        {
+          "revealed_at_ms": 9500,
+          "alias": "阿澈",
+          "revealed_at_ep": 1
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ms": 9500,
+          "revealed_at_ep": 1,
+          "summary": "于第 1 集首次登场的角色「阿澈」。"
+        }
+      ]
+    },
+    {
+      "revealed_at_ms": 16800,
+      "id": "char_03",
+      "name": "岚舟",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        {
+          "revealed_at_ms": 16800,
+          "alias": "岚舟",
+          "revealed_at_ep": 2
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ms": 16800,
+          "revealed_at_ep": 2,
+          "summary": "于第 2 集首次登场的角色「岚舟」。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_char_01_char_02_1_1",
+      "source": "char_01",
+      "target": "char_02",
+      "relation": "第 1 集同场互动",
+      "valid_from_ms": 9500,
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "EP01.srt #1~#2"
+    }
+  ],
+  "facts": [
+    {
+      "revealed_at_ms": 9500,
+      "evidence": {
+        "source": "EP01.srt",
+        "cue_ids": [
+          1,
+          2
+        ],
+        "start_ms": 2040,
+        "end_ms": 9500
+      },
+      "id": "f_ep01_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "char_01",
+        "char_02"
+      ],
+      "tags": [
+        "EP01",
+        "字幕场景"
+      ],
+      "summary": "第 1 集片段 1：小满：灯塔今天没有亮。；阿澈：去码头看看吧。"
+    },
+    {
+      "revealed_at_ms": 35000,
+      "evidence": {
+        "source": "EP01.srt",
+        "cue_ids": [
+          3
+        ],
+        "start_ms": 31020,
+        "end_ms": 35000
+      },
+      "id": "f_ep01_02",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "char_01"
+      ],
+      "tags": [
+        "EP01",
+        "字幕场景"
+      ],
+      "summary": "第 1 集片段 2：小满在石阶下发现了一封没有邮票的信。"
+    },
+    {
+      "revealed_at_ms": 16800,
+      "evidence": {
+        "source": "EP02.srt",
+        "cue_ids": [
+          1
+        ],
+        "start_ms": 12000,
+        "end_ms": 16800
+      },
+      "id": "f_ep02_01",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "char_03"
+      ],
+      "tags": [
+        "EP02",
+        "字幕场景"
+      ],
+      "summary": "第 2 集片段 1：岚舟：这封信是从旧灯塔寄来的。"
+    },
+    {
+      "revealed_at_ms": 65000,
+      "evidence": {
+        "source": "EP02.srt",
+        "cue_ids": [
+          2
+        ],
+        "start_ms": 62000,
+        "end_ms": 65000
+      },
+      "id": "f_ep02_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "char_02"
+      ],
+      "tags": [
+        "EP02",
+        "字幕场景"
+      ],
+      "summary": "第 2 集片段 2：阿澈翻过信纸，背面是一幅海图。"
+    }
+  ],
+  "foreshadowings": [],
+  "spoiler_lexicon": [
+    {
+      "revealed_at_ms": 5200,
+      "term": "小满",
+      "revealed_at_ep": 1,
+      "category": "future_entity",
+      "entity_id": "char_01"
+    },
+    {
+      "revealed_at_ms": 9500,
+      "term": "阿澈",
+      "revealed_at_ep": 1,
+      "category": "future_entity",
+      "entity_id": "char_02"
+    },
+    {
+      "revealed_at_ms": 16800,
+      "term": "岚舟",
+      "revealed_at_ep": 2,
+      "category": "future_entity",
+      "entity_id": "char_03"
+    },
+    {
+      "revealed_at_ms": 35000,
+      "term": "没有邮票",
+      "revealed_at_ep": 1,
+      "category": "plot",
+      "entity_id": null
+    },
+    {
+      "revealed_at_ms": 16800,
+      "term": "旧灯塔",
+      "revealed_at_ep": 2,
+      "category": "plot",
+      "entity_id": null
+    },
+    {
+      "revealed_at_ms": 65000,
+      "term": "海图",
+      "revealed_at_ep": 2,
+      "category": "plot",
+      "entity_id": null
+    }
+  ]
+}
