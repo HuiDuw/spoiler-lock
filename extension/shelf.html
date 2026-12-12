@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的追番 · SpoilerLock</title>
+<link rel="stylesheet" href="viewer.css">
+<link rel="stylesheet" href="shelf.css">
+<script defer src="shelf.js"></script>
+<script defer src="shelf_page.js"></script>
+</head>
+<body>
+<header class="bar"><div class="wrap row">
+  <a class="brand" href="shelf.html"><img src="mark.svg" width="34" height="34" alt="">SpoilerLock</a>
+  <nav><a href="start.html">使用指南</a><a href="hub.html">知识包中心 ↗</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="row page-title"><h1>我的追番</h1><div class="tools row">
+    <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
+    <button id="export" disabled>导出备份</button>
+  </div></div>
+  <div role="status" id="notice"></div>
+  <section id="hero">
+    <div class="hero-copy">
+      <div id="kicker">本机追番</div>
+      <h2 id="headline">从喜欢的第一部开始</h2>
+      <p id="detail">打开 B 站正片，展开页面下角的护盾，点击「加入追番」。</p>
+      <div class="row hero-links">
+        <a id="continue" href="https://www.bilibili.com/anime/" target="_blank" rel="noreferrer">去 B 站找番 ↗</a>
+        <button id="manage" hidden>管理进度</button>
+      </div>
+    </div>
+  </section>
+  <div class="row filters">
+    <div id="tabs" class="row" aria-label="按进度筛选">
+      <button data-filter="all" aria-pressed="true">全部</button>
+      <button data-filter="watching" aria-pressed="false">在看</button>
+      <button data-filter="done" aria-pressed="false">已看完</button>
+      <button data-filter="paused" aria-pressed="false">暂停记录</button>
+    </div>
+    <input id="search" type="search" placeholder="搜索作品" aria-label="搜索作品">
+  </div>
+  <div id="cards"></div>
+  <section id="empty">
+    <h2>每一部，按自己的节奏看</h2>
+    <div class="steps">
+      <div><b>01　主动加入</b><p>仅记录自己选择的作品，关闭弹幕护盾也能追番。</p></div>
+      <div><b>02　随时续看</b><p>每集单独记录，重看会保留最远位置，跳集不会补标已看完。</p></div>
+      <div><b>03　自由调整</b><p>可以修正进度、设置作品偏好，或暂停和删除本地记录。</p></div>
+    </div>
+  </section>
+  <p class="fine">记录只保存在当前浏览器。续看将打开对应 B 站页面，若播放器没有自动定位，可在护盾中点击「跳到」。追番进度不会自动解锁后续剧情。</p>
+</main>
+<dialog id="editor" aria-labelledby="editHeading">
+  <form id="editForm">
+    <div class="row"><h2 id="editHeading">管理进度</h2><button type="button" id="close" aria-label="关闭">×</button></div>
+    <label>显示名称<input id="title" type="text" maxlength="120" required></label>
+    <label>总集数（未知填 0）<input type="number" min="0" max="999" id="total" required></label>
+    <div class="row"><label>已记录的集数<select id="ep"></select></label>
+      <a id="replay" target="_blank" rel="noreferrer">从头重看 ↗</a>
+      <a id="resume" target="_blank" rel="noreferrer">续看本集 ↗</a>
+    </div>
+    <div class="row positions">
+      <label>上次位置（分:秒）<input id="at" type="text" placeholder="12:30" required></label>
+      <label>最远位置（分:秒）<input id="peak" type="text" placeholder="18:05" required></label>
+    </div>
+    <label class="check"><input type="checkbox" id="done">这一集已看完</label>
+    <label>通用弹幕防护<select id="policy">
+      <option value="">跟随全局策略</option><option value="protect">保护优先</option>
+      <option value="balanced">平衡</option><option value="off">基础</option>
+    </select></label>
+    <small>播放页临时策略优先。使用知识包时仍按剧情进度保护。</small>
+    <label class="check"><input type="checkbox" id="active">自动记录这部作品的播放进度</label>
+    <p id="error" role="alert"></p>
+    <div class="row"><button id="remove" type="button">移出追番</button><button class="cta" id="save">保存修改</button></div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "SpoilerLock · B站防剧透伴看与弹幕护盾",
-  "version": "0.11.7",
-  "description": "离线秒级过滤 B 站剧透弹幕，支持未收录作品通用防护、自定义知识包导入与按播放进度解锁问答。",
+  "name": "SpoilerLock · B站追番助手与弹幕护盾",
+  "version": "0.12.0",
+  "description": "本机追番与续看，按作品管理进度。可选离线弹幕防剧透、按播放进度解锁的剧情问答与知识包。",
   "permissions": [
     "storage"
   ],
@@ -38,6 +38,7 @@
         "context.js",
         "textcnn_runtime.js",
         "hub_core.js",
+        "shelf.js",
         "trial.js",
         "content.js"
       ],
@@ -59,7 +60,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "SpoilerLock 防剧透护盾"
+    "default_title": "SpoilerLock 追番助手"
   },
   "options_ui": {
     "page": "hub.html",

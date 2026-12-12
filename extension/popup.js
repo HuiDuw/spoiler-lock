@@ -85,13 +85,32 @@ function renderPreferences(status, keys = []) {
 
 async function init() {
   await prefs.load();
-  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false});
+  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[]});
+  renderWatchList(cfg.watchList);
   el("firstRun").hidden = cfg.guideSeen;
   renderCustomPacks(cfg.customPacks);
 }
 
+function renderWatchList(rows) {
+  const first = rows[0];
+  el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
+  el("shelfHint").hidden = !!first;
+  const link = el("lastShow");
+  link.hidden = !first;
+  if (!first) {
+    link.textContent = "";
+    link.removeAttribute("href");
+    return;
+  }
+  const ep = WatchShelf.episode(first);
+  link.href = WatchShelf.link(ep,ep.done);
+  link.textContent = (ep.done ? "重看" : "续看") + " · " + first.title +
+    "　" + ep.number + " 集 " + WatchShelf.clock(ep.at);
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
+  if (changes.watchList) renderWatchList(changes.watchList.newValue || []);
   if (changes.guideSeen) el("firstRun").hidden = !!changes.guideSeen.newValue;
   if (changes.customPacks) {
     renderCustomPacks(changes.customPacks.newValue || {});

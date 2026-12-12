@@ -7,6 +7,7 @@
   let pageRisk = "";
   let total = 0, incomplete = 0;
   let trial = null;
+  let watchList = [];
   const session = crypto.randomUUID();
   let sequence = 0;
   let sawPlayer = false;
@@ -43,13 +44,14 @@
   const $ = id => document.getElementById("sl-" + id);
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
-    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial"]),
+    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList"]),
     fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
       .then(r => r.json()).catch(() => ({})),
   ]).then(([, stored, registry, builtIn]) => {
     bundled = builtIn;
     trial = stored.trial;
+    watchList = stored.watchList || [];
     storage = {...stored,...storage};
     localRegistry = registry;
     catalog = SpoilerHub.latest(registry,storage.hubCatalog).packs;
@@ -76,7 +78,10 @@
     if (staleEvidence !== evidence) staleEvidence = "";
     const playing = staleEvidence ? 0 : info.episode;
     const auto = config.protection === "auto";
-    let pack = auto ? SpoilerHub.match(title,Object.values(packs)) : null;
+    const matched = SpoilerHub.match(title,Object.values(packs));
+    const work = WatchShelf.identify(document.title, matched, playing, location.href);
+    const follow = work && watchList.find(row => row.key === work.key);
+    let pack = auto ? matched : null;
     const suggestion = auto && !staleEvidence && !pack ? SpoilerHub.match(title,catalog) : null;
     const outOfRange = pack && playing > pack.total_episodes;
     if (outOfRange) pack = null;
@@ -90,6 +95,7 @@
       pageRisk = "";
       if ($("policy-note")) $("policy-note").textContent = "";
       if ($("feedback")) $("feedback").textContent = "";
+      if ($("watch-note")) $("watch-note").textContent = "";
       clearAnswer();
       send("SET_BADGE", { count });
     }
@@ -114,7 +120,7 @@
     const position_ms = timed ? Math.max(0, Math.floor((video?.currentTime || 0) * 1000)) : null;
     return {
       suggestion: !selectedPack && playing <= suggestion?.episodes ? suggestion : null,
-      pack, pack_id: pack?.pack_id || "generic", playing, position_ms, progressNote,
+      work, follow, pack, pack_id: pack?.pack_id || "generic", playing, position_ms, progressNote,
       episode: manualEpisode ?? (pack && playing > pack.total_episodes ? 0 : Math.max(0, playing - 1)),
     };
   }
@@ -143,7 +149,15 @@
     $("hidden").textContent = count;
     $("pending").textContent = incomplete;
     $("quick").hidden = !config.enabled || !!ctx.pack;
-    const globalLabel = "跟随全局 · " + ({protect:"保护优先", balanced:"平衡", off:"基础"})[config.riskMode];
+    const policy = ctx.follow?.policy;
+    const globalLabel = (policy ? "作品设置 · " : "跟随全局 · ") +
+      ({protect:"保护优先", balanced:"平衡", off:"基础"})[policy || config.riskMode];
+    $("follow").disabled = !ctx.work || ctx.follow?.active === false;
+    $("follow").textContent = !ctx.work ? "未识别作品或集号" : !ctx.follow ? "＋ 加入追番" :
+      ctx.follow.active ? "记录到这里" : "记录已暂停";
+    const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.playing);
+    $("resume").hidden = !saved?.at;
+    if (saved?.at) $("resume").textContent = "跳到 " + WatchShelf.clock(saved.at);
     if ($("risk").options[0].text !== globalLabel) $("risk").options[0].text = globalLabel;
     if ($("risk").value !== pageRisk) $("risk").value = pageRisk;
     $("mode").textContent = !config.enabled ? "护盾已关闭" : ctx.pack
@@ -169,12 +183,16 @@
     $("progress-note").hidden = !ctx.progressNote || !config.enabled;
     $("progress-note").textContent = ctx.progressNote;
     $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
-      ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "仅统计弹幕数量，不保存弹幕原文。");
+      ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "弹幕统计不保存原文。");
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.trial) trial = changes.trial.newValue;
+    if (changes.watchList) {
+      watchList = changes.watchList.newValue || [];
+      refresh();
+    }
     // Feedback, trial counters and visual preferences must not invalidate in-flight filtering.
     const keys = Object.keys(changes).filter(k => Object.hasOwn(defaults, k) ||
       ["customPacks","hubPacks","hubCatalog"].includes(k));
@@ -253,7 +271,7 @@
     const ctx = context();
     const { pack_id } = ctx;
     // The first pass sees the original segment. Never rebuild a window from worker chunks.
-    const riskMode = !ctx.pack && pageRisk ? pageRisk : config.riskMode;
+    const riskMode = ctx.pack ? config.riskMode : pageRisk || ctx.follow?.policy || config.riskMode;
     const genericTimed = !ctx.pack && manualEpisode === null && ctx.playing && config.useContext && riskMode !== "off";
     const position_ms = genericTimed ? 0 : ctx.position_ms;
     const episode = position_ms == null ? ctx.episode : ctx.playing;
@@ -364,12 +382,85 @@
     }
   });
 
+  function bindWatchList() {
+    const note = text => { $("watch-note").textContent = text; };
+    let lastWrite = 0;
+    let playingPage = "";
+    function point(ctx, video) {
+      if (!ctx.work || !video || !Number.isFinite(video.currentTime)) return null;
+      return {...ctx.work, at:Math.max(0, Math.floor(video.currentTime))};
+    }
+    async function record(action, manual = false) {
+      const page = lastPage;
+      lastWrite = Date.now();
+      const result = await send("WATCH_LIST", action);
+      if (page !== lastPage) return;
+      if (!result?.ok) note(result?.error || "记录失败，请检查扩展存储空间。");
+      else if (manual) note(action.type === "join" ? "已加入追番，可在追番中心暂停记录。" :
+        "已记录第 " + action.number + " 集 · " + WatchShelf.clock(action.at));
+    }
+    $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
+    $("follow").onclick = async event => {
+      if (!event.isTrusted) return;
+      await ready;
+      const ctx = context();
+      const current = point(ctx,videoElement());
+      if (!current) return note("请在正片播放器就绪后重试。");
+      if (ctx.follow?.active === false) return note("请先在追番中心恢复记录。");
+      if (!ctx.follow && !confirm("加入《" + current.title + "》第 " + current.number +
+        " 集？之后将自动在本机记录这部作品的集号、播放位置和续看地址。关闭护盾仍会记录，可在追番中心暂停或删除。")) return;
+      await record({...current,type:ctx.follow ? "track" : "join"}, true);
+    };
+    $("resume").onclick = event => {
+      if (!event.isTrusted) return;
+      const ctx = context();
+      const ep = ctx.follow && WatchShelf.episode(ctx.follow,ctx.playing);
+      const video = videoElement();
+      if (!ep || !video) return note("未找到可续看的进度。");
+      video.currentTime = ep.at;
+      clearAnswer(false);
+      note("已跳到 " + WatchShelf.clock(ep.at));
+    };
+    // A preloaded segment or a paused seek must not move a bookmark. Only
+    // flush a pause/end if this exact page and video were actually playing.
+    let playingVideo = null;
+    function observe(event) {
+      if (!watchList.length) return;
+      const video = videoElement();
+      if (!video || (event.type !== "pagehide" && event.target !== video)) return;
+      if (event.type === "timeupdate" && (video.paused || video.seeking ||
+          (playingPage === lastPage && playingVideo === video && Date.now() - lastWrite < 15000))) return;
+      const ctx = context();
+      if (!ctx.follow?.active) return;
+      if (event.type === "playing" || event.type === "timeupdate") {
+        if (document.hidden) return;
+        const changed = playingPage !== lastPage || playingVideo !== video;
+        playingPage = lastPage;
+        playingVideo = video;
+        // Give the player time to apply a resume link before replacing that bookmark with zero.
+        if (changed && WatchShelf.episode(ctx.follow,ctx.playing)) {
+          lastWrite = Date.now();
+          return;
+        }
+        if (!changed && Date.now() - lastWrite < 15000) return;
+      } else if (playingPage !== lastPage || playingVideo !== video) return;
+      const current = point(ctx,video);
+      if (current) record({...current,type:"track",ended:event.type === "ended"});
+      if (event.type === "ended" || (event.type === "pause" && !video.ended)) playingVideo = null;
+    }
+    for (const type of ["playing","timeupdate","pause","ended"]) document.addEventListener(type, observe, true);
+    window.addEventListener("pagehide",observe);
+  }
+
   function mount() {
     const root = document.createElement("div");
     root.id = "sl-overlay-root";
     root.innerHTML = `
       <section id="sl-drawer" role="region" aria-label="防剧透设置" hidden>
         <div class="sl-line"><b>SpoilerLock</b><button id="sl-close" aria-label="收起护盾">×</button></div>
+        <div id="sl-watch"><button id="sl-follow" disabled>＋ 加入追番</button>
+          <button id="sl-resume" hidden></button><button id="sl-shelf">追番中心 ↗</button></div>
+        <div id="sl-watch-note" role="status"></div>
         <strong id="sl-mode"></strong>
         <div id="sl-progress-note" role="status" hidden></div>
         <div id="sl-stats">
@@ -416,6 +507,7 @@
     }
     placeShield();
     document.addEventListener("fullscreenchange", placeShield);
+    bindWatchList();
     for (const id of ["fp", "fn"]) $(id).onclick = async event => {
       if (!event.isTrusted) return;
       const ctx = context();

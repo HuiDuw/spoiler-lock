@@ -47,3 +47,7 @@
 #sl-notice {margin-top:10px}
 #sl-policy-note,#sl-feedback {color:var(--sl-mint)}
 #sl-progress-note {color:#ffcca8;margin-top:6px}
+#sl-watch {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#sl-overlay-root #sl-watch button {font-size:12px;padding:5px 7px}
+#sl-overlay-root #sl-shelf {background:transparent;margin-left:auto;color:var(--sl-mint)}
+#sl-watch-note:not(:empty) {margin-bottom:8px;color:var(--sl-mint);font-size:12px}

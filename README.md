@@ -1,10 +1,26 @@
-# SpoilerLock · 进度锁死型防剧透动漫伴看与 B 站弹幕防剧透引擎
+# SpoilerLock · B 站追番助手与弹幕防剧透护盾
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.7-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.12.0-brightgreen)
 
-在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
+在 B 站追番，记住每一集看到哪一秒。扩展提供本机追番中心、按集续看和可独立开关的弹幕护盾。默认离线运行，无需配置 Python 或 API Key。
+
+## 我的追番（v0.12.0）
+
+1. [安装扩展](#快速开始)后刷新 B 站播放页，展开页面下角的护盾，核对作品和集号，点击「加入追番」。每部作品单独确认，默认不记录。
+2. 点击扩展弹窗顶部的「我的追番」查看作品列表，或从最近观看直接续看。若播放器未跳至指定时间，进入护盾点击「跳到」。管理页可选择已记录的其他集数，续看或从头重看。
+3. 在「管理进度」中，可修改显示名、分集位置和看完状态，给未收录的作品补录总集数，选择通用防护策略，或暂停、移出追番。临时本页策略优先于作品偏好，最后才使用全局设置。
+
+![追番中心示例，使用虚构数据](docs/assets/watchlist.png)
+
+**播放记录与剧情解锁分开管理。** 重看会保留该集的最远位置，跳集不会自动将跳过的集数标记为看完。追番记录不会用于自动解锁问答。播放页仍按当前集号推断前面的集数已看完，跳集时请手动核对护盾中的进度。
+
+关闭护盾不会停止追番。作品名、分集位置、偏好与续看路径保存在本机。可手动备份和导入，导入会跳过已有作品并暂停新增作品的记录。[识别范围与数据说明](docs/WATCHLIST.md)
+
+## 弹幕与问答防护
+
+在 B 站打开番剧或普通视频，开启护盾后扩展会在播放器读取弹幕前过滤可能的剧透。
 
 | 页面状态 | 防护范围 |
 | --- | --- |

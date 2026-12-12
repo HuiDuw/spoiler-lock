@@ -34,6 +34,10 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .popup .bar a {font-size:12px}
 .popup main {padding:12px;display:grid;gap:9px}
 .popup section,.intro,.popup details {border-radius:13px;padding:13px 15px}
+.popup .shelf-link {background:#143e38;color:white;min-width:0}
+.popup .shelf-link a {color:#fff;font-size:15px}
+.popup .shelf-link small {color:#c9e6da}
+.popup #lastShow {color:#b0f6dd;font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .popup .intro {background:#ffebdd;color:#61341d;border-color:#f6d5be}
 .popup .intro b {font-size:14px}
 .popup summary {cursor:pointer;font-weight:650}

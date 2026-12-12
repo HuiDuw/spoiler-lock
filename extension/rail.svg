@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#86cabb"/><stop offset=".68" stop-color="#ffe1a5"/><stop offset="1" stop-color="#ff9975"/>
+    </linearGradient>
+    <linearGradient id="fog"><stop stop-color="#123c36"/><stop offset="1" stop-color="#123c36" stop-opacity="0"/></linearGradient>
+    <pattern id="pillars" width="77" height="77" patternUnits="userSpaceOnUse">
+      <path d="M0 0v77M0 3l77 54M77 3L0 57" stroke="#194941" stroke-width="4"/>
+    </pattern>
+    <g id="car">
+      <rect width="96" height="27" rx="4" fill="#fff6d8"/>
+      <path fill="#215550" d="M1 6h8v10H1zm14 0h13v10H15zm17 0h13v10H32zm20 0h13v10H52zm17 0h13v10H69zm18 0h8v10h-8z"/>
+      <path d="M0 21h96" stroke="#fa7346" stroke-width="5"/>
+      <path d="M5 28h86" stroke="#143533" stroke-width="3"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v280H0z"/>
+  <circle cx="452" cy="99" r="58" fill="#ff885a"/>
+  <path stroke="#ffffdd" stroke-linecap="round" stroke-width="2" d="M216 72h91m-54 6h75m94-9h155M517 63h80m-15 37h44"/>
+  <path stroke="#153e38" stroke-linecap="round" stroke-width="2" d="M324 51q6 0 10 5 4-6 11-7m10-12q4 1 7 4 3-4 7-4m-61-5q3 0 6 3 3-4 7-4"/>
+  <path fill="#74ab92" d="M0 168L202 92l57 26 67-32 112 49 33-10 55 11 62-40 52 10v174H0z"/>
+  <path fill="#458777" d="M0 119l191-25 104 43 32-13 38 23 76 25 37-14 42 1 120-64v185H0z"/>
+  <path fill="#26685c" d="M0 147l152-36 115 64 141 20 130-19 102-45v149H0z"/>
+  <path fill="url(#pillars)" d="M0 203h640v77H0z"/>
+  <path stroke="#133d36" stroke-width="10" d="M0 204h640"/>
+  <g transform="translate(206 170)">
+    <use href="#car"/><use href="#car" x="98"/><use href="#car" x="196"/>
+    <path fill="#fff6d8" d="M294 3Q294 0 297 0h55q11 0 19 13l4 8q2 6-6 6h-75z"/>
+    <path fill="#205550" d="M297 6h11v10h-11zm17 0h14v10h-14zm19 0h8v10h-8zm15-1h14l9 11h-23z"/>
+    <path stroke="#fa7346" stroke-width="5" d="M294 21h81"/>
+    <path stroke="#143533" stroke-width="3" d="M298 28h67"/>
+  </g>
+  <g stroke="#163933"><path d="M0 143q160 34 316 0 149 24 292-1l32 5M0 137q160 30 316 0 149 21 292-1l32 5"/>
+  <path stroke-width="4" d="M316 131v70m292-71v71"/></g>
+  <path fill="#123c36" d="M0 164l183 24 87 38 47 6 64 24 28-10 37 16 98-18 9-6 30-3 57-24v69H0z"/>
+  <path fill="url(#fog)" d="M0 0h258v280H0z"/>
+</svg>
