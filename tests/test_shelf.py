@@ -172,3 +172,36 @@ def test_watch_list_player_cycle(tmp_path):
         pw.expect(center.locator("#detail")).to_contain_text("最远 1:15")
         pw.expect(center.locator("article")).to_contain_text("已看完 1 / 12 集")
         assert not errors
+
+
+def test_long_watch_numbering_is_separate_from_unlocks():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const S = require('./extension/shelf'), hub = require('./extension/hub_core');
+    const watch = (s,labels=[]) => hub.playback(s,labels,true).episode;
+    for (const n of [999,1000,1283,9999]) {
+      assert.equal(watch('示例 第'+n+'话'),n);
+      assert.equal(watch('示例 EP.'+n),n);
+      assert.equal(watch('示例',['第 '+n+' 集']),n);
+      if (n>999) assert.equal(hub.playback('示例 第'+n+'话').episode,0);
+    }
+    assert.equal(watch('示例 第1283话',['第123集']),0);
+    for (const t of ['示例 第10000集','示例 第1283集 预告','示例 SP 第5话','示例 第1集~第3集',
+                     '示例 第1000.5集','示例 第5话 预告片']) assert.equal(watch(t),0);
+    const identify = (suffix,rows=[]) => S.identify('示例 第二季 第1283集',null,1283,
+      'https://www.bilibili.com/bangumi/play/'+suffix,rows);
+    const w = identify('ss123');
+    assert.equal(w.key,'ss:123');
+    assert.notEqual(w.key,identify('ss124').key);
+    const join = {...w,type:'join',at:5};
+    const rows = S.update([],join);
+    const legacy = S.update([],{...join,key:'title:示例第二季'});
+    assert.equal(identify('ss123',legacy).key,legacy[0].key);
+    assert.equal(S.backup(rows).format,'spoilerlock-watchlist-v2');
+    assert.equal(S.parse(JSON.stringify(S.backup(rows)))[0].latest,1283);
+    assert.throws(()=>S.update([],{...join,number:10000}));
+    assert.equal(identify('ep987').key,'title:示例第二季');
+    const withEpisode=S.update(rows,{...join,type:'track',path:'/bangumi/play/ep987'});
+    assert.equal(identify('ep987',withEpisode).key,w.key);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

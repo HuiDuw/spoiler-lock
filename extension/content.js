@@ -70,11 +70,13 @@
     const title = document.title.normalize("NFKC").toLowerCase().trim();
     const selected = document.querySelectorAll(
       "[class*='ep-item'][class*='cursor'], [class*='numberListItem'][class*='select']");
-    const info = SpoilerHub.playback(title, Array.from(selected, node => node.textContent));
+    const labels = Array.from(selected,node => node.textContent);
+    const info = SpoilerHub.playback(title,labels);
+    const watch = SpoilerHub.playback(title,labels,true);
     const route = location.pathname + "|" + (new URLSearchParams(location.search).get("p") || "");
     // The router can switch episode URLs before the old title/selection disappears.
     // Never use that earlier episode to unlock the new page, even on the first fetch.
-    const evidence = JSON.stringify([title, info.episode, info.conflict]);
+    const evidence = JSON.stringify([title, info.episode, info.conflict, watch.episode, watch.conflict]);
     if (lastRoute && route !== lastRoute && evidence === lastEvidence) staleEvidence = evidence;
     lastRoute = route;
     lastEvidence = evidence;
@@ -82,13 +84,13 @@
     const playing = staleEvidence ? 0 : info.episode;
     const auto = config.protection === "auto";
     const matched = SpoilerHub.match(title,Object.values(packs));
-    const work = WatchShelf.identify(document.title, matched, playing, location.href);
+    const work = WatchShelf.identify(document.title, matched, staleEvidence ? 0 : watch.episode, location.href,watchList);
     const follow = work && watchList.find(row => row.key === work.key);
     let pack = auto ? matched : null;
     const suggestion = auto && !staleEvidence && !pack ? SpoilerHub.match(title,catalog) : null;
     const outOfRange = pack && playing > pack.total_episodes;
     if (outOfRange) pack = null;
-    const page = [route, pack?.pack_id, playing, info.conflict, !!staleEvidence].join("|");
+    const page = [route, pack?.pack_id, playing, info.conflict, work?.key, work?.number, !!staleEvidence].join("|");
     if (lastPage !== page) {
       lastPage = page;
       forgetRecent();
@@ -158,7 +160,7 @@
     $("follow").disabled = !ctx.work || ctx.follow?.active === false;
     $("follow").textContent = !ctx.work ? "未识别作品或集号" : !ctx.follow ? "＋ 加入追番" :
       ctx.follow.active ? "记录到这里" : "记录已暂停";
-    const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.playing);
+    const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
     $("resume").hidden = !saved?.at;
     if (saved?.at) $("resume").textContent = "跳到 " + WatchShelf.clock(saved.at);
     if ($("risk").options[0].text !== globalLabel) $("risk").options[0].text = globalLabel;
@@ -422,7 +424,7 @@
     $("resume").onclick = event => {
       if (!event.isTrusted) return;
       const ctx = context();
-      const ep = ctx.follow && WatchShelf.episode(ctx.follow,ctx.playing);
+      const ep = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
       const video = videoElement();
       if (!ep || !video) return note("未找到可续看的进度。");
       video.currentTime = ep.at;
@@ -440,8 +442,8 @@
       if (video !== videoElement()) return;
       if (document.hidden || video.paused || video.seeking ||
           !["playing","timeupdate"].includes(event.type)) return flushTime();
-      const {follow,playing} = context();
-      if (!follow?.active || !playing) return flushTime();
+      const {follow,work} = context();
+      if (!follow?.active || !work) return flushTime();
       const today = new Date();
       const date = [today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),
         String(today.getDate()).padStart(2,"0")].join("-");
@@ -479,7 +481,7 @@
         playingPage = lastPage;
         playingVideo = video;
         // Give the player time to apply a resume link before replacing that bookmark with zero.
-        if (changed && WatchShelf.episode(ctx.follow,ctx.playing)) {
+        if (changed && WatchShelf.episode(ctx.follow,ctx.work.number)) {
           lastWrite = Date.now();
           return;
         }

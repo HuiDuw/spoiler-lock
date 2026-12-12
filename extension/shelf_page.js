@@ -140,7 +140,7 @@ $("tabs").onclick = event => {
 $("search").oninput = render;
 $("export").onclick = () => {
   if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含排期和观看时长，仅供个人使用。继续导出？")) return;
-  const blob = new Blob([JSON.stringify({format:WatchShelf.format,rows})],{type:"application/json"});
+  const blob = new Blob([JSON.stringify(WatchShelf.backup(rows))],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
   a.download = "spoilerlock-watchlist.private.json";

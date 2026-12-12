@@ -2,11 +2,11 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.12.1-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.13.0-brightgreen)
 
 在 B 站追番，记住每一集看到哪一秒。扩展支持按集续看、每周追番日历、更新提醒和观看统计。弹幕护盾可独立开关。默认离线运行，无需配置 Python 或 API Key。
 
-## 我的追番（v0.12.1）
+## 我的追番（v0.13.0）
 
 1. [安装扩展](#快速开始)后刷新 B 站播放页，展开页面下角的护盾，核对作品和集号，点击「加入追番」。每部作品单独确认，默认不记录。
 2. 点击扩展弹窗顶部的「我的追番」查看作品列表，或从最近观看直接续看。若播放器未跳至指定时间，进入护盾点击「跳到」。管理页可选择已记录的其他集数，续看或从头重看。

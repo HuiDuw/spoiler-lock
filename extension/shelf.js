@@ -2,6 +2,8 @@
 (function(root) {
   "use strict";
   const format = "spoilerlock-watchlist-v1";
+  const extendedFormat = "spoilerlock-watchlist-v2";
+  const maxEpisode = 9999;
   const maxBytes = 2_000_000;
   const modes = ["", "protect", "balanced", "off"];
   const check = (ok, message = "追番记录格式无效") => { if (!ok) throw Error(message); };
@@ -20,9 +22,9 @@
   }
   const validPath = path => typeof path === "string" && path.length < 90 &&
     path.startsWith("/") && pathFor("https://www.bilibili.com" + path) === path;
-  function identify(title, pack, number, url) {
+  function identify(title, pack, number, url, rows = []) {
     const path = pathFor(url);
-    if (!path || !integer(number,1,999)) return null;
+    if (!path || !integer(number,1,maxEpisode)) return null;
     const plain = title.normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/gu,"")
       .replace(/[_-]\s*(?:哔哩哔哩|bilibili).*$/iu,"").trim();
     // Retain season labels. Drop episode subtitles, watch parameters and fragments.
@@ -30,7 +32,19 @@
       .replace(/(?:第\s*[零〇一二两三四五六七八九十0-9 ]+\s*[话話集]|\bep(?:isode)?[. ]*\d+|(?<=s\d{1,3})\s*e\d+).*$/iu,"")
       .replace(/[\s_·:：\-【(\[]+$/u,"").trim();
     if (!validName(name) || (pack && number > pack.total_episodes)) return null;
-    const key = pack ? "pack:" + pack.pack_id : "title:" + name.toLowerCase().replace(/\s+/gu,"");
+    const titleKey = "title:" + name.toLowerCase().replace(/\s+/gu,"");
+    let key = pack ? "pack:" + pack.pack_id : titleKey;
+    const season = /^\/bangumi\/play\/ss([1-9]\d{0,15})$/.exec(path);
+    if (!pack && season) {
+      const legacy = rows.find(row => row.key === titleKey && row.episodes.some(ep => ep.path === path));
+      key = legacy?.key || "ss:" + season[1];
+    }
+    if (path.startsWith("/bangumi/play/ep")) {
+      // Prefer a previously confirmed episode URL; never infer a season from the ep ID.
+      const exact = rows.filter(row => row.episodes.some(ep => ep.path === path && ep.number === number));
+      if (exact.length > 1) return null;
+      if (exact.length) key = exact[0].key;
+    }
     return {key, title:name, total:pack?.total_episodes || 0, number, path};
   }
 
@@ -57,14 +71,14 @@
     const keys = new Set();
     for (const row of rows) {
       check(row && Object.keys(row).length === 7 && validName(row.title) &&
-        typeof row.key === "string" && /^(?:pack:[a-zA-Z0-9_-]{1,64}|title:[^\s\p{Cc}\p{Cf}]{1,120})$/u.test(row.key) &&
-        !keys.has(row.key) && integer(row.total,0,999) && modes.includes(row.policy) &&
+        typeof row.key === "string" && /^(?:ss:[1-9]\d{0,15}|pack:[a-zA-Z0-9_-]{1,64}|title:[^\s\p{Cc}\p{Cf}]{1,120})$/u.test(row.key) &&
+        !keys.has(row.key) && integer(row.total,0,maxEpisode) && modes.includes(row.policy) &&
         typeof row.active === "boolean" && Array.isArray(row.episodes) &&
-        row.episodes.length >= 1 && row.episodes.length <= 999);
+        row.episodes.length >= 1 && row.episodes.length <= maxEpisode);
       keys.add(row.key);
       const numbers = new Set();
       for (const ep of row.episodes) {
-        check(ep && Object.keys(ep).length === 5 && integer(ep.number,1,row.total || 999) &&
+        check(ep && Object.keys(ep).length === 5 && integer(ep.number,1,row.total || maxEpisode) &&
           !numbers.has(ep.number) && validPath(ep.path) && integer(ep.at,0,604800) &&
           integer(ep.peak,ep.at,604800) && typeof ep.done === "boolean");
         numbers.add(ep.number);
@@ -73,9 +87,13 @@
     }
     return rows;
   }
+  function backup(rows) {
+    const extended = rows.some(row => row.key.startsWith("ss:") || row.total > 999 || stats(row).highest > 999);
+    return {format:extended ? extendedFormat : format,rows};
+  }
   function parse(text) {
     const data = JSON.parse(text);
-    check(data?.format === format && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
+    check([format,extendedFormat].includes(data?.format) && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
     return validate(data.rows).map(row => ({...row, active:false}));
   }
   function update(rows, action) {
@@ -130,7 +148,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {elapsed,identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
+  const api = {backup,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

@@ -129,18 +129,29 @@
 
   const range = /(?:第|ep\.?)[0-9零〇一二两三四五六七八九十]+[集话話]?[-~～—至到、](?:第|ep\.?)?[0-9零〇一二两三四五六七八九十]+/u;
   // Title and selected episode must agree. A URL's ep ID is not an episode number.
-  function playback(title, selected = []) {
+  // Watch-list numbering is independent of the knowledge-pack unlock boundary.
+  const longNumber = /第([0-9]{4})[集话話]/gu;
+  const longEnglish = /(?:^|[^a-z0-9])(?:ep(?:isode)?[. ]*|s[0-9]{1,3}\s*e)([0-9]{4})(?![a-z0-9]|\.\d)/gu;
+  function playback(title, selected = [], watch = false) {
     const text = normalize(title);
     const compact = text.replace(/\s+/gu, "");
     const candidates = new Set();
     let multi = range.test(compact);
+    if (watch) {
+      if ([title,...selected].some(s => /预告|預告|先导片|花絮|特别篇|特別篇|番外|(?:^|[^a-z])(?:ova|oad|sp|pv)(?![a-z])|第\s*\d+\.\d+\s*[集话話]/iu.test(normalize(s))))
+        return {episode:0, conflict:true};
+      for (const item of compact.matchAll(longNumber)) candidates.add(Number(item[1]));
+      for (const item of text.matchAll(longEnglish)) candidates.add(Number(item[1]));
+    }
     for (const match of compact.matchAll(numbered)) candidates.add(parseEpisode(match[1]));
     for (const match of text.matchAll(english)) candidates.add(Number(match[1]));
     for (const raw of selected) {
       const label = normalize(raw).trim();
       if (range.test(label.replace(/\s+/gu, "")) || /^\d+\s*[-~～—至到、]\s*\d/u.test(label)) multi = true;
       const item = /^(?:第\s*|ep(?:isode)?[. ]*)?(\d{1,3})(?:[集话話]|$|[\s:、-]|\.(?!\d))/u.exec(label);
-      if (item) candidates.add(Number(item[1]));
+      const extended = watch && /^(?:第\s*|ep(?:isode)?[. ]*)?(\d{4})(?:[集话話]|$|[\s:、-]|\.(?!\d))/u.exec(label);
+      if (extended) candidates.add(Number(extended[1]));
+      else if (item) candidates.add(Number(item[1]));
       else if (label.startsWith("第")) {
         const first = label.replace(/\s+/gu, "").matchAll(numbered).next().value;
         if (first?.index === 0) candidates.add(parseEpisode(first[1]));
