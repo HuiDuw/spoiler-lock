@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.3-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.4-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -73,6 +73,8 @@
 三部作品 325 条真实弹幕的分作品回放中，扩展平衡模式的误拦从 69/252 降到 56/252，剧透与暗示命中保持 56/73。MyGO 留出组误拦从 16/100 降到 11/100，命中保持 17/26。样本由 AI 标注，开发中查看过结果，不能直接推算线上表现。
 
 **想纠正具体弹幕**，开启「通用模式 · 逐条纠错」并刷新播放页。从播放页护盾打开最近 30 秒列表，按时间选择，逐条展开确认。预览可能含剧透。只有确认的记录会携带原文保存在设备上，导出、复核和重训均需手动操作。原有进度反馈继续独立保存，不含原文。当前发行权重未使用用户纠错数据。
+
+在扩展弹窗点击「单独管理逐条纠错」，可以按作品代号和误拦、漏拦筛选记录。原文默认收起，按 Esc 或切换标签页可隐藏。导出和批量删除只作用于当前筛选结果，请在确认框核对范围和条数。导出的 JSON 含原文，请保留在本机。
 
 [逐条纠错和本地重训指南](training/PRECISION.md) · [双端回放数据](eval/precision_metrics.json)
 

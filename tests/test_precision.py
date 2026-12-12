@@ -90,6 +90,95 @@ def test_feedback_validation_and_conflicts(tmp_path):
     assert stats == dict(reserved=1, duplicates=2, invalid=5, conflicts=1)
 
 
+def test_saved_corrections_scoped_review_and_export(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(6000)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        rows = [correction("第一条日常聊天"), correction("第二条日常聊天", position_ms=72000),
+                correction("有一条预告", kind="fn"), correction("另一部作品", work="Test02")]
+        worker.evaluate("corrections => chrome.storage.local.set({corrections})", rows)
+        page = ctx.new_page()
+        messages = []
+
+        def confirm(dialog):
+            messages.append(dialog.message)
+            if len(messages) == 1:
+                dialog.dismiss()
+            else:
+                dialog.accept()
+
+        page.on("dialog", confirm)
+        page.goto(worker.url.rsplit("/", 1)[0] + "/corrections.html")
+        pw.expect(page.locator("#count")).to_contain_text("已保存 4 条 误拦 3 条 · 漏拦 1 条")
+        pw.expect(page.locator("#review")).to_be_hidden()
+        assert all(row["text"] not in page.content() for row in rows)
+        page.set_viewport_size({"width": 360, "height": 640})
+        page.select_option("#byWork", "Demo")
+        page.select_option("#byKind", "fp")
+        pw.expect(page.locator("#saved .entry")).to_have_count(2)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        reveal = page.locator("#saved button[aria-expanded]")
+        reveal.first.click()
+        pw.expect(page.locator(".original")).to_have_text(rows[1]["text"])
+        reveal.last.click()
+        pw.expect(page.locator(".original")).to_have_text(rows[0]["text"])
+        assert rows[1]["text"] not in page.content()
+        page.keyboard.press("Escape")
+        pw.expect(page.locator(".original")).to_have_count(0)
+        reveal.first.click()
+        page.select_option("#byKind", "fn")
+        assert rows[1]["text"] not in page.content()
+        page.select_option("#byKind", "fp")
+        page.click("#clear")
+        assert "Demo" in messages[0] and "误拦" in messages[0] and "2 条" in messages[0]
+        pw.expect(page.locator("#saved .entry")).to_have_count(2)
+        with page.expect_download() as download:
+            page.click("#export")
+        assert "2 条" in messages[-1] and "原文" in messages[-1]
+        assert download.value.suggested_filename == "spoilerlock-corrections.private.json"
+        assert json.loads(download.value.path().read_bytes()) == dict(
+            format="spoilerlock-corrections-v1", rows=rows[:2])
+        items, stats = collect([download.value.path()], set())
+        assert [r.model_dump() for r in items] == rows[:2] and not stats["invalid"]
+
+        # Another page saves a matching row after confirmation but before the write lock.
+        page.evaluate("""async () => {
+          await new Promise(resolve => navigator.locks.request("spoilerlock-corrections",
+            () => new Promise(release => {window.releaseLock = release; resolve();})));
+        }""")
+        downloads = []
+        page.on("download", lambda download: downloads.append(download.suggested_filename))
+        page.click("#export")
+        page.click("#clear")
+        extra = correction("刚确认的纠错记录", position_ms=123000)
+        worker.evaluate("corrections => chrome.storage.local.set({corrections})", rows + [extra])
+        pw.expect(page.locator("#saved .entry")).to_have_count(3)
+        page.evaluate("window.releaseLock()")
+        pw.expect(page.locator("#savedStatus")).to_contain_text("记录已变化")
+        page.evaluate('() => navigator.locks.request("spoilerlock-corrections", () => {})')
+        assert not downloads
+        page.click("#clear")
+        pw.expect(page.locator("#saved .entry")).to_have_count(0)
+        pw.expect(page.locator("#export")).to_be_disabled()
+        pw.expect(page.locator("#clear")).to_be_disabled()
+        assert worker.evaluate("async () => (await chrome.storage.local.get('corrections')).corrections") == rows[2:]
+        page.select_option("#byKind", "")
+        reveal.first.click()
+        worker.evaluate("corrections => chrome.storage.local.set({corrections})", rows[3:])
+        pw.expect(page.locator("#count")).to_contain_text("已保存 1 条")
+        pw.expect(page.locator("#byWork")).to_have_value("Demo")
+        assert rows[2]["text"] not in page.content()
+        pw.expect(page.locator("#clear")).to_be_disabled()
+        page.click("#resetFilters")
+        pw.expect(page.locator("#saved .entry")).to_have_count(1)
+        pw.expect(page.locator("#saved")).to_contain_text("Test02")
+
+
 def test_review_no_implicit_labels_and_private_bundle(tmp_path):
     rows = [correction("手写普通评论", kind="fn"), correction("手写后续剧情"), correction("无法确认")]
     items, _ = collect([export(tmp_path / "input.json", rows)], set())

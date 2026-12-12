@@ -12,7 +12,7 @@ let revision = 0;
 
 function entry(title, action, click) {
   const line = document.createElement("div");
-  line.className = "entry";
+  line.className = "entry row";
   const text = document.createElement("span");
   text.textContent = title;
   const button = document.createElement("button");
@@ -22,28 +22,123 @@ function entry(title, action, click) {
   return line;
 }
 
-async function renderSaved() {
-  const rows = await read();
-  $("count").textContent = `已保存 ${rows.length} 条 · 误拦 ${rows.filter(r => r.kind === "fp").length} 条`;
-  $("clear").disabled = $("export").disabled = !rows.length;
-  $("saved").replaceChildren(...rows.reverse().map(r =>
-    entry(`${r.work} · ${r.episode ? "第 " + r.episode + " 集" : "集号未知"} · ${time(r.position_ms)} · ${label(r.kind)}`,
-      "删除", () => update(list => list.filter(item => key(item) !== key(r)), "已删除"))));
+const savedStatus = text => { $("savedStatus").textContent = text; };
+let savedRows = [];
+let opened = null;
+
+function showOriginal(row, line, button) {
+  const closing = opened?.button === button;
+  hide();
+  if (closing) return;
+  const original = document.createElement("p");
+  original.className = "original";
+  original.dir = "auto";
+  original.textContent = row.text;
+  button.setAttribute("aria-expanded", "true");
+  button.textContent = "收起原文";
+  line.append(original);
+  opened = {button, original};
+  line.scrollIntoView({block:"nearest"});
 }
 
-async function update(transform, success) {
+function savedEntry(row) {
+  const episode = row.episode ? "第 " + row.episode + " 集" : "集号未知";
+  const line = entry(`${row.work} · ${episode} · ${time(row.position_ms)} · ${label(row.kind)}`,
+    "查看原文", event => showOriginal(row, line, event.currentTarget));
+  line.querySelector("button").setAttribute("aria-expanded", "false");
+  const remove = document.createElement("button");
+  remove.className = "remove";
+  remove.textContent = "删除";
+  remove.onclick = () => removeRows([row], row.work + " · " + episode + " · " + time(row.position_ms));
+  line.append(remove);
+  return line;
+}
+
+function renderSaved(rows) {
+  savedRows = rows;
+  const work = $("byWork").value;
+  const works = new Set(rows.map(r => r.work));
+  // Never expand an empty selection to all works after deletion in another tab.
+  if (work) works.add(work);
+  $("byWork").replaceChildren(new Option("全部作品", ""),
+    ...Array.from(works).sort().map(w => new Option(w, w)));
+  $("byWork").value = work;
+  const fp = rows.filter(r => r.kind === "fp").length;
+  $("total").textContent = `已保存 ${rows.length} 条`;
+  $("breakdown").textContent = `误拦 ${fp} 条 · 漏拦 ${rows.length - fp} 条`;
+  renderSelection();
+}
+
+function selection(rows, {work, kind}) {
+  return rows.filter(r => (!work || work === r.work) && (!kind || kind === r.kind));
+}
+
+function scope() {
+  const work = $("byWork").value, kind = $("byKind").value;
+  return {work, kind, title:(work ? "作品 " + work : "全部作品") + " · " + (kind ? label(kind) : "全部类型")};
+}
+
+function renderSelection() {
+  if (opened) hide();
+  const filter = scope();
+  const rows = selection(savedRows, filter);
+  const size = rows.length;
+  $("resetFilters").disabled = !filter.work && !filter.kind;
+  $("clear").disabled = $("export").disabled = !size;
+  $("summary").textContent = !savedRows.length ? "暂无已保存的记录。" :
+    size ? `当前显示 ${size} 条，共 ${savedRows.length} 条` : "没有符合筛选条件的记录。";
+  $("export").textContent = `导出 ${size} 条原文为 JSON`;
+  $("clear").textContent = `删除 ${size} 条`;
+  $("saved").replaceChildren(...rows.reverse().map(savedEntry));
+}
+
+function filterChanged() {
+  savedStatus("");
+  renderSaved(savedRows);
+  $("saved").scrollTop = 0;
+}
+$("byWork").onchange = $("byKind").onchange = filterChanged;
+$("resetFilters").onclick = () => {
+  $("byWork").value = $("byKind").value = "";
+  filterChanged();
+};
+
+// Serialize writes across extension pages. Changes to the affected rows invalidate
+// the confirmation, so a concurrent save cannot silently join an export or deletion.
+async function update(transform, success, report = statusText) {
   try {
-    await navigator.locks.request("spoilerlock-corrections", async () => {
+    const changed = await navigator.locks.request("spoilerlock-corrections", async () => {
       const rows = transform(await read());
+      if (!rows) return false;
       await chrome.storage.local.set({corrections:rows.slice(-500)});
+      return true;
     });
-    statusText(success);
+    report(changed ? success : "记录已变化，请核对列表后重试。");
   } catch {
-    statusText("写入失败，请检查扩展存储空间。");
+    report("写入失败，请检查扩展存储空间。");
   }
 }
 
+const matches = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function removeRows(rows, title, filter) {
+  if (!rows.length || !confirm(`删除「${title}」的 ${rows.length} 条纠错记录？删除后无法恢复。`)) return;
+  const keys = new Set(rows.map(key));
+  update(current => {
+    const affected = filter ? selection(current, filter) : current.filter(r => keys.has(key(r)));
+    if (!matches(rows, affected)) return null;
+    const removed = new Set(affected);
+    return current.filter(r => !removed.has(r));
+  }, `已删除 ${rows.length} 条记录。`, savedStatus);
+}
+
 function hide() {
+  if (opened) {
+    opened.original.remove();
+    opened.button.textContent = "查看原文";
+    opened.button.setAttribute("aria-expanded", "false");
+    opened = null;
+  }
   revision++;
   selected = null;
   $("text").textContent = "";
@@ -105,26 +200,41 @@ $("save").onclick = async () => {
 };
 
 $("export").onclick = async () => {
-  const rows = await read();
-  if (!rows.length || !confirm("导出会包含已确认的弹幕原文。仅供本地复核，请勿上传。继续导出？")) return;
-  const link = document.createElement("a");
-  const body = JSON.stringify({format:"spoilerlock-corrections-v1", rows}, null, 2);
-  link.href = URL.createObjectURL(new Blob([body], {type:"application/json"}));
-  link.download = "spoilerlock-corrections.private.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  const filter = scope();
+  const rows = selection(savedRows, filter);
+  if (!rows.length || !confirm(`导出「${filter.title}」的 ${rows.length} 条弹幕原文？仅供本地复核，请勿上传。`)) return;
+  try {
+    await navigator.locks.request("spoilerlock-corrections", async () => {
+      if (!matches(rows, selection(await read(), filter))) {
+        return savedStatus("记录已变化，请核对列表后重试。");
+      }
+      const link = document.createElement("a");
+      const body = JSON.stringify({format:"spoilerlock-corrections-v1", rows}, null, 2);
+      link.href = URL.createObjectURL(new Blob([body], {type:"application/json"}));
+      link.download = "spoilerlock-corrections.private.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      savedStatus(`已请求导出 ${rows.length} 条记录。`);
+    });
+  } catch {
+    savedStatus("导出失败，请重试。");
+  }
 };
 $("clear").onclick = () => {
-  if (confirm("清空所有含原文的逐条纠错记录？")) update(() => [], "已清空逐条纠错。");
+  const filter = scope();
+  removeRows(selection(savedRows, filter), filter.title, filter);
 };
 $("hide").onclick = hide;
 $("refresh").onclick = $("kind").onchange = refresh;
 document.addEventListener("visibilitychange", () => { if (document.hidden) hide(); });
+document.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.corrections) renderSaved();
+  if (changes.corrections) renderSaved(changes.corrections.newValue || []);
   if (changes.collectCorrections || changes.enabled) hide();
 });
-renderSaved();
-if (tab > 0) refresh();
-else $("review").hidden = true;
+read().then(renderSaved).catch(() => savedStatus("读取失败，请重新打开本页。"));
+if (tab > 0) {
+  $("review").hidden = false;
+  refresh();
+}

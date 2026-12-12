@@ -210,7 +210,7 @@ def test_mv3_player(tmp_path: Path) -> None:
             assert exported["rows"] == [dict(kind=k, text=t, work="Demo01", episode=3,
                                             position_ms=at, mode="standalone", risk_mode="protect")
                                         for k, t, at in [("fp", "记住雨伞", 54000), ("fn", "哈哈哈", 57000)]]
-            editor.click("#saved button:first-of-type")
+            editor.locator("#saved .remove").first.click()
             playwright.expect(editor.locator("#count")).to_contain_text("已保存 1 条")
             editor.click("#clear")
             playwright.expect(editor.locator("#count")).to_contain_text("已保存 0 条")
