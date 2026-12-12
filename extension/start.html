@@ -10,6 +10,7 @@
   <script defer src="context.js"></script>
   <script defer src="textcnn_runtime.js"></script>
   <script defer src="trial.js"></script>
+  <script defer src="preferences.js"></script>
   <script defer src="start.js"></script>
 </head>
 <body class="guide">
@@ -32,16 +33,21 @@
     </section>
   </div>
   <section class="choice">
-    <fieldset><legend>选择通用模式的默认策略</legend>
+    <fieldset disabled><legend>选择通用模式的默认策略</legend>
       <div class="profiles">
         <label><input type="radio" name="policy" value="protect">保护优先<small>初次观看，宁可多隐藏几条。</small></label>
         <label><input type="radio" name="policy" value="balanced">平衡<small>保留更多讨论，可能漏掉暗示。</small></label>
         <label><input type="radio" name="policy" value="off">基础<small>保留规则与原有模型，关闭新增分类器。</small></label>
       </div>
     </fieldset>
+    <div id="prefConflict" hidden>
+      <div id="prefMessage" role="alert"></div>
+      <div class="row"><button id="takeLatest">采用最新值</button><button id="keepDraft">保留我的修改</button></div>
+    </div>
     <div class="row actions">
       <div><p id="current" role="status"></p><small>仅更改全局策略。演示使用离线引擎，实际播放还会受知识包及个人设置影响。</small></div>
-      <button class="cta" id="apply" disabled>保存策略</button>
+      <div class="row"><button id="undoDraft" hidden>撤销预览</button>
+        <button class="cta" id="apply" disabled>保存策略</button></div>
     </div>
   </section>
   <div class="eyebrow">02　/　去播放页</div>

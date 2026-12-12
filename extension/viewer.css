@@ -54,10 +54,16 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .popup .row select {width:112px}
 .popup label:not(.row) select {width:100%}
 .popup footer {
-  position:sticky;bottom:0;z-index:1;border-top:1px solid var(--line);background:white;display:flex;
-  justify-content:space-between;gap:8px;align-items:center;padding:10px 14px;
+  position:sticky;bottom:0;z-index:1;border-top:1px solid var(--line);background:white;
+  padding:10px 14px;
 }
-.popup footer div {color:var(--muted);font-size:12px}
+.popup footer .row {gap:6px}
+.popup footer button,.actions button {white-space:nowrap}
+#saveStatus {color:var(--muted);font-size:12px;flex:1}
+#prefConflict {background:#ffebdd;color:#61341d;border-radius:10px;padding:12px}
+#prefConflict .row {justify-content:flex-start;margin-top:8px}
+.popup #prefConflict {margin-bottom:10px}
+.guide #prefConflict {margin-top:18px}
 .popup footer .cta {padding:8px 17px}
 .custom-pack-item {display:flex;align-items:center;justify-content:space-between;gap:5px;overflow-wrap:anywhere}
 .danger-mini,#clear {color:#a62f42}
@@ -86,7 +92,7 @@ legend {font-weight:700;font-size:17px;padding:0;margin:0 0 12px}
 .profiles label:has(:checked) {background:var(--mint);border-color:var(--teal)}
 .profiles small {margin-top:4px}
 .choice {margin-bottom:40px}
-.actions {margin-top:20px}
+.actions {margin-top:20px;flex-wrap:wrap}
 .guide #current {color:var(--teal);font-weight:600;font-size:14px}
 .steps p {font-size:14px;margin-top:8px}
 #trial {margin:24px 0 56px;scroll-margin:24px}

@@ -1,0 +1,118 @@
+"use strict";
+
+const RISK_MODE_NAMES = {protect:"保护优先", balanced:"平衡", off:"基础"};
+const PREFERENCE_DEFAULTS = {
+  dock: "right",
+  compact: false,
+  enabled: true,
+  runMode: "standalone",
+  apiBase: "http://127.0.0.1:8000",
+  strict: true,
+  offlineFallback: false,
+  protection: "auto",
+  riskMode: "protect",
+  useContext: true,
+  useHistory: false,
+  collectCorrections: false,
+};
+
+// Popup and guide share the same origin. Serialize their read/check/write cycle,
+// but keep previews in memory and only write fields edited on this page.
+class PreferenceDraft {
+  constructor(defaults, render) {
+    this.defaults = defaults;
+    this.render = render;
+    this.saved = {...defaults};
+    this.pending = new Map();
+    this.busy = true;
+  }
+
+  async load() {
+    await navigator.locks.request("spoilerlock-preferences", async () => {
+      this.saved = await chrome.storage.local.get(this.defaults);
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== "local") return;
+        const changed = Object.keys(this.defaults).filter(key => Object.hasOwn(changes, key) &&
+          (changes[key].newValue ?? this.defaults[key]) !== this.saved[key]);
+        if (!changed.length) return;
+        for (const key of changed) this.accept(key, changes[key].newValue ?? this.defaults[key]);
+        if (!this.busy) this.render("sync", changed);
+      });
+    });
+    this.busy = false;
+    this.render("load");
+  }
+
+  accept(key, value) {
+    this.saved[key] = value;
+    if (this.pending.get(key)?.value === value) this.pending.delete(key);
+  }
+
+  value(key) {
+    return this.pending.get(key)?.value ?? this.saved[key];
+  }
+
+  edit(key, value) {
+    if (this.busy) return;
+    if (value === this.saved[key]) this.pending.delete(key);
+    else this.pending.set(key, {base:this.pending.get(key)?.base ?? this.saved[key], value});
+    this.render("edit");
+  }
+
+  get conflicts() {
+    return [...this.pending.keys()].filter(key => this.pending.get(key).base !== this.saved[key]);
+  }
+
+  resolve(keep) {
+    for (const key of this.conflicts) {
+      if (keep) this.pending.get(key).base = this.saved[key];
+      else this.pending.delete(key);
+    }
+    this.render("edit");
+  }
+
+  discard() {
+    this.pending.clear();
+    this.render("edit");
+  }
+
+  async save() {
+    if (this.busy || this.conflicts.length) return;
+    this.busy = true;
+    this.render("saving");
+    let status = "failed";
+    try {
+      const result = await chrome.runtime.sendMessage({
+        type:"SAVE_PREFERENCES", edits:Object.fromEntries(this.pending)
+      });
+      if (!result?.ok) throw new Error();
+      const current = await chrome.storage.local.get(this.defaults);
+      for (const key of Object.keys(this.defaults)) this.accept(key, current[key]);
+      status = result.conflict ? "sync" : "saved";
+    } catch {
+      // Preserve the user's draft on storage failure.
+      status = "failed";
+    } finally {
+      this.busy = false;
+      this.render(status);
+    }
+  }
+}
+
+// Both forms use these controls. Resolving a conflict never commits the draft.
+function bindPreferenceActions(draft, saveButton) {
+  const el = id => document.getElementById(id);
+  el("takeLatest").onclick = () => draft.resolve(false);
+  el("keepDraft").onclick = () => draft.resolve(true);
+  el("undoDraft").onclick = () => draft.discard();
+  return () => {
+    const conflicts = draft.conflicts;
+    saveButton.disabled = draft.busy || !!conflicts.length;
+    el("undoDraft").hidden = draft.busy || !draft.pending.size;
+    el("prefConflict").hidden = !conflicts.length;
+    if (!conflicts.length) return;
+    const fields = conflicts.map(key => key === "riskMode"
+      ? "全局策略（最新为" + RISK_MODE_NAMES[draft.saved.riskMode] + "）" : "本地服务地址");
+    el("prefMessage").textContent = "其他页面已更改" + fields.join("和") + "。请核对后再保存。";
+  };
+}

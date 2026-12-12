@@ -5,11 +5,12 @@
 <title>SpoilerLock 护盾控制台</title>
 <link rel="stylesheet" href="viewer.css">
 <script defer src="pack_validation.js"></script>
+<script defer src="preferences.js"></script>
 <script defer src="popup.js"></script>
 </head>
 <body class="popup">
 <header class="bar">
-  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.11.6</small></div>
+  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.11.7</small></div>
   <a href="start.html" target="_blank">使用指南 ↗</a>
 </header>
 <main>
@@ -70,5 +71,15 @@
     <button id="manageCorrections">单独管理逐条纠错 · 含原文 ↗</button>
   </section>
 </main>
-<footer><div id="saveStatus" role="status">保存后刷新播放页可重新过滤。</div><button class="cta" id="btnSave" disabled>保存配置</button></footer>
+<footer>
+    <div id="prefConflict" hidden>
+      <div id="prefMessage" role="alert"></div>
+      <div class="row"><button id="takeLatest">采用最新值</button><button id="keepDraft">保留我的修改</button></div>
+    </div>
+    <div class="row">
+      <div id="saveStatus" role="status">保存后刷新播放页可重新过滤。</div>
+      <button id="undoDraft" hidden>撤销修改</button>
+      <button class="cta" id="btnSave" disabled>保存配置</button>
+    </div>
+</footer>
 </body></html>

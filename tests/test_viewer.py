@@ -60,7 +60,7 @@ def test_guide_and_tab_preferences(tmp_path: Path):
         popup.select_option("#dock", "left")
         popup.check("#compact")
         popup.click("#btnSave")
-        pw.expect(popup.locator("#saveStatus")).to_contain_text("保存")
+        pw.expect(popup.locator("#saveStatus")).to_contain_text("已保存")
         with ctx.expect_page() as opened:
             popup.click("#firstRun")
         guide = opened.value
@@ -147,6 +147,103 @@ def test_guide_and_tab_preferences(tmp_path: Path):
         pw.expect(guide.locator("#phase")).to_have_text("默认关闭")
         assert worker.evaluate("async () => !(await chrome.storage.local.get('trial')).trial")
         assert not errors
+
+
+def test_preferences_sync_without_overwriting_previews(tmp_path: Path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(6000)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        url = worker.url.rsplit("/", 1)[0]
+        popup, guide, other = (ctx.new_page() for _ in range(3))
+        for page in (popup, guide, other):
+            page.set_viewport_size({"width": 364, "height": 600})
+            page.goto(url + ("/start.html" if page == guide else "/popup.html"))
+        pw.expect(guide.locator("#summary")).to_contain_text("2 / 3")
+        popup.check("#compact")
+        guide.check('[value="balanced"]')
+        guide.click("#apply")
+        pw.expect(popup.locator("#firstRun")).to_be_hidden()
+        pw.expect(popup.locator("#riskMode")).to_have_value("balanced")
+        pw.expect(popup.locator("#compact")).to_be_checked()
+        popup.click("#btnSave")
+        pw.expect(other.locator("#compact")).to_be_checked()
+        # Saving one field never materializes all defaults or enables collection.
+        assert worker.evaluate("chrome.storage.local.get(null)") == dict(
+            riskMode="balanced", guideSeen=True, compact=True)
+
+        guide.check('[value="off"]')
+        popup.select_option("#riskMode", "protect")
+        popup.uncheck("#chkEnabled")
+        popup.click("#btnSave")
+        pw.expect(guide.locator("#current")).to_contain_text("护盾已关闭")
+        pw.expect(guide.locator("#prefMessage")).to_contain_text("最新为保护优先")
+        pw.expect(guide.locator("#apply")).to_be_disabled()
+        pw.expect(guide.locator('[value="off"]')).to_be_checked()
+        assert guide.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        guide.click("#takeLatest")
+        pw.expect(guide.locator('[value="protect"]')).to_be_checked()
+        pw.expect(guide.locator("#prefConflict")).to_be_hidden()
+        guide.check('[value="off"]')
+        guide.click("#undoDraft")
+        pw.expect(guide.locator('[value="protect"]')).to_be_checked()
+
+        popup.select_option("#dock", "left")
+        popup.select_option("#riskMode", "balanced")
+        guide.check('[value="off"]')
+        guide.click("#apply")
+        pw.expect(popup.locator("#prefMessage")).to_contain_text("最新为基础")
+        pw.expect(popup.locator("#btnSave")).to_be_disabled()
+        pw.expect(popup.locator("#dock")).to_have_value("left")
+        assert popup.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        popup.click("#keepDraft")
+        pw.expect(popup.locator("#btnSave")).to_be_enabled()
+        pw.expect(other.locator("#riskMode")).to_have_value("off")
+        pw.expect(other.locator("#useContext")).to_be_disabled()
+        popup.click("#btnSave")
+        pw.expect(other.locator("#dock")).to_have_value("left")
+        pw.expect(other.locator("#useContext")).to_be_enabled()
+        pw.expect(guide.locator('[value="balanced"]')).to_be_checked()
+
+        # Queue a save, then change the same field before it gets the write lock.
+        popup.select_option("#riskMode", "protect")
+        popup.check("#collectCorrections")
+        other.evaluate("""async () => {
+          await new Promise(resolve => navigator.locks.request("spoilerlock-preferences",
+            () => new Promise(release => {window.releaseLock = release; resolve();})));
+        }""")
+        popup.click("#btnSave")
+        pw.expect(popup.locator("#btnSave")).to_be_disabled()
+        worker.evaluate("chrome.storage.local.set({riskMode:'off'})")
+        other.evaluate("window.releaseLock()")
+        pw.expect(popup.locator("#prefConflict")).to_be_visible()
+        assert worker.evaluate("chrome.storage.local.get(['riskMode', 'collectCorrections'])") == {"riskMode": "off"}
+        popup.click("#takeLatest")
+        pw.expect(popup.locator("#collectCorrections")).to_be_checked()
+        popup.click("#undoDraft")
+        pw.expect(popup.locator("#collectCorrections")).not_to_be_checked()
+        pw.expect(popup.locator("#riskMode")).to_have_value("off")
+        worker.evaluate("chrome.storage.local.remove(['enabled','riskMode'])")
+        pw.expect(popup.locator("#chkEnabled")).to_be_checked()
+        pw.expect(popup.locator("#riskMode")).to_have_value("protect")
+        pw.expect(guide.locator("#current")).not_to_contain_text("护盾已关闭")
+
+        # Submitting the form hands the write to the worker before the popup closes.
+        other.evaluate("""async () => {
+          await new Promise(resolve => navigator.locks.request("spoilerlock-preferences",
+            () => new Promise(release => {window.releaseLock = release; resolve();})));
+        }""")
+        popup.select_option("#dock", "right")
+        popup.click("#btnSave")
+        pw.expect(popup.locator("#saveStatus")).to_contain_text("正在保存")
+        popup.close()
+        other.evaluate("window.releaseLock()")
+        pw.expect(other.locator("#dock")).to_have_value("right")
+        assert worker.evaluate("chrome.storage.local.get('dock')") == {"dock": "right"}
 
 
 def test_player_fullscreen_and_shortcuts(tmp_path: Path):

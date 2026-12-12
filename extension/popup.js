@@ -1,19 +1,3 @@
-const DEFAULTS = {
-  dock: "right",
-  compact: false,
-  enabled: true,
-  runMode: "standalone",
-  apiBase: "http://127.0.0.1:8000",
-  strict: true,
-  offlineFallback: false,
-  protection: "auto",
-  riskMode: "protect",
-  useContext: true,
-  useHistory: false,
-  collectCorrections: false,
-  customPacks: {},
-};
-
 function syncVisibility(mode) {
   const wrap = document.getElementById("apiBaseWrap");
   wrap.hidden = mode !== "local_backend";
@@ -43,8 +27,6 @@ function renderCustomPacks(customPacks) {
       const next = { ...(stored.customPacks || {}) };
       delete next[pack.pack_id];
       await chrome.storage.local.set({ customPacks: next });
-      renderCustomPacks(next);
-      ping();
     });
 
     row.appendChild(info);
@@ -53,54 +35,70 @@ function renderCustomPacks(customPacks) {
   }
 }
 
-function syncContextOptions() {
-  const context = document.getElementById("useContext");
-  context.disabled = document.getElementById("riskMode").value === "off";
-  document.getElementById("useHistory").disabled = context.disabled || !context.checked;
+const el = id => document.getElementById(id);
+const controls = {
+  dock:"dock", compact:"compact", enabled:"chkEnabled", runMode:"selRunMode",
+  apiBase:"inpApiBase", strict:"timeoutPolicy", offlineFallback:"offlineFallback",
+  protection:"protection", riskMode:"riskMode", useContext:"useContext",
+  useHistory:"useHistory", collectCorrections:"collectCorrections"
+};
+const prefs = new PreferenceDraft(PREFERENCE_DEFAULTS, renderPreferences);
+const renderActions = bindPreferenceActions(prefs, el("btnSave"));
+
+for (const [key, id] of Object.entries(controls)) {
+  const input = el(id);
+  input.disabled = true;
+  input.addEventListener(key === "apiBase" ? "input" : "change", () => {
+    const value = input.type === "checkbox" ? input.checked :
+      key === "strict" ? input.value === "strict" : input.value;
+    prefs.edit(key, value);
+  });
 }
-for (const id of ["riskMode", "useContext"]) {
-  document.getElementById(id).addEventListener("change", syncContextOptions);
+
+function renderPreferences(status, keys = []) {
+  for (const [key, id] of Object.entries(controls)) {
+    const input = el(id);
+    const value = prefs.value(key);
+    input.disabled = prefs.busy;
+    if (input.type === "checkbox") input.checked = value;
+    else {
+      const display = key === "strict" ? (value ? "strict" : "balanced") : value;
+      if (input.value !== display) input.value = display;
+    }
+  }
+  el("useContext").disabled = prefs.busy || prefs.value("riskMode") === "off";
+  el("useHistory").disabled = el("useContext").disabled || !prefs.value("useContext");
+  syncVisibility(prefs.value("runMode"));
+  renderActions();
+  const messages = {
+    load:"保存后刷新播放页可重新过滤。",
+    saving:"正在保存…", saved:"配置已保存 · 新弹幕请求生效",
+    failed:"保存失败，请重试", sync:"已同步其他页面的设置"
+  };
+  const engineEdited = ["runMode","apiBase","offlineFallback"].some(key => prefs.pending.has(key));
+  el("saveStatus").textContent = !prefs.busy && prefs.pending.size && status !== "failed"
+    ? "有 " + prefs.pending.size + " 项未保存" + (engineEdited ? "，引擎状态以已保存设置为准" : "")
+    : messages[status] || "当前设置已同步";
+  if (status === "load" || status === "saved" ||
+      keys.some(key => ["runMode","apiBase","offlineFallback"].includes(key))) ping();
 }
 
 async function init() {
-  const cfg = await chrome.storage.local.get({...DEFAULTS, guideSeen:false});
-  document.getElementById("firstRun").hidden = cfg.guideSeen;
-  document.getElementById("dock").value = cfg.dock;
-  document.getElementById("compact").checked = cfg.compact;
-  document.getElementById("chkEnabled").checked = cfg.enabled;
-  document.getElementById("selRunMode").value = cfg.runMode;
-  document.getElementById("inpApiBase").value = cfg.apiBase;
-  document.getElementById("offlineFallback").checked = cfg.offlineFallback;
-  document.getElementById("protection").value = cfg.protection;
-  document.getElementById("riskMode").value = cfg.riskMode;
-  document.getElementById("useContext").checked = cfg.useContext;
-  document.getElementById("useHistory").checked = cfg.useHistory;
-  document.getElementById("collectCorrections").checked = cfg.collectCorrections;
-  syncContextOptions();
-  document.getElementById("timeoutPolicy").value = cfg.strict ? "strict" : "balanced";
-  syncVisibility(cfg.runMode);
+  await prefs.load();
+  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false});
+  el("firstRun").hidden = cfg.guideSeen;
   renderCustomPacks(cfg.customPacks);
-  document.getElementById("btnSave").disabled = false;
-  ping();
 }
 
-async function save() {
-  const dock = document.getElementById("dock").value;
-  const compact = document.getElementById("compact").checked;
-  const enabled = document.getElementById("chkEnabled").checked;
-  const runMode = document.getElementById("selRunMode").value;
-  const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
-  const offlineFallback = document.getElementById("offlineFallback").checked;
-  const protection = document.getElementById("protection").value;
-  const collectCorrections = document.getElementById("collectCorrections").checked;
-  const useHistory = document.getElementById("useHistory").checked;
-  const useContext = document.getElementById("useContext").checked;
-  const riskMode = document.getElementById("riskMode").value;
-  const strict = document.getElementById("timeoutPolicy").value === "strict";
-  await chrome.storage.local.set({ dock, compact, enabled, runMode, apiBase, offlineFallback, protection, strict, riskMode, useContext, useHistory, collectCorrections });
-  syncVisibility(runMode);
-  document.getElementById("saveStatus").textContent = "配置已保存 · 新弹幕请求生效";
-}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.guideSeen) el("firstRun").hidden = !!changes.guideSeen.newValue;
+  if (changes.customPacks) {
+    renderCustomPacks(changes.customPacks.newValue || {});
+    ping();
+  }
+  if (changes.feedback) renderFeedback();
+});
 
 let probe = 0;
 function ping() {
@@ -113,7 +111,7 @@ function ping() {
     if (res && res.ok) {
       statusEl.style.color = "#14644f";
       if (res.data?.mode === "standalone") {
-        statusEl.textContent = `离线引擎就绪 · 已加载 ${(res.data.packs || []).length} 部番剧 + INT8 模型`;
+        statusEl.textContent = `离线就绪 · ${(res.data.packs || []).length} 部作品 · INT8 模型`;
       } else {
         statusEl.textContent = `本地后端正常 (${res.data?.llm_mode || "ok"})`;
       }
@@ -126,24 +124,13 @@ function ping() {
   });
 }
 
-document.getElementById("selRunMode").addEventListener("change", (e) => {
-  syncVisibility(e.target.value);
-});
-document.getElementById("btnSave").addEventListener("click", async () => {
-  const button = document.getElementById("btnSave");
-  button.disabled = true;
-  try {
-    await save();
-    ping();
-  } catch {
-    document.getElementById("saveStatus").textContent = "保存失败，请重试";
-  } finally {
-    button.disabled = false;
-  }
-});
+el("btnSave").onclick = () => {
+  if (prefs.pending.has("apiBase")) prefs.edit("apiBase", prefs.value("apiBase").trim() || PREFERENCE_DEFAULTS.apiBase);
+  prefs.save();
+};
 document.getElementById("btnPing").addEventListener("click", ping);
 document.getElementById("btnOpenDashboard").addEventListener("click", async () => {
-  const cfg = await chrome.storage.local.get(DEFAULTS);
+  const cfg = await chrome.storage.local.get(PREFERENCE_DEFAULTS);
   chrome.tabs.create({ url: cfg.apiBase });
 });
 
@@ -160,10 +147,8 @@ document.getElementById("packFileInput").addEventListener("change", async (e) =>
     const stored = await chrome.storage.local.get({ customPacks: {} });
     const next = { ...(stored.customPacks || {}), [parsed.pack_id]: parsed };
     await chrome.storage.local.set({ customPacks: next });
-    renderCustomPacks(next);
     importStatus.style.color = "#14644f";
     importStatus.textContent = `已导入「${parsed.title}」(${parsed.pack_id})`;
-    ping();
   } catch (err) {
     importStatus.style.color = "#ac2434";
     importStatus.textContent = `导入失败: ${err.message || err}`;
@@ -172,7 +157,7 @@ document.getElementById("packFileInput").addEventListener("change", async (e) =>
   }
 });
 
-init();
+init().catch(() => { el("saveStatus").textContent = "读取设置失败，请重新打开弹窗。"; });
 
 async function renderFeedback() {
   const {feedback} = await chrome.storage.local.get({feedback:[]});

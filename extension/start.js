@@ -2,17 +2,35 @@
 const $ = id => document.getElementById(id);
 const engine = new SpoilerLockStandalone.StandaloneEngine();
 const demo = ["这集好燃", "居然有人看", "第八集队长退场"];
-const names = {protect:"保护优先", balanced:"平衡", off:"基础"};
+const names = RISK_MODE_NAMES;
 const trial = SpoilerTrial;
 let selected = "protect";
 let state = null;
 
-async function load() {
-  const saved = await chrome.storage.local.get({riskMode:"protect", enabled:true});
-  selected = Object.hasOwn(names, saved.riskMode) ? saved.riskMode : "protect";
+const {riskMode, enabled} = PREFERENCE_DEFAULTS;
+const prefs = new PreferenceDraft({riskMode, enabled}, renderPreferences);
+const renderActions = bindPreferenceActions(prefs, $("apply"));
+
+function renderPreferences(status) {
+  const mode = prefs.value("riskMode");
+  selected = Object.hasOwn(names, mode) ? mode : "protect";
+  document.querySelector("fieldset").disabled = prefs.busy;
   document.querySelector('input[value="' + selected + '"]').checked = true;
-  $("current").textContent = "当前策略 · " + names[selected] + (saved.enabled ? "" : " · 护盾已关闭");
-  $("apply").disabled = false;
+  renderActions();
+  const enabled = prefs.saved.enabled;
+  const current = prefs.pending.size ? "正在预览 · " + names[selected] + "，尚未保存" :
+    "当前策略 · " + names[selected];
+  const messages = {
+    saving:"正在保存…",
+    saved:"已保存 · " + names[selected] + (enabled ? "，刷新已打开的播放页即可使用。" : "，请在扩展弹窗开启护盾。"),
+    failed:"保存失败，请重试。"
+  };
+  $("current").textContent = messages[status] || current + (enabled ? "" : " · 护盾已关闭");
+  preview();
+}
+
+async function load() {
+  await prefs.load();
   try {
     const [weights, meta] = await Promise.all([
       fetch("assets/textcnn_int8.bin").then(r => r.arrayBuffer()),
@@ -43,22 +61,8 @@ function preview() {
   $("summary").textContent = "预计隐藏 " + decisions.filter(d => d.blocked).length + " / 3 条";
 }
 
-document.querySelector("fieldset").onchange = event => {
-  selected = event.target.value;
-  $("current").textContent = "正在预览 · " + names[selected] + "，尚未保存";
-  preview();
-};
-
-$("apply").onclick = async () => {
-  try {
-    await chrome.storage.local.set({riskMode:selected, guideSeen:true});
-    const {enabled} = await chrome.storage.local.get({enabled:true});
-    $("current").textContent = "已保存 · " + names[selected] +
-      (enabled ? "，刷新已打开的播放页即可使用。" : "，请在扩展弹窗开启护盾。");
-  } catch {
-    $("current").textContent = "保存失败，请重试。";
-  }
-};
+document.querySelector("fieldset").onchange = event => prefs.edit("riskMode", event.target.value);
+$("apply").onclick = () => prefs.save();
 
 const ratings = {good:"体验不错", over:"误拦偏多", miss:"漏了剧透", slow:"加载慢"};
 function render() {
@@ -135,5 +139,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(render, 60000);
-load();
+load().catch(() => { $("current").textContent = "读取设置失败，请重新打开本页。"; });
 refresh();

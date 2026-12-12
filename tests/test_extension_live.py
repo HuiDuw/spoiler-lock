@@ -156,8 +156,8 @@ def test_mv3_player(tmp_path: Path) -> None:
             for mode, kept in [("balanced", [probe[2]]), ("off", probe[:2]), ("protect", [])]:
                 popup.select_option("#riskMode", mode)
                 popup.click("#btnSave")
-                popup.wait_for_function("async mode => (await chrome.storage.local.get('riskMode')).riskMode === mode",
-                                        arg=mode)
+                playwright.expect(popup.locator("#saveStatus")).to_contain_text("已保存")
+                assert worker.evaluate("async () => (await chrome.storage.local.get('riskMode')).riskMode") == mode
                 popup.reload()
                 playwright.expect(popup.locator("#riskMode")).to_have_value(mode)
                 assert segment(probe) == kept
@@ -168,13 +168,15 @@ def test_mv3_player(tmp_path: Path) -> None:
             assert "第八集队长退场" not in segment(texts, times=times)
             popup.check("#useHistory")
             popup.click("#btnSave")
-            popup.wait_for_function("async () => (await chrome.storage.local.get('useHistory')).useHistory === true")
+            playwright.expect(popup.locator("#saveStatus")).to_contain_text("已保存")
+            assert worker.evaluate("async () => (await chrome.storage.local.get('useHistory')).useHistory === true")
             assert segment(texts, times=times).count("他回来了") == 1
             assert "第八集队长退场" not in segment(texts, times=times)
             popup.uncheck("#useContext")
             playwright.expect(popup.locator("#useHistory")).to_be_disabled()
             popup.click("#btnSave")
-            popup.wait_for_function("async () => (await chrome.storage.local.get('useContext')).useContext === false")
+            playwright.expect(popup.locator("#saveStatus")).to_contain_text("已保存")
+            assert worker.evaluate("async () => (await chrome.storage.local.get('useContext')).useContext === false")
             assert segment(texts, times=times).count("他回来了") == 2
             assert "第八集队长退场" in segment(texts, times=times)
             # No capture before opt-in. Only reviewed, already played rows leave tab memory.

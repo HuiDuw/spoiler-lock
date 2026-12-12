@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.6-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.7-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -63,6 +63,7 @@
 
 首次打开扩展弹窗，点「开始体验」即可用本地离线模型试播三条虚构弹幕。切换「保护优先」「平衡」「基础」观察差异，只有点「保存策略」才会更改全局策略。随时可通过「使用指南」重新打开演示。
 
+- **偏好同步**　使用指南与扩展弹窗会同步已保存的偏好。修改时只保存本页改动的选项。另一页面同时改了同一选项时，可选择「采用最新值」或「保留我的修改」，核对后再保存。撤销只丢弃本页未保存的改动。关闭页面会丢弃未提交的预览。
 - **播放页**　可将护盾停靠在左下或右下，收起时只显示图标。展开后能看到本页处理量、隐藏量和未完成量。按 Esc 收起。通用模式下可临时改本页策略，对后续请求生效，切集或刷新时恢复全局设置。
 - **播放器全屏**　网页播放器容器进入全屏时，护盾随播放器显示，底部留出控制栏空间。进出全屏会保留面板和提问草稿。若浏览器直接将视频元素原生全屏，暂时看不到护盾，可退出全屏再操作。
 - **正片进度**　优先读取 B 站主播放器。播放器更换时清除旧回答和临时纠错缓存，等待新播放器期间，本集时间轴暂按 0 秒保护。页面中其他预览视频的拖动不会清空正片提问。

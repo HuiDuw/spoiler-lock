@@ -1,14 +1,25 @@
-importScripts("trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
+importScripts("preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
 
-const DEFAULT_CONFIG = {
-  enabled: true,
-  runMode: "standalone", // "standalone" | "local_backend"
-  apiBase: "http://127.0.0.1:8000",
-  strict: true,
-  offlineFallback: false,
-  protection: "auto",
-  riskMode: "protect",
-};
+// Finish submitted saves in the worker even if the extension popup closes.
+// An edit is conditional on the value the user originally saw.
+async function savePreferences(sender, edits) {
+  const url = sender.url?.split("#")[0];
+  const guide = url === chrome.runtime.getURL("start.html");
+  if (!guide && url !== chrome.runtime.getURL("popup.html")) return {ok:false};
+  return navigator.locks.request("spoilerlock-preferences", async () => {
+    const current = await chrome.storage.local.get(PREFERENCE_DEFAULTS);
+    const patch = guide ? {guideSeen:true} : {};
+    for (const [key, {base, value}] of Object.entries(edits)) {
+      if (!Object.hasOwn(PREFERENCE_DEFAULTS, key) || (guide && key !== "riskMode") ||
+          typeof value !== typeof PREFERENCE_DEFAULTS[key]) return {ok:false};
+      if (current[key] === value) continue;
+      if (current[key] !== base) return {ok:true, conflict:true};
+      patch[key] = value;
+    }
+    if (Object.keys(patch).length) await chrome.storage.local.set(patch);
+    return {ok:true};
+  });
+}
 
 let feedbackQueue = Promise.resolve();
 let trialQueue = Promise.resolve();
@@ -61,12 +72,15 @@ async function ensureStandaloneLoaded() {
 }
 
 async function getConfig() {
-  const stored = await chrome.storage.local.get(DEFAULT_CONFIG);
-  return { ...DEFAULT_CONFIG, ...stored };
+  return chrome.storage.local.get(PREFERENCE_DEFAULTS);
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (message.type === "SAVE_PREFERENCES") {
+      sendResponse(await savePreferences(sender, message.edits));
+      return;
+    }
     if (message.type === "TRIAL") {
       const fromGuide = sender.url?.split("#")[0] === chrome.runtime.getURL("start.html");
       const action = message.payload;
