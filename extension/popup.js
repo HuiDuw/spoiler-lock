@@ -5,6 +5,8 @@ const DEFAULTS = {
   strict: true,
   protection: "auto",
   riskMode: "protect",
+  useContext: true,
+  useHistory: false,
   customPacks: {},
 };
 
@@ -47,6 +49,15 @@ function renderCustomPacks(customPacks) {
   }
 }
 
+function syncContextOptions() {
+  const context = document.getElementById("useContext");
+  context.disabled = document.getElementById("riskMode").value === "off";
+  document.getElementById("useHistory").disabled = context.disabled || !context.checked;
+}
+for (const id of ["riskMode", "useContext"]) {
+  document.getElementById(id).addEventListener("change", syncContextOptions);
+}
+
 async function init() {
   const cfg = await chrome.storage.local.get(DEFAULTS);
   document.getElementById("chkEnabled").checked = cfg.enabled;
@@ -54,6 +65,9 @@ async function init() {
   document.getElementById("inpApiBase").value = cfg.apiBase;
   document.getElementById("protection").value = cfg.protection;
   document.getElementById("riskMode").value = cfg.riskMode;
+  document.getElementById("useContext").checked = cfg.useContext;
+  document.getElementById("useHistory").checked = cfg.useHistory;
+  syncContextOptions();
   document.getElementById("timeoutPolicy").value = cfg.strict ? "strict" : "balanced";
   syncVisibility(cfg.runMode);
   renderCustomPacks(cfg.customPacks);
@@ -65,9 +79,11 @@ async function save() {
   const runMode = document.getElementById("selRunMode").value;
   const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
   const protection = document.getElementById("protection").value;
+  const useHistory = document.getElementById("useHistory").checked;
+  const useContext = document.getElementById("useContext").checked;
   const riskMode = document.getElementById("riskMode").value;
   const strict = document.getElementById("timeoutPolicy").value === "strict";
-  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict, riskMode });
+  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict, riskMode, useContext, useHistory });
   syncVisibility(runMode);
   document.getElementById("statusText").style.color = "#34d399";
   document.getElementById("statusText").textContent = "配置已保存";

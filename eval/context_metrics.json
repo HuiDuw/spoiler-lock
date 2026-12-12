@@ -1,0 +1,584 @@
+{
+  "annotations": "bc0412d0cc70411bf210fda5374d73a2126bc40ebfbb7042449db52649bb7b9c",
+  "weights": "bf2ae2ce1c712b42cc03f1c7e14ba699f594c2027f4db557ae9e3b8d87505353",
+  "training_controls": 52,
+  "folds": {
+    "dream": {
+      "train": 207,
+      "test": 118,
+      "episodes": 31,
+      "protect": {
+        "off": {
+          "python": {
+            "tp": 24,
+            "fp": 43,
+            "fn": 16,
+            "tn": 35,
+            "f1": 0.4486
+          },
+          "extension": {
+            "tp": 24,
+            "fp": 43,
+            "fn": 16,
+            "tn": 35,
+            "f1": 0.4486
+          },
+          "differences": 0
+        },
+        "text": {
+          "python": {
+            "tp": 24,
+            "fp": 43,
+            "fn": 16,
+            "tn": 35,
+            "f1": 0.4486
+          },
+          "extension": {
+            "tp": 24,
+            "fp": 43,
+            "fn": 16,
+            "tn": 35,
+            "f1": 0.4486
+          },
+          "differences": 0
+        },
+        "episode": {
+          "python": {
+            "tp": 29,
+            "fp": 45,
+            "fn": 11,
+            "tn": 33,
+            "f1": 0.5088
+          },
+          "extension": {
+            "tp": 29,
+            "fp": 45,
+            "fn": 11,
+            "tn": 33,
+            "f1": 0.5088
+          },
+          "differences": 0
+        },
+        "context": {
+          "python": {
+            "tp": 27,
+            "fp": 45,
+            "fn": 13,
+            "tn": 33,
+            "f1": 0.4821
+          },
+          "extension": {
+            "tp": 27,
+            "fp": 45,
+            "fn": 13,
+            "tn": 33,
+            "f1": 0.4821
+          },
+          "differences": 0
+        }
+      },
+      "balanced": {
+        "off": {
+          "python": {
+            "tp": 21,
+            "fp": 26,
+            "fn": 19,
+            "tn": 52,
+            "f1": 0.4828
+          },
+          "extension": {
+            "tp": 21,
+            "fp": 26,
+            "fn": 19,
+            "tn": 52,
+            "f1": 0.4828
+          },
+          "differences": 0
+        },
+        "text": {
+          "python": {
+            "tp": 21,
+            "fp": 23,
+            "fn": 19,
+            "tn": 55,
+            "f1": 0.5
+          },
+          "extension": {
+            "tp": 21,
+            "fp": 23,
+            "fn": 19,
+            "tn": 55,
+            "f1": 0.5
+          },
+          "differences": 0
+        },
+        "episode": {
+          "python": {
+            "tp": 28,
+            "fp": 24,
+            "fn": 12,
+            "tn": 54,
+            "f1": 0.6087
+          },
+          "extension": {
+            "tp": 28,
+            "fp": 24,
+            "fn": 12,
+            "tn": 54,
+            "f1": 0.6087
+          },
+          "differences": 0
+        },
+        "context": {
+          "python": {
+            "tp": 26,
+            "fp": 24,
+            "fn": 14,
+            "tn": 54,
+            "f1": 0.5778
+          },
+          "extension": {
+            "tp": 26,
+            "fp": 24,
+            "fn": 14,
+            "tn": 54,
+            "f1": 0.5778
+          },
+          "differences": 0
+        }
+      }
+    },
+    "fanren": {
+      "train": 222,
+      "test": 103,
+      "episodes": 14,
+      "protect": {
+        "off": {
+          "python": {
+            "tp": 17,
+            "fp": 39,
+            "fn": 4,
+            "tn": 43,
+            "f1": 0.4416
+          },
+          "extension": {
+            "tp": 17,
+            "fp": 39,
+            "fn": 4,
+            "tn": 43,
+            "f1": 0.4416
+          },
+          "differences": 0
+        },
+        "text": {
+          "python": {
+            "tp": 18,
+            "fp": 40,
+            "fn": 3,
+            "tn": 42,
+            "f1": 0.4557
+          },
+          "extension": {
+            "tp": 18,
+            "fp": 40,
+            "fn": 3,
+            "tn": 42,
+            "f1": 0.4557
+          },
+          "differences": 0
+        },
+        "episode": {
+          "python": {
+            "tp": 18,
+            "fp": 40,
+            "fn": 3,
+            "tn": 42,
+            "f1": 0.4557
+          },
+          "extension": {
+            "tp": 18,
+            "fp": 40,
+            "fn": 3,
+            "tn": 42,
+            "f1": 0.4557
+          },
+          "differences": 0
+        },
+        "context": {
+          "python": {
+            "tp": 17,
+            "fp": 41,
+            "fn": 4,
+            "tn": 41,
+            "f1": 0.4304
+          },
+          "extension": {
+            "tp": 17,
+            "fp": 41,
+            "fn": 4,
+            "tn": 41,
+            "f1": 0.4304
+          },
+          "differences": 0
+        }
+      },
+      "balanced": {
+        "off": {
+          "python": {
+            "tp": 17,
+            "fp": 24,
+            "fn": 4,
+            "tn": 58,
+            "f1": 0.5484
+          },
+          "extension": {
+            "tp": 17,
+            "fp": 24,
+            "fn": 4,
+            "tn": 58,
+            "f1": 0.5484
+          },
+          "differences": 0
+        },
+        "text": {
+          "python": {
+            "tp": 18,
+            "fp": 23,
+            "fn": 3,
+            "tn": 59,
+            "f1": 0.5806
+          },
+          "extension": {
+            "tp": 18,
+            "fp": 23,
+            "fn": 3,
+            "tn": 59,
+            "f1": 0.5806
+          },
+          "differences": 0
+        },
+        "episode": {
+          "python": {
+            "tp": 18,
+            "fp": 23,
+            "fn": 3,
+            "tn": 59,
+            "f1": 0.5806
+          },
+          "extension": {
+            "tp": 18,
+            "fp": 23,
+            "fn": 3,
+            "tn": 59,
+            "f1": 0.5806
+          },
+          "differences": 0
+        },
+        "context": {
+          "python": {
+            "tp": 17,
+            "fp": 24,
+            "fn": 4,
+            "tn": 58,
+            "f1": 0.5484
+          },
+          "extension": {
+            "tp": 17,
+            "fp": 24,
+            "fn": 4,
+            "tn": 58,
+            "f1": 0.5484
+          },
+          "differences": 0
+        }
+      }
+    },
+    "hacks": {
+      "train": 221,
+      "test": 104,
+      "episodes": 10,
+      "protect": {
+        "off": {
+          "python": {
+            "tp": 10,
+            "fp": 45,
+            "fn": 2,
+            "tn": 47,
+            "f1": 0.2985
+          },
+          "extension": {
+            "tp": 11,
+            "fp": 44,
+            "fn": 1,
+            "tn": 48,
+            "f1": 0.3284
+          },
+          "differences": 2
+        },
+        "text": {
+          "python": {
+            "tp": 10,
+            "fp": 45,
+            "fn": 2,
+            "tn": 47,
+            "f1": 0.2985
+          },
+          "extension": {
+            "tp": 11,
+            "fp": 44,
+            "fn": 1,
+            "tn": 48,
+            "f1": 0.3284
+          },
+          "differences": 2
+        },
+        "episode": {
+          "python": {
+            "tp": 10,
+            "fp": 45,
+            "fn": 2,
+            "tn": 47,
+            "f1": 0.2985
+          },
+          "extension": {
+            "tp": 11,
+            "fp": 44,
+            "fn": 1,
+            "tn": 48,
+            "f1": 0.3284
+          },
+          "differences": 2
+        },
+        "context": {
+          "python": {
+            "tp": 11,
+            "fp": 45,
+            "fn": 1,
+            "tn": 47,
+            "f1": 0.3235
+          },
+          "extension": {
+            "tp": 12,
+            "fp": 44,
+            "fn": 0,
+            "tn": 48,
+            "f1": 0.3529
+          },
+          "differences": 2
+        }
+      },
+      "balanced": {
+        "off": {
+          "python": {
+            "tp": 9,
+            "fp": 23,
+            "fn": 3,
+            "tn": 69,
+            "f1": 0.4091
+          },
+          "extension": {
+            "tp": 10,
+            "fp": 22,
+            "fn": 2,
+            "tn": 70,
+            "f1": 0.4545
+          },
+          "differences": 2
+        },
+        "text": {
+          "python": {
+            "tp": 9,
+            "fp": 23,
+            "fn": 3,
+            "tn": 69,
+            "f1": 0.4091
+          },
+          "extension": {
+            "tp": 10,
+            "fp": 22,
+            "fn": 2,
+            "tn": 70,
+            "f1": 0.4545
+          },
+          "differences": 2
+        },
+        "episode": {
+          "python": {
+            "tp": 9,
+            "fp": 23,
+            "fn": 3,
+            "tn": 69,
+            "f1": 0.4091
+          },
+          "extension": {
+            "tp": 10,
+            "fp": 22,
+            "fn": 2,
+            "tn": 70,
+            "f1": 0.4545
+          },
+          "differences": 2
+        },
+        "context": {
+          "python": {
+            "tp": 10,
+            "fp": 23,
+            "fn": 2,
+            "tn": 69,
+            "f1": 0.4444
+          },
+          "extension": {
+            "tp": 11,
+            "fp": 22,
+            "fn": 1,
+            "tn": 70,
+            "f1": 0.4889
+          },
+          "differences": 2
+        }
+      }
+    }
+  },
+  "pooled": {
+    "protect": {
+      "off": {
+        "python": {
+          "tp": 51,
+          "fp": 127,
+          "fn": 22,
+          "tn": 125,
+          "f1": 0.4064
+        },
+        "extension": {
+          "tp": 52,
+          "fp": 126,
+          "fn": 21,
+          "tn": 126,
+          "f1": 0.4143
+        },
+        "differences": 2
+      },
+      "text": {
+        "python": {
+          "tp": 52,
+          "fp": 128,
+          "fn": 21,
+          "tn": 124,
+          "f1": 0.4111
+        },
+        "extension": {
+          "tp": 53,
+          "fp": 127,
+          "fn": 20,
+          "tn": 125,
+          "f1": 0.419
+        },
+        "differences": 2
+      },
+      "episode": {
+        "python": {
+          "tp": 57,
+          "fp": 130,
+          "fn": 16,
+          "tn": 122,
+          "f1": 0.4385
+        },
+        "extension": {
+          "tp": 58,
+          "fp": 129,
+          "fn": 15,
+          "tn": 123,
+          "f1": 0.4462
+        },
+        "differences": 2
+      },
+      "context": {
+        "python": {
+          "tp": 55,
+          "fp": 131,
+          "fn": 18,
+          "tn": 121,
+          "f1": 0.4247
+        },
+        "extension": {
+          "tp": 56,
+          "fp": 130,
+          "fn": 17,
+          "tn": 122,
+          "f1": 0.4324
+        },
+        "differences": 2
+      }
+    },
+    "balanced": {
+      "off": {
+        "python": {
+          "tp": 47,
+          "fp": 73,
+          "fn": 26,
+          "tn": 179,
+          "f1": 0.487
+        },
+        "extension": {
+          "tp": 48,
+          "fp": 72,
+          "fn": 25,
+          "tn": 180,
+          "f1": 0.4974
+        },
+        "differences": 2
+      },
+      "text": {
+        "python": {
+          "tp": 48,
+          "fp": 69,
+          "fn": 25,
+          "tn": 183,
+          "f1": 0.5053
+        },
+        "extension": {
+          "tp": 49,
+          "fp": 68,
+          "fn": 24,
+          "tn": 184,
+          "f1": 0.5158
+        },
+        "differences": 2
+      },
+      "episode": {
+        "python": {
+          "tp": 55,
+          "fp": 70,
+          "fn": 18,
+          "tn": 182,
+          "f1": 0.5556
+        },
+        "extension": {
+          "tp": 56,
+          "fp": 69,
+          "fn": 17,
+          "tn": 183,
+          "f1": 0.5657
+        },
+        "differences": 2
+      },
+      "context": {
+        "python": {
+          "tp": 53,
+          "fp": 71,
+          "fn": 20,
+          "tn": 181,
+          "f1": 0.5381
+        },
+        "extension": {
+          "tp": 54,
+          "fp": 70,
+          "fn": 19,
+          "tn": 182,
+          "f1": 0.5482
+        },
+        "differences": 2
+      }
+    }
+  }
+}

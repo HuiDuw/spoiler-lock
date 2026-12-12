@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.8.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.9.0-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -50,6 +50,16 @@
    ▼
 安全输出 (仅基于 EP01~EP05 已知事实)
 ```
+
+### 多作品与上下文语义建模（v0.9.0）
+
+在第 3 集看到“第八集队长退场”，通用模式会结合当前集号补拦这类预告。扩展默认开启「按当前集号复核」。手动指定进度、无法识别当前集、缺少弹幕时间或已有知识包时，扩展沿用原流程。
+
+可选的「同时参考前 12 秒弹幕」能识别“下一集”接“他回来了”这类分开发送的预告。它只参考同一分段内严格早于当前弹幕的最多 16 条记录。相邻弹幕也可能在讨论不同的事，实测总体效果略降，默认关闭。
+
+API 在同一请求中传入同一作品、同一集的弹幕，设置 `position_ms` 和每条的 `video_time_sec`。此时 `episode` 表示正在播放的集数，`0` 跳过集号比较。`use_history=true` 可启用前文，`use_context=false` 可关闭整个上下文层。`risk_mode=off` 同时关闭 v0.8 分类器和上下文复核。
+
+三部作品共 325 条真实弹幕，按作品轮流留出验证。启用集号复核后，扩展平衡模式命中从 48/73 增至 56/73，误拦从 72/252 降至 69/252。默认保护优先多拦住 6 条，也多误拦 3 条。样本有意增加了难例，标签由 AI 给出，尚待人工复核。详见[来源、复现与局限](training/CONTEXT.md)和[分作品报告](eval/context_metrics.json)。
 
 ### 真实弹幕训练与语义复核（v0.8.0）
 

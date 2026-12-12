@@ -11,6 +11,7 @@ from bisect import bisect_right
 from typing import Literal
 
 from spoiler_lock.config import Settings, get_settings
+from spoiler_lock.danmaku.context import classify
 from spoiler_lock.danmaku.risk import review
 from spoiler_lock.danmaku.semantic import SemanticGuard
 from spoiler_lock.engine.llm_client import LLMClient
@@ -264,6 +265,9 @@ class DanmakuShield:
             scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and events else []
             semantic = SemanticGuard(safe_ep, terms, events, scenes)
         use_risk = req.risk_mode != "off" and semantic is not None and not meta
+        contextual = {}
+        if use_risk and req.use_context and req.position_ms is not None:
+            contextual = classify(req.items, safe_ep, use_history=req.use_history)
         boundaries = sorted({t.revealed_at_ms for t in terms
                              if t.revealed_at_ep == safe_ep and t.revealed_at_ms is not None})
         intervals = {0: terms}
@@ -316,6 +320,16 @@ class DanmakuShield:
                 decisions.append(DanmakuDecision(
                     id=item_id, text=text, label=label, blocked=label != "SAFE", stage="L2_SEMANTIC",
                     confidence=score, reason=reason,
+                ))
+                continue
+
+            context_hit = contextual.get(idx)
+            if context_hit and (context_hit[0] != "SAFE" or req.risk_mode == "balanced"):
+                label, confidence = context_hit
+                l2_count += 1
+                decisions.append(DanmakuDecision(
+                    id=item_id, text=text, label=label, blocked=label != "SAFE", stage="L2_CONTEXT",
+                    confidence=confidence, reason="通用模式上下文复核",
                 ))
                 continue
 

@@ -6,6 +6,8 @@
  *   3. 离线执行严格时间切片检索，仅展示已解锁的角色与事实。
  */
 (function (root) {
+  const context = typeof module !== "undefined" && module.exports
+    ? require("./context") : root.SpoilerContext;
   const semantic = typeof module !== "undefined" && module.exports
     ? require("./semantic") : root.SpoilerSemantic;
   const L1_SAFE_RE = /^(?:[哈呵嘿嘿哇呜啊哦喔嗯草]+|awsl|233+|666+|888+|nb|tql|yyds|打卡|签到|来了|前排|op好听|ed好听|嘟嘟噜[！!~]*|一切都是命运石之门的选择[！!]*|el psy kongroo[！!]*|神作|名场面|泪目|高能|核能|前方高能|好可爱|真可爱|太帅了|笑死我了|笑死|好燃|这集好燃|致郁|治愈|完结撒花|emt[!！]*|献出心脏[!！]*)$/i;
@@ -181,7 +183,7 @@
       return false;
     }
 
-    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null, enableSemantic = true, riskMode = "protect") {
+    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null, enableSemantic = true, riskMode = "protect", useContext = true, useHistory = false) {
       const t0 = Date.now();
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
       if (!pack) packId = "generic";
@@ -208,6 +210,7 @@
         }))
       }));
       const useRisk = enableSemantic && riskMode !== "off" && !pack;
+      const contextual = useRisk && useContext && positionMs != null ? context.classify(items, safeEp, useHistory) : null;
       const check = enableSemantic && semantic.createGuard(safeEp, futureTerms, events,
         positionMs == null ? [] : pack?.facts || [], visible);
       const decisions = [];
@@ -265,6 +268,13 @@
           const blocked = hit.label !== "SAFE";
           if (blocked) blockedCount++;
           decisions.push({ id, text: cleaned, blocked, stage: "L2_SEMANTIC", ...hit });
+          continue;
+        }
+
+        const contextHit = contextual?.get(i);
+        if (contextHit && (contextHit.blocked || riskMode === "balanced")) {
+          if (contextHit.blocked) blockedCount++;
+          decisions.push({ id, text: cleaned, ...contextHit });
           continue;
         }
 

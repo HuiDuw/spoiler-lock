@@ -91,7 +91,7 @@ def metrics(rows, predictions):
                        if block != (row.label not in {"safe", "revealed"})]}
 
 
-async def evaluate(rows, db, *, semantic=True, risk_mode="protect"):
+async def evaluate(rows, db, *, semantic=True, risk_mode="protect", use_context=True, use_history=False):
     if not rows or any(r.label is None for r in rows):
         raise ValueError("需要非空且已全部标注的评测集")
     store = TemporalStore(db)
@@ -101,10 +101,11 @@ async def evaluate(rows, db, *, semantic=True, risk_mode="protect"):
     for i, r in enumerate(rows):
         if r.pack_id != "generic" and r.episode > store.get_pack_meta(r.pack_id).total_episodes:
             raise ValueError("集号越界")
-        groups[r.pack_id, r.episode, r.position_ms is not None].append(i)
+        groups[r.source, r.work, r.pack_id, r.episode, r.position_ms is not None].append(i)
     batches, py, js = [], [None] * len(rows), [None] * len(rows)
-    for (pid, ep, timed), ids in groups.items():
-        batch = dict(risk_mode=risk_mode, pack_id=pid, episode=ep, position_ms=0 if timed else None,
+    for (_, _, pid, ep, timed), ids in groups.items():
+        batch = dict(use_context=use_context, use_history=use_history, risk_mode=risk_mode,
+                     pack_id=pid, episode=ep, position_ms=0 if timed else None,
                      items=[dict(text=rows[i].text, video_time_sec=rows[i].position_ms / 1000 if timed else None)
                             for i in ids])
         batches.append(batch)
@@ -140,6 +141,8 @@ def main():
     run = cmd.add_parser("run")
     run.add_argument("inputs", nargs="*", type=Path)
     run.add_argument("--train", type=Path, help="训练集作品隔离检查，使用相同格式")
+    run.add_argument("--no-context", action="store_true", help="关闭通用模式上下文复核")
+    run.add_argument("--with-history", action="store_true", help="额外使用前 12 秒弹幕")
     run.add_argument("--risk-mode", choices=["protect", "balanced", "off"], default="protect")
     run.add_argument("--no-semantic", action="store_true", help="关闭两端语义层做对照")
     run.add_argument("--strict", action="store_true", help="跨引擎分歧时退出码为 1")
@@ -165,7 +168,8 @@ def main():
         if args.train and {r.work for r in rows} & {r.work for r in load(args.train)}:
             parser.error("训练集与评测集作品重叠")
         with tempfile.TemporaryDirectory() as tmp:
-            result = asyncio.run(evaluate(rows, Path(tmp) / "bench.db", semantic=not args.no_semantic, risk_mode=args.risk_mode))
+            result = asyncio.run(evaluate(rows, Path(tmp) / "bench.db", semantic=not args.no_semantic, risk_mode=args.risk_mode,
+                                          use_context=not args.no_context, use_history=args.with_history))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if args.strict and result["mismatch_rows"]:
             sys.exit(1)

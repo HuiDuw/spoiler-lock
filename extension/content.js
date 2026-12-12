@@ -2,7 +2,7 @@
 (function () {
   const engine = new SpoilerLockStandalone.StandaloneEngine();
   const jobs = new Map();
-  const defaults = { enabled: true, strict: true, riskMode: "protect", protection: "auto", runMode: "standalone" };
+  const defaults = { enabled: true, strict: true, riskMode: "protect", useContext: true, useHistory: false, protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
   let bundled = {}, localRegistry, catalog = [], storage = {};
@@ -139,7 +139,10 @@
       });
     }
     const ctx = context();
-    const { pack_id, position_ms } = ctx;
+    const { pack_id } = ctx;
+    // The first pass sees the original segment. Never rebuild a window from worker chunks.
+    const genericTimed = !ctx.pack && manualEpisode === null && ctx.playing && config.useContext && config.riskMode !== "off";
+    const position_ms = genericTimed ? 0 : ctx.position_ms;
     const episode = position_ms == null ? ctx.episode : ctx.playing;
     const current = generation;
     jobs.set(requestId, current);
@@ -167,7 +170,10 @@
     }
 
     // Finish cheap decisions across the entire segment before the first model call.
-    const fast = engine.filterBatchStandalone(pack_id, episode, unique, packs, true, position_ms, true, config.riskMode);
+    const fast = engine.filterBatchStandalone(
+      pack_id, episode, genericTimed && config.useHistory ? items : unique, packs, true,
+      position_ms, true, config.riskMode, config.useContext, config.useHistory
+    );
     publish(fast.decisions);
     const remaining = [...pending.values()];
     for (let i = 0; i < remaining.length; i += 96) {

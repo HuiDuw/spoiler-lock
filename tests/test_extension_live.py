@@ -140,6 +140,22 @@ def test_mv3_player(tmp_path: Path) -> None:
                 popup.reload()
                 playwright.expect(popup.locator("#riskMode")).to_have_value(mode)
                 assert segment(probe) == kept
+            # One prefetched segment, deliberately out of chronological order.
+            texts = ["他回来了", "下一集", "他回来了", "第八集队长退场"]
+            times = [15000, 12000, 11000, 23000]
+            assert segment(texts, times=times).count("他回来了") == 2
+            assert "第八集队长退场" not in segment(texts, times=times)
+            popup.check("#useHistory")
+            popup.click("#btnSave")
+            popup.wait_for_function("async () => (await chrome.storage.local.get('useHistory')).useHistory === true")
+            assert segment(texts, times=times).count("他回来了") == 1
+            assert "第八集队长退场" not in segment(texts, times=times)
+            popup.uncheck("#useContext")
+            playwright.expect(popup.locator("#useHistory")).to_be_disabled()
+            popup.click("#btnSave")
+            popup.wait_for_function("async () => (await chrome.storage.local.get('useContext')).useContext === false")
+            assert segment(texts, times=times).count("他回来了") == 2
+            assert "第八集队长退场" in segment(texts, times=times)
             popup.close()
             # Simulate an unresponsive inference worker after the synchronous policy pass.
             worker.evaluate("""() => {

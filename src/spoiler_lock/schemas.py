@@ -331,7 +331,7 @@ class DanmakuDecision(BaseModel):
     text: str
     label: Literal["SAFE", "MILD_HINT", "HARD_SPOILER"]
     blocked: bool
-    stage: Literal["L1_FAST_PASS", "L2_LOCAL_SCORER", "L2_SEMANTIC", "L2_RISK_MODEL", "L2_ONNX_MODEL", "L3_CACHE", "L3_LLM_REVIEW"]
+    stage: Literal["L1_FAST_PASS", "L2_LOCAL_SCORER", "L2_SEMANTIC", "L2_RISK_MODEL", "L2_CONTEXT", "L2_ONNX_MODEL", "L3_CACHE", "L3_LLM_REVIEW"]
     confidence: float = Field(..., ge=0.0, le=1.0)
     reason: str
     matched_terms: list[str] = Field(default_factory=list)
@@ -345,6 +345,8 @@ class DanmakuFilterRequest(BaseModel):
     episode: int = Field(default=0, ge=0, description="已看完集数，0 表示未确认进度")
     items: list[DanmakuItem] = Field(..., min_length=1)
     use_llm_l3: bool = False
+    use_context: bool = True
+    use_history: bool = Field(False, description="实验性使用同批次前 12 秒弹幕，需开启上下文复核")
     risk_mode: Literal["protect", "balanced", "off"] = "protect"
 
 

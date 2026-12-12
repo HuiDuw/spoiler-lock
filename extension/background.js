@@ -1,4 +1,4 @@
-importScripts("semantic_data.js", "semantic.js", "textcnn_runtime.js", "hub_core.js");
+importScripts("semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
 
 const DEFAULT_CONFIG = {
   enabled: true,
@@ -128,7 +128,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             packId,
             message.payload.episode,
             message.payload.items,
-            packsBundle, false, message.payload.position_ms, true, cfg.riskMode
+            packsBundle, false, message.payload.position_ms, true, cfg.riskMode, false
           );
           sendResponse({ ok: true, data: {
             decisions: data.decisions.map(({ id, blocked }) => ({ id, blocked })),
@@ -150,6 +150,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             position_ms: message.payload.position_ms,
             items: message.payload.items,
             risk_mode: cfg.riskMode,
+            use_context: false,  // already evaluated on the full segment in content.js
           }),
         });
         const data = await r.json();
