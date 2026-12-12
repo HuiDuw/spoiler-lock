@@ -1,4 +1,4 @@
-importScripts("textcnn_runtime.js");
+importScripts("textcnn_runtime.js", "hub_core.js");
 
 const DEFAULT_CONFIG = {
   enabled: true,
@@ -11,11 +11,15 @@ const DEFAULT_CONFIG = {
 let feedbackQueue = Promise.resolve();
 const standaloneEngine = new self.SpoilerLockStandalone.StandaloneEngine();
 let packsBundle = null;
-let bundled = {};
+let bundled = {}, localRegistry;
+let storage = {};
+const loadStorage = chrome.storage.local.get(["customPacks","hubPacks"]).then(data => {
+  storage = {...data,...storage};
+});
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.customPacks && packsBundle) {
-    packsBundle = { ...bundled, ...changes.customPacks.newValue };
-  }
+  if (area !== "local" || !(changes.customPacks || changes.hubPacks)) return;
+  for (const key of ["customPacks","hubPacks"]) if (changes[key]) storage[key] = changes[key].newValue || {};
+  if (packsBundle) packsBundle = SpoilerHub.merge(bundled,storage,localRegistry);
 });
 let initPromise = null;
 
@@ -24,10 +28,12 @@ async function ensureStandaloneLoaded() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const [binResp, metaResp, packsResp] = await Promise.all([
+    const [binResp, metaResp, packsResp, registry] = await Promise.all([
       fetch(chrome.runtime.getURL("assets/textcnn_int8.bin")),
       fetch(chrome.runtime.getURL("assets/textcnn_meta.json")),
       fetch(chrome.runtime.getURL("assets/packs_bundle.json")).catch(() => null),
+      fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
+      loadStorage,
     ]);
     const [binBuf, metaJson, packsJson] = await Promise.all([
       binResp.arrayBuffer(),
@@ -36,8 +42,8 @@ async function ensureStandaloneLoaded() {
     ]);
     standaloneEngine.loadModel(binBuf, metaJson);
     bundled = packsJson;
-    const { customPacks } = await chrome.storage.local.get("customPacks");
-    packsBundle = { ...bundled, ...customPacks };
+    localRegistry = registry;
+    packsBundle = SpoilerHub.merge(bundled,storage,localRegistry);
   })();
 
   try { await initPromise; } finally { initPromise = null; }
@@ -50,6 +56,11 @@ async function getConfig() {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (message.type === "OPEN_HUB" && sender.tab && /^[A-Za-z0-9_-]{1,64}$/.test(message.id)) {
+      await chrome.tabs.create({url:chrome.runtime.getURL("hub.html") + "#" + message.id});
+      sendResponse({ok:true});
+      return;
+    }
     if (message.type === "LOCAL_FEEDBACK" && sender.tab) {
       feedbackQueue = feedbackQueue.catch(() => {}).then(async () => {
         const {feedback} = await chrome.storage.local.get({feedback: []});
@@ -107,8 +118,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
       const packId = message.payload.pack_id || "generic";
+      await loadStorage;
 
-      if (cfg.runMode === "standalone") {
+      if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
         try {
           await ensureStandaloneLoaded();
           const data = standaloneEngine.filterBatchStandalone(
@@ -148,8 +160,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (message.type === "ASK_QA") {
       const packId = message.payload.pack_id || "generic";
+      await loadStorage;
 
-      if (cfg.runMode === "standalone") {
+      if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
         try {
           await ensureStandaloneLoaded();
           const data = standaloneEngine.answerStandalone(

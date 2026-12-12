@@ -1,0 +1,185 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, value, cls) => {
+  const node = document.createElement(tag);
+  if (value != null) node.textContent = value;
+  if (cls) node.className = cls;
+  return node;
+};
+const hub = SpoilerHub;
+const storage = chrome.storage.local;
+const keys = ["hubCatalog","hubPacks","customPacks","hubChecked"];
+let local, registry, saved, filter = "all", busy = false;
+const focusId = () => location.hash.slice(1);
+const message = (value, error = false) => {
+  $("status").hidden = !value;
+  $("status").textContent = value;
+  $("status").classList.toggle("error",error);
+};
+
+// Decorative geometric book covers. Only packaged shapes and palette values are used.
+function cover(id) {
+  const art = [
+    ["#164f49","#85bda5","#fce6ad",'<circle cx="44" cy="24" r="10" fill="var(--b)"/><path d="M0 62 30 21 68 69V88H0" fill="var(--a)"/><path d="m0 70 17-21 16 20 20-30 20 36v14H0" fill="var(--c)"/>'],
+    ["#553e67","#c4a6d0","#fff1c9",'<circle cx="34" cy="43" r="23" fill="none" stroke="var(--a)" stroke-width="1.5"/><path d="M34 7 40 36 64 43 40 50 34 79 28 50 4 43 28 36Z" fill="var(--b)"/>'],
+    ["#35436a","#98b9dc","#ffe8ae",'<path d="M43 11a29 29 0 1 0 17 48A28 28 0 0 1 43 11" fill="var(--a)"/><circle cx="49" cy="34" r="7" fill="var(--b)"/>'],
+    ["#743b2c","#e69e67","#ffe6b6",'<g fill="none" stroke="var(--a)" stroke-width="2"><circle cx="37" cy="42" r="31"/><circle cx="37" cy="42" r="23" stroke-dasharray="2 3"/><circle cx="37" cy="42" r="17"/></g><path d="M37 21v21l16 7" fill="none" stroke="var(--b)" stroke-width="3"/>'],
+    ["#115065","#5fa7ab","#ffeece",'<circle cx="24" cy="26" r="10" fill="var(--b)"/><path d="M0 51Q14 38 34 51T68 51V88H0" fill="var(--a)"/><path d="M0 65Q14 52 34 65T68 65" stroke="var(--b)" stroke-width="2" fill="none"/>']
+  ];
+  const index = ["frieren_s1","madoka_magica","re_zero","steins_gate","tide_letters"].indexOf(id);
+  const [c,a,b,shape] = art[index < 0 ? id.length % art.length : index];
+  const node = el("div",null,"cover");
+  node.setAttribute("aria-hidden","true");
+  node.innerHTML = '<svg viewBox="0 0 68 88" style="--a:'+a+';--b:'+b+';--c:'+c+'"><rect width="68" height="88" fill="'+c+'"/>'+shape+'<path d="M5 0v88" stroke="white" opacity=".25"/></svg>';
+  return node;
+}
+function sourceFor(id, state) {
+  const base = local.packs.find(p => p.id === id && p.builtin);
+  const installed = state.hubPacks?.[id]?.entry;
+  const active = !installed || (base && hub.compare(base.version,installed.version) >= 0) ? base : installed;
+  return {base,installed,active,custom:Object.hasOwn(state.customPacks || {},id)};
+}
+function rows() {
+  const entries = new Map(registry.packs.map(p => [p.id,p]));
+  for (const p of local.packs) if (p.builtin && !entries.has(p.id)) entries.set(p.id,p);
+  for (const item of Object.values(saved.hubPacks || {})) {
+    if (!entries.has(item.entry.id)) entries.set(item.entry.id,item.entry);
+  }
+  return Array.from(entries.values(), p => {
+    const source = sourceFor(p.id,saved);
+    const update = !source.custom && source.active && hub.compare(p.version,source.active.version)>0;
+    return {p,...source,update};
+  }).sort((a,b) => Number(b.p.id===focusId())-Number(a.p.id===focusId()));
+}
+
+function render() {
+  const data = rows();
+  const tests = {all:() => true, installed:r => r.active || r.custom, updates:r => r.update};
+  for (const tab of document.querySelectorAll("nav button")) {
+    const key = tab.dataset.filter;
+    tab.setAttribute("aria-pressed",key===filter);
+    tab.textContent = {all:"全部",installed:"已启用",updates:"可更新"}[key]+"  "+data.filter(tests[key]).length;
+  }
+  const time = saved.hubChecked ? new Date(saved.hubChecked).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 已检查" : "离线目录";
+  $("revision").textContent = "r"+registry.revision+" · "+time;
+  const norm = x => x.normalize("NFKC").toLowerCase().replace(/\s/g,"");
+  const q = norm($("query").value);
+  $("list").replaceChildren();
+  for (const row of data.filter(tests[filter])) {
+    const {p,base,installed,active,custom,update} = row;
+    if (![p.id,p.title,...p.aliases].some(x => norm(x).includes(q))) continue;
+    const item = el("article",null,"entry");
+    item.dataset.id = p.id;
+    item.classList.toggle("recommended",p.id===focusId());
+    const body = el("div",null,"body"), info = el("div",null,"info");
+    const detail = el("details");
+    const timing = p.timed === 0 ? "按集解锁" : p.timed === p.episodes ? "秒级解锁" : p.timed+" 集有时间轴";
+    info.append(el("span",p.edition),el("span",p.episodes+" 集"),el("span",timing,p.timed ? "timed" : ""));
+    detail.append(el("summary","v"+p.version+"　·　"+(p.bytes/1024).toFixed(1)+" KB　·　校验信息"),
+      el("p",p.id+" · SpoilerPack "+p.schema+" · SHA-256 "+p.sha256));
+    body.append(el("h2",p.title),info,detail);
+    const actions = el("div",null,"actions");
+    function button(text,action,cls) {
+      const b = el("button",text,cls);
+      b.disabled = busy;
+      b.onclick = () => run(action);
+      actions.append(b);
+    }
+    if (custom) {
+      actions.append(el("span","手动导入优先","badge"),el("small","可在扩展弹窗移除手动包"));
+    } else if (update) {
+      actions.append(el("small","当前 v"+active.version));
+      button("更新到 v"+p.version,() => install(p),"primary");
+    } else if (active) {
+      actions.append(el("span",active===base ? "内置" : "已安装","badge"));
+    } else {
+      button("安装并启用",() => install(p),"primary");
+      if (isSeed(p)) actions.append(el("small","可离线安装"));
+    }
+    if (installed) button(base ? "恢复内置" : "移除",() => remove(p,installed),"secondary");
+    item.append(cover(p.id),body,actions);
+    $("list").append(item);
+  }
+  $("empty").hidden = !!$("list").childElementCount;
+  $("empty").textContent = q ? "没有匹配项，试试其他名称。" : filter === "updates" ? "当前目录中没有待更新的知识包。" : "暂无知识包。";
+}
+
+async function reload() {
+  saved = await storage.get(keys);
+  registry = hub.latest(local,saved.hubCatalog);
+  render();
+}
+async function run(action) {
+  if (busy) return;
+  busy = $("refresh").disabled = true;
+  render();
+  try { await action(); }
+  catch(e) {
+    message((e.name === "TypeError" || e.name === "TimeoutError" ? "网络不可用或响应无效，请稍后重试。" : e.message) +
+      " 本地知识包保持不变。",true);
+  } finally {
+    busy = $("refresh").disabled = false;
+    await reload();
+    if (!$("status").hidden) $("status").scrollIntoView({block:"nearest"});
+  }
+}
+function locked(action) {
+  return navigator.locks.request("spoilerlock-hub", async () => {
+    const state = await storage.get(keys);
+    return action(state,hub.latest(local,state.hubCatalog));
+  });
+}
+async function checkUpdates() {
+  message("正在向 GitHub 核对目录…");
+  const remote = await hub.refresh();
+  await locked(async (state,current) => {
+    hub.advance(current,remote);
+    for (const p of remote.packs) {
+      const installed = sourceFor(p.id,state).active;
+      if (installed) hub.upgrade(installed,p);
+    }
+    await storage.set({hubCatalog:remote,hubChecked:Date.now()});
+  });
+  await reload();
+  const n = rows().filter(r => r.update).length;
+  message(n ? "发现 "+n+" 个可更新的知识包，请选择要更新的作品。" : "已核对 GitHub 目录，当前没有待更新的知识包。");
+}
+function isSeed(p) {
+  return p.id===hub.seed && local.packs.some(item => item.id===p.id && item.sha256===p.sha256);
+}
+async function install(p) {
+  message("正在获取并校验《"+p.title+"》…");
+  const data = isSeed(p) ? await (await fetch("assets/hub_seed.json")).arrayBuffer() : await hub.fetchPack(p);
+  const pack = await hub.verify(p,data,validatePack);
+  await locked(async (state,current) => {
+    const latest = current.packs.find(x => x.id===p.id);
+    if (!latest || latest.sha256!==p.sha256 || latest.version!==p.version) throw Error("目录已变化，请重试。");
+    const {active,custom} = sourceFor(p.id,state);
+    if (custom) throw Error("已有同 ID 手动包。");
+    if (active) hub.upgrade(active,p);
+    await storage.set({hubPacks:{...state.hubPacks,[p.id]:{entry:p,pack}}});
+  });
+  message("《"+p.title+"》v"+p.version+" 已校验并启用。刷新已打开的播放页可重新过滤弹幕。");
+}
+async function remove(p,previous) {
+  if (!confirm("移除《"+p.title+"》的 Hub 副本？内置包和手动包将保留。")) return;
+  await locked(async state => {
+    const entries = state.hubPacks || {};
+    if (entries[p.id]?.entry.sha256 !== previous.sha256) throw Error("安装状态已变化，请重试。");
+    delete entries[p.id];
+    await storage.set({hubPacks:entries});
+  });
+  message("已移除 Hub 副本。");
+}
+
+async function init() {
+  local = hub.catalog(await (await fetch("assets/registry.json")).json());
+  await reload();
+  $("refresh").onclick = () => run(checkUpdates);
+  $("query").oninput = render;
+  for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => { filter=tab.dataset.filter; render(); };
+  chrome.storage.onChanged.addListener((changes,area) => {
+    if (area==="local" && keys.some(k => changes[k]) && !busy) reload();
+  });
+}
+init().catch(e => message("无法加载本地目录。" + e.message,true));

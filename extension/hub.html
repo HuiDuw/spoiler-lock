@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>知识包中心 · SpoilerLock</title>
+  <link rel="stylesheet" href="hub.css">
+  <script defer src="pack_validation.js"></script>
+  <script defer src="hub_core.js"></script>
+  <script defer src="hub.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="9" fill="#ff7849"/>
+        <path d="M8 12h20M8 18h14M8 24h8" stroke="#152d2b" stroke-width="3.5"/><circle cx="26" cy="24" r="3" fill="white"/>
+      </svg>
+      SpoilerLock <span>Knowledge Hub</span>
+    </div>
+    <a href="https://github.com/HuiDuw/spoiler-lock/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">贡献知识包 ↗</a>
+  </div></header>
+  <main class="wrap">
+    <section class="heading">
+      <div><h1>知识包中心</h1><p>按作品添加防剧透规则。匹配到对应播放页后，扩展会自动启用。</p></div>
+      <div class="sync">
+        <button id="refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg>检查更新</button>
+        <small id="revision"></small>
+      </div>
+    </section>
+    <p id="status" role="status" hidden></p>
+    <div class="toolbar">
+      <nav aria-label="按状态筛选">
+        <button data-filter="all" aria-pressed="true">全部</button>
+        <button data-filter="installed" aria-pressed="false">已启用</button>
+        <button data-filter="updates" aria-pressed="false">可更新</button>
+      </nav>
+      <input id="query" type="search" aria-label="搜索作品或别名" placeholder="搜索作品、别名或 ID">
+    </div>
+    <section id="list" aria-label="知识包目录"></section>
+    <p id="empty" hidden></p>
+    <aside>
+      <strong>来源与隐私</strong>
+      <p>目录来自 GitHub 的 HuiDuw/spoiler-lock。搜索和播放页匹配都在本地完成。检查更新会请求目录，下载时会请求对应包。安装前核对 SHA-256 和知识包结构。</p>
+      <p>手动导入的同 ID 包优先。Hub 安装的包使用扩展离线引擎，不会写入 Python 数据库。已加载的弹幕需刷新播放页才能重新过滤。</p>
+    </aside>
+  </main>
+</body>
+</html>

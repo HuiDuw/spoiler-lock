@@ -1,0 +1,4 @@
+data/packs/*.json text eol=lf
+hub/**/*.json text eol=lf
+extension/assets/registry.json text eol=lf
+extension/assets/hub_seed.json text eol=lf

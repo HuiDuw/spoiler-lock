@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -45,6 +47,9 @@ jobs:
 
       - name: Validate SpoilerPacks Schema & Zero Forward-Leak
         run: python scripts/validate_packs.py
+
+      - name: Check Knowledge Hub metadata and digests
+        run: python scripts/build_hub.py --check --compare-parent
 
       - name: Build Browser Extension Bundle
         run: python scripts/build_extension_zip.py

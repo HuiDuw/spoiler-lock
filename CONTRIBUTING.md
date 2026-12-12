@@ -35,17 +35,19 @@ spoiler-lock build-pack \
 - 随集数演化的关系边（`valid_from_ep` / `valid_to_ep`）；
 - 关键伏笔的 `planted_ep` 与 `resolved_ep`。
 
-### 第 3 步：运行自动化防剧透审计与同步浏览器离线包
+### 第 3 步　通过 Knowledge Hub 提交可选包
 
-```bash
-# 1. 运行 Schema 与 0 前向泄露校验门禁
-python scripts/validate_packs.py
+将审核后的文件放入 hub/packs/<pack_id>.json，文件名须与包 ID 一致。如果 CLI 在 data/packs 生成了同一包，请将新文件移动到 hub/packs。data/packs 仅用于扩展默认启用的内置包。
 
-# 2. 同步更新浏览器独立版扩展内置知识包
-python training/export_browser_bundle.py
+1. 在 hub/catalog.json 的 packs 增加相同 ID 的条目。version 使用三段数字，例如 1.0.0。edition 标明季度和剪辑版本。可选 aliases 仅填写包内已有、不会泄露剧情的搜索别名。不要写剧情摘要、账号或推广链接。
+2. 每次改动目录都递增 revision。包文件内容变化同时递增对应 version。文件统一使用 UTF-8 和 LF。维护者应核对作品来源、揭晓时刻、歧义别名和剧透触发条件，确认有权分发后再合并。
+3. 运行下列命令。首个可选包 frieren_s1 兼作离线样本，脚本会同步其副本。其余可选包只在用户主动下载安装时获取。
 
-# 3. 运行全量单元测试
-pytest -v
-```
+    python scripts/build_hub.py
+    python scripts/build_hub.py --check
+    python scripts/validate_packs.py
+    pytest -q
 
-确认全部通过后提交 PR，GitHub Actions CI 将自动执行防剧透门禁校验。
+提交源数据、hub/catalog.json、生成的 extension/assets/registry.json 和有变动的离线样本。提交 PR 时注明集序依据、时间轴版本和测试结果，剧透内容折叠标记。CI 会运行 Python 与扩展校验器，并与父提交比较版本。合并到 main 后，用户点击「检查更新」即可发现条目，GitHub 缓存可能短暂延迟。修订已发布的错误包时递增版本并重新发布，旧版本不会覆盖已安装的新包。
+
+若专门维护内置包，先同步 extension/assets/packs_bundle.json，再执行上方检查。变更浏览器默认离线包还需要更新扩展发行文件。

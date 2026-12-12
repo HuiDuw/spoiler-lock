@@ -149,3 +149,5 @@ document.getElementById("clearFeedback").onclick = async () => {
   }
 };
 renderFeedback();
+
+document.getElementById("openHub").onclick = () => chrome.runtime.openOptionsPage();

@@ -1,0 +1,450 @@
+{
+  "schema_version": 2,
+  "pack_id": "frieren_s1",
+  "title": "葬送的芙莉莲",
+  "aliases": [
+    "葬送のフリーレン",
+    "Frieren: Beyond Journey’s End",
+    "葬送的芙莉莲 第一季",
+    "葬送的芙莉蓮"
+  ],
+  "total_episodes": 28,
+  "description": "TV 第一季分集要点。按单集编号，未收录合并剪辑及后续季度。",
+  "entities": [
+    {
+      "id": "frieren",
+      "name": "芙莉莲",
+      "revealed_at_ep": 1,
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "精灵魔法使，曾跟随勇者一行旅行。"
+        }
+      ]
+    },
+    {
+      "id": "himmel",
+      "name": "辛美尔",
+      "revealed_at_ep": 1,
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "勇者，重视和同伴共度的时光。"
+        }
+      ]
+    },
+    {
+      "id": "heiter",
+      "name": "海塔",
+      "revealed_at_ep": 1,
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "勇者队伍中的僧侣。"
+        }
+      ]
+    },
+    {
+      "id": "eisen",
+      "name": "艾泽",
+      "revealed_at_ep": 1,
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "勇者队伍中的矮人战士。"
+        }
+      ]
+    },
+    {
+      "id": "fern",
+      "name": "菲伦",
+      "revealed_at_ep": 2,
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "接受芙莉莲指导的少女。"
+        }
+      ]
+    },
+    {
+      "id": "stark",
+      "name": "修塔尔克",
+      "revealed_at_ep": 5,
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "艾泽的弟子。"
+        }
+      ]
+    },
+    {
+      "id": "aura",
+      "name": "阿乌拉",
+      "revealed_at_ep": 7,
+      "profiles": [
+        {
+          "revealed_at_ep": 7,
+          "summary": "与魔族使者有关的魔族。"
+        }
+      ]
+    },
+    {
+      "id": "sein",
+      "name": "赞因",
+      "revealed_at_ep": 13,
+      "profiles": [
+        {
+          "revealed_at_ep": 13,
+          "summary": "擅长治疗的僧侣。"
+        }
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "f01",
+      "revealed_at_ep": 1,
+      "summary": "芙莉莲一行从王都告别。相约再看流星雨时，她才感受到伙伴们老去的速度。",
+      "entity_ids": [
+        "frieren"
+      ]
+    },
+    {
+      "id": "f02",
+      "revealed_at_ep": 2,
+      "summary": "海塔托付芙莉莲教菲伦魔法，两人踏上旅程，在乡村寻找辛美尔故乡的花。",
+      "entity_ids": [
+        "frieren",
+        "himmel",
+        "heiter",
+        "fern"
+      ]
+    },
+    {
+      "id": "f03",
+      "revealed_at_ep": 3,
+      "summary": "菲伦在城里跟踪独自购物的师父。后来师徒对付被封印的魔族，展示了魔法的演变。",
+      "entity_ids": [
+        "fern"
+      ]
+    },
+    {
+      "id": "f04",
+      "revealed_at_ep": 4,
+      "summary": "艾泽带师徒寻找弗兰梅留下的记录，三人在巨树下找到有关灵魂安眠之地的线索。",
+      "entity_ids": [
+        "eisen"
+      ]
+    },
+    {
+      "id": "f05",
+      "revealed_at_ep": 5,
+      "summary": "村民失踪与模仿亲人的幻影有关。旅途中，师徒遇到艾泽的徒弟修塔尔克。",
+      "entity_ids": [
+        "eisen",
+        "stark"
+      ]
+    },
+    {
+      "id": "f06",
+      "revealed_at_ep": 6,
+      "summary": "修塔尔克面对守在村外的龙，终于亲自验证了自己的力量，随后加入队伍。",
+      "entity_ids": [
+        "stark"
+      ]
+    },
+    {
+      "id": "f07",
+      "revealed_at_ep": 7,
+      "summary": "解放祭唤起芙莉莲对辛美尔的回忆。在另一座城市，她质疑魔族使者的意图。",
+      "entity_ids": [
+        "frieren",
+        "himmel"
+      ]
+    },
+    {
+      "id": "f08",
+      "revealed_at_ep": 8,
+      "summary": "芙莉莲遭到囚禁，菲伦和修塔尔克则设法救下伯爵。",
+      "entity_ids": [
+        "frieren",
+        "fern",
+        "stark"
+      ]
+    },
+    {
+      "id": "f09",
+      "revealed_at_ep": 9,
+      "summary": "战斗分成两处，城内的伙伴对付使者，城外的芙莉莲独自面对阿乌拉和她的军队。",
+      "entity_ids": [
+        "frieren",
+        "aura"
+      ]
+    },
+    {
+      "id": "f10",
+      "revealed_at_ep": 10,
+      "summary": "弗兰梅的教导解释了芙莉莲为何长期隐藏魔力。天平的结果逆转了战局。",
+      "entity_ids": [
+        "frieren"
+      ]
+    },
+    {
+      "id": "f11",
+      "revealed_at_ep": 11,
+      "summary": "北方的严冬阻断去路，一行人和武僧克拉夫特在小屋共度冬天。",
+      "entity_ids": []
+    },
+    {
+      "id": "f12",
+      "revealed_at_ep": 12,
+      "summary": "剑之乡保存着勇者之剑，这里的见闻揭开了辛美尔当年没有拔出剑的往事。",
+      "entity_ids": [
+        "himmel"
+      ]
+    },
+    {
+      "id": "f13",
+      "revealed_at_ep": 13,
+      "summary": "赞因轻松解毒的本领让芙莉莲想邀请他入队，他也重新考虑年轻时的冒险梦想。",
+      "entity_ids": [
+        "frieren",
+        "sein"
+      ]
+    },
+    {
+      "id": "f14",
+      "revealed_at_ep": 14,
+      "summary": "一次生日争执让队伍重新思考挑选礼物的意义，芙莉莲也回忆起辛美尔送的戒指。",
+      "entity_ids": [
+        "frieren",
+        "himmel"
+      ]
+    },
+    {
+      "id": "f15",
+      "revealed_at_ep": 15,
+      "summary": "赞因在村民沉睡的危机中发挥关键作用。之后修塔尔克接受了贵族的特殊委托。",
+      "entity_ids": [
+        "stark",
+        "sein"
+      ]
+    },
+    {
+      "id": "f16",
+      "revealed_at_ep": 16,
+      "summary": "一行人拜访长年守村的矮人战士，赞因继续打听旧友的行踪。",
+      "entity_ids": [
+        "sein"
+      ]
+    },
+    {
+      "id": "f17",
+      "revealed_at_ep": 17,
+      "summary": "赞因决定沿另一条路追寻朋友。分别后，芙莉莲照顾生病的菲伦。",
+      "entity_ids": [
+        "frieren",
+        "fern",
+        "sein"
+      ]
+    },
+    {
+      "id": "f18",
+      "revealed_at_ep": 18,
+      "summary": "为进入北部高原，师徒来到魔法都市，报名参加一级魔法使考试。",
+      "entity_ids": []
+    },
+    {
+      "id": "f19",
+      "revealed_at_ep": 19,
+      "summary": "第一场考核要求各组捕获陨铁鸟。芙莉莲利用小动物的习性思考捕捉办法。",
+      "entity_ids": [
+        "frieren"
+      ]
+    },
+    {
+      "id": "f20",
+      "revealed_at_ep": 20,
+      "summary": "考生们围绕陨铁鸟展开争夺，菲伦所在的小组也被卷入战斗。",
+      "entity_ids": [
+        "fern"
+      ]
+    },
+    {
+      "id": "f21",
+      "revealed_at_ep": 21,
+      "summary": "芙莉莲分析场地的结界。重新落下的雨改变了同伴战斗的条件。",
+      "entity_ids": [
+        "frieren"
+      ]
+    },
+    {
+      "id": "f22",
+      "revealed_at_ep": 22,
+      "summary": "通过初试的考生获得短暂休息，师徒与修塔尔克一起寻找记忆中的餐厅。",
+      "entity_ids": [
+        "stark"
+      ]
+    },
+    {
+      "id": "f23",
+      "revealed_at_ep": 23,
+      "summary": "第二场考核的目标是抵达零落王墓深处，考生们对是否合作意见不一。",
+      "entity_ids": []
+    },
+    {
+      "id": "f24",
+      "revealed_at_ep": 24,
+      "summary": "迷宫中的复制体能重现考生的实力，队伍在通道中遇到强敌。",
+      "entity_ids": []
+    },
+    {
+      "id": "f25",
+      "revealed_at_ep": 25,
+      "summary": "考生们汇合后商讨如何对付芙莉莲的复制体，菲伦指出师父施法时的破绽。",
+      "entity_ids": [
+        "frieren",
+        "fern"
+      ]
+    },
+    {
+      "id": "f26",
+      "revealed_at_ep": 26,
+      "summary": "师徒分工迎战复制体，其他考生也根据对手特点调整分组，最终攻克迷宫。",
+      "entity_ids": []
+    },
+    {
+      "id": "f27",
+      "revealed_at_ep": 27,
+      "summary": "菲伦的法杖在考试中损坏。最终考核改为面谈，师徒得到了不同的评价。",
+      "entity_ids": [
+        "fern"
+      ]
+    },
+    {
+      "id": "f28",
+      "revealed_at_ep": 28,
+      "summary": "通过考核的人获得选择魔法的机会。旅伴和新认识的朋友道别，再次启程。",
+      "entity_ids": []
+    }
+  ],
+  "spoiler_lexicon": [
+    {
+      "term": "灵魂安眠之地",
+      "revealed_at_ep": 4
+    },
+    {
+      "term": "修塔尔克",
+      "revealed_at_ep": 5
+    },
+    {
+      "term": "阿乌拉",
+      "revealed_at_ep": 7
+    },
+    {
+      "term": "克拉夫特",
+      "revealed_at_ep": 11
+    },
+    {
+      "term": "剑之乡",
+      "revealed_at_ep": 12
+    },
+    {
+      "term": "赞因",
+      "revealed_at_ep": 13
+    },
+    {
+      "term": "陨铁鸟",
+      "revealed_at_ep": 18
+    },
+    {
+      "term": "零落王墓",
+      "revealed_at_ep": 23
+    },
+    {
+      "term": "复制体",
+      "revealed_at_ep": 23
+    }
+  ],
+  "events": [
+    {
+      "id": "event_6",
+      "kind": "alliance",
+      "revealed_at_ep": 6,
+      "groups": [
+        [
+          "修塔尔克",
+          "休塔尔克"
+        ],
+        [
+          "入队",
+          "加入队伍"
+        ]
+      ]
+    },
+    {
+      "id": "event_10",
+      "kind": "death",
+      "revealed_at_ep": 10,
+      "groups": [
+        [
+          "阿乌拉",
+          "阿烏拉"
+        ],
+        [
+          "自裁",
+          "自尽",
+          "自杀"
+        ]
+      ]
+    },
+    {
+      "id": "event_12",
+      "kind": "plot",
+      "revealed_at_ep": 12,
+      "groups": [
+        [
+          "辛美尔",
+          "欣梅尔"
+        ],
+        [
+          "拔不出",
+          "没拔出",
+          "拔不动"
+        ]
+      ]
+    },
+    {
+      "id": "event_17",
+      "kind": "plot",
+      "revealed_at_ep": 17,
+      "groups": [
+        [
+          "赞因",
+          "扎因"
+        ],
+        [
+          "离队",
+          "退队",
+          "分道扬镳"
+        ]
+      ]
+    },
+    {
+      "id": "event_27",
+      "kind": "plot",
+      "revealed_at_ep": 27,
+      "groups": [
+        [
+          "菲伦",
+          "费伦"
+        ],
+        [
+          "通过面试",
+          "通过最终",
+          "一级合格"
+        ]
+      ]
+    }
+  ]
+}

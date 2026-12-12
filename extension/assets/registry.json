@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "revision": 2,
+  "packs": [
+    {
+      "id": "frieren_s1",
+      "title": "葬送的芙莉莲",
+      "aliases": [
+        "葬送のフリーレン",
+        "Frieren: Beyond Journey’s End",
+        "葬送的芙莉莲 第一季",
+        "葬送的芙莉蓮"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 单集版",
+      "episodes": 28,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 10490,
+      "sha256": "8297a7573102ad6676a6821601eda739a8ed5d23ab623fa936eb1aaf6b8d2c63"
+    },
+    {
+      "id": "madoka_magica",
+      "title": "魔法少女小圆",
+      "aliases": [
+        "Puella Magi Madoka Magica",
+        "小圆"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 本篇 · 不含剧场版",
+      "episodes": 12,
+      "timed": 0,
+      "schema": 1,
+      "builtin": true,
+      "bytes": 11924,
+      "sha256": "d9b7965b028abef816b3f02ed3e2b7247504e2eaf8497172c3cedbe655a987bf"
+    },
+    {
+      "id": "re_zero",
+      "title": "Re:从零开始的异世界生活",
+      "aliases": [
+        "Re:0",
+        "Re:Zero",
+        "从零开始的异世界生活"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 非新编集版",
+      "episodes": 25,
+      "timed": 0,
+      "schema": 1,
+      "builtin": true,
+      "bytes": 15883,
+      "sha256": "217ac25d939116c1b7409a1e369dac3b3a7270c409244ee5680a3b8401a2a6fa"
+    },
+    {
+      "id": "steins_gate",
+      "title": "命运石之门",
+      "aliases": [
+        "Steins;Gate",
+        "石头门",
+        "シュタインズ・ゲート"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 本篇 · 不含续作",
+      "episodes": 24,
+      "timed": 0,
+      "schema": 2,
+      "builtin": true,
+      "bytes": 39940,
+      "sha256": "f97d0574fb5b854d3c92867ab88fcb2f7886c7d645d13b060d63da57017dc437"
+    },
+    {
+      "id": "tide_letters",
+      "title": "潮汐来信",
+      "aliases": [
+        "潮汐来信"
+      ],
+      "version": "1.0.0",
+      "edition": "原创示例 · 仓库配套字幕",
+      "episodes": 2,
+      "timed": 2,
+      "schema": 2,
+      "builtin": true,
+      "bytes": 5223,
+      "sha256": "4fe20c92b173af38b090873a4fe56677b5330810baec4e3782abc3208bf9ae2f"
+    }
+  ]
+}

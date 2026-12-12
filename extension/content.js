@@ -5,7 +5,7 @@
   const defaults = { enabled: true, strict: true, protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
-  let bundled = {};
+  let bundled = {}, localRegistry, catalog = [], storage = {};
   let manualEpisode = null;
   let selectedPack = "";
   let lastPage = "";
@@ -15,12 +15,16 @@
   const $ = id => document.getElementById("sl-" + id);
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
-    chrome.storage.local.get("customPacks"),
+    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog"]),
+    fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
       .then(r => r.json()).catch(() => ({})),
-  ]).then(([, stored, builtIn]) => {
+  ]).then(([, stored, registry, builtIn]) => {
     bundled = builtIn;
-    packs = { ...bundled, ...stored.customPacks };
+    storage = {...stored,...storage};
+    localRegistry = registry;
+    catalog = SpoilerHub.latest(registry,storage.hubCatalog).packs;
+    packs = SpoilerHub.merge(bundled,storage,registry);
     refresh();
   });
 
@@ -34,14 +38,9 @@
     const match = title.match(/第\s*(\d{1,3})\s*[话集]/) || title.match(/\bEP\s*(\d{1,3})\b/i) || epItem?.textContent.match(/^\s*(\d{1,3})\b/);
     const playing = Number(match?.[1]) || 0;
     // Avoid binding sequels, unrelated videos and unrecognised titles to the original series.
-    let pack = null;
-    if (config.protection === "auto" && !/第[二三四五六七八九十2-9]季|第二期|剧场版|外传|命运石之门\s*0|steins;?gate\s*0/i.test(title)) {
-      const name = title.replace(/[《》\s]/g, "");
-      pack = Object.values(packs).find(p => [p.title, ...(p.aliases || [])].some(alias => {
-        const key = alias.normalize("NFKC").toLowerCase().replace(/\s/g, "");
-        return key && name.startsWith(key) && /^(?:$|第\d+[话集]|[-_:：【(]|ep\d)/i.test(name.slice(key.length));
-      }));
-    }
+    const auto = config.protection === "auto";
+    let pack = auto ? SpoilerHub.match(title,Object.values(packs)) : null;
+    const suggestion = auto && !pack ? SpoilerHub.match(title,catalog) : null;
     if (pack && playing > pack.total_episodes) pack = null;
     const page = [location.pathname, new URLSearchParams(location.search).get("p"), pack?.pack_id, playing].join("|");
     if (lastPage !== page) {
@@ -59,6 +58,7 @@
     const video = document.querySelector(".bpx-player-video-wrap video, #bilibili-player video, video");
     const position_ms = timed ? Math.max(0, Math.floor((video?.currentTime || 0) * 1000)) : null;
     return {
+      suggestion: !selectedPack && playing <= suggestion?.episodes ? suggestion : null,
       pack, pack_id: pack?.pack_id || "generic", playing, position_ms,
       episode: manualEpisode ?? (pack && playing > pack.total_episodes ? 0 : Math.max(0, playing - 1)),
     };
@@ -82,6 +82,8 @@
         ...Object.values(packs).map(p => new Option(p.title, p.pack_id)));
     }
     $("pack").value = selectedPack;
+    $("hub").hidden = !config.enabled || !ctx.suggestion;
+    if (ctx.suggestion) $("hub").textContent = "查看《" + ctx.suggestion.title + "》知识包 ↗";
     $("progress").hidden = !ctx.pack;
     if (document.activeElement !== $("episode")) $("episode").value = ctx.episode;
     $("episode").max = ctx.pack?.total_episodes || 999;
@@ -97,8 +99,15 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || Object.keys(changes).every(key => key === "feedback")) return;
     for (const key in defaults) if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
-    if (changes.customPacks) {
-      packs = { ...bundled, ...changes.customPacks.newValue };
+    for (const key of ["customPacks","hubPacks","hubCatalog"]) {
+      if (changes[key]) storage[key] = changes[key].newValue;
+    }
+    if (changes.hubCatalog && localRegistry) {
+      catalog = SpoilerHub.latest(localRegistry,storage.hubCatalog).packs;
+      if (Object.keys(changes).length === 1) return refresh();
+    }
+    if ((changes.customPacks || changes.hubPacks) && localRegistry) {
+      packs = SpoilerHub.merge(bundled,storage,localRegistry);
       $("pack")?.replaceChildren();
       lastPage = "";
     }
@@ -208,6 +217,7 @@
       '#sl-progress,#sl-qa,#sl-notice{margin-top:12px}#sl-notice{color:#b2bfd1}#sl-query{width:68%}#sl-answer{max-height:28vh;overflow:auto;white-space:pre-wrap}</style>' +
       '<div id="sl-drawer" hidden><strong id="sl-mode"></strong>' +
       '<div style="margin-top:8px"><label>当前页面 <select id="sl-pack" style="max-width:75%;color:#e6edf7;background:#171d2b;border:1px solid #394356;padding:5px"></select></label></div>' +
+      '<button hidden id="sl-hub" style="margin-top:10px"></button>' +
       '<div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label><button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>' +
       '<div id="sl-qa"><input id="sl-query" placeholder="询问已看完的剧情" maxlength="500"> <button id="sl-ask">提问</button><div id="sl-answer"></div></div>' +
       '<div style="margin-top:10px"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button> <span id="sl-feedback" role="status"></span></div>' +
@@ -220,6 +230,10 @@
         position_ms: ctx.position_ms, mode: config.runMode, strict: config.strict};
       const result = await send("LOCAL_FEEDBACK", row);
       $("feedback").textContent = result.ok ? "已记录进度，不含原文" : "保存失败";
+    };
+    $("hub").onclick = event => {
+      const entry = context().suggestion;
+      if (event.isTrusted && entry) chrome.runtime.sendMessage({type:"OPEN_HUB",id:entry.id});
     };
     $("fab").onclick = () => { refresh(); $("drawer").hidden = !$("drawer").hidden; };
     $("pack").onchange = e => {

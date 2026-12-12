@@ -1,0 +1,34 @@
+{
+  "revision": 2,
+  "packs": {
+    "frieren_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 单集版"
+    },
+    "steins_gate": {
+      "version": "1.0.0",
+      "edition": "TV 本篇 · 不含续作",
+      "aliases": [
+        "Steins;Gate",
+        "石头门",
+        "シュタインズ・ゲート"
+      ]
+    },
+    "madoka_magica": {
+      "version": "1.0.0",
+      "edition": "TV 本篇 · 不含剧场版",
+      "aliases": [
+        "Puella Magi Madoka Magica",
+        "小圆"
+      ]
+    },
+    "re_zero": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 非新编集版"
+    },
+    "tide_letters": {
+      "version": "1.0.0",
+      "edition": "原创示例 · 仓库配套字幕"
+    }
+  }
+}
