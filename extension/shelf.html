@@ -7,7 +7,9 @@
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="shelf.css">
 <script defer src="shelf.js"></script>
+<script defer src="planner.js"></script>
 <script defer src="shelf_page.js"></script>
+<script defer src="shelf_views.js"></script>
 </head>
 <body>
 <header class="bar"><div class="wrap row">
@@ -15,11 +17,15 @@
   <nav><a href="start.html">使用指南</a><a href="hub.html">知识包中心 ↗</a></nav>
 </div></header>
 <main class="wrap">
+  <nav class="views" aria-label="追番中心">
+    <a href="#library">我的追番</a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
+  </nav>
+  <div role="status" id="notice"></div>
+  <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
     <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
     <button id="export" disabled>导出备份</button>
   </div></div>
-  <div role="status" id="notice"></div>
   <section id="hero">
     <div class="hero-copy">
       <div id="kicker">本机追番</div>
@@ -50,7 +56,51 @@
     </div>
   </section>
   <p class="fine">记录只保存在当前浏览器。续看将打开对应 B 站页面，若播放器没有自动定位，可在护盾中点击「跳到」。追番进度不会自动解锁后续剧情。</p>
+  </div>
+  <div id="calendarView" hidden>
+    <div class="row page-title"><h1>追番日历</h1><button class="cta" id="addPlan">＋ 设置排期</button></div>
+    <p class="fine">按本机时间每周重复，实际上线时间以播放平台为准。已看完的作品自动停止提醒。</p>
+    <section class="week">
+      <div class="row"><h2 id="dates"></h2><div class="row controls">
+        <button id="prev" aria-label="上一周">‹</button><button id="today">本周</button><button id="next" aria-label="下一周">›</button>
+      </div></div>
+      <div id="days"></div>
+    </section>
+    <p id="delivery" role="status" hidden>上次桌面提醒发送失败，请检查浏览器与系统通知设置。</p>
+    <div class="row list-head"><h2 id="agendaTitle"></h2><button id="allDays">显示整周</button></div>
+    <div id="agenda"></div>
+    <p class="fine">点击日期筛选排期。可在「我的追番」中调整或删除每部作品的排期，暂停进度记录不影响提醒。</p>
+  </div>
+  <div id="statsView" hidden>
+    <div class="row page-title"><h1>观看统计</h1><div class="row controls">
+      <button id="seven" aria-pressed="true">近 7 天</button><button id="thirty" aria-pressed="false">近 30 天</button>
+    </div></div>
+    <div id="metrics"></div>
+    <section class="timeplot">
+      <div class="row"><h2>每日观看时长（分钟）</h2><small id="range"></small></div>
+      <div id="plot"></div><div class="row" id="axis"></div>
+      <div id="rank"></div>
+    </section>
+    <section class="privacy">
+      <div class="row"><label><input type="checkbox" id="meter"> 在本机统计观看时长</label><button id="clearTime">清空时长</button></div>
+      <p class="fine">只累计开启后、已加入追番且未暂停记录的作品在前台播放的时间，按天保留最近 30 天。快进、手动修改进度不会增加时长。关闭后保留已有统计。</p>
+      <p class="fine">看完集数和完结作品按当前片单中的全部记录计算，包括手动标记和导入的进度。</p>
+    </section>
+  </div>
 </main>
+<dialog id="schedule" aria-labelledby="planTitle">
+  <form id="planForm">
+    <div class="row"><h2 id="planTitle">每周更新排期</h2><button type="button" id="cancelPlan" aria-label="关闭">×</button></div>
+    <label>作品<select id="work" required></select></label>
+    <fieldset><legend>每周更新日（可多选）</legend><div id="weekdays"></div></fieldset>
+    <label>预计更新时间（本机时间）<input type="time" id="time" required></label>
+    <label class="check"><input type="checkbox" id="remind"> 开启桌面提醒</label>
+    <label id="leadBox">提醒时间<select id="lead"><option value="0">准时</option><option value="10">提前 10 分钟</option><option value="30">提前 30 分钟</option></select></label>
+    <small>开启后会申请通知权限，提醒会显示作品名。浏览器未运行或设备休眠可能导致延迟。</small>
+    <p id="planError" role="alert"></p>
+    <div class="row"><button type="button" id="deletePlan">删除排期</button><button class="cta" id="savePlan">保存排期</button></div>
+  </form>
+</dialog>
 <dialog id="editor" aria-labelledby="editHeading">
   <form id="editForm">
     <div class="row"><h2 id="editHeading">管理进度</h2><button type="button" id="close" aria-label="关闭">×</button></div>

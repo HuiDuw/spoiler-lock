@@ -77,3 +77,70 @@ dialog a,dialog button {font-size:14px}
   dialog .row {flex-wrap:wrap}
   dialog .positions {flex-wrap:nowrap}
 }
+
+.views {gap:24px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.views a {padding:0 2px 10px;color:var(--muted);border-bottom:3px solid transparent}
+.views a[aria-current] {color:var(--teal);border-color:var(--teal)}
+.tools {margin-top:0}
+.controls {gap:5px}
+.controls button,#allDays,.slot button,#clearTime {padding:5px 11px;font-size:14px}
+.week,.timeplot,.privacy {margin-top:18px}
+.week {background:#123c36;color:white;border:0}
+.week button {color:#fff;background:transparent;border-color:#ffffff45}
+.week button:hover,.week button[aria-pressed=true] {border-color:#ffae87}
+#days,#weekdays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#days {margin-top:18px}
+#days button {background:#ffffff0c;padding:11px 0;font-weight:400;border-radius:12px}
+#days button[aria-pressed=true] {box-shadow:inset 0 0 0 1px #ffae87}
+#days b {font-size:24px;display:block}
+#days small {color:#bed8d0}
+#days .scheduled {color:#95efc5;font-weight:700}
+#days .today {background:#ffad85;color:#173732;border-color:transparent}
+#days .today[aria-pressed=true] {border-color:white}
+#days .today small {color:inherit}
+.list-head {margin:22px 0 12px}
+#agenda {display:grid;gap:9px}
+.slot {display:grid;grid-template-columns:100px minmax(0,1fr) auto;align-items:center;gap:18px;
+  border:1px solid var(--line);border-radius:14px;background:white;padding:14px 20px}
+.slot>div:first-child {border-right:1px solid var(--line)}
+.slot b {font-size:20px;color:var(--teal)}
+.slot strong,#rank strong {overflow-wrap:anywhere;font-size:16px}
+.slot small {font-size:13px}
+#schedule legend {font-weight:400;font-size:14px;margin-bottom:5px}
+#weekdays button {padding:7px 0}
+#time {border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+#planError,#deletePlan,#delivery {color:#a62f42}
+#planError {margin:14px 0}
+#savePlan {margin-left:auto}
+#metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+#metrics div {padding:18px;border-radius:14px;background:#dcefe6}
+#metrics div:first-child {background:#123c36;color:white}
+#metrics div:first-child small {color:#bbecda}
+#metrics small {font-size:14px}
+#metrics b {display:block;font-size:22px;margin-top:6px}
+#plot {height:140px;margin:32px 0 6px;display:flex;align-items:end;justify-content:space-around;
+  background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%)}
+#plot div {position:relative;width:min(6%,60px);background:var(--line);border-radius:7px 7px 0 0;margin:0 2px}
+#plot div.filled {background:#21866e}
+#plot div.filled:last-child {background:var(--orange)}
+#plot small {position:absolute;width:100%;bottom:100%;text-align:center}
+#axis:has(:nth-child(7)) {display:grid;grid-template-columns:repeat(7,1fr);gap:0;text-align:center}
+#rank {margin-top:18px}
+#rank .row {padding:10px 0;border-top:1px solid var(--line)}
+#rank span {white-space:nowrap;color:var(--teal)}
+.privacy label {font-weight:600}
+@media(max-width:730px) {
+  #metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #metrics div {padding:12px}
+  #metrics b {font-size:18px}
+  .views {gap:18px;font-size:14px}
+  .week,.privacy,.timeplot {padding:12px}
+  .controls button,#clearTime {padding:4px 8px;font-size:13px}
+  .week h2,.timeplot h2 {font-size:15px}
+  #days,#weekdays {gap:4px}
+  #days button,#days small {font-size:11px}
+  #days b {font-size:18px}
+  .slot {grid-template-columns:76px 1fr auto;gap:10px;padding:12px}
+  .slot small,.privacy label {font-size:12px}
+  #plot div {margin:0 1px}
+}

@@ -1,0 +1,130 @@
+// Serialize list edits, reminder delivery and viewing ticks against the same local data.
+const watchLock = task => navigator.locks.request("spoilerlock-watchlist",task);
+const watchAlarm = "watch-calendar";
+const noticePrefix = "watch-update-";
+const canNotify = () => chrome.permissions.contains({permissions:["notifications"]});
+
+async function reconcileWatch(revoked = false) {
+  const {watchList,watchPlans,watchActivity,watchNoticeFailed} = await chrome.storage.local.get({
+    watchList:[],watchPlans:{},watchActivity:{},watchNoticeFailed:false
+  });
+  const now = Date.now(), today = new Date(now);
+  const kept = WatchPlanner.recent(watchActivity,today);
+  const patch = {};
+  if (Object.keys(kept).length !== Object.keys(watchActivity).length) patch.watchActivity = kept;
+  const enabled = Object.values(watchPlans).filter(p => p.notify);
+  if (enabled.length && (revoked || !await canNotify())) {
+    for (const p of enabled) p.notify = false;
+    patch.watchPlans = watchPlans;
+  }
+  const {due,next} = WatchPlanner.reminders(watchList,watchPlans,now);
+  // Repair the one-shot alarm on worker start. Also expire old activity without opening the UI.
+  const when = Object.keys(kept).length || Number.isFinite(next)
+    ? Math.min(next,WatchPlanner.day(today,1).getTime()) : Infinity;
+  const alarm = await chrome.alarms.get(watchAlarm);
+  if (!Number.isFinite(when)) {
+    if (alarm) await chrome.alarms.clear(watchAlarm);
+  } else if (alarm?.scheduledTime !== when) await chrome.alarms.create(watchAlarm,{when});
+  if (due.length) {
+    const first = due[0];
+    const message = due.slice(0,3).map(e => e.plan.time + " 《" + e.row.title + "》").join(" · ");
+    try {
+      await chrome.notifications.create(noticePrefix + first.due, {
+        type:"basic",iconUrl:chrome.runtime.getURL("mark.png"),
+        title:"追番日历 · " + due.length + " 部作品预计更新",
+        message:message + (due.length > 3 ? " 等" : "") + "，点击查看排期。"
+      });
+      if (watchNoticeFailed) patch.watchNoticeFailed = false;
+    } catch {
+      patch.watchNoticeFailed = true;
+    }
+    // Consume failed attempts too, so a blocked system notification never becomes a retry storm.
+    for (const e of due) e.plan.sent = e.at;
+    patch.watchPlans = watchPlans;
+  }
+  if (Object.keys(patch).length) await chrome.storage.local.set(patch);
+}
+
+function openCalendar(id) {
+  if (id.startsWith(noticePrefix)) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#calendar")});
+}
+function bindNotices() {
+  const clicks = chrome.notifications?.onClicked;
+  if (clicks && !clicks.hasListener(openCalendar)) clicks.addListener(openCalendar);
+}
+function repairWatch(revoked = false) {
+  return watchLock(() => reconcileWatch(revoked)).catch(err => console.warn("追番日历同步失败",err));
+}
+bindNotices();
+chrome.permissions.onAdded.addListener(bindNotices);
+chrome.permissions.onRemoved.addListener(change => {
+  if (change.permissions?.includes("notifications")) repairWatch(true);
+});
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === watchAlarm) repairWatch();
+});
+chrome.runtime.onStartup.addListener(() => repairWatch());
+repairWatch();
+
+async function saveWatchList(sender, action) {
+  const fromCenter = sender.url?.split("#")[0] === chrome.runtime.getURL("shelf.html");
+  const player = sender.tab && sender.url?.startsWith("https://www.bilibili.com/");
+  if (["join","track","view"].includes(action.type) ? !player : !fromCenter) return {ok:false};
+  return watchLock(async () => {
+    const {type,key} = action;
+    const {watchList} = await chrome.storage.local.get({watchList:[]});
+    if (["join","track","edit","restore"].includes(type)) {
+      const next = WatchShelf.update(watchList,action);
+      if (next !== watchList) {
+        await chrome.storage.local.set({watchList:next});
+        if (type === "edit" || action.ended) await reconcileWatch();
+      }
+      return {ok:true,added:next.length-watchList.length};
+    }
+    const row = watchList.find(r => r.key === key);
+    const {watchPlans,watchActivity,watchMeter} = await chrome.storage.local.get({
+      watchPlans:{},watchActivity:{},watchMeter:false
+    });
+    const patch = {};
+    const now = new Date();
+    if (type === "view") {
+      const {ms,date,token} = action;
+      if (!watchMeter || token !== watchMeter || !row?.active ||
+          !Number.isInteger(ms) || ms < 1 || ms > 20000 ||
+          ![now,WatchPlanner.day(now,-1)].some(d => WatchPlanner.dateKey(d) === date)) return {ok:false};
+      const first = !Object.keys(watchActivity).length;
+      const activity = WatchPlanner.recent(watchActivity,now);
+      const values = activity[date] ||= {};
+      values[key] = (values[key] || 0) + ms;
+      await chrome.storage.local.set({watchActivity:activity});
+      if (first) await reconcileWatch();
+      return {ok:true};
+    }
+    if (type === "meter" || type === "clearTime") {
+      // Rotate the token on clear so old player buffers cannot repopulate the chart.
+      const enabled = type === "meter" ? action.enabled === true : !!watchMeter;
+      patch.watchMeter = enabled ? crypto.randomUUID() : false;
+      if (type === "clearTime") patch.watchActivity = {};
+    } else if (type === "plan") {
+      if (!row) throw Error("作品已移除，请重新选择");
+      if (JSON.stringify(action.before ?? null) !== JSON.stringify(watchPlans[key] ?? null))
+        throw Error("排期已变化，请重新打开后核对");
+      if (action.plan === null) delete watchPlans[key];
+      else {
+        const p = WatchPlanner.plan(action.plan,now.getTime(),watchPlans[key]);
+        if (p.notify && !await canNotify()) throw Error("请允许通知，或取消勾选桌面提醒");
+        watchPlans[key] = p;
+      }
+      patch.watchPlans = watchPlans;
+      patch.watchNoticeFailed = false;
+    } else if (type === "remove") {
+      patch.watchList = WatchShelf.update(watchList,action);
+      delete watchPlans[key];
+      patch.watchPlans = watchPlans;
+      patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);
+    } else throw Error("未知的追番操作");
+    await chrome.storage.local.set(patch);
+    await reconcileWatch();
+    return {ok:true};
+  });
+}

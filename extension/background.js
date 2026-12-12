@@ -1,4 +1,4 @@
-importScripts("shelf.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
+importScripts("shelf.js", "planner.js", "watch_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
 
 // Finish submitted saves in the worker even if the extension popup closes.
 // An edit is conditional on the value the user originally saw.
@@ -18,18 +18,6 @@ async function savePreferences(sender, edits) {
     }
     if (Object.keys(patch).length) await chrome.storage.local.set(patch);
     return {ok:true};
-  });
-}
-
-async function saveWatchList(sender, action) {
-  const fromCenter = sender.url?.split("#")[0] === chrome.runtime.getURL("shelf.html");
-  const player = sender.tab && sender.url?.startsWith("https://www.bilibili.com/");
-  if (["join", "track"].includes(action.type) ? !player : !fromCenter) return {ok:false};
-  return navigator.locks.request("spoilerlock-watchlist", async () => {
-    const {watchList} = await chrome.storage.local.get({watchList:[]});
-    const next = WatchShelf.update(watchList, action);
-    if (next !== watchList) await chrome.storage.local.set({watchList:next});
-    return {ok:true, added:next.length - watchList.length};
   });
 }
 

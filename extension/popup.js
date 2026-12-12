@@ -85,13 +85,19 @@ function renderPreferences(status, keys = []) {
 
 async function init() {
   await prefs.load();
-  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[]});
-  renderWatchList(cfg.watchList);
+  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[], watchPlans:{}});
+  renderWatchList(cfg.watchList,cfg.watchPlans);
   el("firstRun").hidden = cfg.guideSeen;
   renderCustomPacks(cfg.customPacks);
 }
 
-function renderWatchList(rows) {
+function renderWatchList(rows,plans) {
+  const now = new Date();
+  const next = WatchPlanner.events(rows,plans,now,8).find(e => e.at >= now.getTime());
+  const hint = el("nextPlan");
+  hint.hidden = !rows.length;
+  hint.textContent = next ? "预计 " + WatchPlanner.weekday(next.date) + " " + next.plan.time + " · " + next.row.title :
+    "设置追番日历和更新提醒 ↗";
   const first = rows[0];
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
   el("shelfHint").hidden = !!first;
@@ -110,7 +116,8 @@ function renderWatchList(rows) {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.watchList) renderWatchList(changes.watchList.newValue || []);
+  if (changes.watchList || changes.watchPlans) chrome.storage.local.get({watchList:[],watchPlans:{}})
+    .then(data => renderWatchList(data.watchList,data.watchPlans));
   if (changes.guideSeen) el("firstRun").hidden = !!changes.guideSeen.newValue;
   if (changes.customPacks) {
     renderCustomPacks(changes.customPacks.newValue || {});

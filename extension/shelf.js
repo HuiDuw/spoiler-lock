@@ -122,7 +122,15 @@
     if (action.type === "remove") return rest;
     throw Error("未知的追番操作");
   }
-  const api = {identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
+  // Count only continuous playback. A seek, a stall or a suspended tab is not viewing time.
+  function elapsed(prev, next) {
+    if (!prev || prev.rate !== next.rate || !(next.rate > 0)) return 0;
+    const wall = next.now - prev.now;
+    const played = (next.at - prev.at) * 1000 / next.rate;
+    if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
+    return Math.round(Math.min(wall, played));
+  }
+  const api = {elapsed,identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

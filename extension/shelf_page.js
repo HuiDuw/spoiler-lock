@@ -35,7 +35,10 @@ function card(row) {
   resume.rel = "noreferrer";
   const manage = node("button","管理");
   manage.onclick = () => openEditor(row);
-  actions.append(resume,manage);
+  const schedule = node("a",plans[row.key] ? "改排期" : "排期");
+  schedule.href = "#calendar";
+  schedule.onclick = event => { event.preventDefault(); openPlan(row); };
+  actions.append(resume,manage,schedule);
   article.append(num,info,meter,actions);
   return article;
 }
@@ -119,7 +122,7 @@ $("editForm").onsubmit = async event => {
   finally { $("save").disabled = false; }
 };
 $("remove").onclick = async () => {
-  if (!confirm("移出《" + editing.title + "》并删除本机所有分集记录和作品偏好？")) return;
+  if (!confirm("移出《" + editing.title + "》并删除本机所有分集记录、作品偏好、排期和观看时长？")) return;
   try {
     await commit({type:"remove",key:editing.key});
     $("editor").close();
@@ -136,7 +139,7 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，仅供个人使用。继续导出？")) return;
+  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含排期和观看时长，仅供个人使用。继续导出？")) return;
   const blob = new Blob([JSON.stringify({format:WatchShelf.format,rows})],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
@@ -158,12 +161,3 @@ $("file").onchange = async () => {
   } catch (err) { notify("导入失败，请检查备份文件。" + (err instanceof SyntaxError ? "" : err.message)); }
   finally { $("file").value = ""; }
 };
-
-function load(value) {
-  try { rows = WatchShelf.validate(value); render(); }
-  catch { notify("无法读取追番记录，请检查本地数据。"); }
-}
-chrome.storage.onChanged.addListener((changes,area) => {
-  if (area === "local" && changes.watchList) load(changes.watchList.newValue || []);
-});
-chrome.storage.local.get({watchList:[]}).then(data => load(data.watchList));

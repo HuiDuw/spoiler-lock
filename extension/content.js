@@ -8,6 +8,8 @@
   let total = 0, incomplete = 0;
   let trial = null;
   let watchList = [];
+  let watchMeter = false;
+  let viewing = null;
   const session = crypto.randomUUID();
   let sequence = 0;
   let sawPlayer = false;
@@ -44,7 +46,7 @@
   const $ = id => document.getElementById("sl-" + id);
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
-    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList"]),
+    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchMeter"]),
     fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
       .then(r => r.json()).catch(() => ({})),
@@ -52,6 +54,7 @@
     bundled = builtIn;
     trial = stored.trial;
     watchList = stored.watchList || [];
+    watchMeter = stored.watchMeter;
     storage = {...stored,...storage};
     localRegistry = registry;
     catalog = SpoilerHub.latest(registry,storage.hubCatalog).packs;
@@ -189,8 +192,13 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.trial) trial = changes.trial.newValue;
+    if (changes.watchMeter) {
+      watchMeter = changes.watchMeter.newValue;
+      viewing = null;
+    }
     if (changes.watchList) {
       watchList = changes.watchList.newValue || [];
+      if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;
       refresh();
     }
     // Feedback, trial counters and visual preferences must not invalidate in-flight filtering.
@@ -421,6 +429,39 @@
       clearAnswer(false);
       note("已跳到 " + WatchShelf.clock(ep.at));
     };
+    function flushTime() {
+      if (viewing?.ms) send("WATCH_LIST", {type:"view",key:viewing.key,
+        ms:viewing.ms,date:viewing.date,token:watchMeter});
+      viewing = null;
+    }
+    function measure(event) {
+      if (!watchMeter || !watchList.length) return;
+      const video = event.target;
+      if (video !== videoElement()) return;
+      if (document.hidden || video.paused || video.seeking ||
+          !["playing","timeupdate"].includes(event.type)) return flushTime();
+      const {follow,playing} = context();
+      if (!follow?.active || !playing) return flushTime();
+      const today = new Date();
+      const date = [today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),
+        String(today.getDate()).padStart(2,"0")].join("-");
+      if (viewing && (viewing.video !== video || viewing.page !== lastPage ||
+          viewing.key !== follow.key || viewing.date !== date)) flushTime();
+      const sample = {now:performance.now(),at:video.currentTime,rate:video.playbackRate};
+      viewing ||= {key:follow.key,video,page:lastPage,date,ms:0};
+      viewing.ms += WatchShelf.elapsed(viewing.sample,sample);
+      viewing.sample = sample;
+      if (viewing.ms >= 15000) {
+        const current = viewing;
+        flushTime();
+        viewing = {...current,ms:0};
+      }
+    }
+    for (const type of ["playing","timeupdate","seeking","waiting","pause","ended","ratechange","emptied"])
+      document.addEventListener(type,measure,true);
+    document.addEventListener("visibilitychange",flushTime);
+    window.addEventListener("pagehide",flushTime);
+
     // A preloaded segment or a paused seek must not move a bookmark. Only
     // flush a pause/end if this exact page and video were actually playing.
     let playingVideo = null;

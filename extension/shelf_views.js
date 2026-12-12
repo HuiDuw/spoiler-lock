@@ -1,0 +1,204 @@
+"use strict";
+
+const {day,weekday,dateKey} = WatchPlanner;
+const md = date => (date.getMonth()+1) + "/" + date.getDate();
+let plans = {}, activity = {}, offset = 0, selected = null, period = 7, original;
+let currentDay = dateKey(new Date());
+
+function display() {
+  const view = ["#calendar","#stats"].includes(location.hash) ? location.hash : "#library";
+  for (const link of document.querySelectorAll(".views a")) {
+    const active = link.hash === view;
+    $(link.hash.slice(1)+"View").hidden = !active;
+    if (active) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  }
+  if (view === "#calendar") drawWeek();
+  else if (view === "#stats") drawStats();
+  else render();
+}
+window.addEventListener("hashchange",() => { notify(""); display(); });
+function drawWeek() {
+  const now = new Date();
+  const start = day(now,7*offset - (now.getDay()+6)%7);
+  const events = WatchPlanner.events(rows,plans,start,7);
+  $("addPlan").disabled = !rows.length;
+  $("dates").textContent = start.getFullYear()+" 年　"+md(start)+" – "+md(day(start,6));
+  $("days").replaceChildren();
+  for (let i = 0; i < 7; i++) {
+    const date = day(start,i), key = dateKey(date);
+    const n = events.filter(e => dateKey(e.date) === key).length;
+    const cell = node("button");
+    const today = key === dateKey(now);
+    if (today) cell.className = "today";
+    cell.setAttribute("aria-pressed",String(selected === key));
+    cell.append(node("span",today ? "今天" : weekday(date)),node("b",String(date.getDate())),
+      node("small",n ? n+" 部" : "—",n ? "scheduled" : ""));
+    cell.onclick = () => { selected = selected === key ? null : key; drawWeek(); };
+    $("days").append(cell);
+  }
+  const visible = events.filter(e => !selected || selected === dateKey(e.date));
+  $("allDays").hidden = !selected;
+  $("agendaTitle").textContent = (selected ? "当日" : "全周")+"排期 · "+visible.length+" 次";
+  $("agenda").replaceChildren();
+  for (const {date,at,row,plan} of visible) {
+    const line = node("div","","slot");
+    const stamp = node("div");
+    stamp.append(node("small",weekday(date)+" · "+md(date)),node("b",plan.time));
+    const text = node("div");
+    const status = at <= now ? "已到排期" : "预计更新";
+    text.append(node("strong",row.title),node("small",status+" · "+(!plan.notify ? "仅日历" :
+      plan.lead ? "提前 "+plan.lead+" 分钟提醒" : "准时提醒")));
+    const edit = node("button","编辑");
+    edit.onclick = () => openPlan(row);
+    line.append(stamp,text,edit);
+    $("agenda").append(line);
+  }
+  if (!visible.length) $("agenda").append(node("section",!rows.length ? "先在播放页加入追番，再来安排更新时间。" :
+    selected ? "这天没有排期，可以选择其他日期。" : "暂无排期。点击「设置排期」为在看的作品选择每周更新日。"));
+}
+for (const [id,n] of [["prev",-1],["today",0],["next",1],["allDays",null]]) {
+  $(id).onclick = () => { if (n !== null) offset = n ? offset+n : 0; selected = null; drawWeek(); };
+}
+
+function loadPlan() {
+  original = plans[$("work").value] || null;
+  const date = selected ? new Date(selected+"T12:00") : new Date();
+  const p = original || {days:[date.getDay()],time:"20:00",notify:false,lead:0};
+  $("weekdays").replaceChildren();
+  for (const d of [1,2,3,4,5,6,0]) {
+    const button = node("button","日一二三四五六"[d]);
+    button.type = "button";
+    button.value = d;
+    button.setAttribute("aria-pressed",String(p.days.includes(d)));
+    button.onclick = () => button.setAttribute("aria-pressed",String(button.getAttribute("aria-pressed") !== "true"));
+    $("weekdays").append(button);
+  }
+  $("time").value = p.time;
+  $("remind").checked = p.notify;
+  $("lead").value = p.lead;
+  $("leadBox").hidden = !p.notify;
+  $("deletePlan").hidden = !original;
+  $("planError").textContent = "";
+}
+function openPlan(row) {
+  $("work").replaceChildren(...rows.map(r => new Option(r.title+(stats(r).finished ? "（已看完，排期暂停）" : ""),r.key)));
+  $("work").value = row.key;
+  loadPlan();
+  $("schedule").showModal();
+}
+$("work").onchange = loadPlan;
+$("remind").onchange = () => { $("leadBox").hidden = !$("remind").checked; };
+$("addPlan").onclick = () => openPlan(rows.find(r => !plans[r.key] && !stats(r).finished) || rows[0]);
+$("cancelPlan").onclick = () => $("schedule").close();
+async function submitPlan(remove) {
+  const key = $("work").value, before = original;
+  const days = [...$("weekdays").querySelectorAll('[aria-pressed="true"]')].map(b => Number(b.value));
+  const plan = remove ? null : {days,time:$("time").value,notify:$("remind").checked,lead:Number($("lead").value)};
+  if (plan && !days.length) return $("planError").textContent = "请至少选择一天。";
+  $("savePlan").disabled = $("deletePlan").disabled = $("work").disabled = true;
+  try {
+    let denied = false;
+    if (plan?.notify) {
+      const granted = await chrome.permissions.request({permissions:["notifications"]}).catch(() => false);
+      if (!granted) { plan.notify = false; denied = true; }
+    }
+    await commit({type:"plan",key,before,plan});
+    $("schedule").close();
+    selected = null;
+    display();
+    notify(denied ? "未取得通知权限，已保存排期，仅在日历显示。" :
+      remove ? "已删除排期并停止提醒。" : "排期已保存到本机。");
+  } catch (err) { $("planError").textContent = err.message; }
+  finally { $("savePlan").disabled = $("deletePlan").disabled = $("work").disabled = false; }
+}
+$("planForm").onsubmit = event => { event.preventDefault(); submitPlan(false); };
+$("deletePlan").onclick = () => { if (confirm("删除这部作品的每周排期并停止提醒？")) submitPlan(true); };
+
+function duration(ms) {
+  const minutes = Math.floor(ms/60000);
+  if (ms > 0 && ms < 1000) return "不足 1 秒";
+  if (!minutes) return ms ? Math.floor(ms/1000)+" 秒" : "0 分钟";
+  return (minutes >= 60 ? Math.floor(minutes/60)+" 小时 " : "") + minutes%60+" 分钟";
+}
+function drawStats() {
+  const {daily,total,active,ranking} = WatchPlanner.summary(rows,activity,new Date(),period);
+  const all = rows.map(stats);
+  $("metrics").replaceChildren();
+  for (const [label,value] of [["近 "+period+" 天观看",duration(total)],["观看天数",active+" 天"],
+      ["累计看完",all.reduce((n,row) => n+row.completed,0)+" 集"],["看完作品",all.filter(r => r.finished).length+" 部"]]) {
+    const cell = node("div");
+    cell.append(node("small",label),node("b",value));
+    $("metrics").append(cell);
+  }
+  $("range").textContent = md(daily[0].date)+" – "+md(daily.at(-1).date);
+  $("plot").replaceChildren();
+  $("axis").replaceChildren();
+  const max = Math.max(1,...daily.map(d => d.ms));
+  for (const {date,ms} of daily) {
+    const bar = node("div");
+    bar.style.height = Math.max(2,100*ms/max)+"%";
+    bar.title = md(date)+" "+weekday(date)+" · "+duration(ms);
+    bar.setAttribute("role","img");
+    bar.setAttribute("aria-label",bar.title);
+    if (ms) bar.className = "filled";
+    $("plot").append(bar);
+    if (period === 7) {
+      bar.append(node("small",ms ? String(Math.floor(ms/60000) || "<1") : "–"));
+      $("axis").append(node("small",weekday(date)));
+    }
+  }
+  if (period === 30) for (const i of [0,7,14,21,29]) $("axis").append(node("small",md(daily[i].date)));
+  $("rank").replaceChildren();
+  if (!ranking.length) $("rank").append(node("p","这段时间还没有观看时长记录。","fine"));
+  for (const [row,ms] of ranking) {
+    const line = node("div","","row");
+    line.append(node("strong",row.title),node("span",duration(ms)));
+    $("rank").append(line);
+  }
+  $("clearTime").disabled = !Object.keys(activity).length;
+}
+function changePeriod(n) {
+  period = n;
+  $("seven").setAttribute("aria-pressed",String(n === 7));
+  $("thirty").setAttribute("aria-pressed",String(n === 30));
+  drawStats();
+}
+$("seven").onclick = () => changePeriod(7);
+$("thirty").onclick = () => changePeriod(30);
+$("meter").onchange = async () => {
+  const enabled = $("meter").checked;
+  try { await commit({type:"meter",enabled}); notify(enabled ? "已开始记录前台播放时长。" : "已暂停时长统计。"); }
+  catch (err) { $("meter").checked = !enabled; notify(err.message); }
+};
+$("clearTime").onclick = async () => {
+  if (!confirm("清空所有作品的观看时长？追番进度和排期会保留。")) return;
+  try { await commit({type:"clearTime"}); notify("已清空观看时长。"); }
+  catch (err) { notify(err.message); }
+};
+
+const initial = {watchList:[],watchPlans:{},watchActivity:{},watchMeter:false,watchNoticeFailed:false};
+function load(data) {
+  try {
+    if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
+    if ("watchPlans" in data) plans = data.watchPlans;
+    if ("watchActivity" in data) activity = data.watchActivity;
+    if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
+    if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
+    display();
+  } catch { notify("无法读取追番记录，请检查本地数据。"); }
+}
+chrome.storage.onChanged.addListener((changes,area) => {
+  if (area !== "local") return;
+  const data = {};
+  for (const key in initial) if (changes[key]) data[key] = changes[key].newValue ?? initial[key];
+  if (Object.keys(data).length) load(data);
+});
+chrome.storage.local.get(initial).then(load);
+function refreshDate() {
+  const today = dateKey(new Date());
+  if (today !== currentDay) { currentDay = today; selected = null; display(); }
+  else if (!$("calendarView").hidden) drawWeek();
+}
+window.addEventListener("focus",refreshDate);
+setInterval(refreshDate,60000);
