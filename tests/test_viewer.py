@@ -164,7 +164,13 @@ def test_preferences_sync_without_overwriting_previews(tmp_path: Path):
             page.set_viewport_size({"width": 364, "height": 600})
             page.goto(url + ("/start.html" if page == guide else "/popup.html"))
         pw.expect(guide.locator("#summary")).to_contain_text("2 / 3")
+        popup.set_viewport_size({"width":364, "height":520})
         popup.check("#compact")
+        assert popup.evaluate("""() => {
+          const footer = document.querySelector("footer").getBoundingClientRect();
+          return document.querySelector("main").getBoundingClientRect().bottom <= footer.top &&
+            footer.bottom <= innerHeight;
+        }""")
         guide.check('[value="balanced"]')
         guide.click("#apply")
         pw.expect(popup.locator("#firstRun")).to_be_hidden()
