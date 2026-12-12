@@ -110,15 +110,66 @@
     }
     return {...result, ...stored.customPacks};
   }
+  const normalize = s => s.normalize("NFKC").toLowerCase().replace(/[\u200b-\u200f\ufeff]/gu, "");
+  const norm = s => normalize(s).replace(/[《》\s]/gu, "");
+  const numeral = "[零〇一二两三四五六七八九十]";
+  const ordinal = "(?:[0-9]{1,3}|" + numeral + "{1,3})";
+  const numbered = new RegExp("第(" + ordinal + ")[集话話]", "gu");
+  const english = /(?:^|[^a-z0-9])(?:ep(?:isode)?[. ]*|s[0-9]{1,3}\s*e)([0-9]{1,3})(?![a-z0-9]|\.\d)/gu;
+  const titleStart = new RegExp("^(?:$|第" + ordinal + "[集话話]|[-_:：【(]|ep(?:isode)?\\.?[0-9]|s0*1e[0-9])", "u");
+
+  function parseEpisode(value) {
+    if (/^\d{1,3}$/.test(value)) return Number(value);
+    const digits = value.replace(/[零〇一二两三四五六七八九]/gu, c =>
+      c === "〇" ? "0" : c === "两" ? "2" : String("零一二三四五六七八九".indexOf(c)));
+    if (/^\d{1,3}$/.test(digits)) return Number(digits);
+    const tens = /^([1-9]?)十([1-9]?)$/.exec(digits);
+    return tens ? Number(tens[1] || 1) * 10 + Number(tens[2]) : 0;
+  }
+
+  const range = /(?:第|ep\.?)[0-9零〇一二两三四五六七八九十]+[集话話]?[-~～—至到、](?:第|ep\.?)?[0-9零〇一二两三四五六七八九十]+/u;
+  // Title and selected episode must agree. A URL's ep ID is not an episode number.
+  function playback(title, selected = []) {
+    const text = normalize(title);
+    const compact = text.replace(/\s+/gu, "");
+    const candidates = new Set();
+    let multi = range.test(compact);
+    for (const match of compact.matchAll(numbered)) candidates.add(parseEpisode(match[1]));
+    for (const match of text.matchAll(english)) candidates.add(Number(match[1]));
+    for (const raw of selected) {
+      const label = normalize(raw).trim();
+      if (range.test(label.replace(/\s+/gu, "")) || /^\d+\s*[-~～—至到、]\s*\d/u.test(label)) multi = true;
+      const item = /^(?:第\s*|ep(?:isode)?[. ]*)?(\d{1,3})(?:[集话話]|$|[\s:、-]|\.(?!\d))/u.exec(label);
+      if (item) candidates.add(Number(item[1]));
+      else if (label.startsWith("第")) {
+        const first = label.replace(/\s+/gu, "").matchAll(numbered).next().value;
+        if (first?.index === 0) candidates.add(parseEpisode(first[1]));
+      }
+    }
+    const conflict = candidates.size > 1 || multi;
+    const episode = conflict ? 0 : candidates.values().next().value || 0;
+    return {episode, conflict};
+  }
+
+  function incompatible(name) {
+    if (/剧场版|劇場版|外传|外傳|新编集版|新編集版|总集篇|總集篇|合集|命运石之门0|steins;?gate0/u.test(name)) return true;
+    for (const match of name.matchAll(/第([0-9零〇一二两三四五六七八九十百]+)[季期]/gu)) {
+      if (parseEpisode(match[1]) !== 1) return true;
+    }
+    for (const match of name.matchAll(/(?:season|s)([0-9]+)(?![0-9])/gu)) {
+      if (Number(match[1]) !== 1) return true;
+    }
+    return false;
+  }
+
   function match(title, entries) {
-    const norm = s => s.normalize("NFKC").toLowerCase().replace(/[《》\s]/g,"");
     const name = norm(title);
-    if (/第(?:[二三四五六七八九十2-9]|\d{2,})季|第二期|剧场版|外传|命运石之门0|steins;?gate0|(?:season|s)0?[2-9](?:\D|$)/i.test(name)) return null;
+    if (incompatible(name)) return null;
     let best = 0, found = null;
     for (const p of entries) {
       for (const alias of [p.title,...(p.aliases || [])]) {
         const key = norm(alias);
-        if (!key || !name.startsWith(key) || !/^(?:$|第\d+[话集]|[-_:：【(]|ep\d)/i.test(name.slice(key.length))) continue;
+        if (!key || !name.startsWith(key) || !titleStart.test(name.slice(key.length))) continue;
         if (key.length > best) { found = p; best = key.length; }
         else if (key.length === best && found !== p) found = null;
       }
@@ -126,7 +177,7 @@
     return found;
   }
 
-  const api = {catalog, advance, latest, compare, upgrade, verify, refresh, fetchPack, merge, match, seed};
+  const api = {catalog, advance, latest, compare, upgrade, verify, refresh, fetchPack, merge, match, playback, seed};
   root.SpoilerHub = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

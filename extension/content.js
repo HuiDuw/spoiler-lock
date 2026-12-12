@@ -17,6 +17,8 @@
   let manualEpisode = null;
   let selectedPack = "";
   let lastPage = "";
+  let lastRoute = "", lastEvidence = "", staleEvidence = "";
+  let question = 0;
   let count = 0;
   let warning = "";
   let generation = 0;
@@ -42,16 +44,25 @@
   }
 
   function context() {
-    const title = document.title.normalize("NFKC").toLowerCase();
-    const epItem = document.querySelector("[class*='ep-item'][class*='cursor'], [class*='numberListItem'][class*='select']");
-    const match = title.match(/第\s*(\d{1,3})\s*[话集]/) || title.match(/\bEP\s*(\d{1,3})\b/i) || epItem?.textContent.match(/^\s*(\d{1,3})\b/);
-    const playing = Number(match?.[1]) || 0;
-    // Avoid binding sequels, unrelated videos and unrecognised titles to the original series.
+    const title = document.title.normalize("NFKC").toLowerCase().trim();
+    const selected = document.querySelectorAll(
+      "[class*='ep-item'][class*='cursor'], [class*='numberListItem'][class*='select']");
+    const info = SpoilerHub.playback(title, Array.from(selected, node => node.textContent));
+    const route = location.pathname + "|" + (new URLSearchParams(location.search).get("p") || "");
+    // The router can switch episode URLs before the old title/selection disappears.
+    // Never use that earlier episode to unlock the new page, even on the first fetch.
+    const evidence = JSON.stringify([title, info.episode, info.conflict]);
+    if (lastRoute && route !== lastRoute && evidence === lastEvidence) staleEvidence = evidence;
+    lastRoute = route;
+    lastEvidence = evidence;
+    if (staleEvidence !== evidence) staleEvidence = "";
+    const playing = staleEvidence ? 0 : info.episode;
     const auto = config.protection === "auto";
     let pack = auto ? SpoilerHub.match(title,Object.values(packs)) : null;
-    const suggestion = auto && !pack ? SpoilerHub.match(title,catalog) : null;
-    if (pack && playing > pack.total_episodes) pack = null;
-    const page = [location.pathname, new URLSearchParams(location.search).get("p"), pack?.pack_id, playing].join("|");
+    const suggestion = auto && !staleEvidence && !pack ? SpoilerHub.match(title,catalog) : null;
+    const outOfRange = pack && playing > pack.total_episodes;
+    if (outOfRange) pack = null;
+    const page = [route, pack?.pack_id, playing, info.conflict, !!staleEvidence].join("|");
     if (lastPage !== page) {
       lastPage = page;
       recent = [];
@@ -66,24 +77,31 @@
       send("SET_BADGE", { count });
     }
     if (selectedPack) pack = packs[selectedPack] || null;
+    let progressNote = "";
+    if (manualEpisode === null) {
+      if (staleEvidence) progressNote = "切集后仍显示旧标题，按未看完任何一集保护。请确认作品和集号。";
+      else if (info.conflict) progressNote = "检测到多个集号，已暂停按集号解锁。请核对已看完的集数。";
+      else if (outOfRange && !selectedPack) progressNote = "当前集数超出知识包范围，已使用通用保护。";
+      else if (pack && playing > pack.total_episodes) progressNote = "当前集数超出知识包范围，请手动确认进度。";
+    }
     const timed = manualEpisode === null && pack && playing && playing <= pack.total_episodes;
     const video = videoElement();
     const position_ms = timed ? Math.max(0, Math.floor((video?.currentTime || 0) * 1000)) : null;
     return {
       suggestion: !selectedPack && playing <= suggestion?.episodes ? suggestion : null,
-      pack, pack_id: pack?.pack_id || "generic", playing, position_ms,
+      pack, pack_id: pack?.pack_id || "generic", playing, position_ms, progressNote,
       episode: manualEpisode ?? (pack && playing > pack.total_episodes ? 0 : Math.max(0, playing - 1)),
     };
   }
 
-  function clearAnswer() {
-    generation++;
+  function clearAnswer(resetBatch = true) {
+    if (resetBatch) generation++;
+    question++;
     if ($("answer")) $("answer").textContent = "";
     if ($("query")) $("query").value = "";
   }
 
-  function refresh() {
-    const ctx = context();
+  function refresh(ctx = context()) {
     if (!$("fab")) return;
     const root = $("overlay-root");
     root.dataset.dock = config.dock === "left" ? "left" : "right";
@@ -101,7 +119,8 @@
     if ($("risk").options[0].text !== globalLabel) $("risk").options[0].text = globalLabel;
     if ($("risk").value !== pageRisk) $("risk").value = pageRisk;
     $("mode").textContent = !config.enabled ? "护盾已关闭" : ctx.pack
-      ? "《" + ctx.pack.title + "》 · " + (ctx.playing ? "正在播放第 " + ctx.playing + " 集" : "未识别集数")
+      ? "《" + ctx.pack.title + "》 · " + (manualEpisode !== null ? "手动确认已看完 " + manualEpisode + " 集" :
+        ctx.playing ? "正在播放第 " + ctx.playing + " 集" : "未识别集数")
       : "通用模式 · 识别剧透措辞和暗示，无法核实剧情";
     if ($("pack").options.length !== Object.keys(packs).length + 2) {
       $("pack").replaceChildren(new Option("跟随扩展设置", ""), new Option("通用模式", "generic"),
@@ -119,6 +138,8 @@
     $("clock").textContent = hasTimeline ? "本集按播放进度解锁 · " + Math.floor(ctx.position_ms / 1000) + " 秒" : "";
     $("correct").hidden = !config.enabled || !config.collectCorrections || !!ctx.pack;
     $("qa").hidden = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
+    $("progress-note").hidden = !ctx.progressNote || !config.enabled;
+    $("progress-note").textContent = ctx.progressNote;
     $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
       ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "仅统计弹幕数量，不保存弹幕原文。");
   }
@@ -258,6 +279,8 @@
         jobs.delete(requestId);
         return reply(requestId, { disabled: true });
       }
+      // The route can change before the periodic UI refresh sees it.
+      context();
       if (current !== generation || !result?.ok || !result.data?.decisions) break;
       publish(result.data.decisions);
     }
@@ -275,7 +298,11 @@
     } else if (type === "SPOILER_LOCK_APPLIED" && jobs.has(requestId)) {
       const job = jobs.get(requestId);
       jobs.delete(requestId);
-      if (job.current !== generation) return;
+      context();
+      if (job.current !== generation) {
+        refresh();
+        return;
+      }
       if (job.capture && config.collectCorrections && !event.data.undecided) {
         for (const item of job.items) {
           const kind = job.capture.get(item.id);
@@ -307,6 +334,7 @@
       <section id="sl-drawer" role="region" aria-label="防剧透设置" hidden>
         <div class="sl-line"><b>SpoilerLock</b><button id="sl-close" aria-label="收起护盾">×</button></div>
         <strong id="sl-mode"></strong>
+        <div id="sl-progress-note" role="status" hidden></div>
         <div id="sl-stats">
           <div><b id="sl-checked">0</b>本页处理</div>
           <div><b id="sl-hidden">0</b>已隐藏</div>
@@ -391,21 +419,28 @@
       const episode = position_ms == null ? ctx.episode : ctx.playing;
       const query = $("query").value.trim();
       if (!query || !pack || !episode || !config.enabled) return;
-      const version = generation;
+      const version = ++question;
       $("answer").textContent = "查询中…";
       const result = await send("ASK_QA", { pack_id: pack.pack_id, episode, position_ms, query });
-      refresh();
-      if (version === generation && (position_ms == null || context().position_ms >= position_ms)) $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
+      const now = context();
+      refresh(now);
+      if (version !== question) return;
+      if (position_ms != null && (now.position_ms == null || now.position_ms < position_ms)) {
+        clearAnswer(false);
+        return;
+      }
+      $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
     };
     refresh();
     // Bilibili switches episodes without a full navigation.
     document.addEventListener("seeking", event => {
-      if (event.target instanceof HTMLVideoElement) clearAnswer();
+      // Seeking invalidates an answer. In-flight filters still use each comment's own timestamp.
+      if (event.target instanceof HTMLVideoElement) clearAnswer(false);
     }, true);
     setInterval(() => {
       const before = lastPage;
-      context();
-      if (before !== lastPage || !$("drawer").hidden) refresh();
+      const ctx = context();
+      if (before !== lastPage || !$("drawer").hidden) refresh(ctx);
     }, 500);
   }
 

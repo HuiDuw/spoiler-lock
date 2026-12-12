@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.1-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.2-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -13,6 +13,10 @@
 | 已匹配作品，未识别集数 | 保持 0 集解锁，等待手动确认。识别到第 1 集并且有时间轴时，按本集秒数解锁。 |
 
 **进度示例**　正在播放第 5 集时，自动解锁前 4 集。点击页面下角的护盾，可以在当前页面指定作品、修正已看完的集数或恢复自动识别。切集后重新识别。跳集、标题含混或不同剪辑版本可能需要手动校正。改动仅作用于后续弹幕请求，刷新可重新过滤已加载的分段。
+
+**集号冲突与切集**　支持“第十二话”“第０３集”“EP.05”“Episode 5”和“S01E05”等写法。扩展会核对标题和播放器选中项。检测到不同集号、集数区间，或播放路径已经变化但仍显示旧集信息时，已匹配的知识包暂按已看完 0 集处理，暂停剧情问答。打开护盾可查看提示，核实后可手动填写已看完的集数。新集信息一致后可恢复自动识别。页面地址里的 ep 编号不作为集号。自动匹配会避开标明续季、剧场版、外传、新编集版等可能不适用的标题。
+
+拖动进度会清空问题和答案。进行中的弹幕检测仍按每条弹幕计划显示的时间判定。连续提问时只显示最后一次请求的回答。
 
 **超时策略**　先处理整段的词表和语言规则，再对去重后的剩余文本分批推理。900 ms 内未完成时，严格模式默认隐藏未判定弹幕，宽松模式放行未判定部分。两种模式均保留已确认的拦截结果。浮窗按实际隐藏数量计数，不展示原文。无法解析的二进制响应会原样交还播放器并提示。
 

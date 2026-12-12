@@ -44,3 +44,4 @@
 #sl-notice,#sl-feedback,#sl-policy-note,#sl-clock {color:var(--sl-muted);font-size:12px}
 #sl-notice {margin-top:10px}
 #sl-policy-note,#sl-feedback {color:var(--sl-mint)}
+#sl-progress-note {color:#ffcca8;margin-top:6px}
