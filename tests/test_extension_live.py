@@ -84,6 +84,8 @@ def test_mv3_player(tmp_path: Path) -> None:
             }""")
             page.wait_for_function("document.querySelector('#sl-clock').textContent.includes('70 秒')")
             assert segment(["海图"] * 3, times=[64999,65000,65001]) == ["海图"] * 2
+            assert segment(["那封信来自灯塔"] * 2, times=[16799,16800]) == ["那封信来自灯塔"]
+            assert segment(["海·图"] * 2, times=[64999,65000], xhr=True) == [["海·图"]] * 3
             page.click("#sl-fn")
             page.wait_for_function("document.querySelector('#sl-feedback').textContent.includes('已记录')")
             rows = worker.evaluate("async () => (await chrome.storage.local.get('feedback')).feedback")
@@ -122,6 +124,7 @@ def test_mv3_player(tmp_path: Path) -> None:
             assert segment(["圆神"]) == []
             page.locator("#sl-pack").select_option("")
             assert segment(["哈哈哈", "原作党笑而不语", "他下一集就会死", "圆神"]) == ["哈哈哈", "圆神"]
+            assert segment(["下寄小白会亖", "划重点，这支笔能救主角一命", "下集几点更新呀"]) == ["下集几点更新呀"]
             assert segment(["三刷才明白这里的用意", "哈哈哈"] * 250) == ["哈哈哈"] * 250
             # Simulate an unresponsive inference worker after the synchronous policy pass.
             worker.evaluate("""() => {

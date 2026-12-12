@@ -604,6 +604,15 @@ class TemporalStore:
             for fid in ordered_ids[:top_k]
         ]
 
+    def get_timed_scenes(self, pack_id: str, episode: int) -> list[tuple[int, str, list[str]]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT revealed_at_ms, summary, entity_ids_json FROM facts
+                   WHERE pack_id = ? AND revealed_at_ep = ? AND revealed_at_ms IS NOT NULL""",
+                (pack_id, episode),
+            )
+            return [(row[0], row[1], json.loads(row[2])) for row in rows]
+
     def get_events(self, pack_id: str) -> list[PlotEvent]:
         with self._connect() as conn:
             row = conn.execute("SELECT events_json FROM plot_events WHERE pack_id=?", (pack_id,)).fetchone()

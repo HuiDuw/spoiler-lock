@@ -6,6 +6,8 @@
  *   3. 离线执行严格时间切片检索，仅展示已解锁的角色与事实。
  */
 (function (root) {
+  const semantic = typeof module !== "undefined" && module.exports
+    ? require("./semantic") : root.SpoilerSemantic;
   const L1_SAFE_RE = /^(?:[哈呵嘿嘿哇呜啊哦喔嗯草]+|awsl|233+|666+|888+|nb|tql|yyds|打卡|签到|来了|前排|op好听|ed好听|嘟嘟噜[！!~]*|一切都是命运石之门的选择[！!]*|el psy kongroo[！!]*|神作|名场面|泪目|高能|核能|前方高能|好可爱|真可爱|太帅了|笑死我了|笑死|好燃|这集好燃|致郁|治愈|完结撒花|emt[!！]*|献出心脏[!！]*)$/i;
   const RISK_POINTER_RE = /(后面|之后|接下来|下集|下一集|以后|将来|未来|结局|最终|最后|其实|原来|伏笔|回收|珍惜|别爱|刀|寄|死|杀|死去|黑化|背叛|叛徒|卧底|反派|真凶|凶手|幕后|boss|统括|二周目|三周目|多周目|原作|游戏党|漫画党|动画党|新人|第一次看|失忆|父女|女儿|父亲|骗|假血|替身|轮回|白鲸|怠惰|流星锤)/i;
   const CURRENT_REACTION_SAFE_RE = /^(?:这一幕|这集|这画风|这配音|这个眼神|这BGM|助手|真由理|桶子|凶真|冈伦|琉华子|菲利斯|店长|小圆|学姐|晓美焰|蕾姆|拉姆|艾米莉亚).{0,10}(?:好可爱|太帅了|笑死|封神|好燃|好听|绝了|绷不住|真香|太萌了|好温柔)$/;
@@ -179,7 +181,7 @@
       return false;
     }
 
-    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null) {
+    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null, enableSemantic = true) {
       const t0 = Date.now();
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
       if (!pack) packId = "generic";
@@ -205,6 +207,8 @@
           return (_, compact) => term && compact.includes(term);
         }))
       }));
+      const check = enableSemantic && semantic.createGuard(safeEp, futureTerms, events,
+        positionMs == null ? [] : pack?.facts || [], visible);
       const decisions = [];
       let blockedCount = 0;
       let l1Count = 0;
@@ -252,6 +256,14 @@
           if (blocked) blockedCount++;
           decisions.push({ id, text: cleaned, label: generic, blocked,
             stage: "GENERIC_RULE", confidence: 0.9, reason: "通用语言规则" });
+          continue;
+        }
+
+        const hit = check && check(lowered, at);
+        if (hit) {
+          const blocked = hit.label !== "SAFE";
+          if (blocked) blockedCount++;
+          decisions.push({ id, text: cleaned, blocked, stage: "L2_SEMANTIC", ...hit });
           continue;
         }
 

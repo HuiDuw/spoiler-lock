@@ -295,6 +295,7 @@ def quality(data: Export):
 
 
 class Simulation(BaseModel):
+    enable_semantic: bool = True
     pack: SpoilerPack
     text: str = Field(min_length=1, max_length=500)
     episode: int = Field(ge=1)
@@ -309,6 +310,10 @@ class DraftStore:
 
     def get_pack_meta(self, _):
         return self.pack
+
+    def get_timed_scenes(self, _, episode):
+        return [(f.revealed_at_ms, f.summary, f.entity_ids) for f in self.pack.facts
+                if f.revealed_at_ep == episode and f.revealed_at_ms is not None]
 
     def get_events(self, _):
         return self.pack.events
@@ -327,7 +332,8 @@ async def simulate(data: Simulation, request: Request):
     if data.episode > data.pack.total_episodes or not valid_pack_id(data.pack.pack_id):
         raise HTTPException(422, "作品或集数无效")
     state = request.app.state
-    shield = DanmakuShield(DraftStore(data.pack), state.settings, state.danmaku_shield.l2_scorer)
+    shield = DanmakuShield(DraftStore(data.pack), state.settings, state.danmaku_shield.l2_scorer,
+                           enable_semantic=data.enable_semantic)
     result = await shield.filter_batch(DanmakuFilterRequest(
         pack_id=data.pack.pack_id, episode=data.episode, position_ms=data.position_ms,
         items=[DanmakuItem(text=data.text)],

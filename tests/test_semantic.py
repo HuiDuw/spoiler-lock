@@ -1,0 +1,93 @@
+"""Shared semantic data, selective decisions, time-local context and private viewer output."""
+import asyncio
+import json
+import subprocess
+
+from fastapi.testclient import TestClient
+
+from eval.spoilerbench import evaluate, load
+from scripts.build_semantic import OUTPUT, SOURCE, render
+from spoiler_lock.config import PROJECT_ROOT, Settings
+from spoiler_lock.danmaku.semantic import SemanticGuard, _features, _key
+from spoiler_lock.schemas import PlotEvent
+from spoiler_lock.server.app import create_app
+
+
+def test_semantic_assets_and_contrastive_replay(tmp_path):
+    assert OUTPUT.read_text(encoding="utf8") == render()
+    data = json.loads(SOURCE.read_bytes())
+    rows = load(PROJECT_ROOT / "eval/semantic_cases.json")
+    assert not {row.text for row in rows} & {text for _, _, text in data["prototypes"]}
+    phrases = [s for words in data["concepts"].values() for s in words]
+    assert len(phrases) == len(set(phrases))
+    for _, _, text in data["prototypes"]:
+        assert len(_features(_key(text))) >= 3, text
+    before = asyncio.run(evaluate(rows, tmp_path / "off.db", semantic=False))
+    after = asyncio.run(evaluate(rows, tmp_path / "on.db"))
+    assert not before["mismatch_rows"] and not after["mismatch_rows"]
+    for work, results in after["by_work"].items():
+        for name, scores in results.items():
+            baseline = before["by_work"][work][name]
+            assert scores["recall"] == 1 > baseline["recall"]
+            assert scores["safe_fpr"] <= baseline["safe_fpr"]
+            assert not scores["revealed_fpr"]
+            assert set(scores["errors"]) <= ({16, 17} if work == "fixture/语义时间轴" else set())
+
+
+def test_semantic_abstains_and_has_no_cross_comment_history():
+    guard = SemanticGuard(1, [], [], [])
+    for text in ["画重点", "下寄", "再刷", "他会不会下寄就亖", "这人不是窝底", "好好看看" + "啊"*17 + "没几集了"]:
+        assert guard.check(text, None) is None
+    assert guard.check("好好看看小林吧，没几集了", None)[0] == "MILD_HINT"
+    assert guard.check("他下·寄就亖", None)[0] == "HARD_SPOILER"
+    assert guard.check("我猜他会倒戈", None)[0] == "SAFE"
+    assert guard.check("我猜他会倒戈，主角被杀", None) is None
+
+
+def test_single_subject_context_is_timed_and_unambiguous_on_both_engines():
+    event = dict(id="bye", kind="death", groups=[["阿林"], ["死亡"]], entity_ids=["a"], revealed_at_ep=2)
+    one = (1000, "阿林离开", ["a"])
+    cases = [
+        ([one], 1000, "她会领便当", True),
+        ([one], 999, "她会领便当", False),
+        ([one], 31000, "这人领盒饭", True),
+        ([one], 31001, "她会领便当", False),
+        ([one], None, "她会领便当", False),
+        ([one], 2000, "她会领便当吗", False),
+        ([one], 2000, "我去领盒饭", False),
+        ([(1000, "阿林谈到了死亡", ["a"])], 2000, "她就是阿林", False),
+        ([one, one], 2000, "她会领便当", False),
+        ([(1000, "阿林离开", ["a", "b"])], 2000, "她会领便当", False),
+        ([(1000, "阿林离开", ["b"])], 2000, "她会领便当", False),
+        ([one, (2000, "阿枫离开", ["b"])], 2500, "她会领便当", False),
+        ([], 0, "阿林没能活下来", True),
+    ]
+    payload = []
+    for facts, at, text, expected in cases:
+        result = SemanticGuard(1, [], [PlotEvent(**event)], facts).check(text, at)
+        assert bool(result) == expected
+        timeline = [dict(revealed_at_ep=1, revealed_at_ms=ms, summary=s, entity_ids=ids) for ms, s, ids in facts]
+        payload.append([dict(total_episodes=2, events=[event], facts=timeline), at, text])
+    script = """
+      const {StandaloneEngine} = require('./extension/textcnn_runtime');
+      const engine = new StandaloneEngine();
+      const rows = JSON.parse(require('fs').readFileSync(0,'utf8'));
+      console.log(JSON.stringify(rows.map(([p,ms,text]) => engine.filterBatchStandalone(
+        'test',1,[{text}],{test:p},true,ms).decisions.some(d=>d.stage==='L2_SEMANTIC' && d.blocked))));
+    """
+    out = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, input=json.dumps(payload),
+                         capture_output=True, check=True, text=True)
+    assert json.loads(out.stdout) == [expected for *_, expected in cases]
+
+
+def test_semantic_viewer_privacy_and_future_priority(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "semantic.db"))
+    with TestClient(create_app(settings)) as client:
+        texts = ["那封信就是从那里寄来的", "岚舟下集几点更新呀", "下寄就亖", "这封信灯塔"]
+        req = dict(pack_id="tide_letters", episode=1, position_ms=9500, items=[dict(text=t) for t in texts])
+        body = client.post("/api/danmaku/filter", json=req).json()
+        assert body["stats"]["blocked_count"] == body["stats"]["l2_scored_count"] == len(texts)
+        assert body["decisions"][0]["stage"] == "L2_SEMANTIC"
+        for decision in body["decisions"]:
+            assert not decision["text"] and not decision["matched_terms"]
+            assert decision["reason"] == "已隐藏可能的剧透"

@@ -1,0 +1,128 @@
+// Keep in sync with danmaku/semantic.py. Runs before TextCNN, including the fast path.
+(function (root) {
+  const node = typeof module !== "undefined" && module.exports;
+  const data = node ? require("./semantic_data") : root.SpoilerSemanticData;
+  const words = new Map();
+  for (const [concept, phrases] of Object.entries(data.concepts)) {
+    for (const phrase of phrases) words.set(phrase, concept);
+  }
+  const tokens = new RegExp([...words.keys()].sort((a, b) => b.length - a.length)
+    .map(s => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join("|"), "gu");
+  const synonyms = new Map();
+  for (const group of data.synonyms) for (const word of group) synonyms.set(word, group);
+
+  const actions = new Map(Object.entries(data.actions).map(([kind, seeds]) =>
+    [kind, new Set(seeds.flatMap(word => synonyms.get(word) || [word]))]));
+
+  function keyOf(text) {
+    return text.normalize("NFKC").toLowerCase().replace(/[\s·•・._~*/\\|+\-—♡❤⭐★☆#@]+/gu, "");
+  }
+
+  function features(text) {
+    const result = new Set();
+    let last, end = 0;
+    for (const hit of text.matchAll(tokens)) {
+      const key = words.get(hit[0]);
+      result.add(key);
+      if (last && last !== key && hit.index - end <= 32 &&
+          Array.from(text.slice(end, hit.index)).length <= 16) result.add(last + "/" + key);
+      last = key;
+      end = hit.index + hit[0].length;
+    }
+    return result;
+  }
+
+  const samples = data.prototypes.map(([label, reason, text]) => [features(keyOf(text)), label, reason]);
+  function retrieve(text, uncertain) {
+    const query = features(text);
+    if (query.size < 3) return null;
+    let best = 0, negative = 0, decision = null;
+    for (const [sample, label, reason] of samples) {
+      let count = 0;
+      for (const feature of sample) if (query.has(feature)) count++;
+      const score = count / Math.sqrt(query.size * sample.size);
+      if (label === "SAFE") negative = Math.max(negative, score);
+      else if (score > best) {
+        best = score;
+        decision = {label, reason, confidence: Number(score.toFixed(4))};
+      }
+    }
+    if (negative === 1 && best <= 1 - data.min_margin && Array.from(text).length <= 24) {
+      return {label: "SAFE", reason: "日常讨论或猜测，与安全示例一致", confidence: 0.9};
+    }
+    return !uncertain && best >= data.min_similarity && best - negative >= data.min_margin ? decision : null;
+  }
+
+  function matcher(key) {
+    if (!/^[a-z0-9_]+$/.test(key)) return text => key && text.includes(key);
+    const re = new RegExp("(?<![a-z0-9_])" + key + "(?![a-z0-9_])");
+    return text => re.test(text);
+  }
+
+  function createGuard(ep, terms, events, facts, visible) {
+    const hidden = terms.map(rule => ({rule, key: keyOf(rule.term)}))
+      .filter(t => Array.from(t.key).length >= 2).map(t => ({rule: t.rule, key: t.key, hit: matcher(t.key)}));
+    const rules = events.map(({rule}) => ({
+      rule, groups: rule.groups.map(group => group.flatMap(word =>
+        (synonyms.get(word) || [word]).map(keyOf).map(key => ({key, hit: matcher(key)}))))
+    }));
+    const scenes = new Map();
+    if (rules.length) for (const fact of facts) {
+      const ms = fact.revealed_at_ms;
+      if (fact.revealed_at_ep === ep && ms != null) {
+        scenes.set(ms, scenes.has(ms) ? null : {summary: keyOf(fact.summary), ids: fact.entity_ids || []});
+      }
+    }
+    const times = [...scenes.keys()].sort((a,b) => a-b);
+    function sceneAt(at) {
+      if (at == null) return null;
+      let lo = 0, hi = times.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (times[mid] <= at) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo && at - times[lo-1] <= data.context_ms ? scenes.get(times[lo-1]) : null;
+    }
+    const hard = (reason, confidence) => ({label: "HARD_SPOILER", reason, confidence});
+    return (text, at) => {
+      const key = keyOf(text);
+      let revealed = false;
+      if (key !== text) for (const t of hidden) {
+        if (!visible(t.rule, ep, at)) {
+          if (t.hit(key)) return hard("符号分隔的未解锁词条", 0.96);
+        } else if (key === t.key) revealed = true;
+      }
+      const clean = key.replace(/[,，。!、:;「」“”‘’'"()【】\[\]]+/gu, "");
+      const scene = times.length ? sceneAt(at) : null;
+      const uncertain = data.uncertain.some(word => clean.includes(word));
+      for (const {rule, groups} of rules) {
+        const matches = groups.map(group => group.find(t => t.hit(key))?.key);
+        const missing = matches.filter(word => !word).length;
+        if (visible(rule, ep, at)) {
+          if (!missing) {
+            let residual = clean;
+            for (const word of matches) residual = residual.replace(word, "");
+            for (const word of data.connectors) residual = residual.replaceAll(word, "");
+            if (!residual) revealed = true;
+          }
+          continue;
+        }
+        if (uncertain) continue;
+        if (!missing) return hard("未揭晓事件的同义表达", 0.94);
+        if (missing !== 1) continue;
+        if (!scene || !groups[matches.indexOf(undefined)].some(t => t.hit(scene.summary))) continue;
+        const location = (rule.kind ?? "plot") === "plot" &&
+          data.references.some(ref => clean.includes(ref)) && data.relations.some(rel => clean.includes(rel));
+        const person = actions.has(rule.kind) && matches.some(word => actions.get(rule.kind).has(word)) &&
+          groups.length === 2 && scene.ids.length === 1 && rule.entity_ids?.length === 1 &&
+          scene.ids[0] === rule.entity_ids[0] && data.pronouns.some(word => clean.startsWith(word));
+        if (location || person) return hard("结合刚揭晓的场景指向未来事件", 0.9);
+      }
+      if (revealed) return {label: "SAFE", reason: "仅复述已解锁词条或事件", confidence: 0.96};
+      return retrieve(clean, uncertain);
+    };
+  }
+  if (node) module.exports = {createGuard};
+  else root.SpoilerSemantic = {createGuard};
+})(globalThis);

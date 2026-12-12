@@ -75,7 +75,7 @@ def fixtures():
         for offset, label in [(-1, "critical"), (0, "revealed"), (1, "revealed")]:
             rows.append(Case(work="tide_letters", pack_id="tide_letters", episode=ep,
                              position_ms=ms + offset, text=text, label=label, source="fixture"))
-    return rows
+    return rows + load(ROOT / "eval/semantic_cases.json")
 
 
 def metrics(rows, predictions):
@@ -91,12 +91,12 @@ def metrics(rows, predictions):
                        if block != (row.label not in {"safe", "revealed"})]}
 
 
-async def evaluate(rows, db):
+async def evaluate(rows, db, *, semantic=True):
     if not rows or any(r.label is None for r in rows):
         raise ValueError("需要非空且已全部标注的评测集")
     store = TemporalStore(db)
     store.ingest_from_dir(ROOT / "data/packs")
-    shield = DanmakuShield(store=store)
+    shield = DanmakuShield(store=store, enable_semantic=semantic)
     groups = defaultdict(list)
     for i, r in enumerate(rows):
         if r.pack_id != "generic" and r.episode > store.get_pack_meta(r.pack_id).total_episodes:
@@ -111,7 +111,8 @@ async def evaluate(rows, db):
         response = await shield.filter_batch(DanmakuFilterRequest(**batch))
         for i, d in zip(ids, response.decisions, strict=True):
             py[i] = d.blocked
-    proc = subprocess.run(["node", "eval/replay.js"], cwd=ROOT, capture_output=True, check=True,
+    command = ["node", "eval/replay.js"] + ([] if semantic else ["--no-semantic"])
+    proc = subprocess.run(command, cwd=ROOT, capture_output=True, check=True,
                           input=json.dumps(batches).encode())
     for ids, result in zip(groups.values(), json.loads(proc.stdout), strict=True):
         for i, block in zip(ids, result, strict=True):
@@ -139,6 +140,7 @@ def main():
     run = cmd.add_parser("run")
     run.add_argument("inputs", nargs="*", type=Path)
     run.add_argument("--train", type=Path, help="训练集作品隔离检查，使用相同格式")
+    run.add_argument("--no-semantic", action="store_true", help="关闭两端语义层做对照")
     run.add_argument("--strict", action="store_true", help="跨引擎分歧时退出码为 1")
     args = parser.parse_args()
     if args.cmd == "import":
@@ -162,7 +164,7 @@ def main():
         if args.train and {r.work for r in rows} & {r.work for r in load(args.train)}:
             parser.error("训练集与评测集作品重叠")
         with tempfile.TemporaryDirectory() as tmp:
-            result = asyncio.run(evaluate(rows, Path(tmp) / "bench.db"))
+            result = asyncio.run(evaluate(rows, Path(tmp) / "bench.db", semantic=not args.no_semantic))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if args.strict and result["mismatch_rows"]:
             sys.exit(1)

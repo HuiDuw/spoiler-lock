@@ -119,7 +119,7 @@ async def evaluate() -> int:
         leaky_total = sum(1 for c in qa_cases if c["forbidden_terms"])
 
         # 2. 弹幕护盾三组消融实验（60 条样本：含未见隐晦黑话与跨集翻转）
-        shield_rule = DanmakuShield(store=store, settings=settings, l2_scorer=HeuristicProgressScorer())
+        shield_rule = DanmakuShield(store=store, settings=settings, l2_scorer=HeuristicProgressScorer(), enable_semantic=False)
         shield_pure_onnx = DanmakuShield(
             store=store,
             settings=settings,
@@ -168,7 +168,7 @@ async def evaluate() -> int:
             f"{r_pure_onnx[3]:.3f} ms",
         )
         ablation_table.add_row(
-            "SpoilerLock Full: L1快通 + 时间切片 + ONNX",
+            "SpoilerLock Full: 时间切片 + 语义检索 + ONNX",
             f"{r_full[0]:.3f}",
             f"{r_full[1]:.3f}",
             f"{r_full[2]:.3f}",

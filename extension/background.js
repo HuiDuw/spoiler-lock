@@ -1,4 +1,4 @@
-importScripts("textcnn_runtime.js", "hub_core.js");
+importScripts("semantic_data.js", "semantic.js", "textcnn_runtime.js", "hub_core.js");
 
 const DEFAULT_CONFIG = {
   enabled: true,

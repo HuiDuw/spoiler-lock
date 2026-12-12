@@ -140,14 +140,14 @@ function simulate() {
   $("outcome").textContent = "判定中…";
   timer = setTimeout(async () => {
     try {
-      const d = await api("simulate",{pack,text,episode:ep,position_ms:end ? null : ms});
+      const d = await api("simulate",{pack,text,episode:ep,enable_semantic:$("probeSemantic").checked,position_ms:end ? null : ms});
       if (revision !== probeRevision) return;
       $("outcome").className = d.blocked ? "blocked" : "safe";
-      $("outcome").textContent = (d.blocked ? "拦截" : "放行") + "　" + clock(end ? null : ms) + "　" + d.reason;
+      $("outcome").textContent = (d.blocked ? "拦截" : "放行") + "　" + clock(end ? null : ms) + "　" + (d.stage === "L2_SEMANTIC" ? "语义识别 · " : "") + d.reason;
     } catch(e) { if (revision === probeRevision) $("outcome").textContent = e.message; }
   },180);
 }
-for (const id of ["probe","probeEp","probeSec","probeEnd"]) $(id).oninput = simulate;
+for (const id of ["probe","probeEp","probeSec","probeEnd","probeSemantic"]) $(id).oninput = simulate;
 $("scrub").oninput = () => { $("probeSec").value = $("scrub").valueAsNumber / 1000; simulate(); };
 
 const reveals = [["revealed_at_ep","揭晓集数","ep"],["revealed_at_ms","揭晓毫秒（留空为集末）","ms"]];

@@ -11,6 +11,7 @@ from bisect import bisect_right
 from typing import Literal
 
 from spoiler_lock.config import Settings, get_settings
+from spoiler_lock.danmaku.semantic import SemanticGuard
 from spoiler_lock.engine.llm_client import LLMClient
 from spoiler_lock.schemas import (
     DanmakuDecision,
@@ -223,8 +224,11 @@ class DanmakuShield:
         store: TemporalStore,
         settings: Settings | None = None,
         l2_scorer: L2ModelScorer | None = None,
+        *,
+        enable_semantic: bool = True,
     ) -> None:
         self.store = store
+        self.enable_semantic = enable_semantic
         self.settings = settings or get_settings()
         if l2_scorer is not None:
             self.l2_scorer = l2_scorer
@@ -251,7 +255,13 @@ class DanmakuShield:
         completed_ep = max(0, safe_ep - 1) if timed else safe_ep
         # A segment may span multiple reveals. Read once and cache per reveal interval.
         terms = self.store.get_future_spoiler_terms(pack_id, completed_ep) if meta else []
-        events = self.store.get_events(pack_id) if meta and getattr(self.l2_scorer, "enable_temporal_guard", True) else []
+        use_guard = getattr(self.l2_scorer, "enable_temporal_guard", True)
+        events = [e for e in self.store.get_events(pack_id)
+                  if e.revealed_at_ep > completed_ep] if meta and use_guard else []
+        semantic = None
+        if self.enable_semantic and use_guard:
+            scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and events else []
+            semantic = SemanticGuard(safe_ep, terms, events, scenes)
         boundaries = sorted({t.revealed_at_ms for t in terms
                              if t.revealed_at_ep == safe_ep and t.revealed_at_ms is not None})
         intervals = {0: terms}
@@ -292,6 +302,18 @@ class DanmakuShield:
                 decisions.append(DanmakuDecision(
                     id=item_id, text=text, label=generic, blocked=generic != "SAFE",
                     stage="L2_LOCAL_SCORER", confidence=0.9, reason="通用语言规则",
+                ))
+                continue
+
+            hit = semantic.check(text, at) if semantic else None
+            # Preserve the scorer's hard future-term decision even for a semantic hint.
+            lowered = text.lower()
+            if hit and not any(t.term.strip().lower() in lowered for t in future_terms):
+                label, reason, score = hit
+                l2_count += 1
+                decisions.append(DanmakuDecision(
+                    id=item_id, text=text, label=label, blocked=label != "SAFE", stage="L2_SEMANTIC",
+                    confidence=score, reason=reason,
                 ))
                 continue
 
