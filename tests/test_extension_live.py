@@ -1,7 +1,6 @@
 """真实 Chromium + MV3，所有页面和 seg.so 响应均使用本地夹具。"""
 
 import json
-import time
 import statistics
 import os
 from pathlib import Path
@@ -66,6 +65,27 @@ def test_mv3_player(tmp_path: Path) -> None:
                   });
                 }""", xhr)
 
+            def benchmark(name, texts, expected):
+                # Pre-encode once. Neither Playwright's byte-array marshalling nor
+                # assertion decoding belongs in the player's response latency.
+                assert segment(texts) == expected
+                samples = page.evaluate("""async expected => {
+                  const samples = [];
+                  for (let i=0; i<20; i++) {
+                    const start = performance.now();
+                    const response = await fetch('/x/v2/dm/web/seg.so?segment_index=1');
+                    const bytes = await response.arrayBuffer();
+                    samples.push(performance.now() - start);
+                    const kept = SpoilerLockCodec.decodeSegReply(bytes).elems.map(e => e.content);
+                    if (kept.length !== expected.length || kept.some((v,i) => v !== expected[i])) {
+                      throw new Error('Filtered output changed during benchmark');
+                    }
+                  }
+                  return samples;
+                }""", expected)
+                print(f"{name} MV3 {len(texts)} 条 20 次 p50={statistics.median(samples):.1f}ms "
+                      f"p95={sorted(samples)[18]:.1f}ms")
+
             assert segment(["圆神", "哈哈哈", "圆神"]) == ["哈哈哈"]
             assert segment(["圆神", "哈哈哈"], xhr=True) == [["哈哈哈"]] * 3
             assert "圆神" not in page.locator("#sl-drawer").inner_text()
@@ -106,15 +126,9 @@ def test_mv3_player(tmp_path: Path) -> None:
             dense = [examples[i % len(examples)]["text"] for i in range(500)]
             assert len(segment(dense)) == 188
             if os.getenv("SPOILER_BENCH"):
+                expected = segment(dense)
                 for size in (500, 2000):
-                    samples = []
-                    for _ in range(20):
-                        start = time.perf_counter()
-                        kept = segment(dense * (size // 500))
-                        samples.append((time.perf_counter() - start) * 1000)
-                        assert len(kept) == 188 * (size // 500)
-                    print(f"MV3 {size} 条 20 次 p50={statistics.median(samples):.1f}ms "
-                          f"p95={sorted(samples)[18]:.1f}ms")
+                    benchmark("Pack", dense * (size // 500), expected * (size // 500))
             page.evaluate("document.title='Re:从零开始的异世界生活 第2话'")
             page.wait_for_function("document.querySelector('#sl-mode').textContent.includes('异世界')")
             assert segment(["鬼族", "哈哈哈"]) == ["哈哈哈"]
@@ -126,6 +140,13 @@ def test_mv3_player(tmp_path: Path) -> None:
             assert segment(["哈哈哈", "原作党笑而不语", "他下一集就会死", "圆神"]) == ["哈哈哈", "圆神"]
             assert segment(["下寄小白会亖", "划重点，这支笔能救主角一命", "下集几点更新呀"]) == ["下集几点更新呀"]
             assert segment(["三刷才明白这里的用意", "哈哈哈"] * 250) == ["哈哈哈"] * 250
+            # The same phrases are often sent at different timestamps. Generic
+            # episode-only filtering may reuse decisions, but must keep all copies.
+            repeated = ["这段翻译怪怪的", "这集好燃", "第八集队长退场", "哈哈哈"]
+            assert segment(repeated * 8) == ["这集好燃", "哈哈哈"] * 8
+            if os.getenv("SPOILER_BENCH"):
+                for size in (500, 2000):
+                    benchmark("Generic", repeated * (size // 4), ["这集好燃", "哈哈哈"] * (size // 4))
             # Verify popup persistence and both the L1 and worker review paths.
             popup = context.new_page()
             popup.goto(worker.url.rsplit("/", 1)[0] + "/popup.html")
@@ -162,8 +183,9 @@ def test_mv3_player(tmp_path: Path) -> None:
             popup.click("#btnSave")
             page.wait_for_selector("#sl-correct")
             page.evaluate("document.querySelector('video').currentTime = 60")
-            assert segment(["记住雨伞", "哈哈哈", "他下一集就会死", "记住这扇窗"],
-                           times=[54000, 57000, 60001, 29999]) == ["哈哈哈"]
+            # Reuse the generic model verdict, never the first copy's time.
+            assert segment(["记住雨伞", "记住雨伞", "哈哈哈", "他下一集就会死", "记住这扇窗"],
+                           times=[10000, 54000, 57000, 60001, 29999]) == ["哈哈哈"]
             with context.expect_page() as opened:
                 page.click("#sl-correct")
             editor = opened.value

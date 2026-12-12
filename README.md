@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.1-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -173,7 +173,9 @@ v0.7.0 固定回放共 164 条，Python 与扩展的拦截决定一致。新增�
 
 支持 B 站 XML、每行一条的 TXT（按整集结束判断）、含 text 与可选 position_ms 的 JSON 数组。未收录作品省略 --pack。标注每条自动保存，按 q 暂停。请使用有权处理的数据。
 
-浏览器基准在 PowerShell 设置 $env:SPOILER_BENCH=1 后运行 pytest -s tests/test_extension_live.py::test_mv3_player。计时包含本地夹具编码、Playwright、Chromium Fetch、扩展过滤和解码，使用重复的 500 / 2000 条样例，排除真实公网延迟。
+浏览器基准在 PowerShell 设置 `$env:SPOILER_BENCH=1` 后运行 `pytest -s tests/test_extension_live.py::test_mv3_player`。基准使用预编码的重复弹幕，预热后在 Chromium 内测量 Fetch 发起到读取过滤结果的耗时，每组运行 20 次。包含本地 Playwright 路由开销，排除测试数据生成、结果校验和公网延迟。每次检查返回文本及顺序。
+
+同一台机器的本地对照中，2000 条重复弹幕的中位耗时在集级知识包模式下从 23.9 ms 降至 6.9 ms，通用模式从 16.0 ms 降至 5.6 ms。对照版本为 `3f2b87d`。通用样例只有 4 种文本，知识包样例循环使用 60 条固定用例。不能外推到大部分内容都不同的分段。带有本集揭晓时间的知识包、后端知识包和跨弹幕联动保留按时间区分的判定。
 
 播放页可点击「反馈误拦 / 反馈漏拦」，在扩展弹窗导出或清空最近 500 条反馈。仅记录点击时的进度、包 ID、模式和反馈类型，无法还原单条弹幕，不会自动上传。
 

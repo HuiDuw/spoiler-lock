@@ -179,7 +179,7 @@
       if (!text) return true;
       if (RISK_POINTER_RE.test(text)) return false;
       if (L1_SAFE_RE.test(text)) return true;
-      if (text.length <= 4 && !/(fb|m4|死|刀|寄)/i.test(text)) return true;
+      if (Array.from(text).length <= 4 && !/(fb|m4|死|刀|寄)/i.test(text)) return true;
       return false;
     }
 

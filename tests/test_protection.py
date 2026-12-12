@@ -76,3 +76,17 @@ def test_guardrail_metadata_is_safe_in_json_and_sse(tmp_path: Path) -> None:
             assert "fallback_safe" in resp.text
             for forbidden in ["亲生女儿", "2036", "店长天王寺裕吾会暴露", "父女关系"]:
                 assert forbidden not in resp.text
+
+
+def test_unicode_short_path_agrees_on_character_count():
+    from spoiler_lock.danmaku.shield import DanmakuShield
+
+    texts = ["🌈🌈🌈", "好听🎵🎵", "🎵🎵🎵🎵🎵", "𠮷野家🍚", "🎵下集", "他会死😲"]
+    script = """
+      const {StandaloneEngine} = require('./extension/textcnn_runtime');
+      const engine = new StandaloneEngine();
+      const texts = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+      process.stdout.write(JSON.stringify(texts.map(text => engine.isL1FastPass(text))));
+    """
+    result = subprocess.check_output(["node", "-e", script], cwd=PROJECT_ROOT, input=json.dumps(texts).encode())
+    assert json.loads(result) == [DanmakuShield._is_l1_fast_pass(text) for text in texts]

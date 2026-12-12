@@ -177,6 +177,15 @@
     window.postMessage({ type: "SPOILER_LOCK_FILTER_RESULT", requestId, strict: config.strict, ...patch }, location.origin);
   }
 
+  // For episode-only packs the result is constant across the entire episode.
+  // Keep all timestamps for backend packs: their local timeline may be newer.
+  function hasTimedRules(pack, episode) {
+    const timed = row => row.revealed_at_ep === episode && row.revealed_at_ms != null;
+    return (pack.spoiler_lexicon || []).some(timed) || (pack.facts || []).some(timed) ||
+      (pack.events || []).some(timed) || (pack.entities || []).some(entity =>
+        timed(entity) || (entity.aliases || []).some(timed));
+  }
+
   async function run(requestId, items) {
     await ready;
     if (!config.enabled) return reply(requestId, { disabled: true });
@@ -207,9 +216,13 @@
     setTimeout(() => jobs.delete(requestId), 5000);
     const groups = new Map();
     const byId = new Map();
+    const timeSensitive = position_ms != null && (ctx.pack
+      ? config.runMode !== "standalone" || hasTimedRules(ctx.pack, episode)
+      : config.useHistory);
     for (const item of items) {
-      // Identical text before and after a reveal can have opposite decisions.
-      const key = position_ms == null ? item.text : JSON.stringify([item.text, item.video_time_sec]);
+      // Missing timestamps abstain from episode review. Never merge with timed copies.
+      const key = timeSensitive ? JSON.stringify([item.text, item.video_time_sec])
+        : genericTimed ? Number.isFinite(item.video_time_sec) + ":" + item.text : item.text;
       if (!groups.has(key)) groups.set(key, { item, ids: [] });
       groups.get(key).ids.push(item.id);
       byId.set(item.id, groups.get(key));
