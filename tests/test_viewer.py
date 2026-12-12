@@ -149,6 +149,92 @@ def test_guide_and_tab_preferences(tmp_path: Path):
         assert not errors
 
 
+def test_player_fullscreen_and_shortcuts(tmp_path: Path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(6000)
+        errors = []
+        page = ctx.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_viewport_size({"width": 700, "height": 380})
+        page.route("https://www.bilibili.com/video/**", lambda route: route.fulfill(
+            body="""<title>潮汐来信 第2集</title>
+              <video id="preview"></video>
+              <div id="bilibili-player"><video id="main"></video><button id="outside">播放</button></div>
+              <aside id="other"><video></video>其他全屏内容</aside>""", content_type="text/html; charset=utf-8"))
+        page.goto("https://www.bilibili.com/video/BV123")
+        page.evaluate("""() => {
+          document.querySelector('#preview').currentTime = 100;
+          document.querySelector('#main').currentTime = 10;
+          window.actions = [];
+          const player = document.querySelector('#bilibili-player');
+          for (const type of ['click','dblclick','keydown','keyup','wheel','pointerdown']) {
+            player.addEventListener(type, event => actions.push(event.type));
+          }
+        }""")
+        page.click("#sl-fab")
+        pw.expect(page.locator("#sl-clock")).to_contain_text("10 秒")
+        query = page.locator("#sl-query")
+        query.fill("灯塔")
+        page.evaluate("document.querySelector('#bilibili-player').requestFullscreen()")
+        root = page.locator("#bilibili-player > #sl-overlay-root[data-fullscreen]")
+        pw.expect(root).to_be_visible()
+        pw.expect(query).to_have_value("灯塔")
+        assert page.evaluate("""() => {
+          const drawer = document.querySelector('#sl-drawer').getBoundingClientRect();
+          const fab = document.querySelector('#sl-fab').getBoundingClientRect();
+          return drawer.top >= 0 && drawer.bottom < fab.top && fab.bottom <= innerHeight - 60;
+        }""")
+        page.evaluate("document.querySelector('#preview').dispatchEvent(new Event('seeking'))")
+        pw.expect(query).to_have_value("灯塔")
+        query.click()
+        query.press("ArrowLeft")
+        query.dispatch_event("keydown", {"key": "Enter", "isComposing": True, "bubbles": True})
+        assert not page.locator("#sl-answer").text_content()
+        query.press("Enter")
+        page.wait_for_function("""() => {
+          const text = document.querySelector('#sl-answer').textContent;
+          return text && !text.includes('查询中');
+        }""")
+        page.locator("#sl-mode").dblclick()
+        root.dispatch_event("wheel", {"bubbles": True, "deltaY": 10})
+        page.click("#sl-close")
+        page.click("#sl-fab")
+        assert page.evaluate("actions") == []
+        page.click("#outside")
+        assert "click" in page.evaluate("actions")
+        page.evaluate("document.exitFullscreen()")
+        pw.expect(page.locator("body > #sl-overlay-root:not([data-fullscreen])")).to_be_visible()
+        pw.expect(query).to_have_value("灯塔")
+        page.evaluate("document.querySelector('#other').requestFullscreen()")
+        page.wait_for_function("document.fullscreenElement?.id === 'other'")
+        assert not page.locator("#other #sl-overlay-root").count()
+        page.evaluate("document.exitFullscreen()")
+        page.evaluate("document.querySelector('#bilibili-player').requestFullscreen()")
+        pw.expect(root).to_be_visible()
+        page.evaluate("document.querySelector('#bilibili-player').remove()")
+        pw.expect(page.locator("body > #sl-overlay-root")).to_be_visible()
+        pw.expect(page.locator("#sl-overlay-root")).to_have_count(1)
+        pw.expect(query).to_have_value("")
+        pw.expect(page.locator("#sl-answer")).to_be_empty()
+        pw.expect(page.locator("#sl-clock")).to_contain_text(" · 0 秒")
+        pw.expect(page.locator("#sl-progress-note")).to_contain_text("等待正片播放器")
+        page.evaluate("""() => {
+          const player = document.body.appendChild(document.createElement('div'));
+          player.id = 'bilibili-player';
+          player.appendChild(document.createElement('video')).currentTime = 17;
+        }""")
+        pw.expect(page.locator("#sl-clock")).to_contain_text(" · 17 秒")
+        pw.expect(page.locator("#sl-progress-note")).to_be_hidden()
+        page.click("#sl-close")
+        pw.expect(page.locator("#sl-drawer")).to_be_hidden()
+        assert not errors
+
+
 def test_optional_offline_fallback(tmp_path: Path):
     pw = pytest.importorskip("playwright.sync_api")
     extension = PROJECT_ROOT / "extension"

@@ -9,7 +9,24 @@
   let trial = null;
   const session = crypto.randomUUID();
   let sequence = 0;
-  const videoElement = () => document.querySelector(".bpx-player-video-wrap video, #bilibili-player video, video");
+  let sawPlayer = false;
+  function videoElement() {
+    const player = document.querySelector("#bilibili-player") || document.querySelector(".bpx-player-video-wrap");
+    if (player) {
+      sawPlayer = true;
+      return player.querySelector(".bpx-player-video-wrap video") || player.querySelector("video");
+    }
+    // During a player swap the only remaining video may be an unrelated preview.
+    if (sawPlayer) return null;
+    const videos = document.querySelectorAll("video");
+    return videos.length === 1 ? videos[0] : null;
+  }
+
+  function forgetRecent() {
+    recent = [];
+    for (const job of jobs.values()) job.items = job.capture = null;
+  }
+
   const defaults = { dock: "right", compact: false, enabled: true, strict: true, offlineFallback: false, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
@@ -17,6 +34,7 @@
   let manualEpisode = null;
   let selectedPack = "";
   let lastPage = "";
+  let lastVideo = null;
   let lastRoute = "", lastEvidence = "", staleEvidence = "";
   let question = 0;
   let count = 0;
@@ -65,7 +83,7 @@
     const page = [route, pack?.pack_id, playing, info.conflict, !!staleEvidence].join("|");
     if (lastPage !== page) {
       lastPage = page;
-      recent = [];
+      forgetRecent();
       manualEpisode = null;
       selectedPack = "";
       count = total = incomplete = 0;
@@ -85,6 +103,14 @@
     }
     const timed = manualEpisode === null && pack && playing && playing <= pack.total_episodes;
     const video = videoElement();
+    if (lastVideo && video !== lastVideo) {
+      clearAnswer(false);
+      forgetRecent();
+    }
+    lastVideo = video;
+    if (timed && !video && sawPlayer && !progressNote) {
+      progressNote = "等待正片播放器就绪，本集进度暂按 0 秒保护。";
+    }
     const position_ms = timed ? Math.max(0, Math.floor((video?.currentTime || 0) * 1000)) : null;
     return {
       suggestion: !selectedPack && playing <= suggestion?.episodes ? suggestion : null,
@@ -168,8 +194,7 @@
       lastPage = "";
     }
     if (!config.enabled || !config.collectCorrections || changes.protection) {
-      recent = [];
-      for (const job of jobs.values()) job.items = job.capture = null;
+      forgetRecent();
     }
     if (changes.protection) {
       selectedPack = "";
@@ -373,7 +398,24 @@
           <path d="m8 12 3 3 5-6" stroke="currentColor" stroke-width="2"/>
         </svg><span id="sl-fab-label">护盾加载中</span>
       </button>`;
-    document.body.appendChild(root);
+    // Only descendants of the fullscreen element are painted. Keep one live
+    // drawer (including drafts and listeners) when the player enters or leaves.
+    function placeShield() {
+      const full = document.fullscreenElement;
+      const player = full instanceof HTMLElement && !(full instanceof HTMLVideoElement) &&
+        full !== document.documentElement && full !== document.body && full.contains(videoElement());
+      const host = player ? full : document.body;
+      if (!host || host === root.parentNode) return;
+      const focused = root.contains(document.activeElement) ? document.activeElement : null;
+      const scroll = root.querySelector("#sl-drawer").scrollTop;
+      if (root.isConnected && host.moveBefore) host.moveBefore(root, null);
+      else host.appendChild(root);
+      root.toggleAttribute("data-fullscreen", player);
+      $("drawer").scrollTop = scroll;
+      focused?.focus({preventScroll:true});
+    }
+    placeShield();
+    document.addEventListener("fullscreenchange", placeShield);
     for (const id of ["fp", "fn"]) $(id).onclick = async event => {
       if (!event.isTrusted) return;
       const ctx = context();
@@ -397,13 +439,20 @@
     }
     $("fab").onclick = () => expand($("drawer").hidden);
     $("close").onclick = () => expand(false);
-    root.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !$("drawer").hidden) {
+    // Keep drawer interactions out of the player's bubbling shortcut handlers.
+    // Native selection, text editing, scrolling and browser shortcuts still work.
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel"]) {
+      root.addEventListener(type, event => event.stopPropagation());
+    }
+    for (const type of ["keydown", "keypress", "keyup"]) {
+      root.addEventListener(type, event => {
+        if ($("drawer").hidden && !["Enter", " ", "Escape"].includes(event.key)) return;
         event.stopPropagation();
-        expand(false);
-      }
-      if (event.key === "Enter" && event.target === $("query")) $("ask").click();
-    });
+        if (type !== "keydown" || event.isComposing || event.keyCode === 229) return;
+        if (event.key === "Escape" && !$("drawer").hidden) expand(false);
+        if (event.key === "Enter" && !event.repeat && event.target === $("query")) $("ask").click();
+      });
+    }
     $("risk").onchange = event => {
       if (!event.isTrusted || context().pack) return;
       pageRisk = event.target.value;
@@ -412,7 +461,7 @@
     };
     $("pack").onchange = e => {
       selectedPack = e.target.value;
-      recent = [];
+      forgetRecent();
       manualEpisode = null;
       clearAnswer();
       refresh();
@@ -447,9 +496,11 @@
     // Bilibili switches episodes without a full navigation.
     document.addEventListener("seeking", event => {
       // Seeking invalidates an answer. In-flight filters still use each comment's own timestamp.
-      if (event.target instanceof HTMLVideoElement) clearAnswer(false);
+      if (event.target instanceof HTMLVideoElement && event.target === videoElement()) clearAnswer(false);
     }, true);
     setInterval(() => {
+      // A SPA can replace the fullscreen container and detach our entire subtree.
+      if (!root.isConnected || document.fullscreenElement) placeShield();
       const before = lastPage;
       const ctx = context();
       if (before !== lastPage || !$("drawer").hidden) refresh(ctx);
