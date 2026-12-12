@@ -11,6 +11,8 @@ from pathlib import Path
 from spoiler_lock.schemas import moment
 
 _DATA = json.loads(Path(__file__).with_name("semantic.json").read_text(encoding="utf8"))
+# Whole comments only. Patterns share a restricted vocabulary with the browser.
+_CHATTER = re.compile("(?:" + "|".join(_DATA["generic_chatter"].values()) + ")[啊呢呀?!~。…]*", re.I | re.ASCII)
 _WORDS = {word: key for key, words in _DATA["concepts"].items() for word in words}
 _TOKENS = re.compile("|".join(map(re.escape, sorted(_WORDS, key=len, reverse=True))))
 _SYNONYMS = {word: group for group in _DATA["synonyms"] for word in group}
@@ -18,6 +20,10 @@ _ACTIONS = {kind: {word for seed in seeds for word in _SYNONYMS.get(seed, [seed]
             for kind, seeds in _DATA["actions"].items()}
 _SEPARATORS = re.compile(r"[\s·•・._~*/\\|+\-—♡❤⭐★☆#@]+")
 _PUNCT = re.compile(r"[,，。!、:;「」“”‘’'\"()【】\[\]]+")
+
+
+def is_chatter(compact: str) -> bool:
+    return len(compact) <= 48 and _CHATTER.fullmatch(compact) is not None
 
 
 def _key(text):

@@ -34,6 +34,50 @@ def test_semantic_assets_and_contrastive_replay(tmp_path):
             assert set(scores["errors"]) <= ({16, 17} if work == "fixture/语义时间轴" else set())
 
 
+def test_generic_chatter_replay_all_modes(tmp_path):
+    rows = load(PROJECT_ROOT / "eval/chatter_cases.json")
+    for mode in ("protect", "balanced", "off"):
+        replay = asyncio.run(evaluate(rows, tmp_path / f"{mode}.db", risk_mode=mode))
+        assert not replay["mismatch_rows"]
+        for engines in replay["by_work"].values():
+            for metrics in engines.values():
+                assert metrics["errors"] == [], (mode, metrics)
+
+
+def test_chatter_requires_whole_line_and_respects_packs(tmp_path):
+    from spoiler_lock.danmaku.semantic import is_chatter
+    from spoiler_lock.danmaku.shield import DanmakuShield
+    from spoiler_lock.schemas import DanmakuFilterRequest, SpoilerPack
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    # Guard the fast pass as well as the final verdict. No substring exemptions.
+    normal = ["大家能不能别发剧透弹幕呀", "第七话星期几播出", "最后这个镜头萌死了", "这里的BGM叫什么"]
+    markers = ["第八集他会死", "准备纸巾", "凶手就是队长"]
+    mixed = [s for t in normal for marker in markers for s in [t + marker, marker + t]]
+    other = ["最后他死了", "下一集笑死了", "最后的笑容", "不要剧透" + "啊" * 50]
+    texts = normal + mixed + other
+    expected = [True] * len(normal) + [False] * (len(mixed) + len(other))
+    assert [is_chatter(t) for t in texts] == expected
+
+    pack = SpoilerPack(pack_id="sample", title="对照", total_episodes=2,
+                       spoiler_lexicon=[dict(term="镜头", revealed_at_ep=2)])
+    store = TemporalStore(tmp_path / "lexicon.db")
+    store.ingest_pack(pack)
+    req = DanmakuFilterRequest(pack_id=pack.pack_id, episode=1, items=[dict(text=normal[2])])
+    assert asyncio.run(DanmakuShield(store).filter_batch(req)).decisions[0].blocked
+    script = """
+      const {isChatter} = require('./extension/semantic');
+      const {StandaloneEngine} = require('./extension/textcnn_runtime');
+      const {texts,pack,items} = JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const engine = new StandaloneEngine();
+      const batch = engine.filterBatchStandalone('sample',1,items,{sample:pack},true);
+      console.log(JSON.stringify([texts.map(isChatter), batch.decisions[0].blocked]));
+    """
+    data = dict(texts=texts, pack=pack.model_dump(), items=[r.model_dump() for r in req.items])
+    result = subprocess.check_output(["node", "-e", script], cwd=PROJECT_ROOT, input=json.dumps(data).encode())
+    assert json.loads(result) == [expected, True]
+
+
 def test_semantic_abstains_and_has_no_cross_comment_history():
     guard = SemanticGuard(1, [], [], [])
     for text in ["画重点", "下寄", "再刷", "他会不会下寄就亖", "这人不是窝底", "好好看看" + "啊"*17 + "没几集了"]:

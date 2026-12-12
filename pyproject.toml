@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spoiler-lock"
-version = "0.11.5"
+version = "0.11.6"
 description = "进度锁死型防剧透动漫伴看与 B 站弹幕防剧透引擎"
 readme = "README.md"
 requires-python = ">=3.11"

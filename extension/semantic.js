@@ -2,6 +2,11 @@
 (function (root) {
   const node = typeof module !== "undefined" && module.exports;
   const data = node ? require("./semantic_data") : root.SpoilerSemanticData;
+  const chatter = new RegExp("^(?:" + Object.values(data.generic_chatter).join("|") + ")[啊呢呀?!~。…]*$", "i");
+  function isChatter(compact) {
+    return compact.length <= 48 && chatter.test(compact);
+  }
+
   const words = new Map();
   for (const [concept, phrases] of Object.entries(data.concepts)) {
     for (const phrase of phrases) words.set(phrase, concept);
@@ -211,6 +216,6 @@
       return retrieve(clean, uncertain);
     };
   }
-  if (node) module.exports = {createGuard, score, review, release};
-  else root.SpoilerSemantic = {createGuard, score, review, release};
+  if (node) module.exports = {createGuard, score, review, release, isChatter};
+  else root.SpoilerSemantic = {createGuard, score, review, release, isChatter};
 })(globalThis);

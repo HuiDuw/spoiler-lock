@@ -21,6 +21,8 @@
 
   function genericRule(text) {
     const compact = text.replace(/\s+/g, "");
+    // Whole-line idioms must be checked before 最后…死了.
+    if (semantic.isChatter(compact)) return "SAFE";
     if (GENERIC_HARD.test(compact)) return "HARD_SPOILER";
     if (GENERIC_HINT.test(compact)) return "MILD_HINT";
     if (/^(?:(?:我猜|我觉得|难道|会不会|他不会|她不会).{0,8}(?:凶手|真凶|卧底|反派)(?:吧|吗)?|(?:凶手|真凶|卧底)是谁)[?？]*$/.test(compact)) return "SAFE";

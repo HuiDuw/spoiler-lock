@@ -77,7 +77,7 @@ def fixtures():
         for offset, label in [(-1, "critical"), (0, "revealed"), (1, "revealed")]:
             rows.append(Case(work="tide_letters", pack_id="tide_letters", episode=ep,
                              position_ms=ms + offset, text=text, label=label, source="fixture"))
-    return rows + load(ROOT / "eval/semantic_cases.json")
+    return rows + load(ROOT / "eval/semantic_cases.json") + load(ROOT / "eval/chatter_cases.json")
 
 
 def metrics(rows, predictions):

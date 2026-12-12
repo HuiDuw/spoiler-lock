@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.5-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.11.6-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -67,6 +67,15 @@
 - **播放器全屏**　网页播放器容器进入全屏时，护盾随播放器显示，底部留出控制栏空间。进出全屏会保留面板和提问草稿。若浏览器直接将视频元素原生全屏，暂时看不到护盾，可退出全屏再操作。
 - **正片进度**　优先读取 B 站主播放器。播放器更换时清除旧回答和临时纠错缓存，等待新播放器期间，本集时间轴暂按 0 秒保护。页面中其他预览视频的拖动不会清空正片提问。
 - **七天试用记录**　默认关闭。开启后在本机按天汇总弹幕数量及自选体验评价，可停止、清空或手动导出。不会记录作品、地址或原文。统计包含预取与重复请求。[试用方法和汇总说明](docs/TRIAL.md)
+
+### 日常讨论误拦回归（v0.11.6）
+
+通用模式对整句的防剧透请求、更新安排、夸张感叹、配乐和配音询问做单独判断。例如「最后那个表情笑死了」会保留，「最后那个角色死了」仍会拦截。去空白后的句子最多 48 个字符，整句符合限定句式才会放行。附带剧情信息的句子继续接受原有检测。知识包模式不使用这组规则。
+
+[50 条专项回归](eval/chatter_cases.json)是开发时编写的对照样例。与 `f00fcda` 对比，Python 和扩展的保护优先模式误拦从 21/32 降至 0/32，平衡模式从 10/32 降至 0/32。18 条剧透和暗示在两版中均被拦截。既有 325 条带时间轴样本和 261 条其他样本在这两个模式下逐条判定均未变化，尚无真实误拦率下降的证据。
+
+    python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode protect --strict
+    python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
 
 ### 减少误拦与本地纠错（v0.10.0）
 

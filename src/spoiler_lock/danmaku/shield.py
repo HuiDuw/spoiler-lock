@@ -14,7 +14,7 @@ from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.danmaku.context import classify
 from spoiler_lock.danmaku.risk import review
 from spoiler_lock.danmaku.precision import release
-from spoiler_lock.danmaku.semantic import SemanticGuard
+from spoiler_lock.danmaku.semantic import SemanticGuard, is_chatter
 from spoiler_lock.engine.llm_client import LLMClient
 from spoiler_lock.schemas import (
     DanmakuDecision,
@@ -102,6 +102,9 @@ _GENERIC_SAFE = re.compile(
 
 def generic_rule(text: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | None:
     compact = re.sub(r"\s+", "", text)
+    # Resolve idioms such as 最后笑死了 before the broad death pattern.
+    if is_chatter(compact):
+        return "SAFE"
     if _GENERIC_HARD.search(compact):
         return "HARD_SPOILER"
     if _GENERIC_HINT.search(compact):
