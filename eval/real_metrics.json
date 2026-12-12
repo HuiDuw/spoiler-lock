@@ -1,0 +1,90 @@
+{
+  "model_sha256": "b4742b3855a309cceb206505a71b544f8406e07b8bef567b37cf4b38a1a47c16",
+  "index_sha256": "ba4d515bbee051eb393d33957001b2c68d656baba18e553e847a85d32886df57",
+  "splits": {
+    "dev": {
+      "n": 106,
+      "work": "MyGO",
+      "off": {
+        "tp": 13,
+        "fp": 47,
+        "fn": 5,
+        "tn": 41,
+        "f1": 0.3333,
+        "critical_recall": 0.3333
+      },
+      "protect": {
+        "tp": 15,
+        "fp": 47,
+        "fn": 3,
+        "tn": 41,
+        "f1": 0.375,
+        "critical_recall": 0.3333
+      },
+      "balanced": {
+        "tp": 15,
+        "fp": 21,
+        "fn": 3,
+        "tn": 67,
+        "f1": 0.5556,
+        "critical_recall": 0.3333
+      }
+    },
+    "held": {
+      "n": 126,
+      "work": "MyGO",
+      "off": {
+        "tp": 19,
+        "fp": 43,
+        "fn": 7,
+        "tn": 57,
+        "f1": 0.4318,
+        "critical_recall": 1.0
+      },
+      "protect": {
+        "tp": 19,
+        "fp": 45,
+        "fn": 7,
+        "tn": 55,
+        "f1": 0.4222,
+        "critical_recall": 1.0
+      },
+      "balanced": {
+        "tp": 17,
+        "fp": 16,
+        "fn": 9,
+        "tn": 84,
+        "f1": 0.5763,
+        "critical_recall": 1.0
+      }
+    },
+    "external": {
+      "n": 29,
+      "work": "白色巨塔",
+      "off": {
+        "tp": 6,
+        "fp": 4,
+        "fn": 6,
+        "tn": 13,
+        "f1": 0.5455,
+        "critical_recall": null
+      },
+      "protect": {
+        "tp": 7,
+        "fp": 4,
+        "fn": 5,
+        "tn": 13,
+        "f1": 0.6087,
+        "critical_recall": null
+      },
+      "balanced": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 5,
+        "tn": 16,
+        "f1": 0.7,
+        "critical_recall": null
+      }
+    }
+  }
+}

@@ -2,3 +2,5 @@ data/packs/*.json text eol=lf
 hub/**/*.json text eol=lf
 extension/assets/registry.json text eol=lf
 extension/assets/hub_seed.json text eol=lf
+data/datasets/real_annotations.json text eol=lf
+src/spoiler_lock/danmaku/risk_model.json text eol=lf

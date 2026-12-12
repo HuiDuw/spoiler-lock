@@ -6,6 +6,7 @@ const DEFAULT_CONFIG = {
   apiBase: "http://127.0.0.1:8000",
   strict: true,
   protection: "auto",
+  riskMode: "protect",
 };
 
 let feedbackQueue = Promise.resolve();
@@ -127,7 +128,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             packId,
             message.payload.episode,
             message.payload.items,
-            packsBundle, false, message.payload.position_ms
+            packsBundle, false, message.payload.position_ms, true, cfg.riskMode
           );
           sendResponse({ ok: true, data: {
             decisions: data.decisions.map(({ id, blocked }) => ({ id, blocked })),
@@ -148,6 +149,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             episode: message.payload.episode,
             position_ms: message.payload.position_ms,
             items: message.payload.items,
+            risk_mode: cfg.riskMode,
           }),
         });
         const data = await r.json();

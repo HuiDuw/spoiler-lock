@@ -126,6 +126,21 @@ def test_mv3_player(tmp_path: Path) -> None:
             assert segment(["哈哈哈", "原作党笑而不语", "他下一集就会死", "圆神"]) == ["哈哈哈", "圆神"]
             assert segment(["下寄小白会亖", "划重点，这支笔能救主角一命", "下集几点更新呀"]) == ["下集几点更新呀"]
             assert segment(["三刷才明白这里的用意", "哈哈哈"] * 250) == ["哈哈哈"] * 250
+            # Verify popup persistence and both the L1 and worker review paths.
+            popup = context.new_page()
+            popup.goto(worker.url.rsplit("/", 1)[0] + "/popup.html")
+            playwright.expect(popup.locator("#riskMode")).to_have_value("protect")
+            probe = ["记住雨伞", "记住这扇窗", "这段翻译怪怪的", "他下一集就会死"]
+            assert segment(probe) == []
+            for mode, kept in [("balanced", [probe[2]]), ("off", probe[:2]), ("protect", [])]:
+                popup.select_option("#riskMode", mode)
+                popup.click("#btnSave")
+                popup.wait_for_function("async mode => (await chrome.storage.local.get('riskMode')).riskMode === mode",
+                                        arg=mode)
+                popup.reload()
+                playwright.expect(popup.locator("#riskMode")).to_have_value(mode)
+                assert segment(probe) == kept
+            popup.close()
             # Simulate an unresponsive inference worker after the synchronous policy pass.
             worker.evaluate("""() => {
               const realFetch = self.fetch;

@@ -77,7 +77,7 @@
   </style>
 </head>
 <body>
-  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v0.7.0</span></h2>
+  <h2>🛡️ SpoilerLock <span style="font-size:11px; color:#8b9bb4;">v0.8.0</span></h2>
 
   <button id="openHub" style="width:100%;margin-bottom:10px">知识包中心 · Knowledge Hub ↗</button>
 
@@ -99,6 +99,13 @@
       <select id="protection">
         <option value="auto">自动匹配，未收录时使用通用模式</option>
         <option value="generic">始终使用通用模式</option>
+      </select>
+    </label>
+    <label>通用模式 · 语义复核
+      <select id="riskMode">
+        <option value="protect">保护优先 · 只补拦疑似剧透</option>
+        <option value="balanced">平衡 · 减少误拦，可能漏掉暗示</option>
+        <option value="off">关闭新分类器 · 沿用 v0.7 判定</option>
       </select>
     </label>
     <label>超时或引擎不可用时

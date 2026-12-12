@@ -11,6 +11,7 @@ from bisect import bisect_right
 from typing import Literal
 
 from spoiler_lock.config import Settings, get_settings
+from spoiler_lock.danmaku.risk import review
 from spoiler_lock.danmaku.semantic import SemanticGuard
 from spoiler_lock.engine.llm_client import LLMClient
 from spoiler_lock.schemas import (
@@ -262,6 +263,7 @@ class DanmakuShield:
         if self.enable_semantic and use_guard:
             scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and events else []
             semantic = SemanticGuard(safe_ep, terms, events, scenes)
+        use_risk = req.risk_mode != "off" and semantic is not None and not meta
         boundaries = sorted({t.revealed_at_ms for t in terms
                              if t.revealed_at_ep == safe_ep and t.revealed_at_ms is not None})
         intervals = {0: terms}
@@ -318,9 +320,11 @@ class DanmakuShield:
                 continue
 
             # --- L1：极速规则快通 ---
-            if self._is_l1_fast_pass(text) and not any(
+            fast = self._is_l1_fast_pass(text) and not any(
                 term.term.casefold() in text.casefold() for term in future_terms
-            ):
+            )
+            verdict = review(text, False) if fast and use_risk and len(text) >= 4 else None
+            if fast and not verdict:
                 l1_count += 1
                 decisions.append(
                     DanmakuDecision(
@@ -338,11 +342,22 @@ class DanmakuShield:
 
             # --- L2：进度感知本地评分器 ---
             key = (interval, text)
-            if key not in batch_scores:
-                batch_scores[key] = self.l2_scorer.score(text, completed_ep, future_terms, pack_id=pack_id)
-            label, conf, reason, matched = batch_scores[key]
-            if not meta and label == "MILD_HINT" and conf < 0.8:
-                label, reason = "SAFE", "通用模式下暗示证据不足"
+            if not verdict:
+                if key not in batch_scores:
+                    batch_scores[key] = self.l2_scorer.score(text, completed_ep, future_terms, pack_id=pack_id)
+                label, conf, reason, matched = batch_scores[key]
+                if not meta and label == "MILD_HINT" and conf < 0.8:
+                    label, reason = "SAFE", "通用模式下暗示证据不足"
+                if use_risk and (label == "SAFE" or req.risk_mode == "balanced"):
+                    verdict = review(text, label != "SAFE")
+            if verdict:
+                label, conf = verdict
+                l2_count += 1
+                decisions.append(DanmakuDecision(
+                    id=item_id, text=text, label=label, blocked=label != "SAFE", stage="L2_RISK_MODEL",
+                    confidence=conf, reason="通用模式离线语义分类器复核",
+                ))
+                continue
 
             # --- L3：灰区复核与语义缓存 ---
             cache_key = self._cache_key(f"{pack_id}:{timed}:{interval}", safe_ep, text)

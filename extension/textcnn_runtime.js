@@ -181,7 +181,7 @@
       return false;
     }
 
-    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null, enableSemantic = true) {
+    filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null, enableSemantic = true, riskMode = "protect") {
       const t0 = Date.now();
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
       if (!pack) packId = "generic";
@@ -207,6 +207,7 @@
           return (_, compact) => term && compact.includes(term);
         }))
       }));
+      const useRisk = enableSemantic && riskMode !== "off" && !pack;
       const check = enableSemantic && semantic.createGuard(safeEp, futureTerms, events,
         positionMs == null ? [] : pack?.facts || [], visible);
       const decisions = [];
@@ -268,6 +269,12 @@
         }
 
         if (this.isL1FastPass(cleaned)) {
+          const verdict = useRisk && Array.from(cleaned).length >= 4 && semantic.review(cleaned, false);
+          if (verdict) {
+            blockedCount++;
+            decisions.push({id, text: cleaned, ...verdict});
+            continue;
+          }
           l1Count++;
           decisions.push({
             id,
@@ -314,6 +321,12 @@
           reason = "通用模式下暗示证据不足";
         }
         const blocked = finalLabel !== "SAFE";
+        const verdict = useRisk && (!blocked || riskMode === "balanced") && semantic.review(cleaned, blocked);
+        if (verdict) {
+          if (verdict.blocked) blockedCount++;
+          decisions.push({id, text: cleaned, ...verdict});
+          continue;
+        }
         if (blocked) blockedCount++;
         decisions.push({
           id,

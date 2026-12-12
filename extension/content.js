@@ -2,7 +2,7 @@
 (function () {
   const engine = new SpoilerLockStandalone.StandaloneEngine();
   const jobs = new Map();
-  const defaults = { enabled: true, strict: true, protection: "auto", runMode: "standalone" };
+  const defaults = { enabled: true, strict: true, riskMode: "protect", protection: "auto", runMode: "standalone" };
   let config = { ...defaults };
   let packs = {};
   let bundled = {}, localRegistry, catalog = [], storage = {};
@@ -167,7 +167,7 @@
     }
 
     // Finish cheap decisions across the entire segment before the first model call.
-    const fast = engine.filterBatchStandalone(pack_id, episode, unique, packs, true, position_ms);
+    const fast = engine.filterBatchStandalone(pack_id, episode, unique, packs, true, position_ms, true, config.riskMode);
     publish(fast.decisions);
     const remaining = [...pending.values()];
     for (let i = 0; i < remaining.length; i += 96) {

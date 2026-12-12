@@ -4,6 +4,7 @@ const DEFAULTS = {
   apiBase: "http://127.0.0.1:8000",
   strict: true,
   protection: "auto",
+  riskMode: "protect",
   customPacks: {},
 };
 
@@ -52,6 +53,7 @@ async function init() {
   document.getElementById("selRunMode").value = cfg.runMode;
   document.getElementById("inpApiBase").value = cfg.apiBase;
   document.getElementById("protection").value = cfg.protection;
+  document.getElementById("riskMode").value = cfg.riskMode;
   document.getElementById("timeoutPolicy").value = cfg.strict ? "strict" : "balanced";
   syncVisibility(cfg.runMode);
   renderCustomPacks(cfg.customPacks);
@@ -63,8 +65,9 @@ async function save() {
   const runMode = document.getElementById("selRunMode").value;
   const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
   const protection = document.getElementById("protection").value;
+  const riskMode = document.getElementById("riskMode").value;
   const strict = document.getElementById("timeoutPolicy").value === "strict";
-  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict });
+  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict, riskMode });
   syncVisibility(runMode);
   document.getElementById("statusText").style.color = "#34d399";
   document.getElementById("statusText").textContent = "配置已保存";

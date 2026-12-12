@@ -32,6 +32,69 @@
     return result;
   }
 
+// Binary n-grams plus weighted concept and discourse cues. Keep in sync with risk.py.
+  const model = data.riskModel;
+  const weights = Int8Array.from(atob(model.weights), c => c.charCodeAt(0));
+  if (model.format !== 1 || weights.length !== 32768) throw new Error("Invalid risk classifier");
+
+  function bucket(name) {
+    let value = 2166136261;
+    for (const c of name) value = Math.imul(value ^ c.codePointAt(0), 16777619);
+    return value & 32767;
+  }
+
+  function cleanText(text) {
+    return keyOf(text).replace(/[,，。!、:;「」“”‘’'"()【】\[\]]+/gu, "");
+  }
+
+  function vectorize(text) {
+    const clean = Array.from(cleanText(text)).slice(0, 96).join("");
+    const seq = ["^", ...clean, "$"];
+    const vector = new Map();
+    for (let i = 0; i < seq.length; i++) {
+      let gram = "";
+      for (let j = i; j < Math.min(i + 3, seq.length); j++) {
+        gram += seq[j];
+        vector.set(bucket(gram), 1);
+      }
+    }
+    for (const name of features(clean)) vector.set(bucket("concept:" + name), 3);
+    for (const [name, phrases] of Object.entries(data.signals)) {
+      if (phrases.some(word => clean.includes(word))) vector.set(bucket("signal:" + name), 4);
+    }
+    return vector;
+  }
+
+  function score(text, vector = vectorize(text)) {
+    let total = model.bias;
+    for (const [index, value] of vector) total += weights[index] * value;
+    return total;
+  }
+
+  function review(text, blocked) {
+    if (Array.from(text).length > 96) return null;
+    const vector = vectorize(text);
+    const total = score(text, vector);
+    const risk = total >= model.high;
+    if (risk === blocked) return null;
+    const clean = cleanText(text);
+    if (risk) {
+      const found = features(clean);
+      if (clean.includes("剧透") || ["ordinary", "food", "guess", "deny", "request"].some(k => found.has(k)) ||
+          data.uncertain.some(word => clean.includes(word))) return null;
+    } else {
+      if (total > model.low || data.preserve.some(word => clean.includes(word))) return null;
+      let evidence = 0;
+      for (const [i, x] of vector) {
+        if (i !== bucket("^") && i !== bucket("$") && weights[i] < 0) evidence += weights[i] * x;
+      }
+      if (evidence > -12) return null;
+    }
+    return {label: risk ? "MILD_HINT" : "SAFE", blocked: risk, stage: "L2_RISK_MODEL",
+      confidence: Number((1 / (1 + Math.exp(-Math.abs(total) / model.scale))).toFixed(4)),
+      reason: "通用模式离线语义分类器复核"};
+  }
+
   const samples = data.prototypes.map(([label, reason, text]) => [features(keyOf(text)), label, reason]);
   function retrieve(text, uncertain) {
     const query = features(text);
@@ -123,6 +186,6 @@
       return retrieve(clean, uncertain);
     };
   }
-  if (node) module.exports = {createGuard};
-  else root.SpoilerSemantic = {createGuard};
+  if (node) module.exports = {createGuard, score, review};
+  else root.SpoilerSemantic = {createGuard, score, review};
 })(globalThis);

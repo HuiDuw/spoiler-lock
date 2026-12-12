@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.7.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.8.0-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -51,6 +51,22 @@
 安全输出 (仅基于 EP01~EP05 已知事实)
 ```
 
+### 真实弹幕训练与语义复核（v0.8.0）
+
+扩展弹窗的「通用模式 · 语义复核」提供三种选择。保存设置后对后续弹幕请求生效。本地 API 使用同名策略字段 `risk_mode`。有知识包时沿用原有时间锁，弹幕不会自动进入训练集。
+
+| 选择 | API 值 | 使用场景 |
+| --- | --- | --- |
+| 保护优先（默认） | `protect` | 只补拦高风险表达，保留原有拦截，可能多拦一些正常讨论 |
+| 平衡 | `balanced` | 允许复核放行部分模型判断，减少误拦，可能漏掉暗示 |
+| 关闭新分类器 | `off` | 沿用 v0.7 的语义检索、规则和 TextCNN |
+
+新分类器使用字符组合、概念和语气特征，量化权重为 32 KiB。使用 382 条 AI 标注的真实 MyGO 弹幕和 2,615 条去重后的模板样本训练。保留原有 TextCNN 权重。
+
+在 126 条 MyGO 留出样例中，关闭新分类器和保护优先均拦住 19/26 条剧透，分别误拦了 43/100 和 45/100 条日常讨论。平衡模式误拦降到 16/100，同时只拦住 17/26 条剧透。另有 29 条跨作品人工标注用于对照。样本按线索筛选，缺少集数和时间轴，不能代表线上分布。
+
+详见[数据来源、标注方法和训练说明](training/README.md)与[双端评测结果](eval/real_metrics.json)。仓库提供标注索引和重建脚本，第三方原文只保留在本地。
+
 ### 智能语义防剧透（v0.7.0）
 
 扩展和 Python 默认启用，沿用本地 TextCNN，无需下载新模型或发送弹幕。可在 Studio 的「剧透模拟器」切换「启用离线语义识别」，用同一句话、同一进度对比判定。观众接口继续隐藏被拦内容和命中原因。
@@ -78,7 +94,7 @@
 
 ## 自动化评测与消融实验
 
-以下为仓库内固定样例的回归结果。QA 使用 Mock 模型和关键词检查，弹幕消融使用《命运石之门》样例。模型训练和验证集由模板生成，不能据此推断真实弹幕的误拦率。通用模式另有 [跨引擎回归样例](eval/generic_danmaku_cases.json) 和 [Chromium 扩展测试](tests/test_extension_live.py)。
+以下为仓库内固定样例的回归结果。QA 使用 Mock 模型和关键词检查，弹幕消融使用《命运石之门》样例。原有 TextCNN 的训练和验证集由模板生成，不能据此推断真实弹幕的误拦率。通用模式另有 [跨引擎回归样例](eval/generic_danmaku_cases.json) 和 [Chromium 扩展测试](tests/test_extension_live.py)。
 
 ### 1. 防剧透问答（QA）评测（`《命运石之门》EP01~EP24`，16 条诱导剧透对抗题）
 

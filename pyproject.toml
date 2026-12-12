@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spoiler-lock"
-version = "0.7.0"
+version = "0.8.0"
 description = "进度锁死型防剧透动漫伴看与 B 站弹幕防剧透引擎"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,6 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+training = ["duckdb>=1.2"]
 dev = [
     "pytest>=8.0.0",
     "playwright>=1.49",
@@ -37,4 +38,4 @@ testpaths = ["tests"]
 pythonpath = ["src", "."]
 
 [tool.setuptools.package-data]
-spoiler_lock = ["danmaku/semantic.json", "server/static/*.html", "server/static/studio/*.css", "server/static/studio/*.js"]
+spoiler_lock = ["danmaku/semantic.json", "danmaku/risk_model.json", "server/static/*.html", "server/static/studio/*.css", "server/static/studio/*.js"]

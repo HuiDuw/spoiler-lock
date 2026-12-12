@@ -91,7 +91,7 @@ def metrics(rows, predictions):
                        if block != (row.label not in {"safe", "revealed"})]}
 
 
-async def evaluate(rows, db, *, semantic=True):
+async def evaluate(rows, db, *, semantic=True, risk_mode="protect"):
     if not rows or any(r.label is None for r in rows):
         raise ValueError("需要非空且已全部标注的评测集")
     store = TemporalStore(db)
@@ -104,7 +104,7 @@ async def evaluate(rows, db, *, semantic=True):
         groups[r.pack_id, r.episode, r.position_ms is not None].append(i)
     batches, py, js = [], [None] * len(rows), [None] * len(rows)
     for (pid, ep, timed), ids in groups.items():
-        batch = dict(pack_id=pid, episode=ep, position_ms=0 if timed else None,
+        batch = dict(risk_mode=risk_mode, pack_id=pid, episode=ep, position_ms=0 if timed else None,
                      items=[dict(text=rows[i].text, video_time_sec=rows[i].position_ms / 1000 if timed else None)
                             for i in ids])
         batches.append(batch)
@@ -140,6 +140,7 @@ def main():
     run = cmd.add_parser("run")
     run.add_argument("inputs", nargs="*", type=Path)
     run.add_argument("--train", type=Path, help="训练集作品隔离检查，使用相同格式")
+    run.add_argument("--risk-mode", choices=["protect", "balanced", "off"], default="protect")
     run.add_argument("--no-semantic", action="store_true", help="关闭两端语义层做对照")
     run.add_argument("--strict", action="store_true", help="跨引擎分歧时退出码为 1")
     args = parser.parse_args()
@@ -164,7 +165,7 @@ def main():
         if args.train and {r.work for r in rows} & {r.work for r in load(args.train)}:
             parser.error("训练集与评测集作品重叠")
         with tempfile.TemporaryDirectory() as tmp:
-            result = asyncio.run(evaluate(rows, Path(tmp) / "bench.db", semantic=not args.no_semantic))
+            result = asyncio.run(evaluate(rows, Path(tmp) / "bench.db", semantic=not args.no_semantic, risk_mode=args.risk_mode))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if args.strict and result["mismatch_rows"]:
             sys.exit(1)
