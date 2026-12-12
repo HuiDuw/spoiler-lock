@@ -11,14 +11,16 @@ function node(tag, text, cls) {
   return element;
 }
 function card(row) {
+  const waiting = WatchShelf.pending(row), source = sources[row.key];
   const ep = episode(row), {completed, highest} = stats(row);
   const article = node("article");
-  const num = node("div","EP","num");
-  num.append(node("b",String(ep.number).padStart(2,"0")));
+  const num = node("div",waiting ? "待看" : "EP","num");
+  num.append(node("b",waiting ? "＋" : String(ep.number).padStart(2,"0")));
   const info = node("div");
-  info.append(node("h2",row.title), node("small", [
+  info.append(node("h2",row.title),node("small",waiting ? "尚未关联播放记录" : [
     row.active ? "记录中" : "已暂停", policies[row.policy] || "跟随全局", "最远第 " + highest + " 集"
   ].join(" · ")));
+  if (source) info.append(node("small","Bangumi · "+source.id+" · "+source.title,"bound"));
   const meter = node("div", "", "meter");
   if (row.total) {
     const bar = node("progress");
@@ -27,26 +29,38 @@ function card(row) {
     bar.value = completed;
     meter.append(bar);
   }
-  meter.append(node("small",`已看完 ${completed} / ${row.total || "?"} 集 · 上次 ${clock(ep.at)}`));
+  meter.append(node("small",waiting ? (row.total ? "全 "+row.total+" 集" : "集数待补全") :
+    `已看完 ${completed} / ${row.total || "?"} 集 · 上次 ${clock(ep.at)}`));
   const actions = node("div","","row buttons");
-  const resume = node("a",ep.done ? "重看本集" : "继续观看");
-  resume.href = link(ep,ep.done);
-  resume.target = "_blank";
-  resume.rel = "noreferrer";
-  const manage = node("button","管理");
-  manage.onclick = () => openEditor(row);
   const schedule = node("a",plans[row.key] ? "改排期" : "排期");
   schedule.href = "#calendar";
   schedule.onclick = event => { event.preventDefault(); openPlan(row); };
-  actions.append(resume,manage,schedule);
+  const bind = node("button",waiting ? "关联进度" : source ? "资料" : "补全");
+  bind.onclick = () => openCatalog(row);
+  if (waiting) {
+    const remove = node("button","移除");
+    remove.onclick = async () => {
+      if (!confirm("移出《"+row.title+"》并清除排期？")) return;
+      try { await commit({type:"remove",key:row.key}); } catch (err) { notify(err.message); }
+    };
+    actions.append(bind,schedule,remove);
+  } else {
+    const resume = node("a",ep.done ? "重看本集" : "继续观看");
+    resume.href = link(ep,ep.done);
+    resume.target = "_blank";
+    resume.rel = "noreferrer";
+    const manage = node("button","管理");
+    manage.onclick = () => openEditor(row);
+    actions.append(resume,manage,bind,schedule);
+  }
   article.append(num,info,meter,actions);
   return article;
 }
 function render() {
-  const first = rows[0];
-  $("empty").hidden = !!first;
+  const first = rows.find(r => !WatchShelf.pending(r));
+  $("empty").hidden = !!rows.length;
   $("manage").hidden = !first;
-  $("export").disabled = !first;
+  $("export").disabled = !rows.length;
   if (first) {
     const ep = episode(first);
     $("kicker").textContent = "最近观看　/　" + (first.active ? "本机记录" : "记录已暂停");
@@ -57,17 +71,23 @@ function render() {
     $("manage").onclick = () => openEditor(first);
   } else {
     $("kicker").textContent = "本机追番";
-    $("headline").textContent = "从喜欢的第一部开始";
-    $("detail").textContent = "打开 B 站正片，展开页面下角的护盾，点击「加入追番」。";
+    $("headline").textContent = rows.length ? "有 "+rows.length+" 部作品待看" : "从喜欢的第一部开始";
+    $("detail").textContent = rows.length ? "在 B 站播放页加入追番后，点击下方「关联进度」以合并记录。" : "点击「搜番追番」加入待看，或从 B 站正片开始记录。";
     $("continue").href = "https://www.bilibili.com/anime/";
     $("continue").textContent = "去 B 站找番 ↗";
   }
   const search = $("search").value.trim().toLowerCase();
-  const visible = rows.filter(row => row.title.toLowerCase().includes(search) &&
-    (filter === "all" || (filter === "paused" ? !row.active :
-      filter === "done" ? stats(row).finished : row.active && !stats(row).finished)));
+  const visible = rows.filter(row => {
+    const source = sources[row.key];
+    if (![row.title,source?.title,source?.original].some(name => name?.toLowerCase().includes(search))) return false;
+    if (filter === "all") return true;
+    if (WatchShelf.pending(row)) return filter === "pending";
+    if (filter === "paused") return !row.active;
+    if (filter === "done") return stats(row).finished;
+    return filter === "watching" && row.active && !stats(row).finished;
+  });
   $("cards").replaceChildren(...visible.map(card));
-  if (!visible.length && first) $("cards").append(node("p","没有符合条件的作品。"));
+  if (!visible.length && rows.length) $("cards").append(node("p","没有符合条件的作品。"));
   $("tabs").firstElementChild.textContent = "全部 " + rows.length;
 }
 
@@ -139,7 +159,7 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含排期和观看时长，仅供个人使用。继续导出？")) return;
+  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含关联资料、排期和观看时长，仅供个人使用。继续导出？")) return;
   const blob = new Blob([JSON.stringify(WatchShelf.backup(rows))],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);

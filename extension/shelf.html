@@ -8,8 +8,10 @@
 <link rel="stylesheet" href="shelf.css">
 <script defer src="shelf.js"></script>
 <script defer src="planner.js"></script>
+<script defer src="catalog.js"></script>
 <script defer src="shelf_page.js"></script>
 <script defer src="shelf_views.js"></script>
+<script defer src="catalog_page.js"></script>
 </head>
 <body>
 <header class="bar"><div class="wrap row">
@@ -23,6 +25,7 @@
   <div role="status" id="notice"></div>
   <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
+    <button class="cta" id="discover">＋ 搜番追番</button>
     <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
     <button id="export" disabled>导出备份</button>
   </div></div>
@@ -42,6 +45,7 @@
       <button data-filter="all" aria-pressed="true">全部</button>
       <button data-filter="watching" aria-pressed="false">在看</button>
       <button data-filter="done" aria-pressed="false">已看完</button>
+      <button data-filter="pending" aria-pressed="false">待看</button>
       <button data-filter="paused" aria-pressed="false">暂停记录</button>
     </div>
     <input id="search" type="search" placeholder="搜索作品" aria-label="搜索作品">
@@ -59,7 +63,7 @@
   </div>
   <div id="calendarView" hidden>
     <div class="row page-title"><h1>追番日历</h1><button class="cta" id="addPlan">＋ 设置排期</button></div>
-    <p class="fine">按本机时间每周重复，实际上线时间以播放平台为准。已看完的作品自动停止提醒。</p>
+    <p class="fine">手动排期按本机时间每周重复，优先于 Bangumi 全天参考日期。实际上线时间以播放平台为准。</p>
     <section class="week">
       <div class="row"><h2 id="dates"></h2><div class="row controls">
         <button id="prev" aria-label="上一周">‹</button><button id="today">本周</button><button id="next" aria-label="下一周">›</button>
@@ -88,10 +92,32 @@
     </section>
   </div>
 </main>
+<dialog id="catalog" aria-labelledby="catalogTitle">
+  <div class="row"><h2 id="catalogTitle">搜番追番</h2><button id="exitCatalog" aria-label="关闭">×</button></div>
+  <p id="targetLabel"></p>
+  <div class="row lookup">
+    <input id="query" type="search" maxlength="100" placeholder="输入番名、原名、别名或条目 ID" aria-label="查找番剧">
+    <button id="lookup">联网搜索</button>
+  </div>
+  <small>输入时只查本地。联网搜索向 Bangumi 发送搜索词，补全时仅发送条目 ID。请核对季数、配音及集号。</small>
+  <p role="status" id="catalogStatus"></p>
+  <div id="matches"></div>
+  <div id="selectedItem" hidden>
+    <div class="row"><div><h3 id="subjectTitle"></h3><small id="subjectInfo"></small></div><button id="fetchSubject">联网补全</button></div>
+    <p class="suggestion" id="suggested"></p>
+    <label id="attachBox">关联本机播放记录<select id="attach"></select></label>
+    <label class="check" id="fillBox"><input type="checkbox" id="fillTotal">采用该季的总集数</label>
+    <div class="row choiceActions"><a id="media" target="_blank" rel="noreferrer" hidden>去 B 站核对 ↗</a>
+      <button id="unbind">解除关联</button><button class="cta" id="applySubject">加入待看</button>
+    </div>
+  </div>
+  <small class="credit">本地索引改编自 <a href="https://github.com/bangumi-data/bangumi-data" target="_blank" rel="noreferrer">bangumi-data</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>　在线资料由 Bangumi 提供</small>
+</dialog>
 <dialog id="schedule" aria-labelledby="planTitle">
   <form id="planForm">
     <div class="row"><h2 id="planTitle">每周更新排期</h2><button type="button" id="cancelPlan" aria-label="关闭">×</button></div>
     <label>作品<select id="work" required></select></label>
+    <p class="suggestion" id="planHint" hidden></p>
     <fieldset><legend>每周更新日（可多选）</legend><div id="weekdays"></div></fieldset>
     <label>预计更新时间（本机时间）<input type="time" id="time" required></label>
     <label class="check"><input type="checkbox" id="remind"> 开启桌面提醒</label>

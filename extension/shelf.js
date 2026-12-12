@@ -48,11 +48,12 @@
     return {key, title:name, total:pack?.total_episodes || 0, number, path};
   }
 
+  const pending = row => /^bgm:[1-9]\d{0,8}$/.test(row.key);
   function episode(row, number = row.latest) {
     return row.episodes.find(e => e.number === number);
   }
   function stats(row) {
-    const highest = Math.max(...row.episodes.map(e => e.number));
+    const highest = Math.max(0,...row.episodes.map(e => e.number));
     const completed = row.episodes.filter(e => e.done).length;
     return {highest, completed, finished:row.total > 0 && row.total === completed};
   }
@@ -71,10 +72,12 @@
     const keys = new Set();
     for (const row of rows) {
       check(row && Object.keys(row).length === 7 && validName(row.title) &&
-        typeof row.key === "string" && /^(?:ss:[1-9]\d{0,15}|pack:[a-zA-Z0-9_-]{1,64}|title:[^\s\p{Cc}\p{Cf}]{1,120})$/u.test(row.key) &&
+        typeof row.key === "string" && /^(?:bgm:[1-9]\d{0,8}|ss:[1-9]\d{0,15}|pack:[a-zA-Z0-9_-]{1,64}|title:[^\s\p{Cc}\p{Cf}]{1,120})$/u.test(row.key) &&
         !keys.has(row.key) && integer(row.total,0,maxEpisode) && modes.includes(row.policy) &&
         typeof row.active === "boolean" && Array.isArray(row.episodes) &&
-        row.episodes.length >= 1 && row.episodes.length <= maxEpisode);
+        row.episodes.length <= maxEpisode);
+      if (pending(row)) check(!row.active && row.latest === 0 && !row.episodes.length && !row.policy);
+      else check(row.episodes.length >= 1);
       keys.add(row.key);
       const numbers = new Set();
       for (const ep of row.episodes) {
@@ -83,12 +86,12 @@
           integer(ep.peak,ep.at,604800) && typeof ep.done === "boolean");
         numbers.add(ep.number);
       }
-      check(numbers.has(row.latest));
+      if (!pending(row)) check(numbers.has(row.latest));
     }
     return rows;
   }
   function backup(rows) {
-    const extended = rows.some(row => row.key.startsWith("ss:") || row.total > 999 || stats(row).highest > 999);
+    const extended = rows.some(row => pending(row) || row.key.startsWith("ss:") || row.total > 999 || stats(row).highest > 999);
     return {format:extended ? extendedFormat : format,rows};
   }
   function parse(text) {
@@ -148,7 +151,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {backup,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
+  const api = {pending,backup,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

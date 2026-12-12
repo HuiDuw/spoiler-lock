@@ -100,7 +100,43 @@ async function saveWatchList(sender, action) {
       if (first) await reconcileWatch();
       return {ok:true};
     }
-    if (type === "meter" || type === "clearTime") {
+    if (type === "bind" || type === "unbind" || type === "remove") {
+      const {watchSources} = await chrome.storage.local.get({watchSources:{}});
+      if (type === "bind") {
+        const item = AnimeCatalog.source(action.source);
+        const pendingKey = "bgm:"+item.id;
+        const pending = watchList.find(r => r.key === pendingKey);
+        if (action.from && !watchList.some(r => r.key === action.from)) throw Error("原记录已移除，请刷新");
+        if (!row && key !== pendingKey) throw Error("作品已移除，请刷新");
+        if (row && WatchShelf.pending(row) && pendingKey !== key) throw Error("请先移除旧的待看条目");
+        if ((watchSources[key]?.id || 0) !== action.before) throw Error("绑定已变化，请重新打开");
+        const next = row ? {...row} : {key,title:item.title,total:0,active:false,latest:0,episodes:[],policy:""};
+        if (pending && pending !== row) {
+          if (!action.merge) throw Error("片单已有待看条目，请重新核对");
+          if (watchPlans[pendingKey] && !watchPlans[key]) watchPlans[key] = watchPlans[pendingKey];
+          delete watchPlans[pendingKey];
+          delete watchSources[pendingKey];
+          patch.watchPlans = watchPlans;
+        }
+        if (action.fillTotal && !next.total && !key.startsWith("pack:") &&
+            item.eps >= WatchShelf.stats(next).highest) next.total = item.eps;
+        const list = watchList.filter(r => r !== pending || r === row).map(r => r === row ? next : r);
+        if (!row) list.push(next);
+        patch.watchList = WatchShelf.validate(list);
+        watchSources[key] = item;
+      } else {
+        if (type === "unbind" && (!row || WatchShelf.pending(row) || watchSources[key]?.id !== action.before))
+          throw Error("绑定已变化，请重新打开");
+        delete watchSources[key];
+        if (type === "remove") {
+          patch.watchList = WatchShelf.update(watchList,action);
+          delete watchPlans[key];
+          patch.watchPlans = watchPlans;
+          patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);
+        }
+      }
+      patch.watchSources = watchSources;
+    } else if (type === "meter" || type === "clearTime") {
       // Rotate the token on clear so old player buffers cannot repopulate the chart.
       const enabled = type === "meter" ? action.enabled === true : !!watchMeter;
       patch.watchMeter = enabled ? crypto.randomUUID() : false;
@@ -117,11 +153,6 @@ async function saveWatchList(sender, action) {
       }
       patch.watchPlans = watchPlans;
       patch.watchNoticeFailed = false;
-    } else if (type === "remove") {
-      patch.watchList = WatchShelf.update(watchList,action);
-      delete watchPlans[key];
-      patch.watchPlans = watchPlans;
-      patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);
     } else throw Error("未知的追番操作");
     await chrome.storage.local.set(patch);
     await reconcileWatch();

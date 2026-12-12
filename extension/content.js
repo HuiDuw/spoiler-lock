@@ -81,7 +81,7 @@
     lastRoute = route;
     lastEvidence = evidence;
     if (staleEvidence !== evidence) staleEvidence = "";
-    const playing = staleEvidence ? 0 : info.episode;
+    const playing = staleEvidence || watch.conflict ? 0 : info.episode;
     const auto = config.protection === "auto";
     const matched = SpoilerHub.match(title,Object.values(packs));
     const work = WatchShelf.identify(document.title, matched, staleEvidence ? 0 : watch.episode, location.href,watchList);

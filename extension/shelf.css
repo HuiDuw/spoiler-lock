@@ -144,3 +144,39 @@ dialog a,dialog button {font-size:14px}
   .slot small,.privacy label {font-size:12px}
   #plot div {margin:0 1px}
 }
+
+#catalog {width:min(560px,94vw)}
+#catalog .lookup {margin:14px 0 8px}
+#catalog input[type=search] {border-radius:10px;border:1px solid var(--line);min-width:0;padding:9px 12px;flex:1}
+#targetLabel {margin-top:10px;font-size:14px;color:var(--muted)}
+#catalogStatus {font-size:13px;color:var(--teal);margin:15px 0 8px}
+#matches {display:grid;gap:7px;max-height:42vh;overflow:auto}
+#matches button {text-align:left}
+#matches small {margin-top:2px}
+#selectedItem {border:1px solid var(--line);border-radius:12px;padding:15px}
+#catalog h3 {margin:0;font-size:17px}
+#catalog,.bound {overflow-wrap:anywhere}
+#subjectInfo {margin-top:4px}
+#fetchSubject,#lookup {white-space:nowrap}
+#selectedItem .choiceActions {justify-content:flex-end;flex-wrap:wrap}
+#media {margin-right:auto}
+.suggestion {font-size:13px;color:var(--teal);background:var(--mint);padding:10px 12px;border-radius:9px;margin:12px 0}
+#catalog .credit {border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
+#attach {width:100%}
+#cards .bound {color:var(--teal);font-size:12px}
+@media(max-width:930px) {
+  article {grid-template-columns:48px minmax(0,1fr) minmax(120px,1fr);gap:12px}
+  article .buttons {grid-row:auto;grid-column:2/-1;justify-content:flex-start;flex-wrap:wrap}
+  article .meter {grid-column:3}
+}
+@media(max-width:590px) {
+  article {grid-template-columns:48px minmax(0,1fr)}
+  article .meter {grid-column:2}
+  article .buttons {grid-column:1 / -1;justify-content:flex-end}
+  #catalog .lookup {flex-wrap:nowrap}
+  #catalog .lookup input {font-size:13px}
+  #catalog .choiceActions {gap:5px}
+  #catalog button {padding:7px 9px}
+  #selectedItem {padding:10px}
+  .tools {gap:5px}
+}

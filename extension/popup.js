@@ -98,9 +98,10 @@ function renderWatchList(rows,plans) {
   hint.hidden = !rows.length;
   hint.textContent = next ? "预计 " + WatchPlanner.weekday(next.date) + " " + next.plan.time + " · " + next.row.title :
     "设置追番日历和更新提醒 ↗";
-  const first = rows[0];
+  const first = rows.find(r => !WatchShelf.pending(r));
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
   el("shelfHint").hidden = !!first;
+  el("shelfHint").textContent = rows.length ? "待看作品可在追番中心关联播放记录。" : "在播放页护盾点击「加入追番」，下次从这里续看。";
   const link = el("lastShow");
   link.hidden = !first;
   if (!first) {
