@@ -156,6 +156,47 @@ def test_mv3_player(tmp_path: Path) -> None:
             popup.wait_for_function("async () => (await chrome.storage.local.get('useContext')).useContext === false")
             assert segment(texts, times=times).count("他回来了") == 2
             assert "第八集队长退场" in segment(texts, times=times)
+            # No capture before opt-in. Only reviewed, already played rows leave tab memory.
+            assert not page.is_visible("#sl-correct")
+            popup.check("#collectCorrections")
+            popup.click("#btnSave")
+            page.wait_for_selector("#sl-correct")
+            page.evaluate("document.querySelector('video').currentTime = 60")
+            assert segment(["记住雨伞", "哈哈哈", "他下一集就会死", "记住这扇窗"],
+                           times=[54000, 57000, 60001, 29999]) == ["哈哈哈"]
+            with context.expect_page() as opened:
+                page.click("#sl-correct")
+            editor = opened.value
+            playwright.expect(editor.locator("#recent button")).to_have_count(1)
+            assert "记住雨伞" not in editor.content()
+            editor.click("#recent button")
+            playwright.expect(editor.locator("#text")).to_contain_text("记住雨伞")
+            assert worker.evaluate("async () => !(await chrome.storage.local.get('corrections')).corrections")
+            editor.fill("#work", "Demo01")
+            editor.click("#save")
+            playwright.expect(editor.locator("#count")).to_contain_text("已保存 1 条")
+            editor.select_option("#kind", "fn")
+            editor.click("#recent button")
+            playwright.expect(editor.locator("#text")).to_contain_text("哈哈哈")
+            editor.click("#save")
+            playwright.expect(editor.locator("#count")).to_contain_text("已保存 2 条")
+            editor.on("dialog", lambda d: d.accept())
+            with editor.expect_download() as download:
+                editor.click("#export")
+            exported = json.loads(download.value.path().read_bytes())
+            assert exported["format"] == "spoilerlock-corrections-v1"
+            assert exported["rows"] == [dict(kind=k, text=t, work="Demo01", episode=3,
+                                            position_ms=at, mode="standalone", risk_mode="protect")
+                                        for k, t, at in [("fp", "记住雨伞", 54000), ("fn", "哈哈哈", 57000)]]
+            editor.click("#saved button:first-of-type")
+            playwright.expect(editor.locator("#count")).to_contain_text("已保存 1 条")
+            editor.click("#clear")
+            playwright.expect(editor.locator("#count")).to_contain_text("已保存 0 条")
+            page.evaluate("document.querySelector('video').currentTime = 1")
+            editor.click("#refresh")
+            playwright.expect(editor.locator("#recent button")).to_have_count(0)
+            editor.close()
+            settings(collectCorrections=False)
             popup.close()
             # Simulate an unresponsive inference worker after the synchronous policy pass.
             worker.evaluate("""() => {

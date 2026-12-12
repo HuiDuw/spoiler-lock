@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逐条纠错 · SpoilerLock</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#090d14;color:#eaf0fa;font:15px/1.6 system-ui,sans-serif;color-scheme:dark}
+  main {max-width:840px;margin:auto;padding:42px 20px}
+  h1,h2,p {margin:0 0 10px}
+  h1 {font-size:28px} h2 {font-size:18px}
+  .brand {color:#ffb45c;font-weight:700;letter-spacing:1px}
+  p,small,label {color:#acbcd3}
+  section {background:#121925;border:1px solid #26354a;border-radius:14px;margin-top:16px;padding:20px}
+  .row {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .row h2 {margin:0 auto 0 0}
+  button,select,input {font:inherit;padding:7px 12px;border:1px solid #344762;color:inherit;background:#1b2639;border-radius:7px;max-width:100%}
+  button {cursor:pointer;font-weight:600}
+  button:hover {border-color:#ffb45c}
+  button:disabled {opacity:.45;cursor:default}
+  #save {color:#1d1105;background:#ffb45c;border-color:transparent}
+  #clear {color:#ffaaa9}
+  #text {border-left:3px solid #ffb45c;padding:14px;background:#0b111b;overflow-wrap:anywhere;white-space:pre-wrap;color:#fff}
+  #status {color:#ffbf72;min-height:1.6em;margin:10px 0}
+  #recent,#saved {max-height:265px;overflow:auto;margin-top:14px}
+  .entry {display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #293549}
+  .entry span {flex:1;overflow-wrap:anywhere}
+  .entry button {padding:4px 10px;font-size:13px}
+  #preview {margin-top:14px} #work {width:180px}
+</style>
+</head>
+<body><main>
+<div class="brand">SPOILERLOCK  /  本地反馈</div>
+<h1>逐条纠错</h1>
+<p>仅在本机处理。打开单条原文可能看到剧透，请在看完后复核。返回视频拖动进度后，刷新列表可重新选择。</p>
+<section id="review">
+  <div class="row"><h2>已播放的最近 30 秒</h2>
+    <select id="kind" aria-label="纠错类型"><option value="fp">已拦截 · 查误拦</option><option value="fn">已放行 · 查漏拦</option></select>
+    <button id="refresh">刷新列表</button>
+  </div>
+  <div id="recent"></div>
+  <div id="preview" hidden>
+    <p id="text" dir="auto"></p>
+    <div class="row"><label>作品代号 <input type="text" id="work" maxlength="32" placeholder="自定，如 A01"></label>
+    <button id="save"></button><button id="hide">收起</button></div>
+    <small>请用同一代号标记同一作品。确认后保存这条原文、代号、集号、时间、模式和纠错类型。请勿填写个人信息。</small>
+  </div>
+</section>
+<div role="status" id="status"></div>
+<section>
+  <div class="row"><h2 id="count">已保存</h2><button id="export">导出含原文的 JSON</button><button id="clear">清空</button></div>
+  <p>最多保留 500 条。导出文件仅供本地复核和训练，可能含剧透或个人信息，请勿公开。保存纠错不会直接改变拦截结果。</p>
+  <div id="saved"></div>
+</section>
+</main><script src="corrections.js"></script></body></html>

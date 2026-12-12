@@ -14,27 +14,31 @@ from training.timed_data import INDEX, PRIVATE
 from training.train_context import controls, fit, folds, metrics
 from spoiler_lock.danmaku.context import MODEL, classify
 from spoiler_lock.danmaku.shield import DanmakuShield
+from spoiler_lock.danmaku.precision import unpack
 from spoiler_lock.schemas import DanmakuFilterRequest
 from spoiler_lock.store.temporal_store import TemporalStore
 
 
-async def replay(shield, rows, mode, variant, model):
+async def replay(shield, rows, mode, variant, model, precision=None):
+    # Historical v0.9 reports must not use later release policies.
+    loaded = unpack(precision) if precision else None
     batches, predictions, context = [], [], []
     for row in rows:
-        window = row["history"]
-        items = [dict(text=t, video_time_sec=ms / 1000) for ms, t in [*window, [row["ms"], row["text"]]]]
-        batch = dict(pack_id="generic", items=items, risk_mode=mode, position_ms=0,
+        window = row.get("history", [])
+        items = [dict(text=t, video_time_sec=ms / 1000 if ms is not None else None) for ms, t in [*window, [row.get("ms"), row["text"]]]]
+        batch = dict(pack_id="generic", items=items, risk_mode=mode, position_ms=0 if "ms" in row else None,
                      episode=row["episode"] if variant in {"context", "episode"} else 0, use_context=variant != "off",
                      use_history=variant == "context")
         batches.append(batch)
         request = DanmakuFilterRequest(**batch)
-        with patch("spoiler_lock.danmaku.context.load_model", return_value=model):
+        with (patch("spoiler_lock.danmaku.context.load_model", return_value=model),
+              patch("spoiler_lock.danmaku.precision.load_model", return_value=loaded)):
             output = await shield.filter_batch(request)
             verdicts = classify(request.items, request.episode, use_history=request.use_history) if request.use_context else {}
             context.append(verdicts.get(len(items) - 1, (None,))[0])
         predictions.append(output.decisions[-1].blocked)
     node = subprocess.run(["node", "eval/replay.js"], cwd=ROOT, capture_output=True, check=True,
-                          input=json.dumps(dict(model=model, batches=batches, audit=True)).encode())
+                          input=json.dumps(dict(model=model, precision=precision, batches=batches, audit=True)).encode())
     js = json.loads(node.stdout)
     if context != js["context"]:
         raise ValueError(f"Context mismatch {rows[0]['work']} / {mode} / {variant}")

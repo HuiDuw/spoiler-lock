@@ -1,5 +1,7 @@
 """Local, resumable annotation and paired replay. No user IDs or network access."""
 import argparse
+from contextlib import nullcontext
+from unittest.mock import patch
 import asyncio
 import json
 import subprocess
@@ -91,7 +93,7 @@ def metrics(rows, predictions):
                        if block != (row.label not in {"safe", "revealed"})]}
 
 
-async def evaluate(rows, db, *, semantic=True, risk_mode="protect", use_context=True, use_history=False):
+async def evaluate(rows, db, *, semantic=True, risk_mode="protect", use_context=True, use_history=False, legacy=False):
     if not rows or any(r.label is None for r in rows):
         raise ValueError("需要非空且已全部标注的评测集")
     store = TemporalStore(db)
@@ -109,12 +111,13 @@ async def evaluate(rows, db, *, semantic=True, risk_mode="protect", use_context=
                      items=[dict(text=rows[i].text, video_time_sec=rows[i].position_ms / 1000 if timed else None)
                             for i in ids])
         batches.append(batch)
-        response = await shield.filter_batch(DanmakuFilterRequest(**batch))
+        with patch("spoiler_lock.danmaku.precision.load_model", return_value=None) if legacy else nullcontext():
+            response = await shield.filter_batch(DanmakuFilterRequest(**batch))
         for i, d in zip(ids, response.decisions, strict=True):
             py[i] = d.blocked
     command = ["node", "eval/replay.js"] + ([] if semantic else ["--no-semantic"])
     proc = subprocess.run(command, cwd=ROOT, capture_output=True, check=True,
-                          input=json.dumps(batches).encode())
+                          input=json.dumps(dict(batches=batches, precision=None) if legacy else batches).encode())
     for ids, result in zip(groups.values(), json.loads(proc.stdout), strict=True):
         for i, block in zip(ids, result, strict=True):
             js[i] = block

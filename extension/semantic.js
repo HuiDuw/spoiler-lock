@@ -95,6 +95,31 @@
       reason: "通用模式离线语义分类器复核"};
   }
 
+  const precision = data.precisionModel;
+  const precisionWeights = precision && Int8Array.from(atob(precision.weights), c => c.charCodeAt(0));
+  if (precision && (precision.format !== 1 || precisionWeights.length !== 32768)) {
+    throw new Error("Invalid precision model");
+  }
+
+  function release(text) {
+    const n = Array.from(text).length;
+    if (!precision || n < 4 || n > 96) return null;
+    const ctx = node ? require("./context") : root.SpoilerContext;
+    const clean = cleanText(text);
+    const {flags} = ctx.describe(clean, 1);
+    if (precision.veto.some(k => flags.has(k)) || precision.preserve.some(w => clean.includes(w))) return null;
+    if ((flags.has("ending") || flags.has("prediction")) &&
+        !["hypothesis", "reaction", "meta", "schedule"].some(k => flags.has(k))) return null;
+    const vector = vectorize(text);
+    if (score(text, vector) > precision.risk_ceiling) return null;
+    for (const name of ctx.describe(text, 0).flags) vector.set(bucket("cue:" + name), 3);
+    if (![...vector.keys()].some(i => precisionWeights[i] < 0 && i !== bucket("^") && i !== bucket("$"))) return null;
+    let total = precision.bias;
+    for (const [index, x] of vector) total += precisionWeights[index] * x;
+    if (total > precision.low) return null;
+    return Number((1 / (1 + Math.exp(total / precision.scale))).toFixed(4));
+  }
+
   const samples = data.prototypes.map(([label, reason, text]) => [features(keyOf(text)), label, reason]);
   function retrieve(text, uncertain) {
     const query = features(text);
@@ -186,6 +211,6 @@
       return retrieve(clean, uncertain);
     };
   }
-  if (node) module.exports = {createGuard, score, review};
-  else root.SpoilerSemantic = {createGuard, score, review};
+  if (node) module.exports = {createGuard, score, review, release};
+  else root.SpoilerSemantic = {createGuard, score, review, release};
 })(globalThis);

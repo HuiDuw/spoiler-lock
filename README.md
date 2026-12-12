@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.9.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.10.0-brightgreen)
 
 在 B 站打开番剧或普通视频，扩展会在播放器读取弹幕前过滤可能的剧透。默认离线运行，无需配置 Python 或 API Key。
 
@@ -50,6 +50,16 @@
    ▼
 安全输出 (仅基于 EP01~EP05 已知事实)
 ```
+
+### 减少误拦与本地纠错（v0.10.0）
+
+**想少拦正常讨论**，在扩展弹窗选择「通用模式 · 语义复核 → 平衡」，保存配置并刷新播放页。Python API 使用 `risk_mode="balanced"`。新增的 32 KiB 分类器只复核通用模式下文本模型仍拦截的弹幕。默认「保护优先」、知识包时间锁、规则和上下文层的拦截保持原样。
+
+三部作品 325 条真实弹幕的分作品回放中，扩展平衡模式的误拦从 69/252 降到 56/252，剧透与暗示命中保持 56/73。MyGO 留出组误拦从 16/100 降到 11/100，命中保持 17/26。样本由 AI 标注，开发中查看过结果，不能直接推算线上表现。
+
+**想纠正具体弹幕**，开启「通用模式 · 逐条纠错」并刷新播放页。从播放页护盾打开最近 30 秒列表，按时间选择，逐条展开确认。预览可能含剧透。只有确认的记录会携带原文保存在设备上，导出、复核和重训均需手动操作。原有进度反馈继续独立保存，不含原文。当前发行权重未使用用户纠错数据。
+
+[逐条纠错和本地重训指南](training/PRECISION.md) · [双端回放数据](eval/precision_metrics.json)
 
 ### 多作品与上下文语义建模（v0.9.0）
 

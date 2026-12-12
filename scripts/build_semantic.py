@@ -8,12 +8,14 @@ SOURCE = ROOT / "src/spoiler_lock/danmaku/semantic.json"
 OUTPUT = ROOT / "extension/semantic_data.js"
 
 
-def render():
+def render(precision=None):
     data = SOURCE.read_text(encoding="utf8").strip()
     json.loads(data)
     model = SOURCE.with_name("risk_model.json").read_text(encoding="utf8").strip()
     json.loads(model)
-    context = ""
+    if precision is None:
+        precision = json.loads(SOURCE.with_name("precision_model.json").read_bytes())
+    context = "data.precisionModel = " + json.dumps(precision, ensure_ascii=False, separators=(",", ":")) + ";\n"
     for name, file in [("contextFeatures", "context_features.json"), ("contextModel", "context_model.json")]:
         source = SOURCE.with_name(file).read_text(encoding="utf8").strip()
         json.loads(source)

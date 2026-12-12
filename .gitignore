@@ -11,4 +11,5 @@ build/
 .pytest_cache/
 
 eval/private/
+spoilerlock-corrections*.json
 .studio-cache/

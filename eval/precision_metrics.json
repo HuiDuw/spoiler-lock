@@ -1,0 +1,337 @@
+{
+  "sha256": "c7531f6e565eba400a4953099991bb1a657e5808c5d504b26cb7c194522bc2c4",
+  "train": 382,
+  "hard": 37,
+  "reviewed": 0,
+  "baseline": "0.9.0",
+  "splits": {
+    "dream": {
+      "python": {
+        "before": {
+          "tp": 28,
+          "fp": 24,
+          "fn": 12,
+          "tn": 54,
+          "f1": 0.6087
+        },
+        "after": {
+          "tp": 28,
+          "fp": 20,
+          "fn": 12,
+          "tn": 58,
+          "f1": 0.6364
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 28,
+          "fp": 24,
+          "fn": 12,
+          "tn": 54,
+          "f1": 0.6087
+        },
+        "after": {
+          "tp": 28,
+          "fp": 20,
+          "fn": 12,
+          "tn": 58,
+          "f1": 0.6364
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 0,
+      "after_differences": 0,
+      "new_differences": 0
+    },
+    "fanren": {
+      "python": {
+        "before": {
+          "tp": 18,
+          "fp": 23,
+          "fn": 3,
+          "tn": 59,
+          "f1": 0.5806
+        },
+        "after": {
+          "tp": 18,
+          "fp": 18,
+          "fn": 3,
+          "tn": 64,
+          "f1": 0.6316
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 18,
+          "fp": 23,
+          "fn": 3,
+          "tn": 59,
+          "f1": 0.5806
+        },
+        "after": {
+          "tp": 18,
+          "fp": 18,
+          "fn": 3,
+          "tn": 64,
+          "f1": 0.6316
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 0,
+      "after_differences": 0,
+      "new_differences": 0
+    },
+    "hacks": {
+      "python": {
+        "before": {
+          "tp": 9,
+          "fp": 23,
+          "fn": 3,
+          "tn": 69,
+          "f1": 0.4091
+        },
+        "after": {
+          "tp": 9,
+          "fp": 19,
+          "fn": 3,
+          "tn": 73,
+          "f1": 0.45
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 10,
+          "fp": 22,
+          "fn": 2,
+          "tn": 70,
+          "f1": 0.4545
+        },
+        "after": {
+          "tp": 10,
+          "fp": 18,
+          "fn": 2,
+          "tn": 74,
+          "f1": 0.5
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 2,
+      "after_differences": 2,
+      "new_differences": 0
+    },
+    "timed": {
+      "python": {
+        "before": {
+          "tp": 55,
+          "fp": 70,
+          "fn": 18,
+          "tn": 182,
+          "f1": 0.5556
+        },
+        "after": {
+          "tp": 55,
+          "fp": 57,
+          "fn": 18,
+          "tn": 195,
+          "f1": 0.5946
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 56,
+          "fp": 69,
+          "fn": 17,
+          "tn": 183,
+          "f1": 0.5657
+        },
+        "after": {
+          "tp": 56,
+          "fp": 56,
+          "fn": 17,
+          "tn": 196,
+          "f1": 0.6054
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 2,
+      "after_differences": 2,
+      "new_differences": 0
+    },
+    "dev": {
+      "python": {
+        "before": {
+          "tp": 15,
+          "fp": 21,
+          "fn": 3,
+          "tn": 67,
+          "f1": 0.5556
+        },
+        "after": {
+          "tp": 15,
+          "fp": 18,
+          "fn": 3,
+          "tn": 70,
+          "f1": 0.5882
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 15,
+          "fp": 21,
+          "fn": 3,
+          "tn": 67,
+          "f1": 0.5556
+        },
+        "after": {
+          "tp": 15,
+          "fp": 18,
+          "fn": 3,
+          "tn": 70,
+          "f1": 0.5882
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 0,
+      "after_differences": 0,
+      "new_differences": 0
+    },
+    "held": {
+      "python": {
+        "before": {
+          "tp": 17,
+          "fp": 16,
+          "fn": 9,
+          "tn": 84,
+          "f1": 0.5763
+        },
+        "after": {
+          "tp": 17,
+          "fp": 11,
+          "fn": 9,
+          "tn": 89,
+          "f1": 0.6296
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 17,
+          "fp": 16,
+          "fn": 9,
+          "tn": 84,
+          "f1": 0.5763
+        },
+        "after": {
+          "tp": 17,
+          "fp": 11,
+          "fn": 9,
+          "tn": 89,
+          "f1": 0.6296
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 0,
+      "after_differences": 0,
+      "new_differences": 0
+    },
+    "external": {
+      "python": {
+        "before": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 5,
+          "tn": 16,
+          "f1": 0.7
+        },
+        "after": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 5,
+          "tn": 16,
+          "f1": 0.7
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 5,
+          "tn": 16,
+          "f1": 0.7
+        },
+        "after": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 5,
+          "tn": 16,
+          "f1": 0.7
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 0,
+      "after_differences": 0,
+      "new_differences": 0
+    },
+    "generic_fixtures": {
+      "python": {
+        "before": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 0,
+          "tn": 32,
+          "f1": 1.0
+        },
+        "after": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 0,
+          "tn": 32,
+          "f1": 1.0
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "extension": {
+        "before": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 0,
+          "tn": 32,
+          "f1": 1.0
+        },
+        "after": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 0,
+          "tn": 32,
+          "f1": 1.0
+        },
+        "lost": 0,
+        "new_false_positives": 0
+      },
+      "before_differences": 0,
+      "after_differences": 0,
+      "new_differences": 0
+    }
+  }
+}

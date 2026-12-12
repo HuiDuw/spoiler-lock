@@ -62,6 +62,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:true});
       return;
     }
+    if (message.type === "OPEN_CORRECTIONS" && sender.tab?.id) {
+      await chrome.tabs.create({url:chrome.runtime.getURL("corrections.html") + "?tab=" + sender.tab.id});
+      sendResponse({ok:true});
+      return;
+    }
     if (message.type === "LOCAL_FEEDBACK" && sender.tab) {
       feedbackQueue = feedbackQueue.catch(() => {}).then(async () => {
         const {feedback} = await chrome.storage.local.get({feedback: []});

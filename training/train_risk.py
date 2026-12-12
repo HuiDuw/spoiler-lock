@@ -47,7 +47,7 @@ def auxiliary(excluded):
     return list(data.values())
 
 
-def fit(real, synthetic):
+def fit(real, synthetic, *, vectorize=features):
     # Sparse full-batch logistic regression. Real comments dominate the objective.
     rows = real + synthetic
     y = np.array([label for _, label in rows], dtype=float)
@@ -57,7 +57,7 @@ def fit(real, synthetic):
         weight[len(real):] = 0.35 * len(real) / len(synthetic)
     weight /= weight.sum()
     rid, fid, val = np.array([(i, j, x) for i, (text, _) in enumerate(rows)
-                              for j, x in features(text).items()], dtype=np.int32).T
+                              for j, x in vectorize(text).items()], dtype=np.int32).T
     w = np.zeros(DIM)
     bias = 0.0
     for _ in range(220):

@@ -13,6 +13,7 @@ from typing import Literal
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.danmaku.context import classify
 from spoiler_lock.danmaku.risk import review
+from spoiler_lock.danmaku.precision import release
 from spoiler_lock.danmaku.semantic import SemanticGuard
 from spoiler_lock.engine.llm_client import LLMClient
 from spoiler_lock.schemas import (
@@ -364,6 +365,16 @@ class DanmakuShield:
                     label, reason = "SAFE", "通用模式下暗示证据不足"
                 if use_risk and (label == "SAFE" or req.risk_mode == "balanced"):
                     verdict = review(text, label != "SAFE")
+                    if (not verdict and label != "SAFE" and not matched and req.risk_mode == "balanced"
+                            and getattr(self.l2_scorer, "available", False)):
+                        confidence = release(text)
+                        if confidence is not None:
+                            l2_count += 1
+                            decisions.append(DanmakuDecision(
+                                id=item_id, text=text, label="SAFE", blocked=False, stage="L2_PRECISION",
+                                confidence=confidence, reason="通用模式误拦复核",
+                            ))
+                            continue
             if verdict:
                 label, conf = verdict
                 l2_count += 1

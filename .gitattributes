@@ -7,3 +7,4 @@ src/spoiler_lock/danmaku/risk_model.json text eol=lf
 data/datasets/timed_annotations.json text eol=lf
 src/spoiler_lock/danmaku/context_model.json text eol=lf
 src/spoiler_lock/danmaku/context_features.json text eol=lf
+src/spoiler_lock/danmaku/precision_model.json text eol=lf

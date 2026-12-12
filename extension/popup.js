@@ -7,6 +7,7 @@ const DEFAULTS = {
   riskMode: "protect",
   useContext: true,
   useHistory: false,
+  collectCorrections: false,
   customPacks: {},
 };
 
@@ -67,6 +68,7 @@ async function init() {
   document.getElementById("riskMode").value = cfg.riskMode;
   document.getElementById("useContext").checked = cfg.useContext;
   document.getElementById("useHistory").checked = cfg.useHistory;
+  document.getElementById("collectCorrections").checked = cfg.collectCorrections;
   syncContextOptions();
   document.getElementById("timeoutPolicy").value = cfg.strict ? "strict" : "balanced";
   syncVisibility(cfg.runMode);
@@ -79,11 +81,12 @@ async function save() {
   const runMode = document.getElementById("selRunMode").value;
   const apiBase = document.getElementById("inpApiBase").value.trim() || DEFAULTS.apiBase;
   const protection = document.getElementById("protection").value;
+  const collectCorrections = document.getElementById("collectCorrections").checked;
   const useHistory = document.getElementById("useHistory").checked;
   const useContext = document.getElementById("useContext").checked;
   const riskMode = document.getElementById("riskMode").value;
   const strict = document.getElementById("timeoutPolicy").value === "strict";
-  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict, riskMode, useContext, useHistory });
+  await chrome.storage.local.set({ enabled, runMode, apiBase, protection, strict, riskMode, useContext, useHistory, collectCorrections });
   syncVisibility(runMode);
   document.getElementById("statusText").style.color = "#34d399";
   document.getElementById("statusText").textContent = "配置已保存";
@@ -169,4 +172,6 @@ document.getElementById("clearFeedback").onclick = async () => {
 };
 renderFeedback();
 
+document.getElementById("manageCorrections").onclick = () =>
+  chrome.tabs.create({url:chrome.runtime.getURL("corrections.html")});
 document.getElementById("openHub").onclick = () => chrome.runtime.openOptionsPage();

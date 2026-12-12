@@ -337,6 +337,14 @@
           decisions.push({id, text: cleaned, ...verdict});
           continue;
         }
+        if (useRisk && riskMode === "balanced" && blocked) {
+          const confidence = semantic.release(cleaned);
+          if (confidence != null) {
+            decisions.push({id, text: cleaned, label: "SAFE", blocked: false, stage: "L2_PRECISION",
+              confidence, reason: "通用模式误拦复核"});
+            continue;
+          }
+        }
         if (blocked) blockedCount++;
         decisions.push({
           id,

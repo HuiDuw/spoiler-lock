@@ -27,7 +27,7 @@ async def compare():
         seen.update(keys)
         report = result["splits"][split] = {"n": len(rows), "work": rows[0].work}
         for mode in ["off", "protect", "balanced"]:
-            replay = await evaluate(rows, PRIVATE / "report.db", risk_mode=mode)
+            replay = await evaluate(rows, PRIVATE / "report.db", risk_mode=mode, legacy=True)
             if replay["mismatch_rows"] or replay["python_scorer"] != "OnnxDanmakuScorer":
                 raise ValueError(f"Need matching ONNX and JS decisions for {split}/{mode}")
             group, = replay["by_work"].values()
