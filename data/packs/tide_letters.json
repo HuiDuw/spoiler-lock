@@ -215,5 +215,31 @@
       "category": "plot",
       "entity_id": null
     }
+  ],
+  "schema_version": 2,
+  "events": [
+    {
+      "id": "letter_origin",
+      "kind": "plot",
+      "revealed_at_ep": 2,
+      "revealed_at_ms": 16800,
+      "groups": [
+        [
+          "信件",
+          "这封信"
+        ],
+        [
+          "灯塔"
+        ]
+      ],
+      "evidence": {
+        "source": "EP02.srt",
+        "cue_ids": [
+          1
+        ],
+        "start_ms": 12000,
+        "end_ms": 16800
+      }
+    }
   ]
 }

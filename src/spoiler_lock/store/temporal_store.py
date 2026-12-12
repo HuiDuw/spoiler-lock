@@ -19,6 +19,7 @@ from spoiler_lock.schemas import (
     GraphNodeView,
     GraphSnapshot,
     PackSummary,
+    PlotEvent,
     RetrievedFactItem,
     SpoilerPack,
     SpoilerTerm,
@@ -93,6 +94,11 @@ class TemporalStore:
                     aliases_json TEXT NOT NULL,
                     total_episodes INTEGER NOT NULL,
                     description TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS plot_events (
+                    pack_id TEXT PRIMARY KEY REFERENCES packs(pack_id) ON DELETE CASCADE,
+                    events_json TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS entities (
@@ -201,6 +207,10 @@ class TemporalStore:
                     pack.description,
                 ),
             )
+
+            if pack.events:
+                conn.execute("INSERT INTO plot_events VALUES (?, ?)", (
+                    pack.pack_id, json.dumps([e.model_dump() for e in pack.events], ensure_ascii=False)))
 
             for entity in pack.entities:
                 aliases_payload = [a.model_dump() for a in entity.aliases]
@@ -593,6 +603,11 @@ class TemporalStore:
             )
             for fid in ordered_ids[:top_k]
         ]
+
+    def get_events(self, pack_id: str) -> list[PlotEvent]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT events_json FROM plot_events WHERE pack_id=?", (pack_id,)).fetchone()
+        return [PlotEvent.model_validate(e) for e in json.loads(row[0])] if row else []
 
     def get_future_spoiler_terms(self, pack_id: str, episode: int, position_ms: int | None = None) -> list[SpoilerTerm]:
         """获取在当前集数之后（revealed_at_ep > episode）才首次揭晓的剧透词与未来别名。"""

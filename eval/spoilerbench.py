@@ -70,7 +70,8 @@ def fixtures():
             blocked = row.get("blocked", row.get("expected_blocked"))
             rows.append(Case(work=pack, pack_id=pack, episode=row.get("episode", 0),
                              text=row["text"], label="blocked" if blocked else "safe", source="fixture"))
-    for text, ep, ms in [("岚舟", 2, 16800), ("海图", 2, 65000), ("没有邮票", 1, 35000)]:
+    for text, ep, ms in [("岚舟", 2, 16800), ("海图", 2, 65000), ("没有邮票", 1, 35000), ("信件灯塔", 2, 16800),
+                         ("信件 灯塔", 2, 16800), ("海 图", 2, 65000)]:
         for offset, label in [(-1, "critical"), (0, "revealed"), (1, "revealed")]:
             rows.append(Case(work="tide_letters", pack_id="tide_letters", episode=ep,
                              position_ms=ms + offset, text=text, label=label, source="fixture"))

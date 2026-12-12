@@ -95,7 +95,7 @@
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
+    if (area !== "local" || Object.keys(changes).every(key => key === "feedback")) return;
     for (const key in defaults) if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
     if (changes.customPacks) {
       packs = { ...bundled, ...changes.customPacks.newValue };

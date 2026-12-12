@@ -66,14 +66,7 @@ function validatePack(pack) {
     for (const tag of f.tags ?? []) audit(tag, at);
     f.entity_ids ??= [];
     check(Array.isArray(f.entity_ids) && f.entity_ids.every(id => names.has(id)), "事实引用");
-    const ev = f.evidence;
-    if (ev != null) {
-      check(text(ev.source) && Array.isArray(ev.cue_ids) && ev.cue_ids.length &&
-        ev.cue_ids.every(n => Number.isInteger(n) && n >= 0), "证据编号");
-      check(ms(ev.start_ms) && ms(ev.end_ms) && (ev.start_ms == null) === (ev.end_ms == null)
-        && (ev.end_ms == null || ev.start_ms <= ev.end_ms)
-        && (f.revealed_at_ms == null || (ev.end_ms != null && f.revealed_at_ms >= ev.end_ms)), "早于证据结束时间");
-    }
+    evidence(f);
   }
   ids(array(pack.edges ?? [], "关系"));
   for (const e of pack.edges ?? []) {
@@ -91,6 +84,31 @@ function validatePack(pack) {
     audit(f.title, start);
     audit(f.planted_desc, start);
     if (f.resolved_desc) audit(f.resolved_desc, end);
+  }
+  function evidence(f) {
+    const ev = f.evidence;
+    if (ev != null) {
+      check(text(ev.source) && Array.isArray(ev.cue_ids) && ev.cue_ids.length &&
+        ev.cue_ids.every(n => Number.isInteger(n) && n >= 0), "证据编号");
+      check(ms(ev.start_ms) && ms(ev.end_ms) && (ev.start_ms == null) === (ev.end_ms == null)
+        && (ev.end_ms == null || ev.start_ms <= ev.end_ms)
+        && (f.revealed_at_ms == null || (ev.end_ms != null && f.revealed_at_ms >= ev.end_ms)), "早于证据结束时间");
+    }
+  }
+  check([1,2].includes(pack.schema_version ?? 1), "不支持的知识包版本");
+  const events = array(pack.events ?? [], "剧情事件");
+  check(events.length <= 500 && (!events.length || pack.schema_version === 2), "事件版本或数量");
+  ids(events);
+  for (const e of events) {
+    point(e);
+    check(e.id.length <= 80 && ["identity","death","return","betrayal","alliance","plot"].includes(e.kind ?? "plot"), "事件类型");
+    check(Array.isArray(e.entity_ids ?? []) && (e.entity_ids ?? []).every(id => names.has(id)), "事件引用");
+    check(Array.isArray(e.groups) && e.groups.length >= 2 && e.groups.length <= 8 &&
+      e.groups.every(g => Array.isArray(g) && g.length && g.length <= 16 &&
+        g.every(t => text(t) && t.length <= 80)), "事件触发词");
+    check(e.revealed_at_ms == null || e.evidence, "秒级事件缺少证据");
+    evidence(e);
+    if (e.evidence) check(new Set(e.evidence.cue_ids).size === e.evidence.cue_ids.length, "重复字幕编号");
   }
   return pack;
 }

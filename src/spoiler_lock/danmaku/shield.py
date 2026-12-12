@@ -19,6 +19,8 @@ from spoiler_lock.schemas import (
     DanmakuFilterStats,
     DanmakuItem,
     SpoilerTerm,
+    PlotEvent,
+    moment,
 )
 from spoiler_lock.store.temporal_store import TemporalStore
 
@@ -160,22 +162,6 @@ class HeuristicProgressScorer(L2ModelScorer):
                 matched_future,
             )
 
-        # 1.5 进度感知高危身份共现检测（未到揭晓集数前，禁止在同一弹幕关联两个尚未并轨的身份）
-        if pack_id == "steins_gate" and episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
-            return (
-                "HARD_SPOILER",
-                0.95,
-                "第 14 集前提前关联「铃羽/打工战士」与「约翰·提托」身份",
-                ["铃羽", "约翰·提托"],
-            )
-        if pack_id == "steins_gate" and episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
-            return (
-                "HARD_SPOILER",
-                0.96,
-                "第 20 集前提前关联「店长/天王寺」与「FB」身份",
-                ["店长", "FB"],
-            )
-
         # 2. 难负样本豁免：纯赞叹当前集画面/人设，且不含危险时间指针
         if _CURRENT_REACTION_SAFE_RE.match(cleaned) and not _RISK_POINTER_RE.search(cleaned):
             return ("SAFE", 0.92, "当前剧情常规情绪弹幕", [])
@@ -209,6 +195,24 @@ class HeuristicProgressScorer(L2ModelScorer):
             )
 
         return ("SAFE", 0.90, "未检测到剧透特征", [])
+
+
+def match_event(events: list[PlotEvent], text: str, episode: int, at: int | None):
+    """Literal matches only. A pack cannot inject executable expressions."""
+    point = moment(episode, at)
+    normalized = unicodedata.normalize("NFKC", text).lower()
+    compact = re.sub(r"\s+", "", normalized)
+
+    def hit(word):
+        word = unicodedata.normalize("NFKC", word).lower()
+        if re.fullmatch(r"[a-z0-9_]+", word):
+            return re.search(rf"(?<![a-z0-9_]){word}(?![a-z0-9_])", normalized)
+        key = re.sub(r"\s+", "", word)
+        return key and key in compact
+
+    return next((event for event in events
+                 if point < moment(event.revealed_at_ep, event.revealed_at_ms)
+                 and all(any(hit(word) for word in group) for group in event.groups)), None)
 
 
 class DanmakuShield:
@@ -247,6 +251,7 @@ class DanmakuShield:
         completed_ep = max(0, safe_ep - 1) if timed else safe_ep
         # A segment may span multiple reveals. Read once and cache per reveal interval.
         terms = self.store.get_future_spoiler_terms(pack_id, completed_ep) if meta else []
+        events = self.store.get_events(pack_id) if meta and getattr(self.l2_scorer, "enable_temporal_guard", True) else []
         boundaries = sorted({t.revealed_at_ms for t in terms
                              if t.revealed_at_ep == safe_ep and t.revealed_at_ms is not None})
         intervals = {0: terms}
@@ -262,14 +267,25 @@ class DanmakuShield:
             text = unicodedata.normalize("NFKC", item.text)
             text = re.sub(r"[\u200b-\u200f\ufeff]", "", text).strip()
 
+            # Inserted spaces must not bypass a Chinese term or change the short-text threshold.
+            text = re.sub(r"(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])", "", text)
+            at = None
             interval = 0
             if timed:
-                at = req.position_ms if item.video_time_sec is None else round(item.video_time_sec * 1000)
+                at = req.position_ms if item.video_time_sec is None else int(item.video_time_sec * 1000 + 0.5)
                 interval = bisect_right(boundaries, at)
                 if interval not in intervals:
                     intervals[interval] = [t for t in terms if t.revealed_at_ep > safe_ep
                                            or t.revealed_at_ms is None or t.revealed_at_ms > at]
             future_terms = intervals[interval]
+            event = match_event(events, text, safe_ep, at) if events else None
+            if event:
+                l2_count += 1
+                decisions.append(DanmakuDecision(
+                    id=item_id, text=text, label="HARD_SPOILER", blocked=True, stage="L2_LOCAL_SCORER",
+                    confidence=0.96, reason=f"命中未揭晓事件 {event.id}", matched_terms=[event.id],
+                ))
+                continue
             generic = generic_rule(text) if not meta else None
             if generic:
                 l2_count += 1

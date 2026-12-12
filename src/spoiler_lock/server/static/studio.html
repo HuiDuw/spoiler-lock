@@ -6,6 +6,7 @@
   <title>SpoilerPack Studio · SpoilerLock</title>
   <link rel="stylesheet" href="/studio-assets/studio.css">
   <script defer src="/studio-assets/studio.js"></script>
+  <script defer src="/studio-assets/tools.js"></script>
 </head>
 <body>
 <header>
@@ -23,8 +24,11 @@
       <button id="demo">载入双集示例 <span>↗</span></button>
     </div>
     <div id="saved" class="row" hidden>
-      <div><b id="savedTitle"></b><p>草稿含原字幕，仅保存在此浏览器。</p></div>
+      <div><select id="projects" aria-label="已保存的项目"></select><b id="savedTitle"></b><p>草稿含原字幕，仅保存在此浏览器。</p></div>
       <div class="actions"><button id="resume">继续审核</button><button id="forget">删除草稿</button></div>
+    </div>
+    <div class="row" id="job" hidden><span id="jobStatus" role="status"></span>
+      <div><button id="retryJob" hidden>继续上次提取</button> <button id="discardJob" hidden>清除失败任务</button></div>
     </div>
     <form id="create">
       <article>
@@ -62,7 +66,46 @@
       <div class="actions"><button id="save">保存本地草稿</button><progress id="progress"></progress><b id="count"></b>
         <button class="primary" id="export" disabled>导出 JSON ↓</button></div></div>
     <details id="audit" hidden><summary id="auditTitle"></summary><div id="auditLines"></div></details>
-    <div class="desk">
+    <div class="row tools">
+      <div id="tabs" aria-label="工作区">
+        <button data-view="desk" aria-pressed="true">事实审核</button>
+        <button data-view="catalog" aria-pressed="false">角色与规则</button>
+        <button data-view="simulator" aria-pressed="false">剧透模拟器</button>
+        <button data-view="report" aria-pressed="false">质量报告</button>
+      </div>
+      <small id="usage"></small>
+    </div>
+    <article id="catalog" hidden>
+      <div class="row"><h2>知识包编辑</h2><button id="newRow">＋ 新增条目</button></div>
+      <div class="pair">
+        <select id="collection" aria-label="编辑类型">
+          <option value="entities">人物与别名</option><option value="edges">人物关系</option>
+          <option value="events">剧情事件</option><option value="spoiler_lexicon">高危词表</option>
+          <option value="foreshadowings">伏笔</option>
+        </select>
+        <select id="records" aria-label="选择条目"></select>
+      </div>
+      <form id="recordForm"><div id="recordFields"></div>
+        <div class="row"><button type="button" id="removeRow">删除条目</button>
+        <button class="primary">应用并检查</button></div>
+      </form>
+      <p class="hint">每组至少命中一个词，所有组同时命中才触发事件。应用或删除条目后需要重新确认事实。切换条目前请先应用变更。</p>
+      <p id="recordMessage" role="status"></p>
+    </article>
+    <article id="simulator" class="fields" hidden>
+      <h2>剧透模拟器</h2><p>使用草稿和本地引擎测试同一句弹幕。此处会显示命中的剧透内容。</p>
+      <select id="examples" aria-label="试用事件"></select>
+      <label>弹幕内容<input id="probe" maxlength="500" placeholder="输入一句弹幕"></label>
+      <div class="pair"><label>集数<select id="probeEp"></select></label>
+        <label>解锁位置（秒）<input id="probeSec" type="number" step="0.001" min="0" max="2147483.647"></label></div>
+      <input id="scrub" type="range" min="0" step="1" aria-label="拖动播放进度">
+      <label><input type="checkbox" id="probeEnd"> 看完整集</label>
+      <output id="outcome" aria-live="polite"></output>
+    </article>
+    <article id="report" hidden><h2>知识包质量报告</h2><div id="metrics"></div>
+      <p id="verdict"></p><p id="delta"></p><p class="hint">检查引用、角色、时间轴和已知词条。字幕覆盖率统计被事实引用的不同原文行，无法证明摘要语义正确。</p>
+    </article>
+    <div class="desk" id="desk">
       <article class="queue"><div class="row"><h2>审核队列</h2><label><input type="checkbox" id="pending"> 仅待审</label></div>
         <select id="episode" aria-label="选择集数"></select><div id="facts"></div>
       </article>

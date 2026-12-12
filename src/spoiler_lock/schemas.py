@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 
 Millis = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
@@ -95,6 +95,29 @@ class SpoilerTerm(RevealTime):
     entity_id: Optional[str] = None
 
 
+Trigger = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+TriggerGroup = Annotated[list[Trigger], Field(min_length=1, max_length=16)]
+
+
+class PlotEvent(RevealTime):
+    """All groups must match. Within one group any literal synonym suffices."""
+
+    id: Trigger
+    kind: Literal["identity", "death", "return", "betrayal", "alliance", "plot"] = "plot"
+    revealed_at_ep: int = Field(ge=1)
+    groups: list[TriggerGroup] = Field(min_length=2, max_length=8)
+    entity_ids: list[str] = Field(default_factory=list)
+    evidence: Evidence | None = None
+
+    @model_validator(mode="after")
+    def validate_event(self):
+        if self.evidence and moment(1, self.revealed_at_ms) < moment(1, self.evidence.end_ms):
+            raise ValueError("事件解锁不能早于证据结束")
+        if self.revealed_at_ms is not None and not self.evidence:
+            raise ValueError("秒级事件需要字幕证据")
+        return self
+
+
 class SpoilerPack(BaseModel):
     """单部番剧的完整防剧透知识包协议结构。"""
 
@@ -108,6 +131,25 @@ class SpoilerPack(BaseModel):
     facts: list[EpisodeFact] = Field(default_factory=list)
     foreshadowings: list[Foreshadowing] = Field(default_factory=list)
     spoiler_lexicon: list[SpoilerTerm] = Field(default_factory=list)
+    schema_version: Literal[1, 2] = 1
+    events: list[PlotEvent] = Field(default_factory=list, max_length=500)
+
+    @model_validator(mode="after")
+    def check_events(self):
+        if self.events and self.schema_version != 2:
+            raise ValueError("事件规则需要 schema_version=2")
+        if len({e.id for e in self.events}) != len(self.events):
+            raise ValueError("事件 ID 重复")
+        ids = {e.id for e in self.entities}
+        for e in self.events:
+            if e.revealed_at_ep > self.total_episodes or not set(e.entity_ids) <= ids:
+                raise ValueError("事件集数或角色引用无效")
+            ev = e.evidence
+            if ev and (not ev.source.strip() or len(set(ev.cue_ids)) != len(ev.cue_ids)
+                       or min(ev.cue_ids) < 0 or (ev.start_ms is None) != (ev.end_ms is None)
+                       or (ev.start_ms is not None and ev.start_ms > ev.end_ms)):
+                raise ValueError("事件证据无效")
+        return self
 
 
 class PackSummary(BaseModel):

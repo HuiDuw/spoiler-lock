@@ -193,6 +193,18 @@
         return { ...ft, matches: text => term && (boundary ? boundary.test(text) : text.includes(term)) };
       });
 
+      const events = (pack?.events || []).filter(e => e.revealed_at_ep > completedEp).map(e => ({
+        rule: e,
+        groups: e.groups.map(group => group.map(raw => {
+          const key = raw.trim().normalize("NFKC").toLowerCase();
+          if (/^[a-z0-9_]+$/.test(key)) {
+            const boundary = new RegExp("(?<![a-z0-9_])" + key + "(?![a-z0-9_])");
+            return text => boundary.test(text);
+          }
+          const term = key.replace(/\s+/g,"");
+          return (_, compact) => term && compact.includes(term);
+        }))
+      }));
       const decisions = [];
       let blockedCount = 0;
       let l1Count = 0;
@@ -200,13 +212,25 @@
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const id = item.id || `dm_${i + 1}`;
-        const cleaned = (item.text || "").normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g, "").trim();
+        const cleaned = (item.text || "").normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g, "")
+          .replace(/(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, "").trim();
         const lowered = cleaned.toLowerCase();
 
         // 检查未来集数专属词条与未并轨共现
         // seg.so is prefetched: compare with the scheduled display time, not network time.
         const at = positionMs != null && Number.isFinite(item.video_time_sec)
           ? Math.round(item.video_time_sec * 1000) : positionMs;
+        if (events.length) {
+          const compact = lowered.replace(/\s+/g,"");
+          const event = events.find(e => !visible(e.rule, safeEp, at) &&
+            e.groups.every(group => group.some(hit => hit(lowered,compact))));
+          if (event) {
+            blockedCount++;
+            decisions.push({id, text:cleaned, label:"HARD_SPOILER", blocked:true,
+              stage:"L2_BROWSER_INT8", confidence:0.96, reason:"命中未揭晓事件 " + event.rule.id});
+            continue;
+          }
+        }
         const hitFuture = futureTerms.find(ft => !visible(ft, safeEp, at) && ft.matches(lowered));
         if (hitFuture) {
           blockedCount++;
@@ -220,27 +244,6 @@
             reason: `命中第 ${hitFuture.revealed_at_ep} 集才揭晓的未来剧透词: ${hitFuture.term}`,
           });
           continue;
-        }
-
-        if (packId === "steins_gate") {
-          if (completedEp < 14 && /(铃羽|打工战士)/.test(cleaned) && /(约翰[·・]?提托|john\s*titor)/i.test(cleaned)) {
-            blockedCount++;
-            decisions.push({
-              id, text: cleaned, label: "HARD_SPOILER", blocked: true,
-              stage: "L2_BROWSER_INT8", confidence: 0.96,
-              reason: "第 14 集前提前关联「铃羽」与「约翰·提托」身份",
-            });
-            continue;
-          }
-          if (completedEp < 20 && /(店长|天王寺)/.test(cleaned) && /(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])/i.test(cleaned)) {
-            blockedCount++;
-            decisions.push({
-              id, text: cleaned, label: "HARD_SPOILER", blocked: true,
-              stage: "L2_BROWSER_INT8", confidence: 0.96,
-              reason: "第 20 集前提前关联「店长」与「FB」身份",
-            });
-            continue;
-          }
         }
 
         const generic = !pack && genericRule(cleaned);

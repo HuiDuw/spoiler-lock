@@ -1,4 +1,9 @@
 {
+  "schema_version": 2,
+  "events": [
+    {"id":"identity_14","kind":"identity","revealed_at_ep":14,"groups":[["铃羽","打工战士"],["约翰提托","约翰·提托","约翰・提托","John Titor","JohnTitor"]]},
+    {"id":"identity_20","kind":"identity","revealed_at_ep":20,"groups":[["店长","天王寺"],["FB"]]}
+  ],
   "pack_id": "steins_gate",
   "title": "命运石之门",
   "aliases": [

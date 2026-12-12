@@ -74,7 +74,7 @@ def test_ai_extract_only_cited_lines(client, monkeypatch):
     assert len(prompts) == 2
 
 
-def test_studio_to_extension(client, tmp_path):
+def test_studio_to_extension(client, tmp_path, monkeypatch):
     playwright = pytest.importorskip("playwright.sync_api")
     extension = PROJECT_ROOT / "extension"
     with playwright.sync_playwright() as pw, pw.chromium.launch_persistent_context(
@@ -111,6 +111,28 @@ def test_studio_to_extension(client, tmp_path):
         assert "灯塔" in page.inner_text("#lines")
         assert page.locator("#export").is_disabled()
         page.screenshot(path=tmp_path / "desk.png", full_page=True)
+        page.click('[data-view="catalog"]')
+        page.select_option("#collection", "events")
+        page.click("#newRow")
+        page.fill("[name=groups]", "潮汐，潮水\n潮位")
+        page.click("#recordForm .primary")
+        playwright.expect(page.locator("#recordMessage")).to_contain_text("已应用")
+        page.click('[data-view="simulator"]')
+        page.select_option("#examples", "letter_origin")
+        playwright.expect(page.locator("#outcome")).to_contain_text("拦截")
+        page.screenshot(path=tmp_path / "example.png", full_page=True)
+        page.fill("#probeSec", "16.8")
+        playwright.expect(page.locator("#outcome")).to_contain_text("放行")
+        page.select_option("#probeEp", "1")
+        page.fill("#probe", "潮汐潮位")
+        page.fill("#probeSec", "9.499")
+        playwright.expect(page.locator("#outcome")).to_contain_text("拦截")
+        page.screenshot(path=tmp_path / "simulator.png", full_page=True)
+        page.fill("#probeSec", "9.500")
+        playwright.expect(page.locator("#outcome")).to_contain_text("放行")
+        page.click('[data-view="report"]')
+        playwright.expect(page.locator("#verdict")).to_contain_text("校验通过")
+        page.click('[data-view="desk"]')
         page.fill("#seconds", "9.499")
         assert page.locator("#approve").is_disabled()
         page.fill("#seconds", "10.125")
@@ -140,11 +162,115 @@ def test_studio_to_extension(client, tmp_path):
         target = tmp_path / "export.json"
         download.value.save_as(target)
         result = json.loads(target.read_text(encoding="utf-8"))
+        assert result["events"][-1]["groups"] == [["潮汐", "潮水"], ["潮位"]]
         assert result["facts"][0]["summary"] == "灯塔没有亮。"
         assert result["facts"][0]["revealed_at_ms"] == 10125
+        page.click("#restart")
+        page.fill("#slug", "second_project")
+        page.check('input[value="openai"]')
+        replies = iter(["bad", "bad"] + ['{"facts":[{"summary":"灯塔与潮水","cue_ids":[1]}]}'] * 4)
+        def fake_reply(self, system, prompt):
+            if "[#3]" in prompt and "[#1]" not in prompt:
+                return '{"facts":[{"summary":"收到一封信","cue_ids":[3]}]}'
+            if "[#2]" in prompt and "[#1]" not in prompt:
+                return '{"facts":[{"summary":"发现海图","cue_ids":[2]}]}'
+            return next(replies)
+        monkeypatch.setattr(PackBuilder, "_invoke_llm", fake_reply)
+        page.click("#build")
+        page.wait_for_selector("#retryJob")
+        page.reload()
+        page.wait_for_selector("#retryJob")
+        page.click("#retryJob")
+        playwright.expect(page.locator("#usage")).to_contain_text("请求")
+        page.click("#save")
+        playwright.expect(page.locator("#notice")).to_contain_text("已保存在")
+        page.click("#restart")
+        assert page.locator("#projects option").count() == 2
         worker = context.service_workers[0] if context.service_workers else context.wait_for_event("serviceworker")
         page.goto(worker.url.rsplit("/", 1)[0] + "/popup.html")
         page.set_input_files("#packFileInput", target)
         playwright.expect(page.locator("#importStatus")).to_contain_text("已导入")
         assert worker.evaluate("async () => (await chrome.storage.local.get('customPacks')).customPacks.tide_letters") == result
         assert not errors
+
+
+
+def test_ai_job_resume_alias_and_event(client, monkeypatch):
+    import time
+
+    calls = []
+
+    def provider(self, system, prompt):
+        calls.append(prompt)
+        if "第 1 集" in prompt:
+            return json.dumps({"entities": [{"name": "阿澈", "aliases": ["小澈"], "cue_ids": [7]}],
+                               "facts": [{"summary": "潮水来了", "cue_ids": [7]}]})
+        assert "小澈" in prompt
+        if len(calls) <= 3:
+            return "bad reply"
+        return json.dumps({"entities": [{"name": "小澈", "cue_ids": [7]}],
+                           "facts": [{"summary": "小澈看见船", "cue_ids": [7], "entity_names": ["小澈"]}],
+                           "events": [{"kind": "identity", "groups": [["小澈"], ["船主"]],
+                                       "entity_names": ["小澈"], "cue_ids": [7]}]})
+
+    monkeypatch.setattr(PackBuilder, "_invoke_llm", provider)
+    body = {**DATA, "files": {"EP01.srt": SRT, "EP02.srt": SRT.replace("阿澈：潮水来了", "小澈是船主")},
+            "mode": "openai"}
+    response = client.post("/api/studio/jobs", json=body)
+    assert response.status_code == 202
+    url = "/api/studio/jobs/" + response.json()["id"]
+
+    def wait():
+        for _ in range(100):
+            status = client.get(url).json()
+            if status["state"] in {"done", "failed"}:
+                return status
+            time.sleep(0.03)
+        pytest.fail("job timed out")
+
+    failed = wait()
+    assert failed["state"] == "failed" and failed["done"] == 1 and failed["total"] == 2
+    assert "private-test-token" not in str(failed)
+    assert client.post(url + "/retry").status_code == 202
+    done = wait()
+    assert done["state"] == "done" and done["done"] == 2
+    assert len(calls) == 4 and done["result"]["usage"]["cache_hits"] == 1
+    pack = done["result"]["pack"]
+    assert len(pack["entities"]) == 1
+    event = pack["events"][0]
+    assert event["entity_ids"] == [pack["entities"][0]["id"]]
+    assert event["revealed_at_ms"] == 2250 and event["evidence"]["source"] == "EP02.srt"
+    assert client.post(url + "/retry").status_code == 409
+    assert client.delete(url).is_success and client.get(url).status_code == 404
+    payload = {"pack": pack, "files": body["files"], "approved": [f["id"] for f in pack["facts"]]}
+    assert client.post("/api/studio/export", json=payload).is_success
+    event["evidence"]["cue_ids"] = [999]
+    assert client.post("/api/studio/export", json=payload).status_code == 422
+
+
+def test_event_replay_and_legacy(client):
+    import subprocess
+
+    pack = json.loads((PROJECT_ROOT / "data/packs/tide_letters.json").read_bytes())
+    simulation = {"pack": pack, "episode": 2, "text": "信件灯塔"}
+    for at, expected in [(16799, True), (16800, False), (None, False)]:
+        res = client.post("/api/studio/simulate", json={**simulation, "position_ms": at})
+        assert res.json()["blocked"] is expected
+    for groups in [[["x"]], [[], ["abc"]], [["  "], ["test"]]]:
+        pack["events"][0]["groups"] = groups
+        assert client.post("/api/studio/simulate", json=simulation).status_code == 422
+    subprocess.run(["node", "-e", """
+      const validate = require('./extension/pack_validation');
+      const packs = require('./extension/assets/packs_bundle.json');
+      const assert = require('node:assert/strict');
+      validate(packs.madoka_magica);
+      for (const edit of [
+        p => p.events[0].groups = [[]], p => p.events[0].revealed_at_ms = 10,
+        p => p.schema_version = 3, p => p.events[0].entity_ids = ['bad'],
+        p => p.events[0].evidence = null
+      ]) {
+        const pack = structuredClone(packs.tide_letters);
+        edit(pack);
+        assert.throws(() => validate(pack));
+      }
+    """], cwd=PROJECT_ROOT, check=True)

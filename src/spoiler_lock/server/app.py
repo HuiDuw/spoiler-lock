@@ -24,7 +24,7 @@ from spoiler_lock.schemas import (
     QARequest,
     QAResponse,
 )
-from spoiler_lock.server.studio import router as studio_router
+from spoiler_lock.server.studio import BuildJobs, router as studio_router
 from spoiler_lock.store.temporal_store import TemporalStore
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -41,7 +41,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         store.ingest_from_dir(cfg.packs_dir)
-        yield
+        try:
+            yield
+        finally:
+            _app.state.jobs.close()
 
     app = FastAPI(
         title="SpoilerLock API",
@@ -53,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.qa_engine = qa_engine
     app.state.danmaku_shield = danmaku_shield
     app.state.settings = cfg
+    app.state.jobs = BuildJobs(cfg)
     app.include_router(studio_router)
     app.mount('/studio-assets', StaticFiles(directory=_STATIC_DIR / 'studio'), name='studio-assets')
 

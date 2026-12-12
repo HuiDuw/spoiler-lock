@@ -28,7 +28,10 @@ async function api(path, data) {
     method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)
   } : {});
   const result = await res.json();
-  if (!res.ok) throw Error(typeof result.detail === "string" ? result.detail : "数据格式有误，请检查文件、集号和输入内容。");
+  if (!res.ok) {
+    const err = Array.isArray(result.detail) ? result.detail[0] : null;
+    throw Error(err ? err.loc.slice(2).join(" / ") + "　" + err.msg : result.detail || "数据格式有误");
+  }
   return result;
 }
 async function run(button, label, task) {
@@ -86,6 +89,7 @@ $("files").onchange = async e => { await addFiles([...e.target.files]); e.target
 $("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
 $("drop").ondragleave = () => $("drop").classList.remove("over");
 $("drop").ondrop = e => { e.preventDefault(); $("drop").ondragleave(); addFiles([...e.dataTransfer.files]); };
+let demoSource;
 $("demo").onclick = () => {
   if (files.size && !confirm("用示例替换当前的文件和设置？")) return;
   files.clear();
@@ -95,6 +99,7 @@ $("demo").onclick = () => {
   $("hints").value = "小满，阿澈，岚舟";
   files.set("EP01.srt", "1\n00:00:02,040 --> 00:00:05,200\n小满：灯塔今天没有亮。\n\n2\n00:00:06,000 --> 00:00:09,500\n阿澈：去码头看看吧。\n\n3\n00:00:31,020 --> 00:00:35,000\n小满在石阶下发现了一封没有邮票的信。\n");
   files.set("EP02.srt", "1\n00:00:12,000 --> 00:00:16,800\n岚舟：这封信是从旧灯塔寄来的。\n\n2\n00:01:02,000 --> 00:01:05,000\n阿澈翻过信纸，背面是一幅海图。\n");
+  demoSource = JSON.stringify(Object.fromEntries(files));
   notice(); privacy(); listFiles();
 };
 function options() {
@@ -207,6 +212,13 @@ function select(f) {
 let session;
 function openReview(data) {
   session = data;
+  data.pack.events ??= [];
+  data.pack.schema_version = 2;
+  const u = data.usage;
+  $("usage").textContent = data.mode === "openai" && u ?
+    "请求 " + u.calls + " 次 · 复用 " + u.cache_hits + " 段 · " + (u.tokens || "未报告") + " tokens" : "";
+  setView("desk");
+  $("probe").value = "";
   ({pack,mode,coverage} = data);
   approved.clear(); cues.clear(); indexTerms();
   for (const id of data.approved || []) approved.add(id);
@@ -228,8 +240,23 @@ $("create").onsubmit = e => {
   e.preventDefault();
   if (!files.size) return notice("请先选择字幕，或载入双集示例。");
   run($("build"),"正在提取，请稍候…",async () => {
-    const data = await api("build",{...options(),files:Object.fromEntries(files)});
-    openReview(data);
+    if (activeJob) throw Error("请先继续或清除上次构建任务。");
+    const request = {...options(),files:Object.fromEntries(files)};
+    if (!ai()) {
+      const built = await api("build", request);
+      if (JSON.stringify(request.files) === demoSource) {
+        // Curated annotations for the exact demo sources, never for uploaded edits.
+        const source = built.pack.facts.find(f => f.revealed_at_ep === 2 && f.evidence.cue_ids.includes(1));
+        built.pack.events.push({id:"letter_origin",kind:"plot",groups:[["信件","这封信"],["灯塔"]],
+          entity_ids:[], revealed_at_ep:2, revealed_at_ms:source.evidence.end_ms, evidence:source.evidence});
+        for (const [term,ep,ms] of [["没有邮票",1,35000],["旧灯塔",2,16800],["海图",2,65000]]) {
+          built.pack.spoiler_lexicon.push({term,category:"plot",entity_id:null,revealed_at_ep:ep,revealed_at_ms:ms});
+        }
+      }
+      return openReview(built);
+    }
+    const {id} = await api("jobs",request);
+    await pollJob(id);
   });
 };
 $("episode").onchange = e => {
@@ -293,8 +320,8 @@ $("restart").onclick = () => {
 };
 window.addEventListener("beforeunload",e => { if (dirty || busy) { e.preventDefault(); e.returnValue = ""; } });
 
-// A single, explicit local snapshot. No provider credentials or implicit writes.
-function draftStore(action, data) {
+// A snapshot per project. The old "current" key remains readable.
+function draftStore(action, data, key = $("projects").value) {
   return new Promise((resolve,reject) => {
     const req = indexedDB.open("spoilerlock-studio",1);
     req.onupgradeneeded = () => req.result.createObjectStore("drafts");
@@ -303,7 +330,7 @@ function draftStore(action, data) {
       const db = req.result;
       const tx = db.transaction("drafts", action === "get" ? "readonly" : "readwrite");
       const store = tx.objectStore("drafts");
-      const request = action === "put" ? store.put(data,"current") : store[action]("current");
+      const request = action === "put" ? store.put(data,key) : action === "getAllKeys" ? store.getAllKeys() : store[action](key);
       tx.oncomplete = () => { db.close(); resolve(request.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
@@ -314,19 +341,26 @@ function showSaved(data) {
   if (data) $("savedTitle").textContent = data.pack.title + "　·　已审 " + data.approved.length +
     " / " + data.pack.facts.length + "　·　" + new Date(data.savedAt).toLocaleString();
 }
-draftStore("get").then(showSaved).catch(() => {
+async function refreshProjects(preferred) {
+  const ids = await draftStore("getAllKeys");
+  $("projects").replaceChildren(...ids.map(id => new Option(id,id)));
+  if (ids.includes(preferred)) $("projects").value = preferred;
+  showSaved(ids.length ? await draftStore("get") : null);
+}
+$("projects").onchange = async () => showSaved(await draftStore("get"));
+refreshProjects().catch(() => {
   $("save").disabled = true;
   notice("浏览器无法访问本地草稿，仍可正常构建和导出。");
 });
 $("save").onclick = () => run($("save"),"保存中…",async () => {
-  const previous = await draftStore("get");
+  const previous = await draftStore("get",null,pack.pack_id);
   if (previous && previous.savedAt !== session.savedAt &&
-      !confirm("此浏览器只保留一份草稿。覆盖「" + previous.pack.title + "」及其原字幕？")) return;
+      !confirm("已有同 ID 项目。覆盖「" + previous.pack.title + "」及其原字幕？")) return;
   const snapshot = {...session, files:Object.fromEntries(files), approved:[...approved], active:current.id,
     options:options(), savedAt:Date.now()};
-  await draftStore("put",snapshot);
+  await draftStore("put",snapshot,pack.pack_id);
   session.savedAt = snapshot.savedAt;
-  showSaved(snapshot); dirty = false;
+  await refreshProjects(pack.pack_id); dirty = false;
   notice("已保存在此浏览器。下次打开 Studio 可继续审核，导出后可在导入页删除草稿。",true);
 });
 $("resume").onclick = () => run($("resume"),"正在恢复…",async () => {
@@ -344,5 +378,5 @@ $("resume").onclick = () => run($("resume"),"正在恢复…",async () => {
 });
 $("forget").onclick = () => {
   if (!confirm("删除此浏览器保存的草稿及原字幕？")) return;
-  run($("forget"),"删除中…",async () => { await draftStore("delete"); showSaved(null); });
+  run($("forget"),"删除中…",async () => { await draftStore("delete"); await refreshProjects(); });
 };

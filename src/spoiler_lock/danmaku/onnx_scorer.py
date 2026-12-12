@@ -114,21 +114,6 @@ class OnnxDanmakuScorer(L2ModelScorer):
                     matched_future,
                 )
 
-            if pack_id == "steins_gate" and episode < 14 and re.search(r"(铃羽|打工战士)", cleaned) and re.search(r"(约翰[·・]?提托|John\s*Titor)", cleaned, re.IGNORECASE):
-                return (
-                    "HARD_SPOILER",
-                    0.96,
-                    "第 14 集前提前关联「铃羽/打工战士」与「约翰·提托」身份",
-                    ["铃羽", "约翰·提托"],
-                )
-            if pack_id == "steins_gate" and episode < 20 and re.search(r"(店长|天王寺)", cleaned) and re.search(r"(?<![A-Za-z0-9_])FB(?![A-Za-z0-9_])", cleaned, re.IGNORECASE):
-                return (
-                    "HARD_SPOILER",
-                    0.96,
-                    "第 20 集前提前关联「店长/天王寺」与「FB」身份",
-                    ["店长", "FB"],
-                )
-
             # 当前画面常规反应且无风险指针词，直接安全豁免，防止神经网络对正剧热词过度敏感
             if _CURRENT_REACTION_SAFE_RE.match(cleaned) and not _RISK_POINTER_RE.search(cleaned):
                 return ("SAFE", 0.93, "当前剧情常规情绪弹幕", [])
