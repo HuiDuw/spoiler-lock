@@ -2,18 +2,21 @@
 
 const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
-let sources = {}, plans = {}, activity = {}, offset = 0, selected = null, period = 7, original;
+let updates = {}, sources = {}, plans = {}, activity = {}, offset = 0, selected = null, period = 7, original;
 let currentDay = dateKey(new Date());
 
 function display() {
-  const view = ["#calendar","#stats"].includes(location.hash) ? location.hash : "#library";
+  const view = ["#calendar","#stats","#updates"].includes(location.hash) ? location.hash : "#library";
   for (const link of document.querySelectorAll(".views a")) {
     const active = link.hash === view;
     $(link.hash.slice(1)+"View").hidden = !active;
     if (active) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
   }
-  if (view === "#calendar") drawWeek();
+  const report = WatchUpdates.summary(rows,sources,updates,dateKey(new Date()));
+  $("updateDot").hidden = !report.changes && !report.added;
+  if (view === "#updates") drawUpdates(report);
+  else if (view === "#calendar") drawWeek();
   else if (view === "#stats") drawStats();
   else render();
 }
@@ -196,10 +199,11 @@ $("clearTime").onclick = async () => {
   catch (err) { notify(err.message); }
 };
 
-const initial = {watchList:[],watchSources:{},watchPlans:{},watchActivity:{},watchMeter:false,watchNoticeFailed:false};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchMeter:false,watchNoticeFailed:false};
 function load(data) {
   try {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
+    if ("watchUpdates" in data) updates = data.watchUpdates;
     if ("watchSources" in data) sources = data.watchSources;
     if ("watchPlans" in data) plans = data.watchPlans;
     if ("watchActivity" in data) activity = data.watchActivity;

@@ -7,18 +7,20 @@
 <script defer src="pack_validation.js"></script>
 <script defer src="shelf.js"></script>
 <script defer src="planner.js"></script>
+<script defer src="updates.js"></script>
 <script defer src="preferences.js"></script>
 <script defer src="popup.js"></script>
 </head>
 <body class="popup">
 <header class="bar">
-  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.13.1</small></div>
+  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.13.2</small></div>
   <a href="start.html" target="_blank">使用指南 ↗</a>
 </header>
 <main>
   <section class="shelf-link">
     <div class="row"><a href="shelf.html" target="_blank">我的追番 ↗</a><small id="shelfCount">仅在本机</small></div>
     <a id="lastShow" target="_blank" rel="noreferrer" hidden></a>
+    <a id="updatesHint" href="shelf.html#updates" target="_blank" hidden></a>
     <a id="nextPlan" href="shelf.html#calendar" target="_blank" hidden></a>
     <small id="shelfHint">在播放页护盾点击「加入追番」，下次从这里续看。</small>
   </section>

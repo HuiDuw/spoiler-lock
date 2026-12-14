@@ -47,6 +47,7 @@ async function reconcileWatch(revoked = false) {
 
 function openCalendar(id) {
   if (id.startsWith(noticePrefix)) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#calendar")});
+  if (id.startsWith("watch-changes-")) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#updates")});
 }
 function bindNotices() {
   const clicks = chrome.notifications?.onClicked;
@@ -70,14 +71,25 @@ async function saveWatchList(sender, action) {
   const fromCenter = sender.url?.split("#")[0] === chrome.runtime.getURL("shelf.html");
   const player = sender.tab && sender.url?.startsWith("https://www.bilibili.com/");
   if (["join","track","view"].includes(action.type) ? !player : !fromCenter) return {ok:false};
+  if (fromCenter && ["refresh","auto","alerts","checkIn","acknowledge"].includes(action.type))
+    return WatchSync.action(action);
   return watchLock(async () => {
     const {type,key} = action;
     const {watchList} = await chrome.storage.local.get({watchList:[]});
     if (["join","track","edit","restore"].includes(type)) {
       const next = WatchShelf.update(watchList,action);
       if (next !== watchList) {
+        if (type === "edit" && action.total) {
+          const {watchUpdates} = await chrome.storage.local.get({watchUpdates:{}});
+          const total = next.find(r => r.key === key).total;
+          if (total && watchUpdates[key]?.confirmed?.some(n => n > total))
+            throw Error("总集数不能小于已核对的正片集号，请先在更新页调整");
+        }
         await chrome.storage.local.set({watchList:next});
-        if (type === "edit" || action.ended) await reconcileWatch();
+        if (type === "edit" || action.ended) {
+          await reconcileWatch();
+          await WatchSync.schedule();
+        }
       }
       return {ok:true,added:next.length-watchList.length};
     }
@@ -119,7 +131,12 @@ async function saveWatchList(sender, action) {
           patch.watchPlans = watchPlans;
         }
         if (action.fillTotal && !next.total && !key.startsWith("pack:") &&
-            item.eps >= WatchShelf.stats(next).highest) next.total = item.eps;
+            item.eps >= WatchShelf.stats(next).highest) {
+          const {watchUpdates} = await chrome.storage.local.get({watchUpdates:{}});
+          if (watchUpdates[key]?.confirmed?.some(n => n > item.eps))
+            throw Error("该季集数小于已核对的正片集号，请取消采用该季总集数");
+          next.total = item.eps;
+        }
         const list = watchList.filter(r => r !== pending || r === row).map(r => r === row ? next : r);
         if (!row) list.push(next);
         patch.watchList = WatchShelf.validate(list);
@@ -135,6 +152,7 @@ async function saveWatchList(sender, action) {
           patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);
         }
       }
+      await WatchSync.binding(patch,watchSources,action);
       patch.watchSources = watchSources;
     } else if (type === "meter" || type === "clearTime") {
       // Rotate the token on clear so old player buffers cannot repopulate the chart.
@@ -156,6 +174,7 @@ async function saveWatchList(sender, action) {
     } else throw Error("未知的追番操作");
     await chrome.storage.local.set(patch);
     await reconcileWatch();
+    if (patch.watchSources) await WatchSync.schedule();
     return {ok:true};
   });
 }

@@ -85,13 +85,21 @@ function renderPreferences(status, keys = []) {
 
 async function init() {
   await prefs.load();
-  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[], watchPlans:{}});
-  renderWatchList(cfg.watchList,cfg.watchPlans);
+  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[], watchPlans:{},watchUpdates:{},watchSources:{}});
+  renderWatchList(cfg);
   el("firstRun").hidden = cfg.guideSeen;
   renderCustomPacks(cfg.customPacks);
 }
 
-function renderWatchList(rows,plans) {
+function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates}) {
+  const report = WatchUpdates.summary(rows,watchSources,watchUpdates,WatchPlanner.dateKey(new Date()));
+  const updates = el("updatesHint");
+  updates.hidden = !rows.length;
+  updates.textContent = [
+    report.added && "新增 "+report.added+" 集", report.unseen && "未看完 "+report.unseen+" 集",
+    report.pending && "待看 "+report.pending+" 部", report.changes && "排期变动 "+report.changes,
+    report.due && "今日预计 "+report.due+" 集"
+  ].filter(Boolean).join(" · ") || "查看追番更新 ↗";
   const now = new Date();
   const next = WatchPlanner.events(rows,plans,now,8).find(e => e.at >= now.getTime());
   const hint = el("nextPlan");
@@ -117,8 +125,8 @@ function renderWatchList(rows,plans) {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.watchList || changes.watchPlans) chrome.storage.local.get({watchList:[],watchPlans:{}})
-    .then(data => renderWatchList(data.watchList,data.watchPlans));
+  if (changes.watchList || changes.watchPlans || changes.watchUpdates || changes.watchSources)
+    chrome.storage.local.get({watchList:[],watchPlans:{},watchUpdates:{},watchSources:{}}).then(renderWatchList);
   if (changes.guideSeen) el("firstRun").hidden = !!changes.guideSeen.newValue;
   if (changes.customPacks) {
     renderCustomPacks(changes.customPacks.newValue || {});

@@ -21,8 +21,10 @@
       date(weekly.slice(0,10)) && Number.isFinite(Date.parse(weekly)) ? weekly : "";
     return {id,title:clean(title),original:clean(original),start:date(start),media:idOK(media) ? media : 0,
       eps:count(eps),weekly:air,end:date(end),checked:date(checked),
+      undated:(Array.isArray(data.undated) ? data.undated : []).filter(v => count(v?.ep) || count(v?.sort))
+        .slice(0,100).map(v => ({ep:count(v.ep),sort:count(v.sort),eid:idOK(v.eid) ? v.eid : 0})),
       dates:(Array.isArray(dates) ? dates : []).filter(v => date(v?.day) && (count(v.ep) || count(v.sort)))
-        .map(v => ({day:v.day,ep:count(v.ep),sort:count(v.sort)}))
+        .map(v => ({day:v.day,ep:count(v.ep),sort:count(v.sort),eid:idOK(v.eid) ? v.eid : 0}))
         .sort((a,b) => a.day.localeCompare(b.day)).slice(0,100)};
   }
   function index(items) {
@@ -45,7 +47,12 @@
   async function fetchJSON(path,signal,body) {
     const response = await fetch(origin+path,{signal,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
       ...(body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {})});
-    if (response.status === 429) throw Error("Bangumi 请求过于频繁，请稍后再试");
+    if (response.status === 429) {
+      const err = Error("Bangumi 请求过于频繁，请稍后再试");
+      const retry = response.headers.get("Retry-After");
+      err.retryAt = Math.max(Date.now()+3600000,Number(retry) > 0 ? Date.now()+Number(retry)*1000 : Date.parse(retry) || 0);
+      throw err;
+    }
     if (!response.ok) throw Error("Bangumi 暂时不可用（"+response.status+"）");
     return response.json();
   }
@@ -70,12 +77,16 @@
     const pages = [first];
     if (first.total > 100 && first.total <= 100000) pages.push(await page(Math.max(100,first.total-100)));
     if (pages.some(p => !Array.isArray(p.data))) throw Error("分集信息格式变化");
-    const dates = pages.flatMap(p => p.data).filter(e => e?.type === 0 && e.subject_id === item.id && date(e.airdate))
-      .map(e => ({day:e.airdate,ep:e.ep,sort:e.sort})).sort((a,b) => a.day.localeCompare(b.day));
+    const episodes = pages.flatMap(p => p.data).filter(e => e?.type === 0 && e.subject_id === item.id &&
+      (count(e.ep) || count(e.sort))).map(e => ({day:e.airdate,ep:e.ep,sort:e.sort,eid:e.id}));
+    const dates = episodes.filter(e => date(e.day)).sort((a,b) => a.day.localeCompare(b.day));
+    const undated = episodes.filter(e => !e.day || /^2099(?:-|$)/.test(e.day));
+    if ((first.total > 0 || item.dates.length) && !dates.length && !undated.length)
+      throw Error("分集信息不完整，已保留原资料");
     // For very long shows keep the nearest upcoming dates and the most recent past ones.
     const future = dates.findIndex(d => d.day >= today);
     if (dates.length > 100) dates.splice(0,Math.min(dates.length-100,future < 0 ? dates.length : future));
-    return source({...result,dates,checked:today});
+    return source({...result,dates,undated,checked:today});
   }
   function suggestion(item,today) {
     if (!item || (item.end && item.end < today)) return null;

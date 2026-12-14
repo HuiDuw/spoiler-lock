@@ -8,8 +8,10 @@
 <link rel="stylesheet" href="shelf.css">
 <script defer src="shelf.js"></script>
 <script defer src="planner.js"></script>
+<script defer src="updates.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="shelf_page.js"></script>
+<script defer src="updates_page.js"></script>
 <script defer src="shelf_views.js"></script>
 <script defer src="catalog_page.js"></script>
 </head>
@@ -20,7 +22,7 @@
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
-    <a href="#library">我的追番</a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
+    <a href="#library">我的追番</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
   </nav>
   <div role="status" id="notice"></div>
   <div id="libraryView">
@@ -61,6 +63,13 @@
   </section>
   <p class="fine">记录只保存在当前浏览器。续看将打开对应 B 站页面，若播放器没有自动定位，可在护盾中点击「跳到」。追番进度不会自动解锁后续剧情。</p>
   </div>
+  <div id="updatesView" hidden>
+    <div class="row page-title"><h1>追番更新</h1><button id="onlyChanges" aria-pressed="false">只看变动</button></div>
+    <div id="updateCounts"></div>
+    <p class="fine">未看完按已核对的正片和本机播放记录计算。Bangumi 仅提供放送参考，不代表 B 站已上线。</p>
+    <div id="updateCards"></div>
+    <p class="fine">自动刷新默认关闭。按作品开启后，约每 6 小时向 Bangumi 发送该条目 ID 与分页参数。手动排期和原有提醒保持不变。</p>
+  </div>
   <div id="calendarView" hidden>
     <div class="row page-title"><h1>追番日历</h1><button class="cta" id="addPlan">＋ 设置排期</button></div>
     <p class="fine">手动排期按本机时间每周重复，优先于 Bangumi 全天参考日期。实际上线时间以播放平台为准。</p>
@@ -92,6 +101,22 @@
     </section>
   </div>
 </main>
+<dialog id="checkDialog" aria-labelledby="checkTitle">
+  <form id="checkForm">
+    <div class="row"><h2 id="checkTitle">核对正片</h2><button type="button" id="cancelCheck" aria-label="关闭">×</button></div>
+    <strong id="checkName"></strong>
+    <p class="suggestion">填写 B 站已上线的正片集号，可跳集。第一次保存建立基准，再次补录才计入新增。不会改写播放进度或解锁剧情。</p>
+    <label>已核对集号<textarea id="confirmed" rows="3" placeholder="例如 1-3, 5, 8"></textarea></label>
+    <small id="playedList"></small>
+    <label>跳过统计的集号（选填）<input id="skipped" type="text" placeholder="例如 2, 5"></label>
+    <div id="releaseImport"><input type="file" id="releaseFile" accept=".json" hidden>
+      <button type="button" id="chooseRelease">导入授权发布文件</button>
+      <small id="fileHint"></small>
+    </div>
+    <p id="checkError" role="alert"></p>
+    <div class="row"><button type="button" id="backCheck">取消</button><button class="cta" id="saveCheck">保存核对</button></div>
+  </form>
+</dialog>
 <dialog id="catalog" aria-labelledby="catalogTitle">
   <div class="row"><h2 id="catalogTitle">搜番追番</h2><button id="exitCatalog" aria-label="关闭">×</button></div>
   <p id="targetLabel"></p>

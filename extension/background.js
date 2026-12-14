@@ -1,4 +1,4 @@
-importScripts("shelf.js", "planner.js", "catalog.js", "watch_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
+importScripts("shelf.js", "planner.js", "catalog.js", "updates.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
 
 // Finish submitted saves in the worker even if the extension popup closes.
 // An edit is conditional on the value the user originally saw.

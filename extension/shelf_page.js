@@ -142,7 +142,7 @@ $("editForm").onsubmit = async event => {
   finally { $("save").disabled = false; }
 };
 $("remove").onclick = async () => {
-  if (!confirm("移出《" + editing.title + "》并删除本机所有分集记录、作品偏好、排期和观看时长？")) return;
+  if (!confirm("移出《" + editing.title + "》并删除本机所有分集记录、作品偏好、正片核对、自动刷新、排期和观看时长？")) return;
   try {
     await commit({type:"remove",key:editing.key});
     $("editor").close();
@@ -159,7 +159,7 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含关联资料、排期和观看时长，仅供个人使用。继续导出？")) return;
+  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含关联资料、正片核对、刷新设置、排期和观看时长，仅供个人使用。继续导出？")) return;
   const blob = new Blob([JSON.stringify(WatchShelf.backup(rows))],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
