@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const {episode, stats, clock, link} = WatchShelf;
 let rows = [], filter = "all", editing = null;
 const policies = {protect:"保护优先", balanced:"平衡", off:"基础"};
+const statusNames = {hold:"搁置", dropped:"弃番"};
 const notify = text => { $("notice").textContent = text; };
 function node(tag, text, cls) {
   const element = document.createElement(tag);
@@ -17,8 +18,9 @@ function card(row) {
   const num = node("div",waiting ? "待看" : "EP","num");
   num.append(node("b",waiting ? "＋" : String(ep.number).padStart(2,"0")));
   const info = node("div");
-  info.append(node("h2",row.title),node("small",waiting ? "尚未关联播放记录" : [
-    row.active ? "记录中" : "已暂停", policies[row.policy] || "跟随全局", "最远第 " + highest + " 集"
+  const statusTag = statusNames[statuses[row.key]];
+  info.append(node("h2",row.title),node("small",waiting ? (statusTag ? statusTag + " · " : "") + "尚未关联播放记录" : [
+    statusTag || (row.active ? "记录中" : "已暂停"), policies[row.policy] || "跟随全局", "最远第 " + highest + " 集"
   ].join(" · ")));
   if (source) info.append(node("small","Bangumi · "+source.id+" · "+source.title,"bound"));
   const meter = node("div", "", "meter");
@@ -79,12 +81,14 @@ function render() {
   const search = $("search").value.trim().toLowerCase();
   const visible = rows.filter(row => {
     const source = sources[row.key];
+    const st = statuses[row.key] || "";
     if (![row.title,source?.title,source?.original].some(name => name?.toLowerCase().includes(search))) return false;
     if (filter === "all") return true;
+    if (filter === "hold" || filter === "dropped") return st === filter;
     if (WatchShelf.pending(row)) return filter === "pending";
-    if (filter === "paused") return !row.active;
+    if (filter === "paused") return !row.active && !st;
     if (filter === "done") return stats(row).finished;
-    return filter === "watching" && row.active && !stats(row).finished;
+    return filter === "watching" && row.active && !st && !stats(row).finished;
   });
   $("cards").replaceChildren(...visible.map(card));
   if (!visible.length && rows.length) $("cards").append(node("p","没有符合条件的作品。"));
@@ -111,6 +115,7 @@ function openEditor(row) {
   $("total").disabled = row.key.startsWith("pack:");
   $("active").checked = row.active;
   $("policy").value = row.policy;
+  $("workStatus").value = statuses[row.key] || "";
   $("ep").replaceChildren(...[...row.episodes].sort((a,b) => a.number-b.number)
     .map(e => new Option("第 " + e.number + " 集" + (e.done ? " ✓" : ""),String(e.number))));
   $("ep").value = row.latest;
@@ -133,8 +138,11 @@ $("editForm").onsubmit = async event => {
   const before = fields(editing,episode(editing,number));
   $("save").disabled = true;
   try {
+    const workStatus = $("workStatus").value;
     await commit({type:"edit",key:editing.key,number,before,title:$("title").value.trim(),
-      total:$("total").valueAsNumber,policy:$("policy").value,active:$("active").checked,
+      total:$("total").valueAsNumber,policy:$("policy").value,
+      active:workStatus ? false : $("active").checked,
+      status:workStatus,
       at:seconds("at"),peak:seconds("peak"),done:$("done").checked});
     $("editor").close();
     notify("修改已保存到本机。");
@@ -159,8 +167,8 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集进度、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
-  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity});
+  if (!confirm("备份含作品名、分集进度、追番状态、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
+  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses});
   const blob = new Blob([JSON.stringify(bundle)],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
@@ -177,7 +185,8 @@ $("file").onchange = async () => {
     const text = await file.text();
     const bundle = WatchShelf.parseBundle(text);
     const hasExtras = Object.keys(bundle.plans).length || Object.keys(bundle.sources).length ||
-      Object.keys(bundle.updates).length || Object.keys(bundle.activity).length;
+      Object.keys(bundle.updates).length || Object.keys(bundle.activity).length ||
+      Object.keys(bundle.statuses || {}).length;
     const extraHint = hasExtras
       ? "将同步恢复新导入作品的排期、关联资料、正片核对与近 30 天时长；桌面提醒、自动刷新与自动记录默认关闭。"
       : "新导入的作品默认暂停记录。";

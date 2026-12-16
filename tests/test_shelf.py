@@ -385,3 +385,69 @@ def test_full_v3_backup_roundtrip_and_no_overwrite(tmp_path):
         assert after["watchActivity"][today]["ss:73"] == 180000
         assert after["watchActivity"][today]["title:现有番剧"] == 120000
         assert not errors
+
+
+def test_five_state_statuses_backup_and_filter(tmp_path):
+    script = r"""
+    const assert = require('node:assert/strict');
+    const S = require('./extension/shelf');
+    const row = {
+      key: 'title:状态番', title: '状态番', total: 12, policy: '', active: false, latest: 1,
+      episodes: [{number: 1, path: '/video/BV77', at: 30, peak: 30, done: false}],
+    };
+    const v3 = S.backupBundle({rows: [row], statuses: {'title:状态番': 'hold', 'orphan:1': 'dropped'}});
+    assert.equal(v3.format, 'spoilerlock-watchlist-v3');
+    assert.deepEqual(v3.statuses, {'title:状态番': 'hold'});
+    const parsed = S.parseBundle(JSON.stringify(v3));
+    assert.deepEqual(parsed.statuses, {'title:状态番': 'hold'});
+
+    const badState = structuredClone(v3);
+    badState.statuses['title:状态番'] = 'invalid';
+    assert.throws(() => S.parseBundle(JSON.stringify(badState)));
+    const badOrphan = structuredClone(v3);
+    badOrphan.statuses['orphan:2'] = 'dropped';
+    assert.throws(() => S.parseBundle(JSON.stringify(badOrphan)));
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+        page.goto(base + "/shelf.html")
+
+        worker.evaluate("""() => chrome.storage.local.set({
+          watchList: [{
+            key: 'title:搁置作品', title: '搁置作品', total: 12, policy: '', active: true, latest: 1,
+            episodes: [{number: 1, path: '/video/BV55', at: 20, peak: 20, done: false}],
+          }],
+        })""")
+        pw.expect(page.locator("article")).to_contain_text("记录中")
+        page.click("#manage")
+        page.select_option("#workStatus", "hold")
+        page.click("#save")
+        pw.expect(page.locator("#editor")).to_be_hidden()
+        pw.expect(page.locator("article")).to_contain_text("搁置")
+
+        page.click('[data-filter="hold"]')
+        pw.expect(page.locator("article")).to_have_count(1)
+        page.click('[data-filter="dropped"]')
+        pw.expect(page.locator("#cards")).to_contain_text("没有符合条件的作品")
+
+        page.click('[data-filter="all"]')
+        page.click("#manage")
+        page.select_option("#workStatus", "dropped")
+        page.click("#save")
+        pw.expect(page.locator("article")).to_contain_text("弃番")
+        page.click('[data-filter="dropped"]')
+        pw.expect(page.locator("article")).to_have_count(1)
+        assert not errors

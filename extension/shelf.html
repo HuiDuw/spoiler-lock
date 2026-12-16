@@ -49,6 +49,8 @@
       <button data-filter="done" aria-pressed="false">已看完</button>
       <button data-filter="pending" aria-pressed="false">待看</button>
       <button data-filter="paused" aria-pressed="false">暂停记录</button>
+      <button data-filter="hold" aria-pressed="false">搁置</button>
+      <button data-filter="dropped" aria-pressed="false">弃番</button>
     </div>
     <input id="search" type="search" placeholder="搜索作品" aria-label="搜索作品">
   </div>
@@ -166,6 +168,9 @@
       <label>最远位置（分:秒）<input id="peak" type="text" placeholder="18:05" required></label>
     </div>
     <label class="check"><input type="checkbox" id="done">这一集已看完</label>
+    <label>追番状态<select id="workStatus">
+      <option value="">正常追番（自动判断）</option><option value="hold">搁置</option><option value="dropped">弃番</option>
+    </select></label>
     <label>通用弹幕防护<select id="policy">
       <option value="">跟随全局策略</option><option value="protect">保护优先</option>
       <option value="balanced">平衡</option><option value="off">基础</option>

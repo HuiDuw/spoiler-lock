@@ -30,7 +30,7 @@
     for (const job of jobs.values()) job.items = job.capture = null;
   }
 
-  const defaults = { dock: "right", compact: false, enabled: true, strict: true, offlineFallback: false, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone" };
+  const defaults = { dock: "right", compact: false, enabled: true, strict: true, offlineFallback: false, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone", shieldComments: true, shieldRecommendations: true };
   let config = { ...defaults };
   let packs = {};
   let bundled = {}, localRegistry, catalog = [], storage = {};
@@ -41,9 +41,36 @@
   let lastRoute = "", lastEvidence = "", staleEvidence = "";
   let question = 0;
   let count = 0;
+  let pageHiddenCount = 0;
   let warning = "";
   let generation = 0;
   const $ = id => document.getElementById("sl-" + id);
+  const pageShield = typeof SpoilerLockPageShield === "undefined"
+    ? (typeof PageShield !== "undefined" ? PageShield.createController({
+        engine,
+        getPacks: () => packs,
+        getContext: () => ({ ...context(), manualEpisode, config, pageRisk }),
+        filterChunks: payload => send("FILTER_DANMAKU", payload),
+        onCountChange: n => {
+          pageHiddenCount = n;
+          if ($("page-shield")) renderPageShieldLine();
+        },
+      }) : null)
+    : null;
+  function renderPageShieldLine(ctx = context()) {
+    const line = $("page-shield");
+    if (!line) return;
+    if (!config.enabled || (!config.shieldComments && !config.shieldRecommendations)) {
+      line.hidden = true;
+      return;
+    }
+    line.hidden = false;
+    if (typeof PageShield !== "undefined" && PageShield.shouldAutoPause({ ...ctx, manualEpisode })) {
+      line.textContent = "已看完本剧 · 评论与推荐防护已自动暂停";
+      return;
+    }
+    line.textContent = "页面已遮罩 " + pageHiddenCount + " 条评论/推荐";
+  }
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
     chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchMeter"]),
@@ -103,6 +130,9 @@
       if ($("watch-note")) $("watch-note").textContent = "";
       clearAnswer();
       send("SET_BADGE", { count });
+      pageHiddenCount = 0;
+      pageShield?.resetCache();
+      pageShield?.clearMasks();
     }
     if (selectedPack) pack = packs[selectedPack] || null;
     let progressNote = "";
@@ -153,6 +183,8 @@
     $("checked").textContent = total;
     $("hidden").textContent = count;
     $("pending").textContent = incomplete;
+    renderPageShieldLine(ctx);
+    pageShield?.schedule();
     $("quick").hidden = !config.enabled || !!ctx.pack;
     const policy = ctx.follow?.policy;
     const globalLabel = (policy ? "作品设置 · " : "跟随全局 · ") +
@@ -229,6 +261,7 @@
       manualEpisode = null;
     }
     clearAnswer();
+    pageShield?.resetCache();
     refresh();
   });
 
@@ -511,6 +544,7 @@
           <div><b id="sl-hidden">0</b>已隐藏</div>
           <div><b id="sl-pending">0</b>未完成</div>
         </div>
+        <div id="sl-page-shield" hidden></div>
         <label class="sl-line">当前页面<select id="sl-pack"></select></label>
         <div id="sl-quick"><label class="sl-line">本页策略<select id="sl-risk">
           <option value="">跟随全局</option><option value="protect">保护优先</option>
@@ -592,12 +626,14 @@
       if (!event.isTrusted || context().pack) return;
       pageRisk = event.target.value;
       $("policy-note").textContent = pageRisk ? "仅对后续弹幕生效，刷新或切集后重置。" : "已恢复全局设置。";
+      pageShield?.resetCache();
       refresh();
     };
     $("pack").onchange = e => {
       selectedPack = e.target.value;
       forgetRecent();
       manualEpisode = null;
+      pageShield?.resetCache();
       clearAnswer();
       refresh();
     };
@@ -605,10 +641,11 @@
       const n = e.target.valueAsNumber;
       if (Number.isInteger(n) && n >= 0 && n <= Number(e.target.max)) manualEpisode = n;
       e.target.blur();
+      pageShield?.resetCache();
       clearAnswer();
       refresh();
     };
-    $("auto").onclick = () => { manualEpisode = null; clearAnswer(); refresh(); };
+    $("auto").onclick = () => { manualEpisode = null; pageShield?.resetCache(); clearAnswer(); refresh(); };
     $("ask").onclick = async () => {
       const ctx = context();
       const { pack, position_ms } = ctx;

@@ -2,7 +2,7 @@
 
 const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
-let updates = {}, sources = {}, plans = {}, activity = {}, offset = 0, selected = null, period = 7, original;
+let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, offset = 0, selected = null, period = 7, original;
 let currentDay = dateKey(new Date());
 
 function display() {
@@ -28,10 +28,11 @@ function episodeText(record) {
 function drawWeek() {
   const now = new Date();
   const start = day(now,7*offset - (now.getDay()+6)%7);
-  const events = WatchPlanner.events(rows,plans,start,7);
+  const activeRows = rows.filter(r => !statuses[r.key]);
+  const events = WatchPlanner.events(activeRows,plans,start,7);
   // Never deliver a timed reminder for a date-only record. Manual plans take precedence.
   const end = day(start,7);
-  for (const row of rows) {
+  for (const row of activeRows) {
     if (plans[row.key] || stats(row).finished) continue;
     for (const record of sources[row.key]?.dates || []) {
       const date = new Date(record.day+"T12:00");
@@ -199,7 +200,7 @@ $("clearTime").onclick = async () => {
   catch (err) { notify(err.message); }
 };
 
-const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchMeter:false,watchNoticeFailed:false};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},watchMeter:false,watchNoticeFailed:false};
 function load(data) {
   try {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
@@ -207,6 +208,7 @@ function load(data) {
     if ("watchSources" in data) sources = data.watchSources;
     if ("watchPlans" in data) plans = data.watchPlans;
     if ("watchActivity" in data) activity = data.watchActivity;
+    if ("watchStatuses" in data) statuses = data.watchStatuses;
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
     display();

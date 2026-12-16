@@ -51,3 +51,11 @@
 #sl-overlay-root #sl-watch button {font-size:12px;padding:5px 7px}
 #sl-overlay-root #sl-shelf {background:transparent;margin-left:auto;color:var(--sl-mint)}
 #sl-watch-note:not(:empty) {margin-bottom:8px;color:var(--sl-mint);font-size:12px}
+#sl-page-shield {color:var(--sl-muted);font-size:12px;margin:-4px 0 8px}
+[data-sl-shield="hidden"] {filter:blur(7px)!important;opacity:.45!important;user-select:none!important;transition:filter .15s ease,opacity .15s ease}
+.sl-mask-pill {
+  display:inline-flex;align-items:center;gap:4px;margin:0 6px 4px 0;padding:2px 8px;
+  border-radius:999px;border:1px solid #395451;background:#112b29;color:#a2f2d2;
+  font:12px/1.5 system-ui,"Microsoft YaHei",sans-serif;cursor:pointer;vertical-align:middle;
+}
+.sl-mask-pill[data-revealed="true"] {background:#234541;color:#e6f4f1}

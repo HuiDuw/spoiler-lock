@@ -4,10 +4,10 @@ const WatchSync = (() => {
   const alarmName = "watch-subjects", minute = 60000, interval = 6*60*minute;
   const origins = [AnimeCatalog.origin+"/*"];
   const allowed = () => chrome.permissions.contains({origins});
-  const read = () => chrome.storage.local.get({watchList:[],watchSources:{},watchUpdates:{},watchRetryAt:0});
+  const read = () => chrome.storage.local.get({watchList:[],watchSources:{},watchUpdates:{},watchStatuses:{},watchRetryAt:0});
   const active = new Map();
   function targets(data) {
-    return data.watchList.filter(row => data.watchUpdates[row.key]?.auto &&
+    return data.watchList.filter(row => !data.watchStatuses?.[row.key] && data.watchUpdates[row.key]?.auto &&
       data.watchSources[row.key] && !WatchShelf.stats(row).finished)
       .sort((a,b) => data.watchUpdates[a.key].next-data.watchUpdates[b.key].next);
   }

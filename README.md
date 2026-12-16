@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.13.3-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.14.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -12,8 +12,8 @@
 
 | 模块 | 核心特性 | 使用方式 |
 |---|---|---|
-| **📺 本机追番中心** | 离线 6,111 条番剧搜索 + 按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；精确到秒的跨集续看；每周追番日历、桌面提醒、正片核对与近 30 天观看统计；完整本地 `v3` 备份（兼容 `v1`/`v2`） | 扩展弹窗 → 「我的追番」 |
-| **🛡 端侧弹幕防剧透** | 拦截 B 站 `seg.so` Fetch 与 XHR 响应，浏览器端运行 `136 KB` INT8 TextCNN + 规则/语义/集号上下文多层防线；支持「保护优先 / 平衡 / 基础」三档策略、逐条纠错与秒级解锁 | 安装扩展后刷新 B 站播放页 |
+| **📺 本机追番中心** | 离线 6,111 条番剧搜索 + 按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态追番管理（在看/待看/已看完/搁置/弃番）**与精确到秒续看；每周追番日历、桌面提醒、正片核对与近 30 天观看统计；完整本地 `v3` 备份（兼容 `v1`/`v2`） | 扩展弹窗 → 「我的追番」 |
+| **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，并覆盖 **评论区、楼中楼（含新版 Shadow DOM）与右侧相关推荐标题**模糊遮罩与点击显影；已看完作品自动解除页面防护；端侧运行 `136 KB` INT8 TextCNN + 规则/语义/集号上下文多层防线 | 安装扩展后刷新 B 站播放页 |
 | **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（`revealed_at_ep <= current_ep`）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答与动态关系图谱 | 启动本地 Python Web 工作台 |
 | **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验）；SpoilerPack Studio 支持字幕溯源构建、`cue_ids` 毫秒反查、浏览器草稿保存与零前向泄露审计 | 扩展「知识包中心」 / `/studio` |
 
@@ -117,7 +117,7 @@ spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --
 > **已知局限与双端量化说明**：  
 > 1. **真实弹幕准确率仍在持续演进**：上述真实样本包含 AI 粗标与刻意筛选难例，扩展 `balanced` 模式误拦率为 22.2%；下一阶段将引入人工精洗标注与轻量中文 Transformer 模型蒸馏继续压低误拦。  
 > 2. **FP32 ONNX vs INT8 边界差异**：`hacks` 子集存在 **2/104** 处 Python 端（FP32 ONNX）与浏览器端（对称 INT8）在阈值边界因 `0.0016～0.005` 量化误差导致的判定分歧，其余全部测试集与规则/上下文/语义层均保持 0 分歧。  
-> 3. **覆盖边界**：当前弹幕防剧透仅拦截播放页 `seg.so` 弹幕接口，暂不处理视频画面与封面（评论区与相关推荐标题防护规划在下一版本推进）。
+> 3. **覆盖边界**：当前页面防剧透覆盖播放页 `seg.so` 弹幕、评论区/楼中楼及右侧相关推荐标题，暂不处理视频画面与封面。
 
 ---
 

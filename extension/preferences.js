@@ -14,6 +14,8 @@ const PREFERENCE_DEFAULTS = {
   useContext: true,
   useHistory: false,
   collectCorrections: false,
+  shieldComments: true,
+  shieldRecommendations: true,
 };
 
 // Popup and guide share the same origin. Serialize their read/check/write cycle,
@@ -112,7 +114,10 @@ function bindPreferenceActions(draft, saveButton) {
     el("prefConflict").hidden = !conflicts.length;
     if (!conflicts.length) return;
     const fields = conflicts.map(key => key === "riskMode"
-      ? "全局策略（最新为" + RISK_MODE_NAMES[draft.saved.riskMode] + "）" : "本地服务地址");
+      ? "全局策略（最新为" + RISK_MODE_NAMES[draft.saved.riskMode] + "）"
+      : key === "shieldComments" ? "评论区护盾"
+      : key === "shieldRecommendations" ? "推荐标题护盾"
+      : "本地服务地址");
     el("prefMessage").textContent = "其他页面已更改" + fields.join("和") + "。请核对后再保存。";
   };
 }

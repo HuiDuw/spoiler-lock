@@ -8,6 +8,7 @@
   const maxBytes = 2_000_000;
   const maxBundleBytes = 4_000_000;
   const modes = ["", "protect", "balanced", "off"];
+  const validStatuses = new Set(["hold", "dropped"]);
   const check = (ok, message = "追番记录格式无效") => { if (!ok) throw Error(message); };
   const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   const validName = s => typeof s === "string" && s.trim() === s && s.length > 0 &&
@@ -122,7 +123,7 @@
     check([format,extendedFormat].includes(data?.format) && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
     return validate(data.rows).map(row => ({...row, active:false}));
   }
-  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity"]);
+  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses"]);
   const planAllowedKeys = new Set(["days", "time", "notify", "lead", "since", "sent"]);
   const updateAllowedKeys = new Set(["confirmed", "skipped", "added", "baseline"]);
   const baselineAllowedKeys = new Set(["day", "ep", "sort", "eid"]);
@@ -200,8 +201,13 @@
       }
       if (Object.keys(copy).length) cleanActivity[dateKey] = copy;
     }
+    const cleanStatuses = {};
+    for (const [k, st] of Object.entries(state?.statuses || {})) {
+      if (keys.has(k) && validStatuses.has(st)) cleanStatuses[k] = st;
+    }
     if (!Object.keys(cleanPlans).length && !Object.keys(cleanSources).length &&
-        !Object.keys(cleanUpdates).length && !Object.keys(cleanActivity).length) {
+        !Object.keys(cleanUpdates).length && !Object.keys(cleanActivity).length &&
+        !Object.keys(cleanStatuses).length) {
       return backup(rows);
     }
     return {
@@ -211,6 +217,7 @@
       sources: cleanSources,
       updates: cleanUpdates,
       activity: cleanActivity,
+      statuses: cleanStatuses,
     };
   }
   function parseBundle(text, now = Date.now()) {
@@ -224,6 +231,7 @@
         sources: {},
         updates: {},
         activity: {},
+        statuses: {},
       };
     }
     check(data?.format === bundleFormat, "请选择追番中心导出的 JSON");
@@ -309,6 +317,15 @@
       }
     }
 
+    const cleanStatuses = {};
+    if (data.statuses !== undefined) {
+      check(plainObject(data.statuses));
+      for (const [k, st] of Object.entries(data.statuses)) {
+        check(rowMap.has(k) && validStatuses.has(st));
+        cleanStatuses[k] = st;
+      }
+    }
+
     return {
       format: bundleFormat,
       rows,
@@ -316,6 +333,7 @@
       sources: cleanSources,
       updates: cleanUpdates,
       activity: cleanActivity,
+      statuses: cleanStatuses,
     };
   }
   function update(rows, action) {
@@ -370,7 +388,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,parseBundle,validate,format,bundleFormat,maxBytes,maxBundleBytes};
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,parseBundle,validate,format,bundleFormat,maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

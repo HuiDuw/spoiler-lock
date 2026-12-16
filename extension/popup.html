@@ -13,7 +13,7 @@
 </head>
 <body class="popup">
 <header class="bar">
-  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.13.3</small></div>
+  <div class="brand"><img src="mark.svg" width="30" height="30" alt="">SpoilerLock<small>v0.14.0</small></div>
   <a href="start.html" target="_blank">使用指南 ↗</a>
 </header>
 <main>
@@ -30,6 +30,8 @@
   <section>
     <label class="row primary">弹幕护盾<input id="chkEnabled" type="checkbox" role="switch" checked></label>
     <div class="row engine"><span id="statusText" role="status">正在检测引擎…</span><button id="btnPing">重检</button></div>
+    <label class="row">评论区与楼中楼防剧透遮罩<input type="checkbox" id="shieldComments" checked></label>
+    <label class="row">右侧相关推荐标题防剧透遮罩<input type="checkbox" id="shieldRecommendations" checked></label>
     <label>通用模式 · 全局策略
       <select id="riskMode">
         <option value="protect">保护优先 · 尽量拦住暗示</option>
