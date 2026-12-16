@@ -186,3 +186,35 @@ def test_calendar_and_player_time(tmp_path):
         pw.expect(popup.locator("#nextPlan")).to_be_hidden()
         assert worker.evaluate("chrome.storage.local.get('watchPlans')") == {"watchPlans": {}}
         assert not errors
+
+
+def test_export_ics_unit():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const P = require('./extension/planner.js');
+    const now = new Date(2026, 11, 17, 10, 0); // Thursday
+    const rows = [
+      { key: 'k1', title: '作品,一;带符号', total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'k2', title: '已完结番', total: 1, episodes: [{ number: 1, done: true }] },
+      { key: 'k3', title: '搁置中', total: 12, episodes: [{ number: 1, done: false }] },
+    ];
+    const plans = {
+      k1: { days: [5, 1], time: '23:45', notify: true, lead: 10 },
+      k2: { days: [2], time: '20:00', notify: false, lead: 0 },
+      k3: { days: [3], time: '21:00', notify: true, lead: 30 },
+    };
+    const statuses = { k3: 'hold' };
+    const ics = P.exportIcs(rows, plans, statuses, now);
+    assert.ok(ics.includes('\r\n'));
+    assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n'));
+    assert.ok(ics.trimEnd().endsWith('END:VCALENDAR'));
+    assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
+    assert.ok(ics.includes('RRULE:FREQ=WEEKLY;BYDAY=MO,FR\r\n'));
+    assert.ok(ics.includes('DTSTART:20261218T234500\r\n'));
+    assert.ok(ics.includes('DTEND:20261219T001500\r\n'));
+    assert.ok(ics.includes('SUMMARY:追番更新：《作品\\,一\\;带符号》\r\n'));
+    assert.ok(ics.includes('TRIGGER:-PT10M\r\n'));
+    assert.ok(!ics.includes('已完结番'));
+    assert.ok(!ics.includes('搁置中'));
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

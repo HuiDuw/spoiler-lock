@@ -41,6 +41,10 @@ function drawWeek() {
   }
   events.sort((a,b) => a.at-b.at);
   $("addPlan").disabled = !rows.length;
+  if ($("exportIcs")) {
+    const hasScheduled = activeRows.some(r => !!plans[r.key] && !stats(r).finished);
+    $("exportIcs").disabled = !hasScheduled;
+  }
   $("dates").textContent = start.getFullYear()+" 年　"+md(start)+" – "+md(day(start,6));
   $("days").replaceChildren();
   for (let i = 0; i < 7; i++) {
@@ -199,6 +203,20 @@ $("clearTime").onclick = async () => {
   try { await commit({type:"clearTime"}); notify("已清空观看时长。"); }
   catch (err) { notify(err.message); }
 };
+if ($("exportIcs")) {
+  $("exportIcs").onclick = () => {
+    const ics = WatchPlanner.exportIcs(rows, plans, statuses, new Date());
+    const blob = new Blob([ics], {type:"text/calendar;charset=utf-8"});
+    const a = node("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "spoilerlock-calendar.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    notify("已导出标准 .ics 追番日历，可导入苹果/Google/Outlook 日历。");
+  };
+}
 if ($("exportCard")) {
   $("exportCard").onclick = () => {
     const summary = WatchCard.buildSummary({rows, activity, notes, statuses, period, now: new Date()});

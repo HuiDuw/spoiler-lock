@@ -28,8 +28,9 @@
   <div role="status" id="notice"></div>
   <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
-    <button class="cta" id="discover">＋ 搜番追番</button>
+    <button id="discover">＋ 搜番追番</button>
     <button id="batchImport">批量加番</button>
+    <button id="manageKeywords">屏蔽词管理</button>
     <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
     <button id="exportMarkdown" disabled>导出手账 MD</button>
     <button id="export" disabled>导出备份</button>
@@ -83,7 +84,10 @@
     <p class="fine">自动刷新默认关闭。按作品开启后，约每 6 小时向 Bangumi 发送该条目 ID 与分页参数。手动排期和原有提醒保持不变。</p>
   </div>
   <div id="calendarView" hidden>
-    <div class="row page-title"><h1>追番日历</h1><button class="cta" id="addPlan">＋ 设置排期</button></div>
+    <div class="row page-title"><h1>追番日历</h1><div class="row controls">
+      <button id="exportIcs" disabled>导出日历 .ics</button>
+      <button class="cta" id="addPlan">＋ 设置排期</button>
+    </div></div>
     <p class="fine">手动排期按本机时间每周重复，优先于 Bangumi 全天参考日期。实际上线时间以播放平台为准。</p>
     <section class="week">
       <div class="row"><h2 id="dates"></h2><div class="row controls">
@@ -221,6 +225,20 @@
     <button type="button" id="cancelBatch">取消</button>
     <button type="button" class="cta" id="confirmBatch" disabled>确认加入待看</button>
   </div>
+</dialog>
+<dialog id="keywordsDialog" aria-labelledby="kwDialogTitle">
+  <div class="row"><h2 id="kwDialogTitle">防剧透自定义屏蔽词</h2><button type="button" id="closeKwDialog" aria-label="关闭">×</button></div>
+  <p class="suggestion">新增词条同步作用于 B 站弹幕、评论区、推荐标题与未解锁选集，支持逗号、顿号或换行批量添加。</p>
+  <div class="row" style="margin:10px 0;align-items:stretch">
+    <textarea id="kwBatchInput" rows="2" style="flex:1" placeholder="输入全局屏蔽词（支持逗号或换行分隔，单条 ≤ 40 字）"></textarea>
+    <button type="button" class="cta" id="kwAddGlobal">添加到全局</button>
+  </div>
+  <p id="kwDialogStatus" role="status"></p>
+  <div class="kw-section">
+    <h3>全局屏蔽词</h3>
+    <div id="kwGlobalList" class="kw-tags"></div>
+  </div>
+  <div id="kwWorkGroups"></div>
 </dialog>
 </body>
 </html>

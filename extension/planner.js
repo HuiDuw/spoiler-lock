@@ -71,5 +71,80 @@
     }
     return {daily,total,active:daily.filter(d => d.ms).length,ranking:[...totals].sort((a,b) => b[1]-a[1])};
   }
-  root.WatchPlanner = {weekday,dateKey,day,plan,events,reminders,recent,summary};
+  const icsEscape = text => String(text || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
+
+  function formatIcsLocal(date, hour, minute) {
+    return dateKey(date).replaceAll("-", "") + "T" + pad(hour) + pad(minute) + "00";
+  }
+
+  function formatIcsUtc(date) {
+    return date.getUTCFullYear() + pad(date.getUTCMonth() + 1) + pad(date.getUTCDate()) + "T" +
+      pad(date.getUTCHours()) + pad(date.getUTCMinutes()) + pad(date.getUTCSeconds()) + "Z";
+  }
+
+  /**
+   * 导出符合 RFC 5545 的标准 iCalendar (.ics) 追番周更排期，自动跳过已完结及搁置/弃番作品。
+   */
+  function exportIcs(rows, plans, statuses = {}, now = new Date()) {
+    const shelf = root.WatchShelf || (typeof require === "function" ? require("./shelf") : null);
+    const byDayNames = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+    const stamp = formatIcsUtc(now);
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//SpoilerLock//Watch Calendar//ZH",
+      "CALSCALE:GREGORIAN",
+      "X-WR-CALNAME:SpoilerLock 追番日历",
+    ];
+    for (const row of rows || []) {
+      const p = plans?.[row.key];
+      if (!p || !Array.isArray(p.days) || !p.days.length || typeof p.time !== "string") continue;
+      if (statuses?.[row.key]) continue;
+      if (shelf?.stats && shelf.stats(row).finished) continue;
+      const [hour, minute] = p.time.split(":").map(Number);
+      if (!Number.isInteger(hour) || !Number.isInteger(minute)) continue;
+      let startDay = day(now, 0);
+      for (let i = 0; i < 7; i++) {
+        const candidate = day(now, i);
+        if (p.days.includes(candidate.getDay())) {
+          startDay = candidate;
+          break;
+        }
+      }
+      const endDate = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate(), hour, minute + 30);
+      const byDay = [...new Set(p.days)].filter(d => d >= 0 && d <= 6).sort((a, b) => a - b).map(d => byDayNames[d]).join(",");
+      if (!byDay) continue;
+      const uid = "spoilerlock-" + (String(row.key || "item").replace(/[^A-Za-z0-9_-]/g, "-") || "item") + "@local";
+      lines.push(
+        "BEGIN:VEVENT",
+        "UID:" + uid,
+        "DTSTAMP:" + stamp,
+        "DTSTART:" + formatIcsLocal(startDay, hour, minute),
+        "DTEND:" + formatIcsLocal(endDate, endDate.getHours(), endDate.getMinutes()),
+        "RRULE:FREQ=WEEKLY;BYDAY=" + byDay,
+        "SUMMARY:追番更新：《" + icsEscape(row.title || "") + "》",
+        "DESCRIPTION:SpoilerLock 本机追番排期（不含账号或剧情信息）"
+      );
+      if (p.notify && p.lead > 0) {
+        lines.push(
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          "TRIGGER:-PT" + p.lead + "M",
+          "DESCRIPTION:即将更新",
+          "END:VALARM"
+        );
+      }
+      lines.push("END:VEVENT");
+    }
+    lines.push("END:VCALENDAR");
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  const api = {weekday,dateKey,day,plan,events,reminders,recent,summary,exportIcs};
+  root.WatchPlanner = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

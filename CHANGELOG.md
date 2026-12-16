@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.35.0] - 2026-12-17
+- **追番日历标准 `.ics` (iCalendar) 一键导出**：`extension/planner.js` 新增并导出 `exportIcs(rows, plans, statuses, now)`，按 RFC 5545 生成周循环排期与可选 `VALARM` 提前提醒（自动跳过已完结及搁置/弃番作品，处理跨零点与文本转义）；`extension/shelf.html` 与 `shelf_views.js` 日历页新增「导出日历 .ics」，支持直接导入系统/苹果/Google/Outlook 日历。
+- **追番中心自定义屏蔽词集中管理弹窗**：`extension/shelf.html` / `shelf_page.js` / `shelf.css` 新增「屏蔽词管理」工具按钮及 `#keywordsDialog` 弹窗，支持逗号/顿号/换行批量添加全局屏蔽词，集中展示和删除作品专属词并通过 `navigator.locks` 与播放页 `seg.so` 及评论/推荐护盾实时同步。
+
 ## [0.34.0] - 2026-12-17
 - **Knowledge Hub 扩充至 28 部作品（Hub r8）**：新增《弹丸论破 希望的学园和绝望的高中生》（`danganronpa_s1`，13 集）、《冰海战记 第一季》（`vinland_saga_s1`，24 集）、《寄生兽 生命的准则》（`parasyte`，24 集）与《灵能百分百 第一季》（`mob_psycho_100_s1`，12 集）4 部高反转悬疑/热血知识包，`hub/catalog.json` 与 `extension/assets/registry.json` 升级至 `revision: 8`，全仓 28 部通过零前向泄露审计与双端解锁测试。
 - **跨 8 作品 60 题 LLM 对抗评测门禁**：`eval/multi_anime_qa_cases.json` 新增《死亡笔记》与《弹丸论破 第一季》12 道高危诱骗题，`llm_client.py` 补充对应裸奔对照分支；实测裸奔 0 剧透率仅 `20.0%`（48/60 泄露），**SpoilerLock Full 实现 100.0%（0/60 泄露）与 100% 实体盲化率**；同步更新 `.github/workflows/ci.yml`、文档与 `docs/assets/knowledge_hub.png`。

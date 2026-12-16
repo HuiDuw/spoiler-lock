@@ -228,4 +228,29 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
         assert dl["download"] == "spoilerlock-watch-card.png"
         assert dl["href"].startswith("data:image/png;base64,")
         assert len(dl["href"]) > 15000
+
+        # 5. 自定义屏蔽词集中管理弹窗 + 日历 .ics 导出
+        shelf.goto(base + "/shelf.html")
+        shelf.click("#manageKeywords")
+        shelf.fill("#kwBatchInput", "最终Boss, 剧透禁区")
+        shelf.click("#kwAddGlobal")
+        pw.expect(shelf.locator("#kwGlobalList")).to_contain_text("最终Boss")
+        pw.expect(shelf.locator("#kwGlobalList")).to_contain_text("剧透禁区")
+        shelf.locator('#kwGlobalList button[aria-label="删除屏蔽词 最终Boss"]').click()
+        pw.expect(shelf.locator("#kwGlobalList")).not_to_contain_text("最终Boss")
+        stored_kws = worker.evaluate("async () => (await chrome.storage.local.get('customKeywords')).customKeywords")
+        assert stored_kws["global"] == ["剧透禁区"]
+        shelf.click("#closeKwDialog")
+
+        shelf.goto(base + "/shelf.html#calendar")
+        shelf.click("#addPlan")
+        shelf.fill("#time", "21:30")
+        shelf.click("#savePlan")
+        with shelf.expect_download() as dl_ics:
+            shelf.click("#exportIcs")
+        assert dl_ics.value.suggested_filename == "spoilerlock-calendar.ics"
+        ics_path = tmp_path / "cal.ics"
+        dl_ics.value.save_as(str(ics_path))
+        ics_text = ics_path.read_text(encoding="utf-8")
+        assert "BEGIN:VCALENDAR" in ics_text and "BEGIN:VEVENT" in ics_text
         assert not errors

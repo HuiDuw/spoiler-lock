@@ -336,3 +336,92 @@ $("file").onchange = async () => {
   } catch (err) { notify("导入失败，请检查备份文件。" + (err instanceof SyntaxError ? "" : err.message)); }
   finally { $("file").value = ""; }
 };
+
+function cleanKeywordList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    if (typeof raw !== "string") continue;
+    const clean = raw.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/gu, " ").trim();
+    if (!clean || clean.length > 40) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 80) break;
+  }
+  return out;
+}
+
+async function mutateCustomKeywords(updater, statusMsg) {
+  await navigator.locks.request("spoilerlock-keywords", async () => {
+    const stored = await chrome.storage.local.get({ customKeywords: { global: [], works: {} } });
+    const current = {
+      global: cleanKeywordList(stored.customKeywords?.global),
+      works: { ...(stored.customKeywords?.works || {}) },
+    };
+    const next = updater(current);
+    await chrome.storage.local.set({ customKeywords: next });
+    keywords = next;
+  });
+  renderKeywordsModal();
+  if ($("kwDialogStatus") && statusMsg) $("kwDialogStatus").textContent = statusMsg;
+}
+
+function renderKeywordsModal() {
+  if (!$("kwGlobalList") || !$("kwWorkGroups")) return;
+  const makeTag = (word, onRemove) => {
+    const chip = node("span", word, "kw-chip");
+    const del = node("button", "×");
+    del.type = "button";
+    del.setAttribute("aria-label", "删除屏蔽词 " + word);
+    del.onclick = () => onRemove();
+    chip.append(del);
+    return chip;
+  };
+  const globals = cleanKeywordList(keywords?.global);
+  $("kwGlobalList").replaceChildren(
+    ...(globals.length
+      ? globals.map(word => makeTag(word, () => mutateCustomKeywords(cur => ({
+          ...cur,
+          global: cur.global.filter(w => w.toLowerCase() !== word.toLowerCase()),
+        }), `已移除全局屏蔽词「${word}」。`)))
+      : [node("small", "暂无全局屏蔽词。")])
+  );
+  const workEntries = Object.entries(keywords?.works || {}).filter(([, arr]) => Array.isArray(arr) && arr.length);
+  $("kwWorkGroups").replaceChildren(...workEntries.map(([workKey, arr]) => {
+    const box = node("div", "", "kw-group");
+    const rowTitle = rows.find(r => r.key === workKey)?.title || workKey.replace(/^pack:/, "知识包 ");
+    box.append(node("h3", `作品专属：${rowTitle}`));
+    const tags = node("div", "", "kw-tags");
+    tags.replaceChildren(...cleanKeywordList(arr).map(word => makeTag(word, () => mutateCustomKeywords(cur => {
+      const rest = (cur.works[workKey] || []).filter(w => w.toLowerCase() !== word.toLowerCase());
+      if (rest.length) cur.works[workKey] = rest;
+      else delete cur.works[workKey];
+      return cur;
+    }, `已移除「${rowTitle}」屏蔽词「${word}」。`))));
+    box.append(tags);
+    return box;
+  }));
+}
+
+if ($("manageKeywords") && $("keywordsDialog")) {
+  $("manageKeywords").onclick = () => {
+    if ($("kwDialogStatus")) $("kwDialogStatus").textContent = "";
+    renderKeywordsModal();
+    $("keywordsDialog").showModal();
+  };
+  $("closeKwDialog").onclick = () => $("keywordsDialog").close();
+  $("kwAddGlobal").onclick = async () => {
+    const raw = ($("kwBatchInput").value || "").trim();
+    if (!raw) return;
+    const parts = raw.split(/[,，、\r\n]+/).map(s => s.trim()).filter(Boolean);
+    if (!parts.length) return;
+    $("kwBatchInput").value = "";
+    await mutateCustomKeywords(cur => ({
+      ...cur,
+      global: cleanKeywordList([...cur.global, ...parts]),
+    }), `已添加并同步至播放页屏蔽规则。`);
+  };
+}

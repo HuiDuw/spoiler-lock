@@ -218,3 +218,9 @@ dialog a,dialog button {font-size:14px}
   .updateActions button,.updateActions a {font-size:13px;padding:5px 8px}
   .updateCard h2 {font-size:16px}
 }
+#keywordsDialog {width:min(540px,94vw)}
+#keywordsDialog h3 {font-size:14px;margin:14px 0 8px;color:var(--teal)}
+.kw-tags {display:flex;flex-wrap:wrap;gap:7px}
+.kw-chip {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--mint);color:var(--ink);border:1px solid #b5d9ca;font-size:13px}
+.kw-chip button {padding:0 4px;border:0;background:transparent;color:#a62f42;font-weight:700;cursor:pointer;line-height:1}
+#kwDialogStatus {font-size:13px;color:var(--teal);min-height:18px;margin:6px 0}
