@@ -43,6 +43,10 @@
         <span>事实 <b id="factCount">0</b></span>
         <span>未解伏笔 <b id="openFsCount">0</b></span>
       </div>
+      <div class="search-row">
+        <input id="dossierSearch" type="search" placeholder="在已解锁档案中搜索角色、事件或伏笔…" aria-label="无剧透档案搜索">
+        <button id="clearSearchBtn" type="button" hidden>清除筛选</button>
+      </div>
     </section>
 
     <div id="statusMsg" class="card" hidden></div>
@@ -74,7 +78,11 @@
         <div class="sub-block">
           <div class="panel-head">
             <h2>伏笔状态追踪</h2>
-            <small>未回收伏笔不展示后续真相</small>
+            <div class="fs-filters" role="group" aria-label="伏笔状态筛选">
+              <button type="button" class="fs-filter-btn" data-fs-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="fs-filter-btn" data-fs-filter="open" aria-pressed="false">悬而未决</button>
+              <button type="button" class="fs-filter-btn" data-fs-filter="resolved" aria-pressed="false">已回收</button>
+            </div>
           </div>
           <div id="fsList" class="fs-list"></div>
         </div>

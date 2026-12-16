@@ -35,6 +35,26 @@ def test_dossier_snapshot_unit_zero_forward_leak():
     const tlEarly = D.buildDossierSnapshot(tl, 2, 16000);
     const tlLate = D.buildDossierSnapshot(tl, 2, 20000);
     assert.ok(tlLate.facts.length >= tlEarly.facts.length);
+
+    // 交互式过滤（搜索/聚焦/伏笔筛选）绝不检索到未解锁的未来事实
+    const fKurisu = D.filterDossierSnapshot(s5, { query: '红莉栖' });
+    assert.ok(fKurisu.nodes.some(n => n.id === 'kurisu'));
+    assert.ok(fKurisu.facts.length >= 1);
+
+    const fFuture = D.filterDossierSnapshot(s5, { query: '桶子的女儿' });
+    assert.equal(fFuture.nodes.length, 0);
+    assert.equal(fFuture.facts.length, 0);
+    assert.equal(fFuture.foreshadowings.length, 0);
+
+    const fFocus = D.filterDossierSnapshot(s5, { focusNodeId: 'kurisu' });
+    assert.equal(fFocus.focusNodeId, 'kurisu');
+    assert.ok(fFocus.focusNeighborIds.includes('kurisu'));
+    assert.ok(fFocus.facts.length > 0 && fFocus.facts.length <= s5.facts.length);
+
+    const fOpenFs = D.filterDossierSnapshot(s16, { foreshadowStatus: 'open' });
+    assert.ok(fOpenFs.foreshadowings.every(f => f.status === 'open'));
+    const fResolvedFs = D.filterDossierSnapshot(s16, { foreshadowStatus: 'resolved' });
+    assert.ok(fResolvedFs.foreshadowings.every(f => f.status === 'resolved'));
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -71,13 +91,29 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         assert "Rounder" not in text_ep5
         assert "桶子的女儿" not in text_ep5
 
-        # 点击节点查看角色档案
+        # 点击节点聚焦角色档案与关联边高亮
         dossier.locator("#graphSvg .svg-node").first.click()
         pw.expect(dossier.locator("#nodeDetail")).to_contain_text("登场")
+        pw.expect(dossier.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(1)
+        pw.expect(dossier.locator("#clearFocusBtn")).to_be_visible()
+        dossier.click("#clearFocusBtn")
+        pw.expect(dossier.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(0)
+
+        # 即时无剧透搜索：输入 EP05 已解锁词应命中；输入未解锁词条返回 0 命中；筛选未回收伏笔
+        dossier.fill("#dossierSearch", "红莉栖")
+        assert int(dossier.locator("#factCount").inner_text()) >= 1
+        dossier.fill("#dossierSearch", "桶子的女儿")
+        assert int(dossier.locator("#factCount").inner_text()) == 0
+        dossier.click("#clearSearchBtn")
+        assert int(dossier.locator("#factCount").inner_text()) > 0
+
+        dossier.click('.fs-filter-btn[data-fs-filter="open"]')
+        pw.expect(dossier.locator('.fs-filter-btn[data-fs-filter="open"]')).to_have_attribute("aria-pressed", "true")
 
         # 拖动进度滑块至 EP16，验证未来关系与事实正常解锁
         dossier.locator("#epSlider").fill("16")
         dossier.locator("#epSlider").dispatch_event("input")
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP16")
+        dossier.click('.fs-filter-btn[data-fs-filter="all"]')
         assert int(dossier.locator("#factCount").inner_text()) > 0
         assert not errors

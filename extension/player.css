@@ -80,6 +80,7 @@
 }
 #sl-overlay-root .sl-kw-tag button:hover {color:#fff}
 [data-sl-shield="hidden"] {filter:blur(7px)!important;opacity:.45!important;user-select:none!important;transition:filter .15s ease,opacity .15s ease}
+[data-sl-thumb-shield="hidden"] {filter:blur(12px)!important;opacity:.45!important;transition:filter .15s ease,opacity .15s ease}
 .sl-mask-pill {
   display:inline-flex;align-items:center;gap:4px;margin:0 6px 4px 0;padding:2px 8px;
   border-radius:999px;border:1px solid #395451;background:#112b29;color:#a2f2d2;

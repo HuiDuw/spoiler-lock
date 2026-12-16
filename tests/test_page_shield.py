@@ -84,15 +84,18 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
             <div class="reply-item"><span class="reply-content" id="light-long-spoiler">作画真的非常精细，氛围也拉满。顺便一提后面主角在第10集会死而且反转超虐。太震撼了。</span></div>
           </div>
           <div class="ep-list">
-            <a class="ep-item" id="ep-link-1" href="/bangumi/play/ep101"><span class="ep-title" id="ep-title-1">第1集 序章的开始</span></a>
-            <a class="ep-item" id="ep-link-2" href="/bangumi/play/ep102"><span class="ep-title" id="ep-title-2">第2集 日常与邂逅</span></a>
-            <a class="ep-item" id="ep-link-3" href="/bangumi/play/ep103"><span class="ep-title" id="ep-title-3">第3集 会长的秘密崩溃与背叛</span></a>
+            <a class="ep-item" id="ep-link-1" href="/bangumi/play/ep101"><img class="ep-cover" id="ep-thumb-1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><span class="ep-title" id="ep-title-1">第1集 序章的开始</span></a>
+            <a class="ep-item" id="ep-link-2" href="/bangumi/play/ep102"><img class="ep-cover" id="ep-thumb-2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><span class="ep-title" id="ep-title-2">第2集 日常与邂逅</span></a>
+            <a class="ep-item" id="ep-link-3" href="/bangumi/play/ep103"><img class="ep-cover" id="ep-thumb-3" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><span class="ep-title" id="ep-title-3">第3集 会长的秘密崩溃与背叛</span></a>
           </div>
           <div class="reco_list">
             <div class="video-page-card-small">
+              <div class="pic"><img id="reco-spoiler-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
+              <img class="avatar" id="reco-spoiler-avatar" width="24" height="24" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
               <a id="reco-spoiler-link" href="/video/BV999"><span class="title" id="reco-spoiler" title="【深度解析】为什么主角在结局会黑化背叛">【深度解析】为什么主角在结局会黑化背叛</span></a>
             </div>
             <div class="video-page-card-small">
+              <div class="pic"><img id="reco-safe-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
               <a id="reco-safe-link" href="/video/BV111"><span class="title" id="reco-safe" title="第一集 OP 无损高燃剪辑">第一集 OP 无损高燃剪辑</span></a>
             </div>
           </div>
@@ -133,20 +136,25 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
         pw.expect(page.locator("#light-long-spoiler")).to_have_attribute("data-sl-shield", "hidden")
         pw.expect(page.locator("#light-safe")).not_to_have_attribute("data-sl-shield", "hidden")
         pw.expect(page.locator("#reco-spoiler")).to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#reco-spoiler-thumb")).to_have_attribute("data-sl-thumb-shield", "hidden")
+        pw.expect(page.locator("#reco-spoiler-avatar")).not_to_have_attribute("data-sl-thumb-shield", "hidden")
         pw.expect(page.locator("#reco-safe")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#reco-safe-thumb")).not_to_have_attribute("data-sl-thumb-shield", "hidden")
 
         assert page.evaluate("window.__mRichRoot.querySelector('#contents').getAttribute('data-sl-shield')") == "hidden"
         assert page.evaluate("window.__rRichRoot.querySelector('#contents').getAttribute('data-sl-shield')") == "hidden"
 
-        # 2. 验证隐藏态推荐标题点击只显影而不跳转（点击切换会变为 revealed，再点一次恢复 hidden）
+        # 2. 验证隐藏态推荐标题点击只显影而不跳转（标题与封面缩略图同步切换显影/隐藏）
         page.click("#reco-spoiler")
         pw.expect(page.locator("#reco-spoiler")).to_have_attribute("data-sl-shield", "revealed")
+        pw.expect(page.locator("#reco-spoiler-thumb")).to_have_attribute("data-sl-thumb-shield", "revealed")
         assert page.url.endswith("/video/BV888")
 
         # 通过 #reco-spoiler 自己的 data-sl-mask-id 精确定位其遮罩按钮切换回 hidden
         reco_mask_id = page.locator("#reco-spoiler").get_attribute("data-sl-mask-id")
         page.click(f'.sl-mask-pill[data-sl-mask-for="{reco_mask_id}"]')
         pw.expect(page.locator("#reco-spoiler")).to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#reco-spoiler-thumb")).to_have_attribute("data-sl-thumb-shield", "hidden")
         light_mask_id = page.locator("#light-long-spoiler").get_attribute("data-sl-mask-id")
         pill_for_light = page.locator(f'.sl-mask-pill[data-sl-mask-for="{light_mask_id}"]')
         pill_for_light.click()
@@ -177,14 +185,17 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
         popup.click("#btnSave")
         pw.expect(page.locator("#reco-spoiler")).to_have_attribute("data-sl-shield", "hidden")
 
-        # 4.5 验证未解锁选集标题遮罩（当前第2集：第1/2集放行，第3集隐藏）、自定义屏蔽词与快捷键
+        # 4.5 验证未解锁选集标题及封面缩略图同步遮罩（当前第2集：第1/2集放行，第3集隐藏）、自定义屏蔽词与快捷键
         pw.expect(page.locator("#ep-title-1")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#ep-thumb-1")).not_to_have_attribute("data-sl-thumb-shield", "hidden")
         pw.expect(page.locator("#ep-title-2")).not_to_have_attribute("data-sl-shield", "hidden")
         pw.expect(page.locator("#ep-title-3")).to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#ep-thumb-3")).to_have_attribute("data-sl-thumb-shield", "hidden")
 
-        # 隐藏态下点击选集只显影而不跳页
+        # 隐藏态下点击选集只显影而不跳页，封面同步显影
         page.click("#ep-title-3")
         pw.expect(page.locator("#ep-title-3")).to_have_attribute("data-sl-shield", "revealed")
+        pw.expect(page.locator("#ep-thumb-3")).to_have_attribute("data-sl-thumb-shield", "revealed")
         assert page.url.endswith("/video/BV888")
 
         # Alt+Shift+S 快捷键打开护盾抽屉，添加自定义屏蔽词拦截此前放行的 #light-safe
@@ -217,7 +228,9 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
         }""")
         pw.expect(page.locator("#light-long-spoiler")).not_to_have_attribute("data-sl-shield", "hidden")
         pw.expect(page.locator("#reco-spoiler")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#reco-spoiler-thumb")).not_to_have_attribute("data-sl-thumb-shield", "hidden")
         pw.expect(page.locator("#ep-title-3")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#ep-thumb-3")).not_to_have_attribute("data-sl-thumb-shield", "hidden")
         assert page.evaluate("window.__mRichRoot.querySelector('#contents').getAttribute('data-sl-shield')") is None
         assert not errors
 

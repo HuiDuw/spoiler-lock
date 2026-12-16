@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.24.0] - 2026-12-17
+- **推荐视频与未解锁选集封面缩略图同步模糊护盾**：`extension/page_shield.js` 与 `player.css` 在遮罩剧透推荐标题或未解锁选集标题时，自动查找同卡片封面 `<img>` 并同步施加 12px 模糊保护（保留懒加载 1×1 封面占位图防护，自动避开头像/小图标），点击显影药丸或快捷键 `Alt+Shift+M` 时与标题同步显隐，关闭护盾或已看完后彻底清理。
+- **离线剧情档案（Dossier）交互式检索、角色聚焦与伏笔筛选**：`extension/dossier.js` 新增导出 `filterDossierSnapshot`，前端支持在已锁死快照内进行无剧透即时搜索、点击角色节点高亮 1 跳邻居与直连关系并过滤对应事件（「取消聚焦」一键还原），以及按「全部 / 悬而未决 / 已回收」筛选伏笔状态；补充 Node 单测与 Chromium E2E 回归验证。
+
 ## [0.23.0] - 2026-12-17
 - **系统架构白皮书（`docs/ARCHITECTURE.md`）**：新增面向上手用户与工程贡献者的完整技术白皮书，包含双引擎总览 Mermaid 架构图、B 站 `seg.so` Protobuf 零闪烁拦截时序图、双端同源 `136 KB` INT8 量化零分歧机制、三层防剧透 AI 伴看与 32 题对抗原理，以及最小权限边界与 `chrome.storage.local` 键清单。
 - **CI 质量门禁进一步收紧**：`.github/workflows/ci.yml` 补充集成 `chatter_cases.json --strict` 误拦回归、`llm_adversarial_bench.py --mode mock` 32 题对抗门禁与 `spoiler-lock doctor --json` 一键体检。

@@ -167,11 +167,38 @@
     ".danmaku-info-row .danmaku-info-dm",
   ].join(", ");
 
+  const CARD_CONTAINER_SELECTORS = [
+    ".video-page-card-small",
+    ".video-page-operator-card-small",
+    ".bili-video-card",
+    ".recommend-video-card",
+    ".video-card-common",
+    ".ep-item",
+    ".video-pod__item",
+    ".pod-item",
+    ".list-box li",
+  ].join(", ");
+
+  const THUMB_SELECTORS = [
+    ".pic img",
+    ".pic-box img",
+    ".b-img__inner img",
+    ".cover img",
+    ".ep-cover img",
+    "picture img",
+    "img",
+  ].join(", ");
+
   const SHADOW_STYLE_CSS = `
     [data-sl-shield="hidden"] {
       filter: blur(7px) !important;
       opacity: 0.45 !important;
       user-select: none !important;
+      transition: filter 0.15s ease, opacity 0.15s ease;
+    }
+    [data-sl-thumb-shield="hidden"] {
+      filter: blur(12px) !important;
+      opacity: 0.45 !important;
       transition: filter 0.15s ease, opacity 0.15s ease;
     }
     .sl-mask-pill {
@@ -313,8 +340,64 @@
       return targets.filter(t => t.text.length > 2 || (t.kind === "episode_title" && t.epNum != null));
     }
 
+    function findCardThumbnails(el, kind) {
+      if (kind !== "recommendation" && kind !== "episode_title") return [];
+      const card = el.closest?.(CARD_CONTAINER_SELECTORS);
+      if (!card) return [];
+      const out = [];
+      const seen = new Set();
+      for (const img of card.querySelectorAll(THUMB_SELECTORS)) {
+        if (seen.has(img)) continue;
+        seen.add(img);
+        if (img.closest?.(".sl-mask-pill")) continue;
+        const cls = String(img.className || "").toLowerCase();
+        if (/(?:avatar|face|badge|icon)/.test(cls)) continue;
+        const inCoverWrap = Boolean(
+          img.closest?.(".pic, .pic-box, .b-img__inner, .cover, .ep-cover") ||
+          /(?:cover|thumb|poster)/.test(cls)
+        );
+        // 非显式封面容器内的小尺寸图（如 UP 主角标/图标）跳过；封面占位 1x1 图保留防护以防止懒加载换图瞬间闪漏。
+        if (!inCoverWrap && img.naturalWidth > 1 && img.naturalWidth < 40 && img.naturalHeight > 1 && img.naturalHeight < 28) continue;
+        if (!inCoverWrap && (img.width > 1 && img.width < 36) && (img.height > 1 && img.height < 28)) continue;
+        out.push(img);
+      }
+      return out;
+    }
+
+    function syncThumbnails(el, maskId, kind, revealed) {
+      const rootNode = el.getRootNode?.();
+      const thumbs = new Set(findCardThumbnails(el, kind));
+      if (maskId && rootNode?.querySelectorAll) {
+        for (const existing of rootNode.querySelectorAll(`[data-sl-thumb-for="${maskId}"]`)) {
+          thumbs.add(existing);
+        }
+      }
+      for (const img of thumbs) {
+        if (revealed === null) {
+          img.removeAttribute("data-sl-thumb-shield");
+          img.removeAttribute("data-sl-thumb-for");
+          img.style.removeProperty("filter");
+          img.style.removeProperty("opacity");
+          continue;
+        }
+        if (maskId) img.setAttribute("data-sl-thumb-for", maskId);
+        if (revealed) {
+          img.setAttribute("data-sl-thumb-shield", "revealed");
+          img.style.removeProperty("filter");
+          img.style.removeProperty("opacity");
+        } else {
+          img.setAttribute("data-sl-thumb-shield", "hidden");
+          img.style.filter = "blur(12px)";
+          img.style.opacity = "0.45";
+        }
+      }
+    }
+
     function setRevealed(el, pill, revealed) {
+      const maskId = el.getAttribute("data-sl-mask-id");
+      const kind = el.getAttribute("data-sl-kind");
       el.setAttribute("data-sl-shield", revealed ? "revealed" : "hidden");
+      syncThumbnails(el, maskId, kind, revealed);
       if (revealed) {
         el.style.removeProperty("filter");
         el.style.removeProperty("opacity");
@@ -326,7 +409,6 @@
         el.style.opacity = "0.45";
         el.style.userSelect = "none";
         pill.setAttribute("data-revealed", "false");
-        const kind = el.getAttribute("data-sl-kind");
         const epNum = el.getAttribute("data-sl-ep");
         pill.textContent = kind === "episode_title"
           ? (epNum ? `🛡 第 ${epNum} 集未解锁标题 · 点击显影` : "🛡 疑似剧透选集标题 · 点击显影")
@@ -340,6 +422,7 @@
       const state = el.getAttribute("data-sl-shield");
       if (state === "hidden" || state === "revealed") {
         if (epNum != null) el.setAttribute("data-sl-ep", String(epNum));
+        if (state === "hidden") syncThumbnails(el, el.getAttribute("data-sl-mask-id"), kind, false);
         maskedElements.add(el);
         return;
       }
@@ -386,10 +469,12 @@
 
     function removeMask(el) {
       const maskId = el.getAttribute("data-sl-mask-id");
+      const kind = el.getAttribute("data-sl-kind");
       const rootNode = el.getRootNode();
       if (maskId && rootNode?.querySelector) {
         rootNode.querySelector(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`)?.remove();
       }
+      syncThumbnails(el, maskId, kind, null);
       el.removeAttribute("data-sl-shield");
       el.removeAttribute("data-sl-kind");
       el.removeAttribute("data-sl-ep");

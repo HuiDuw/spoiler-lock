@@ -106,7 +106,92 @@
     };
   }
 
-  const api = { isVisible, buildDossierSnapshot };
+  /**
+   * 仅基于已锁死快照做关键词搜索、角色聚焦与伏笔状态筛选（绝不越界读取未解锁数据）。
+   */
+  function filterDossierSnapshot(snapshot, options = {}) {
+    if (!snapshot || typeof snapshot !== "object") {
+      return {
+        nodes: [], edges: [], facts: [], foreshadowings: [],
+        focusNodeId: "", focusNeighborIds: [], focusEdgeIds: [],
+      };
+    }
+    const q = String(options.query || "").normalize("NFKC").trim().toLowerCase();
+    const rawFocusId = String(options.focusNodeId || "").trim();
+    const fsStatus = ["open", "resolved"].includes(options.foreshadowStatus) ? options.foreshadowStatus : "all";
+
+    const allNodes = snapshot.nodes || [];
+    const allEdges = snapshot.edges || [];
+    const allFacts = snapshot.facts || [];
+    const allFs = snapshot.foreshadowings || [];
+
+    const focusNode = rawFocusId ? allNodes.find(n => n.id === rawFocusId) || null : null;
+    const focusNodeId = focusNode ? focusNode.id : "";
+    const focusNeighborIds = new Set();
+    const focusEdgeIds = new Set();
+    if (focusNode) {
+      focusNeighborIds.add(focusNode.id);
+      for (const edge of allEdges) {
+        if (edge.source === focusNode.id || edge.target === focusNode.id) {
+          focusEdgeIds.add(edge.id);
+          focusNeighborIds.add(edge.source);
+          focusNeighborIds.add(edge.target);
+        }
+      }
+    }
+
+    const matchText = val => String(val || "").normalize("NFKC").toLowerCase().includes(q);
+
+    const nodes = q
+      ? allNodes.filter(n =>
+          matchText(n.name) ||
+          (n.aliases || []).some(matchText) ||
+          matchText(n.summary)
+        )
+      : allNodes.slice();
+    const visibleNodeIds = new Set(nodes.map(n => n.id));
+    const edges = allEdges.filter(e => visibleNodeIds.has(e.source) && visibleNodeIds.has(e.target));
+
+    let facts = allFacts.slice();
+    if (focusNode) {
+      const terms = [focusNode.name, ...(focusNode.aliases || [])]
+        .map(t => String(t || "").normalize("NFKC").trim().toLowerCase())
+        .filter(Boolean);
+      const cleanName = String(focusNode.name || "").normalize("NFKC").trim();
+      if (/^[\u4e00-\u9fa5]{4,}$/.test(cleanName)) {
+        const prefix = cleanName.slice(0, 2);
+        const collision = allNodes.filter(n => n.id !== focusNode.id && String(n.name || "").startsWith(prefix));
+        if (!collision.length && !terms.includes(prefix)) terms.push(prefix);
+      }
+      facts = facts.filter(f => {
+        const hay = `${f.summary || ""} ${(f.tags || []).join(" ")}`.normalize("NFKC").toLowerCase();
+        return terms.some(t => hay.includes(t));
+      });
+    }
+    if (q) {
+      facts = facts.filter(f => matchText(f.summary) || (f.tags || []).some(matchText));
+    }
+
+    let foreshadowings = allFs.filter(fs => fsStatus === "all" || fs.status === fsStatus);
+    if (q) {
+      foreshadowings = foreshadowings.filter(fs =>
+        matchText(fs.title) || matchText(fs.planted_desc) || matchText(fs.resolved_desc)
+      );
+    }
+
+    return {
+      ...snapshot,
+      nodes,
+      edges,
+      facts,
+      foreshadowings,
+      focusNodeId,
+      focusNeighborIds: [...focusNeighborIds],
+      focusEdgeIds: [...focusEdgeIds],
+    };
+  }
+
+  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot };
   root.SpoilerDossier = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -119,21 +204,27 @@
   let currentEp = 1;
   let currentMs = null;
   let selectedNodeId = null;
+  let searchQuery = "";
+  let fsFilter = "all";
 
-  function renderGraph(snap) {
+  function renderGraph(viewSnap) {
     const svg = $("graphSvg");
     svg.replaceChildren();
-    const nodes = snap.nodes;
+    const nodes = viewSnap.nodes;
     if (!nodes.length) {
       const text = document.createElementNS(SVG_NS, "text");
       text.setAttribute("x", "340");
       text.setAttribute("y", "210");
       text.setAttribute("text-anchor", "middle");
       text.setAttribute("fill", "#a6c4bd");
-      text.textContent = "当前集数内暂无已解锁角色档案";
+      text.textContent = searchQuery ? "未在已解锁角色中找到匹配项" : "当前集数内暂无已解锁角色档案";
       svg.appendChild(text);
       return;
     }
+    const focusSet = new Set(viewSnap.focusNeighborIds || []);
+    const focusEdgeSet = new Set(viewSnap.focusEdgeIds || []);
+    const hasFocus = Boolean(viewSnap.focusNodeId);
+
     const cx = 340, cy = 210;
     const rx = Math.min(230, 120 + nodes.length * 14);
     const ry = Math.min(145, 95 + nodes.length * 8);
@@ -146,10 +237,10 @@
       });
     });
 
-    for (const e of snap.edges) {
+    for (const e of viewSnap.edges) {
       const a = pos.get(e.source), b = pos.get(e.target);
       if (!a || !b) continue;
-      const active = !selectedNodeId || selectedNodeId === e.source || selectedNodeId === e.target;
+      const active = !hasFocus || focusEdgeSet.has(e.id);
       const line = document.createElementNS(SVG_NS, "line");
       line.setAttribute("x1", a.x);
       line.setAttribute("y1", a.y);
@@ -157,7 +248,7 @@
       line.setAttribute("y2", b.y);
       line.setAttribute("stroke", active ? "#5dd3b4" : "#224640");
       line.setAttribute("stroke-width", active ? "2.2" : "1.2");
-      line.setAttribute("stroke-opacity", active ? "0.9" : "0.35");
+      line.setAttribute("stroke-opacity", active ? "0.9" : "0.28");
       svg.appendChild(line);
 
       const mx = Math.round((a.x + b.x) / 2);
@@ -168,6 +259,7 @@
       label.setAttribute("text-anchor", "middle");
       label.setAttribute("font-size", "11");
       label.setAttribute("fill", active ? "#ffad85" : "#4b716b");
+      label.setAttribute("opacity", active ? "1" : "0.45");
       label.textContent = e.relation.slice(0, 14);
       svg.appendChild(label);
     }
@@ -177,14 +269,17 @@
       const g = document.createElementNS(SVG_NS, "g");
       g.setAttribute("class", "svg-node");
       g.setAttribute("data-node-id", n.id);
-      const isSelected = selectedNodeId === n.id;
+      const isSelected = viewSnap.focusNodeId === n.id;
+      const isNeighbor = !hasFocus || focusSet.has(n.id);
+      if (isSelected) g.setAttribute("data-focused", "true");
+      g.setAttribute("opacity", isNeighbor ? "1" : "0.35");
 
       const circle = document.createElementNS(SVG_NS, "circle");
       circle.setAttribute("cx", p.x);
       circle.setAttribute("cy", p.y);
       circle.setAttribute("r", isSelected ? "26" : "22");
       circle.setAttribute("fill", isSelected ? "#1e5b51" : "#123a35");
-      circle.setAttribute("stroke", isSelected ? "#ffad85" : "#a2f2d2");
+      circle.setAttribute("stroke", isSelected ? "#ffad85" : (hasFocus && isNeighbor ? "#5dd3b4" : "#a2f2d2"));
       circle.setAttribute("stroke-width", isSelected ? "3" : "2");
 
       const nameEl = document.createElementNS(SVG_NS, "text");
@@ -205,58 +300,88 @@
     }
   }
 
-  function renderDetail(snap) {
+  function renderDetail(baseSnap, viewSnap) {
     const detail = $("nodeDetail");
     detail.replaceChildren();
-    const node = snap.nodes.find(n => n.id === selectedNodeId) || snap.nodes[0];
+    const node = baseSnap.nodes.find(n => n.id === viewSnap.focusNodeId) || viewSnap.nodes[0] || baseSnap.nodes[0];
     if (!node) {
       const msg = document.createElement("strong");
       msg.textContent = "暂无已登场角色";
       detail.appendChild(msg);
       return;
     }
+    const head = document.createElement("div");
+    head.className = "detail-head";
     const title = document.createElement("strong");
     title.textContent = `${node.name}（EP${String(node.revealed_at_ep).padStart(2, "0")} 登场）`;
+    head.appendChild(title);
+    if (viewSnap.focusNodeId) {
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.id = "clearFocusBtn";
+      clearBtn.className = "clear-focus-btn";
+      clearBtn.textContent = "取消聚焦";
+      clearBtn.addEventListener("click", () => {
+        selectedNodeId = null;
+        renderCurrent();
+      });
+      head.appendChild(clearBtn);
+    }
     const aliases = document.createElement("div");
     aliases.className = "aliases";
     aliases.textContent = node.aliases.length ? "已解锁别名：" + node.aliases.join("、") : "暂无已解锁别名";
     const summary = document.createElement("p");
     summary.textContent = node.summary;
-    detail.append(title, aliases, summary);
+    detail.append(head, aliases, summary);
   }
 
-  function renderLists(snap) {
+  function renderLists(baseSnap, viewSnap) {
     const factsEl = $("factsList");
     factsEl.replaceChildren();
-    $("factsHint").textContent = snap.facts.length ? `已解锁 ${snap.facts.length} 条事实` : "暂无";
-    for (const f of snap.facts) {
-      const card = document.createElement("div");
-      card.className = "item";
-      const head = document.createElement("div");
-      head.className = "item-head";
-      const epTag = document.createElement("span");
-      epTag.className = "ep-tag";
-      epTag.textContent = `EP${String(f.revealed_at_ep).padStart(2, "0")}` +
-        (f.revealed_at_ms != null ? ` · ${(f.revealed_at_ms / 1000).toFixed(1)}s` : "");
-      const tags = document.createElement("small");
-      tags.textContent = (f.tags || []).slice(0, 3).join(" · ");
-      const body = document.createElement("div");
-      body.textContent = f.summary;
-      head.append(epTag, tags);
-      card.append(head, body);
-      factsEl.appendChild(card);
+    $("factsHint").textContent = viewSnap.facts.length
+      ? (viewSnap.facts.length === baseSnap.facts.length
+        ? `已解锁 ${baseSnap.facts.length} 条事实`
+        : `筛选显示 ${viewSnap.facts.length} / ${baseSnap.facts.length} 条`)
+      : "暂无";
+    if (!viewSnap.facts.length) {
+      const empty = document.createElement("div");
+      empty.className = "item";
+      empty.textContent = viewSnap.focusNodeId
+        ? "截至当前进度暂无提及该角色的事件。"
+        : (searchQuery ? "未找到匹配的已解锁事件。" : "截至当前进度暂无已解锁事件。");
+      factsEl.appendChild(empty);
+    } else {
+      for (const f of viewSnap.facts) {
+        const card = document.createElement("div");
+        card.className = "item";
+        const head = document.createElement("div");
+        head.className = "item-head";
+        const epTag = document.createElement("span");
+        epTag.className = "ep-tag";
+        epTag.textContent = `EP${String(f.revealed_at_ep).padStart(2, "0")}` +
+          (f.revealed_at_ms != null ? ` · ${(f.revealed_at_ms / 1000).toFixed(1)}s` : "");
+        const tags = document.createElement("small");
+        tags.textContent = (f.tags || []).slice(0, 3).join(" · ");
+        const body = document.createElement("div");
+        body.textContent = f.summary;
+        head.append(epTag, tags);
+        card.append(head, body);
+        factsEl.appendChild(card);
+      }
     }
 
     const fsEl = $("fsList");
     fsEl.replaceChildren();
-    if (!snap.foreshadowings.length) {
+    if (!viewSnap.foreshadowings.length) {
       const empty = document.createElement("div");
       empty.className = "item";
-      empty.textContent = "当前进度内尚未记录伏笔。";
+      empty.textContent = baseSnap.foreshadowings.length
+        ? "当前筛选条件下暂无符合的伏笔。"
+        : "当前进度内尚未记录伏笔。";
       fsEl.appendChild(empty);
       return;
     }
-    for (const fs of snap.foreshadowings) {
+    for (const fs of viewSnap.foreshadowings) {
       const card = document.createElement("div");
       card.className = "item";
       const head = document.createElement("div");
@@ -289,15 +414,22 @@
     $("msLabel").textContent = currentMs != null ? `· ${(currentMs / 1000).toFixed(1)} 秒进度锁死` : "";
     $("lockBadge").textContent = `锁定 《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
 
-    const snap = buildDossierSnapshot(pack, currentEp, currentMs);
-    $("nodeCount").textContent = String(snap.nodes.length);
-    $("edgeCount").textContent = String(snap.edges.length);
-    $("factCount").textContent = String(snap.facts.length);
-    $("openFsCount").textContent = String(snap.foreshadowings.filter(f => f.status === "open").length);
+    const baseSnap = buildDossierSnapshot(pack, currentEp, currentMs);
+    if (selectedNodeId && !baseSnap.nodes.some(n => n.id === selectedNodeId)) selectedNodeId = null;
+    const viewSnap = filterDossierSnapshot(baseSnap, {
+      query: searchQuery,
+      focusNodeId: selectedNodeId || "",
+      foreshadowStatus: fsFilter,
+    });
+    if ($("clearSearchBtn")) $("clearSearchBtn").hidden = !searchQuery && !selectedNodeId && fsFilter === "all";
+    $("nodeCount").textContent = String(viewSnap.nodes.length);
+    $("edgeCount").textContent = String(viewSnap.edges.length);
+    $("factCount").textContent = String(viewSnap.facts.length);
+    $("openFsCount").textContent = String(baseSnap.foreshadowings.filter(f => f.status === "open").length);
 
-    renderGraph(snap);
-    renderDetail(snap);
-    renderLists(snap);
+    renderGraph(viewSnap);
+    renderDetail(baseSnap, viewSnap);
+    renderLists(baseSnap, viewSnap);
   }
 
   async function init() {
@@ -335,6 +467,29 @@
       currentMs = null;
       renderCurrent();
     };
+    $("dossierSearch").oninput = () => {
+      searchQuery = $("dossierSearch").value || "";
+      renderCurrent();
+    };
+    $("clearSearchBtn").onclick = () => {
+      searchQuery = "";
+      selectedNodeId = null;
+      fsFilter = "all";
+      $("dossierSearch").value = "";
+      document.querySelectorAll(".fs-filter-btn").forEach(btn => {
+        btn.setAttribute("aria-pressed", btn.dataset.fsFilter === "all" ? "true" : "false");
+      });
+      renderCurrent();
+    };
+    document.querySelectorAll(".fs-filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        fsFilter = btn.dataset.fsFilter || "all";
+        document.querySelectorAll(".fs-filter-btn").forEach(b => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        renderCurrent();
+      });
+    });
     renderCurrent();
   }
 
