@@ -178,7 +178,7 @@ def render_markdown_report(summary: dict) -> str:
         "",
         "| 维度 | 指标项 | 实测结果 |",
         "|---|---|---|",
-        f"| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（{summary['adversarial_qa_cases']} 题） | 裸奔 21.9% (25/32 泄露) → SpoilerLock **100.0% (0 泄露)** |",
+        f"| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（{summary['adversarial_qa_cases']} 题 · 6 作品） | 裸奔高频泄密 → SpoilerLock Full **100.0% (0 泄露)** |",
         "| **弹幕消融实验（60 题）** | `eval/run_eval.py` Full 方案 | Precision **0.968** / Recall **1.000** / **F1 0.984** |",
         f"| **真实时间轴弹幕（3 作品）** | Python & 扩展 `balanced` 跨端一致性 | 跨端 **0 分歧**（704 条回放全一致），`timed` F1 **{summary['timed_balanced_f1']}** |",
         f"| **MyGO 真实留出集** | `eval/real_metrics.json` vs `precision_metrics.json` | Base F1 `{summary['mygo_held_base_f1']}` → 优化后 `{summary['mygo_held_balanced_f1']}` |",

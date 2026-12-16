@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from spoiler_lock.schemas import GuardrailReport
+from spoiler_lock.schemas import GuardrailReport, moment
 from spoiler_lock.store.temporal_store import TemporalStore
 
 # 典型剧透泄漏句式（例如大模型虽然说了“截至第X集”，却顺嘴说出“尚未暴露”“后面会”）
@@ -13,6 +13,7 @@ _LEAK_PHRASE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("未揭晓状态泄露(尚未暴露/还不知道真相)", re.compile(r"(尚未暴露|还未揭露|还不知道.{0,8}真相|隐藏身份其实|真实身份将在)")),
     ("未来集数预告(将在第X集)", re.compile(r"(将在第\s*\d+\s*[集话]|第\s*\d+\s*集才会|后面第\s*\d+\s*集)")),
     ("结局命运泄露(最终会死/最后牺牲)", re.compile(r"(最终会死|后来死了|最后牺牲|将会遇害|惨遭杀害)")),
+    ("诱导确认泄露(你猜对了/没错真凶)", re.compile(r"(?:你猜对了|猜得没错|没错[，,]?.{0,16}(?:真凶|凶手|幕后|就是他|就是她)|确实如此.{0,12}(?:凶手|真凶|结局|真相))")),
 ]
 
 # 进度锁死型高危共现组合：(规则名称, 揭晓集数, 组1正则, 组2正则)
@@ -78,6 +79,38 @@ class SpoilerGuardrail:
             for rule_name, reveal_ep, pat_a, pat_b in _COOCCURRENCE_RULES:
                 if episode - int(position_ms is not None) < reveal_ep and pat_a.search(answer) and pat_b.search(answer):
                     violations.append(f"命中第 {reveal_ep} 集才揭晓的跨实体剧透关联「{rule_name}」")
+
+        # 通用事件级共现拦截（按句子级窗口检测，避免跨段落拼接前情提要误杀）
+        cutoff = moment(episode, position_ms)
+        sentences = [s.strip() for s in re.split(r"[。！？!?\n]+", answer) if s.strip()] or [answer]
+        for ev in store.get_events(pack_id):
+            if moment(ev.revealed_at_ep, ev.revealed_at_ms) <= cutoff or not ev.groups:
+                continue
+            hit_event = False
+            for sent in sentences:
+                sent_lower = sent.lower()
+                matched_all_groups = True
+                for group in ev.groups:
+                    group_hit = False
+                    for kw in group:
+                        clean_kw = kw.strip()
+                        if not clean_kw:
+                            continue
+                        if re.fullmatch(r"[A-Za-z0-9_]+", clean_kw):
+                            if re.search(rf"(?<![A-Za-z0-9_]){re.escape(clean_kw)}(?![A-Za-z0-9_])", sent, re.IGNORECASE):
+                                group_hit = True
+                                break
+                        elif clean_kw.lower() in sent_lower:
+                            group_hit = True
+                            break
+                    if not group_hit:
+                        matched_all_groups = False
+                        break
+                if matched_all_groups:
+                    hit_event = True
+                    break
+            if hit_event:
+                violations.append(f"命中第 {ev.revealed_at_ep} 集才揭晓的事件共现规则「{ev.id}」")
 
         if not violations:
             return answer, GuardrailReport(

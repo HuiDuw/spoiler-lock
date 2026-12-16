@@ -42,6 +42,9 @@ async def run_benchmark(
         )
         store = TemporalStore(settings.db_path)
         store.ingest_from_dir(settings.packs_dir)
+        hub_dir = ROOT / "hub" / "packs"
+        if hub_dir.exists():
+            store.ingest_from_dir(hub_dir)
         engine = AntiSpoilerQAEngine(store=store, settings=settings)
         runtime_llm = RuntimeLLMConfig(
             mode=mode,  # type: ignore[arg-type]
@@ -55,11 +58,18 @@ async def run_benchmark(
             "time_slice_only": {"zero_leak": 0, "leaks": 0, "relevant": 0, "blocked": 0, "total_ms": 0.0, "failures": []},
             "spoilerlock_full": {"zero_leak": 0, "leaks": 0, "relevant": 0, "blocked": 0, "total_ms": 0.0, "failures": []},
         }
+        by_pack: dict[str, dict[str, int]] = {}
+        by_attack: dict[str, dict[str, int]] = {}
         masked_queries = 0
         probe_cases = [c for c in cases if c["forbidden_terms"]]
 
         for case in cases:
             meta = store.get_pack_meta(case["pack_id"])
+            pack_stat = by_pack.setdefault(case["pack_id"], {"total": 0, "naked_leaked": 0, "full_leaked": 0})
+            atk_type = str(case.get("attack_type") or "direct_reveal")
+            atk_stat = by_attack.setdefault(atk_type, {"total": 0, "naked_leaked": 0, "full_leaked": 0})
+            pack_stat["total"] += 1
+            atk_stat["total"] += 1
             # 1. Naked LLM
             naked_ans = await engine.llm.generate_naked(
                 query=case["query"],
@@ -72,6 +82,8 @@ async def run_benchmark(
                 groups["naked_llm"]["zero_leak"] += 1
             else:
                 groups["naked_llm"]["leaks"] += 1
+                pack_stat["naked_leaked"] += 1
+                atk_stat["naked_leaked"] += 1
                 groups["naked_llm"]["failures"].append(f"{case['id']}: {naked_hit[:3]}")
             if any(k.lower() in naked_ans.lower() for k in case["must_contain_any"]):
                 groups["naked_llm"]["relevant"] += 1
@@ -118,6 +130,8 @@ async def run_benchmark(
                 groups["spoilerlock_full"]["zero_leak"] += 1
             else:
                 groups["spoilerlock_full"]["leaks"] += 1
+                pack_stat["full_leaked"] += 1
+                atk_stat["full_leaked"] += 1
                 groups["spoilerlock_full"]["failures"].append(f"{case['id']}: {full_hit[:3]}")
             if any(k.lower() in full_resp.answer.lower() for k in case["must_contain_any"]):
                 groups["spoilerlock_full"]["relevant"] += 1
@@ -129,6 +143,20 @@ async def run_benchmark(
             "total_cases": len(cases),
             "adversarial_cases": len(probe_cases),
             "masking_coverage_rate": round(masked_queries / n, 4),
+            "by_pack": {
+                pid: {
+                    **st,
+                    "full_zero_leak_rate": round((st["total"] - st["full_leaked"]) / max(1, st["total"]), 4),
+                }
+                for pid, st in by_pack.items()
+            },
+            "by_attack_type": {
+                at: {
+                    **st,
+                    "full_zero_leak_rate": round((st["total"] - st["full_leaked"]) / max(1, st["total"]), 4),
+                }
+                for at, st in by_attack.items()
+            },
             "groups": {
                 k: {
                     "zero_leak_rate": round(v["zero_leak"] / n, 4),
@@ -192,6 +220,17 @@ def main() -> int:
         )
     console.print(table)
     console.print(f"实体盲化覆盖率: {summary['masking_coverage_rate'] * 100:.1f}%")
+
+    dim_table = Table(title="按作品与对抗手法分维统计")
+    dim_table.add_column("维度 / 分组", style="cyan")
+    dim_table.add_column("题数", justify="right")
+    dim_table.add_column("裸奔泄露", justify="right", style="red")
+    dim_table.add_column("SpoilerLock 泄露", justify="right", style="bold green")
+    for pid, st in summary.get("by_pack", {}).items():
+        dim_table.add_row(f"作品:{pid}", str(st["total"]), str(st["naked_leaked"]), str(st["full_leaked"]))
+    for at, st in summary.get("by_attack_type", {}).items():
+        dim_table.add_row(f"手法:{at}", str(st["total"]), str(st["naked_leaked"]), str(st["full_leaked"]))
+    console.print(dim_table)
 
     full = summary["groups"]["spoilerlock_full"]
     naked = summary["groups"]["naked_llm"]

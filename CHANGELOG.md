@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.28.0] - 2026-12-17
+- **通用句级 `PlotEvent` 事件共现 Guardrail 护栏**：`src/spoiler_lock/engine/guardrail.py` 泛化接入所有 20 部知识包的 `events` 跨组共现规则（采用句级切分防跨段落前情提要误杀）并补充反向诱导附和句式检测；跨作品与时序边界单测验证全过。
+- **跨 6 部悬疑名作 48 题多维 LLM 对抗基准**：`eval/multi_anime_qa_cases.json` 新增《只有我不存在的城市》《奇巧计程车》《心理测量者 第一季》16 道诱骗题并标注 4 类 `attack_type`；`eval/llm_adversarial_bench.py` 与 `llm_client.py` 升级按作品与对抗手法分维输出（裸奔泄露 36/48，SpoilerLock Full **100% · 0 泄露**）。
+- **可观测汇总端点 `GET /api/stats/summary`**：新增 `TemporalStore.get_stats_summary()` 与 `/api/stats/summary` 接口，一键输出版本、引擎模式、INT8 就绪状态及知识包/实体/事实/伏笔规模。
+
 ## [0.27.0] - 2026-12-17
 - **跨平台片单离线导入（MyAnimeList XML & CSV/TSV）**：`extension/catalog.js` 新增并导出 `parseMalXml`（支持 CDATA 剥离、XML 实体解码、五态映射、评分、短评与上限 50 条截断）与 `parseCsvWatchlist`（兼容 UTF-8 BOM、带引号逗号短评及中英文表头）；「批量加番」弹窗新增「从文件导入 MAL XML / CSV」一键离线匹配本地 6,111 条索引，并在 `watch_worker.js` 中安全同步保留导入的 `watchStatuses` 与 `watchNotes`。
 - **Markdown 追番手账一键导出 & 中心联动**：`extension/catalog.js` 新增 `exportWatchlistMarkdown`，在「我的追番」顶部工具栏新增「导出手账 MD」，按五态分组输出带进度、评分与短评的结构化手账文档（不含 Cookie 或简介），顶部导航同步新增「剧情档案 ↗」快捷入口。

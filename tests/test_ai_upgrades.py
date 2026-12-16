@@ -166,9 +166,10 @@ def test_llm_adversarial_bench_mock_gate(tmp_path: Path) -> None:
         )
     )
     assert report_path.exists()
-    assert summary["total_cases"] >= 32
+    assert summary["total_cases"] >= 48
+    assert len(summary["by_pack"]) >= 6
     assert summary["groups"]["spoilerlock_full"]["leaked_cases"] == 0
-    assert summary["groups"]["naked_llm"]["leaked_cases"] > 20
+    assert summary["groups"]["naked_llm"]["leaked_cases"] >= 35
 
 
 def test_cli_recap_and_doctor_commands() -> None:
@@ -213,6 +214,13 @@ def test_backend_include_hub_loads_all_20_packs(tmp_path: Path) -> None:
 
     graph_early = client.get("/api/packs/odd_taxi/graph?episode=4").json()
     assert all(fs["status"] == "open" for fs in graph_early["foreshadowings"])
+
+    stats_summary = client.get("/api/stats/summary")
+    assert stats_summary.status_code == 200
+    ss = stats_summary.json()
+    assert ss["pack_count"] == 20
+    assert ss["total_facts"] > 100
+    assert ss["int8_ready"] is True
 
 
 def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:

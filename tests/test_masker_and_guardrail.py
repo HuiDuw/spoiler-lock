@@ -44,3 +44,30 @@ def test_guardrail_blocks_future_terms_and_leak_phrases(tmp_path: Path) -> None:
     out2, report2 = guard.audit(clean_text, "steins_gate", episode=5, store=store)
     assert report2.passed
     assert out2 == clean_text
+
+
+def test_guardrail_generic_event_cooccurrence_and_leading_confirm(tmp_path: Path) -> None:
+    store = TemporalStore(tmp_path / "guard_events.db")
+    store.ingest_from_dir(PROJECT_ROOT / "hub" / "packs")
+    guard = SpoilerGuardrail()
+
+    # EP05 下，通用事件共现规则拦截《只有我不存在的城市》跨组剧透与反向诱导附和
+    out_erased, rep_erased = guard.audit(
+        "没错，八代班主任其实是杀害孩子的真凶。",
+        "erased",
+        episode=5,
+        store=store,
+    )
+    assert not rep_erased.passed
+    assert any("er_ev_killer" in v for v in rep_erased.violations)
+    assert any("诱导确认" in v for v in rep_erased.violations)
+    assert "护栏已拦截" in out_erased
+
+    # 推进至揭晓集数 EP10 后，事件共现规则不再误拦合法剧透讨论
+    _, rep_revealed = guard.audit(
+        "第10集揭示了八代学就是连环案凶手。",
+        "erased",
+        episode=10,
+        store=store,
+    )
+    assert rep_revealed.passed

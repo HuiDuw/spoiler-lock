@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.27.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.28.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -129,7 +129,7 @@ spoiler-lock doctor                       # 一键自检全部知识包零泄露
 | 评测任务 | 数据集与配置 | 核心实测结果 | 详细报告 |
 |---|---|---|---|
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
-| **多番剧 LLM 对抗基准** | 32 题跨《命运石之门》《小圆》《Re:0》（支持 `--mode mock` / `openai` 真机评测） | 裸奔 0 剧透率 `21.9%`（25/32 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 实体盲化 **100%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
+| **多番剧 LLM 对抗基准** | 48 题跨 6 作品（《命运石之门》《小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》）× 4 类诱导手法 | 裸奔 0 剧透率 `25.0%`（36/48 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 实体盲化 **100%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **0.968** / Recall **1.000** / F1 **0.984** | [run_eval.py](eval/run_eval.py) |
 | **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，Python & 扩展 `balanced` **0 分歧**） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054**（`hacks` F1 `0.450 -> 0.500`） | [precision_metrics.json](eval/precision_metrics.json) |
 | **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.630**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |

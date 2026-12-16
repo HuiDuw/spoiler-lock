@@ -71,6 +71,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok", "llm_mode": cfg.llm_mode}
 
+    @app.get("/api/stats/summary")
+    async def stats_summary() -> dict:
+        return {
+            "version": __version__,
+            "llm_mode": cfg.llm_mode,
+            "embedding_mode": cfg.embedding_mode,
+            "int8_ready": bool(getattr(danmaku_shield.l2_scorer, "available", False)),
+            **store.get_stats_summary(),
+        }
+
     @app.get("/", include_in_schema=False)
     async def index():
         index_file = _STATIC_DIR / "index.html"

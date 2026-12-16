@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本**：`v0.27.0` · **Knowledge Hub**：`r6 (20 部作品)` · **扩展包预算**：`670.2 KB / 1024 KB (65.4%)`
+> **版本**：`v0.28.0` · **Knowledge Hub**：`r6 (20 部作品)` · **扩展包预算**：`670.2 KB / 1024 KB (65.4%)`
 
 ---
 
@@ -8,7 +8,7 @@
 
 | 维度 | 指标项 | 实测结果 |
 |---|---|---|
-| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（32 题） | 裸奔 21.9% (25/32 泄露) → SpoilerLock **100.0% (0 泄露)** |
+| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（48 题 · 6 作品） | 裸奔高频泄密 → SpoilerLock Full **100.0% (0 泄露)** |
 | **弹幕消融实验（60 题）** | `eval/run_eval.py` Full 方案 | Precision **0.968** / Recall **1.000** / **F1 0.984** |
 | **真实时间轴弹幕（3 作品）** | Python & 扩展 `balanced` 跨端一致性 | 跨端 **0 分歧**（704 条回放全一致），`timed` F1 **0.6054** |
 | **MyGO 真实留出集** | `eval/real_metrics.json` vs `precision_metrics.json` | Base F1 `0.5763` → 优化后 `0.6296` |
@@ -23,8 +23,8 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4903 | 0.4799 | 0.7166 | 0.9447 | 2037.8 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.392 | 0.0995 | 1.8358 | 2.4997 | 2546.6 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.5372 | 0.506 | 0.943 | 1.1891 | 1859.5 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.4011 | 0.109 | 1.9071 | 2.7897 | 2488 |
 
 ---
 

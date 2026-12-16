@@ -748,3 +748,17 @@ class TemporalStore:
         """返回番剧主标题及所有别名，供实体盲化使用。"""
         meta = self.get_pack_meta(pack_id)
         return [meta.title, *meta.aliases]
+
+    def get_stats_summary(self) -> dict[str, int]:
+        """返回当前知识库核心规模汇总指标（单次只读查询）。"""
+        with self._connect() as conn:
+            pack_count = conn.execute("SELECT COUNT(*) FROM packs").fetchone()[0]
+            total_entities = conn.execute("SELECT COUNT(*) FROM entities").fetchone()[0]
+            total_facts = conn.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
+            total_foreshadowings = conn.execute("SELECT COUNT(*) FROM foreshadowings").fetchone()[0]
+        return {
+            "pack_count": int(pack_count),
+            "total_entities": int(total_entities),
+            "total_facts": int(total_facts),
+            "total_foreshadowings": int(total_foreshadowings),
+        }
