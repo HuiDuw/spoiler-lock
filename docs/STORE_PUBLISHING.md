@@ -77,8 +77,9 @@
 | 宣传图 1（追番中心） | `docs/assets/watchlist.png` | 展示五态管理、续看卡片与进度条 |
 | 宣传图 2（追番更新） | `docs/assets/updates.png` | 展示新增正片、延期/连更排期检测 |
 | 宣传图 3（追番日历） | `docs/assets/calendar.png` | 展示每周日历视图与本地提醒 |
-| 宣传图 4（知识包中心） | `docs/assets/knowledge_hub.png` | 展示 Knowledge Hub 12 部作品清单与校验状态 |
+| 宣传图 4（知识包中心） | `docs/assets/knowledge_hub.png` | 展示 Knowledge Hub 16 部作品清单与可选扩展筛选 |
 | 宣传图 5（追番战报卡） | `docs/assets/watch-card.png` | 展示 1080×1350 离线追番战报图导出效果 |
+| 宣传图 6（无剧透剧情档案） | `docs/assets/dossier_graph.png` | 展示纯离线进度锁角色关系图谱、大事记与伏笔板 |
 
 ---
 

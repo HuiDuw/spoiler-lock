@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.22.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.23.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -25,6 +25,7 @@
 <details>
 <summary>查看更多截图（追番战报卡、Knowledge Hub、SpoilerPack Studio 与对比演示）</summary>
 
+![离线无剧透剧情档案与角色图谱](docs/assets/dossier_graph.png)
 ![离线追番战报卡示例](docs/assets/watch-card.png)
 ![知识包中心](docs/assets/knowledge_hub.png)
 ![Studio 事件模拟器](docs/assets/studio_simulator.png)
@@ -152,8 +153,10 @@ python scripts/validate_packs.py && python scripts/build_hub.py --check --compar
 python scripts/build_extension_zip.py                        # 打包扩展至 dist/spoiler-lock-extension.zip
 ```
 
-* 追番搜番、日历提醒与 `v3` 备份细则：[docs/WATCHLIST.md](docs/WATCHLIST.md)
-* 7 天本地试用统计说明：[docs/TRIAL.md](docs/TRIAL.md)
-* 逐条纠错与本地重训指南：[training/PRECISION.md](training/PRECISION.md) · [training/CONTEXT.md](training/CONTEXT.md) · [training/README.md](training/README.md)
-* 贡献知识包与审核标准：[CONTRIBUTING.md](CONTRIBUTING.md) · 完整版本历史：[CHANGELOG.md](CHANGELOG.md) · B 站发布策划：[docs/bilibili_launch_script.md](docs/bilibili_launch_script.md)
-* 隐私政策与商店提交：[隐私政策](docs/PRIVACY.md) · [Edge / Chrome 商店上架指南](docs/STORE_PUBLISHING.md)
+* **追番、技术架构与更多文档**：
+  * [技术架构白皮书（含 Mermaid 时序图与 INT8 量化原理）](docs/ARCHITECTURE.md)
+  * 追番搜番、日历提醒与 `v3` 备份细则：[docs/WATCHLIST.md](docs/WATCHLIST.md)
+  * 7 天本地试用统计说明：[docs/TRIAL.md](docs/TRIAL.md)
+  * 逐条纠错与本地重训指南：[training/PRECISION.md](training/PRECISION.md) · [training/CONTEXT.md](training/CONTEXT.md) · [training/README.md](training/README.md)
+  * 贡献知识包与审核标准：[CONTRIBUTING.md](CONTRIBUTING.md) · 完整版本历史：[CHANGELOG.md](CHANGELOG.md) · B 站发布策划：[docs/bilibili_launch_script.md](docs/bilibili_launch_script.md)
+  * 隐私政策与商店提交：[隐私政策](docs/PRIVACY.md) · [Edge / Chrome 商店上架指南](docs/STORE_PUBLISHING.md)

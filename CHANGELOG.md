@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.23.0] - 2026-12-17
+- **系统架构白皮书（`docs/ARCHITECTURE.md`）**：新增面向上手用户与工程贡献者的完整技术白皮书，包含双引擎总览 Mermaid 架构图、B 站 `seg.so` Protobuf 零闪烁拦截时序图、双端同源 `136 KB` INT8 量化零分歧机制、三层防剧透 AI 伴看与 32 题对抗原理，以及最小权限边界与 `chrome.storage.local` 键清单。
+- **CI 质量门禁进一步收紧**：`.github/workflows/ci.yml` 补充集成 `chatter_cases.json --strict` 误拦回归、`llm_adversarial_bench.py --mode mock` 32 题对抗门禁与 `spoiler-lock doctor --json` 一键体检。
+- **宣传资产与发布脚本焕新**：基于最新扩展端渲染生成 `docs/assets/dossier_graph.png`、刷新 `docs/assets/knowledge_hub.png`（Hub r5 · 16 部），并同步更新 `README.md`、`docs/STORE_PUBLISHING.md` 与 `docs/bilibili_launch_script.md`。
+
 ## [0.22.0] - 2026-12-17
 - **Knowledge Hub 扩充至 16 部作品（Hub r5）**：新增《只有我不存在的城市》（`erased`）、《约定的梦幻岛 第一季》（`promised_neverland_s1`）、《四月是你的谎言》（`your_lie_in_april`）与《Angel Beats!》（`angel_beats`）4 部 B 站高分悬疑/催泪防剧透刚需知识包，通过全量零前向泄露审计与多番保护测试。
 - **后端与 CLI 全量知识包一键载入**：`Settings` 新增 `hub_packs_dir`；`spoiler-lock init-db` 与 `spoiler-lock serve` 新增 `--include-hub` 开关，可一次性将全部 16 部内置 + Hub 知识包载入本地工作台与 `/api/recap`、`/api/packs/{id}/graph` 服务。

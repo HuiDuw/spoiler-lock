@@ -45,8 +45,17 @@ jobs:
       - name: Replay SpoilerBench on both engines
         run: python eval/spoilerbench.py run --strict
 
+      - name: Replay Chatter False-Positive Regression on both engines
+        run: python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
+
+      - name: Run 32-Case Multi-Anime Adversarial LLM Guardrail Gate
+        run: python eval/llm_adversarial_bench.py --mode mock
+
       - name: Validate SpoilerPacks Schema & Zero Forward-Leak
         run: python scripts/validate_packs.py
+
+      - name: Run SpoilerLock Doctor Self-Check
+        run: python -m spoiler_lock.cli doctor --json
 
       - name: Check Knowledge Hub metadata and digests
         run: python scripts/build_hub.py --check --compare-parent
