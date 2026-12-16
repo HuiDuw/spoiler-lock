@@ -305,8 +305,11 @@ def test_custom_keyword_also_filters_seg_so_danmaku(tmp_path):
         items = json.loads(decoded_texts)
         assert items == ["作画好稳呀"]
 
-        # 核对本集剧透拦截热力时间轴显示与峰值统计
+        # 核对本集剧透拦截热力时间轴显示与峰值统计，并点击热力柱交互定位
         page.click("#sl-fab")
         pw.expect(page.locator("#sl-heatmap")).to_be_visible()
         pw.expect(page.locator("#sl-hm-title")).to_contain_text("1 条")
         pw.expect(page.locator("#sl-hm-peak")).to_contain_text("峰值 00:00 (1 条)")
+        page.locator("#sl-hm-bars button.sl-hm-bar").first.click()
+        pw.expect(page.locator("#sl-hm-detail")).to_be_visible()
+        pw.expect(page.locator("#sl-hm-detail")).to_contain_text("拦截 1 条剧透")

@@ -191,7 +191,129 @@
     };
   }
 
-  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot };
+  function escXml(raw) {
+    return String(raw || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function layoutGraphData(viewSnap, width = 680, height = 420, topPad = 0) {
+    const nodes = viewSnap.nodes || [];
+    const cx = Math.round(width / 2);
+    const cy = Math.round(topPad + (height - topPad) / 2);
+    const rx = Math.min(Math.round(width * 0.36), 120 + nodes.length * 14);
+    const ry = Math.min(Math.round((height - topPad) * 0.36), 95 + nodes.length * 8);
+    const pos = new Map();
+    nodes.forEach((n, idx) => {
+      const angle = (-Math.PI / 2) + (2 * Math.PI * idx) / nodes.length;
+      pos.set(n.id, {
+        x: nodes.length === 1 ? cx : Math.round(cx + rx * Math.cos(angle)),
+        y: nodes.length === 1 ? cy : Math.round(cy + ry * Math.sin(angle)),
+      });
+    });
+
+    const placedEdges = [];
+    const seenMids = [];
+    for (let idx = 0; idx < (viewSnap.edges || []).length; idx++) {
+      const e = viewSnap.edges[idx];
+      const a = pos.get(e.source), b = pos.get(e.target);
+      if (!a || !b) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      let t = idx % 2 === 0 ? 0.5 : 0.44;
+      let mx = Math.round(a.x + dx * t);
+      let my = Math.round(a.y + dy * t);
+      for (const prev of seenMids) {
+        if (Math.hypot(mx - prev.mx, my - prev.my) < 34) {
+          const shift = (idx % 2 === 0 ? 1 : -1) * 16;
+          mx = Math.round(mx + nx * shift);
+          my = Math.round(my + ny * shift);
+        }
+      }
+      seenMids.push({ mx, my });
+      const text = String(e.relation || "").slice(0, 14);
+      let estW = 14;
+      for (const ch of text) estW += /[\u0000-\u00ff]/.test(ch) ? 6.5 : 11.2;
+      placedEdges.push({
+        edge: e,
+        a,
+        b,
+        mx,
+        my,
+        label: text,
+        pillW: Math.max(38, Math.round(estW)),
+        pillH: 19,
+      });
+    }
+    return { pos, placedEdges };
+  }
+
+  /**
+   * 严格仅基于已锁死快照构建可独立保存的矢量关系图 SVG（绝不引入未解锁内容）。
+   */
+  function buildExportSvgMarkup(viewSnap, options = {}) {
+    const W = Number(options.width) || 960;
+    const H = Number(options.height) || 620;
+    if (!viewSnap || !Array.isArray(viewSnap.nodes)) return "";
+    const focusSet = new Set(viewSnap.focusNeighborIds || []);
+    const focusEdgeSet = new Set(viewSnap.focusEdgeIds || []);
+    const hasFocus = Boolean(viewSnap.focusNodeId);
+    const epTag = `EP${String(viewSnap.episode || 1).padStart(2, "0")}`;
+    const headerTitle = `《${viewSnap.title || "未命名作品"}》 · ${epTag} 无剧透角色关系图 · SpoilerLock`;
+    const subStats = `已解锁 ${viewSnap.nodes.length} 角色 · ${(viewSnap.edges || []).length} 条关系 · ${(viewSnap.facts || []).length} 条安全事实（已严格剔除后续剧透）`;
+
+    const { pos, placedEdges } = layoutGraphData(viewSnap, W, H - 40, 54);
+    const out = [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
+      `<defs><linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#143631"/><stop offset="55%" stop-color="#0a1f1c"/><stop offset="100%" stop-color="#071513"/></linearGradient></defs>`,
+      `<rect width="${W}" height="${H}" fill="url(#bgGrad)"/>`,
+      `<rect x="18" y="16" width="${W - 36}" height="${H - 32}" rx="18" fill="none" stroke="#28524c" stroke-width="1.5"/>`,
+      `<text x="38" y="48" font-family="system-ui,Microsoft YaHei,sans-serif" font-size="18" font-weight="bold" fill="#a2f2d2">${escXml(headerTitle)}</text>`,
+      `<text x="38" y="70" font-family="system-ui,Microsoft YaHei,sans-serif" font-size="12" fill="#a6c4bd">${escXml(subStats)}</text>`,
+    ];
+
+    for (const item of placedEdges) {
+      const active = !hasFocus || focusEdgeSet.has(item.edge.id);
+      out.push(
+        `<line x1="${item.a.x}" y1="${item.a.y}" x2="${item.b.x}" y2="${item.b.y}" ` +
+        `stroke="${active ? "#5dd3b4" : "#224640"}" stroke-width="${active ? "2.4" : "1.3"}" stroke-opacity="${active ? "0.9" : "0.3"}"/>`
+      );
+    }
+    for (const item of placedEdges) {
+      const active = !hasFocus || focusEdgeSet.has(item.edge.id);
+      out.push(
+        `<rect x="${Math.round(item.mx - item.pillW / 2)}" y="${Math.round(item.my - 10)}" width="${item.pillW}" height="${item.pillH}" ` +
+        `rx="6" fill="#0a1f1c" fill-opacity="${active ? "0.92" : "0.55"}" stroke="${active ? "#2f645b" : "#1c3b36"}" stroke-width="1"/>`
+      );
+      out.push(
+        `<text x="${item.mx}" y="${item.my + 4}" text-anchor="middle" font-family="system-ui,Microsoft YaHei,sans-serif" ` +
+        `font-size="11.5" fill="${active ? "#ffad85" : "#4b716b"}" opacity="${active ? "1" : "0.5"}">${escXml(item.label)}</text>`
+      );
+    }
+    for (const n of viewSnap.nodes) {
+      const p = pos.get(n.id);
+      const isSelected = viewSnap.focusNodeId === n.id;
+      const isNeighbor = !hasFocus || focusSet.has(n.id);
+      out.push(`<g opacity="${isNeighbor ? "1" : "0.35"}">`);
+      out.push(
+        `<circle cx="${p.x}" cy="${p.y}" r="${isSelected ? 30 : 25}" fill="${isSelected ? "#1e5b51" : "#123a35"}" ` +
+        `stroke="${isSelected ? "#ffad85" : (hasFocus && isNeighbor ? "#5dd3b4" : "#a2f2d2")}" stroke-width="${isSelected ? 3.2 : 2.2}"/>`
+      );
+      out.push(
+        `<text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-family="system-ui,Microsoft YaHei,sans-serif" ` +
+        `font-size="13" font-weight="bold" fill="#ffffff">${escXml(n.name.slice(0, 6))}</text>`
+      );
+      out.push(`</g>`);
+    }
+    out.push(`</svg>`);
+    return out.join("\n");
+  }
+
+  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup };
   root.SpoilerDossier = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -204,6 +326,7 @@
   let currentEp = 1;
   let currentMs = null;
   let selectedNodeId = null;
+  let lastViewSnap = null;
   let searchQuery = "";
   let fsFilter = "all";
 
@@ -225,42 +348,46 @@
     const focusEdgeSet = new Set(viewSnap.focusEdgeIds || []);
     const hasFocus = Boolean(viewSnap.focusNodeId);
 
-    const cx = 340, cy = 210;
-    const rx = Math.min(230, 120 + nodes.length * 14);
-    const ry = Math.min(145, 95 + nodes.length * 8);
-    const pos = new Map();
-    nodes.forEach((n, idx) => {
-      const angle = (-Math.PI / 2) + (2 * Math.PI * idx) / nodes.length;
-      pos.set(n.id, {
-        x: nodes.length === 1 ? cx : Math.round(cx + rx * Math.cos(angle)),
-        y: nodes.length === 1 ? cy : Math.round(cy + ry * Math.sin(angle)),
-      });
-    });
+    const { pos, placedEdges } = layoutGraphData(viewSnap, 680, 420, 0);
 
-    for (const e of viewSnap.edges) {
-      const a = pos.get(e.source), b = pos.get(e.target);
-      if (!a || !b) continue;
+    for (const item of placedEdges) {
+      const e = item.edge;
       const active = !hasFocus || focusEdgeSet.has(e.id);
       const line = document.createElementNS(SVG_NS, "line");
-      line.setAttribute("x1", a.x);
-      line.setAttribute("y1", a.y);
-      line.setAttribute("x2", b.x);
-      line.setAttribute("y2", b.y);
+      line.setAttribute("x1", item.a.x);
+      line.setAttribute("y1", item.a.y);
+      line.setAttribute("x2", item.b.x);
+      line.setAttribute("y2", item.b.y);
       line.setAttribute("stroke", active ? "#5dd3b4" : "#224640");
       line.setAttribute("stroke-width", active ? "2.2" : "1.2");
       line.setAttribute("stroke-opacity", active ? "0.9" : "0.28");
       svg.appendChild(line);
+    }
 
-      const mx = Math.round((a.x + b.x) / 2);
-      const my = Math.round((a.y + b.y) / 2) - 5;
+    for (const item of placedEdges) {
+      const e = item.edge;
+      const active = !hasFocus || focusEdgeSet.has(e.id);
+      const pill = document.createElementNS(SVG_NS, "rect");
+      pill.setAttribute("class", "edge-pill");
+      pill.setAttribute("x", String(Math.round(item.mx - item.pillW / 2)));
+      pill.setAttribute("y", String(Math.round(item.my - 10)));
+      pill.setAttribute("width", String(item.pillW));
+      pill.setAttribute("height", String(item.pillH));
+      pill.setAttribute("rx", "6");
+      pill.setAttribute("fill", "#0a1f1c");
+      pill.setAttribute("fill-opacity", active ? "0.9" : "0.5");
+      pill.setAttribute("stroke", active ? "#2d5f56" : "#1b3a35");
+      pill.setAttribute("stroke-width", "1");
+      svg.appendChild(pill);
+
       const label = document.createElementNS(SVG_NS, "text");
-      label.setAttribute("x", mx);
-      label.setAttribute("y", my);
+      label.setAttribute("x", item.mx);
+      label.setAttribute("y", item.my + 4);
       label.setAttribute("text-anchor", "middle");
       label.setAttribute("font-size", "11");
       label.setAttribute("fill", active ? "#ffad85" : "#4b716b");
       label.setAttribute("opacity", active ? "1" : "0.45");
-      label.textContent = e.relation.slice(0, 14);
+      label.textContent = item.label;
       svg.appendChild(label);
     }
 
@@ -421,6 +548,7 @@
       focusNodeId: selectedNodeId || "",
       foreshadowStatus: fsFilter,
     });
+    lastViewSnap = viewSnap;
     if ($("clearSearchBtn")) $("clearSearchBtn").hidden = !searchQuery && !selectedNodeId && fsFilter === "all";
     $("nodeCount").textContent = String(viewSnap.nodes.length);
     $("edgeCount").textContent = String(viewSnap.edges.length);
@@ -490,6 +618,48 @@
         renderCurrent();
       });
     });
+
+    const downloadBlob = (blob, filename) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    if ($("exportSvgBtn")) {
+      $("exportSvgBtn").addEventListener("click", () => {
+        if (!lastViewSnap) return;
+        const svgText = buildExportSvgMarkup(lastViewSnap);
+        const name = `spoilerlock-dossier-${lastViewSnap.pack_id}-ep${String(lastViewSnap.episode).padStart(2, "0")}.svg`;
+        downloadBlob(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }), name);
+      });
+    }
+
+    if ($("exportPngBtn")) {
+      $("exportPngBtn").addEventListener("click", () => {
+        if (!lastViewSnap) return;
+        const svgText = buildExportSvgMarkup(lastViewSnap, { width: 960, height: 620 });
+        const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1920;
+          canvas.height = 1240;
+          const ctx2d = canvas.getContext("2d");
+          if (ctx2d) {
+            ctx2d.scale(2, 2);
+            ctx2d.drawImage(img, 0, 0, 960, 620);
+          }
+          const name = `spoilerlock-dossier-${lastViewSnap.pack_id}-ep${String(lastViewSnap.episode).padStart(2, "0")}.png`;
+          canvas.toBlob(blob => { if (blob) downloadBlob(blob, name); }, "image/png");
+        };
+        img.src = dataUrl;
+      });
+    }
     renderCurrent();
   }
 

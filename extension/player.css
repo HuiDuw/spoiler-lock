@@ -61,9 +61,15 @@
 #sl-heatmap {margin:-6px 0 10px;padding:7px 9px;border:1px solid var(--sl-line);border-radius:10px;background:#0a201f}
 .sl-hm-head {display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sl-muted);margin-bottom:5px}
 #sl-hm-peak {color:#ffad85;font-weight:600}
-#sl-hm-bars {display:flex;align-items:flex-end;gap:2px;height:24px}
-.sl-hm-bar {flex:1;min-width:4px;background:#264642;border-radius:2px 2px 0 0;transition:height .15s ease}
-.sl-hm-bar.hit {background:var(--sl-mint)}
+#sl-hm-bars {display:flex;align-items:flex-end;gap:2px;height:26px}
+#sl-overlay-root .sl-hm-bar {
+  flex:1;min-width:4px;min-height:0;padding:0;border:none;
+  background:#264642;border-radius:2px 2px 0 0;transition:height .15s ease,transform .12s ease
+}
+#sl-overlay-root .sl-hm-bar.hit {background:var(--sl-mint)}
+#sl-overlay-root .sl-hm-bar.current {box-shadow:0 0 0 1px #ffad85, inset 0 2px 0 #ffad85}
+#sl-overlay-root .sl-hm-bar:hover {transform:scaleY(1.08);filter:brightness(1.15)}
+#sl-hm-detail {margin-top:4px;font-size:11px;color:#ffad85}
 #sl-keywords-box {margin-top:10px;border-top:1px solid var(--sl-line);padding-top:8px}
 #sl-keywords-box summary {cursor:pointer;color:var(--sl-muted);font-size:12px;user-select:none}
 .sl-kw-form {display:flex;gap:6px;margin:8px 0 6px}

@@ -55,6 +55,14 @@ def test_dossier_snapshot_unit_zero_forward_leak():
     assert.ok(fOpenFs.foreshadowings.every(f => f.status === 'open'));
     const fResolvedFs = D.filterDossierSnapshot(s16, { foreshadowStatus: 'resolved' });
     assert.ok(fResolvedFs.foreshadowings.every(f => f.status === 'resolved'));
+
+    // 导出矢量关系图 SVG 严格仅包含当前解锁快照且零前向泄露
+    const svg5 = D.buildExportSvgMarkup(s5);
+    assert.ok(svg5.includes('<svg') && svg5.includes('命运石之门') && svg5.includes('EP05'));
+    assert.ok(svg5.includes('冈部伦太郎'));
+    for (const bad of ['Rounder', '桶子的女儿', 'FB', '自尽']) {
+      assert.ok(!svg5.includes(bad), 'SVG 导出泄露词: ' + bad);
+    }
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -109,6 +117,14 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
 
         dossier.click('.fs-filter-btn[data-fs-filter="open"]')
         pw.expect(dossier.locator('.fs-filter-btn[data-fs-filter="open"]')).to_have_attribute("aria-pressed", "true")
+
+        # 导出 SVG / PNG 图谱触发验证（关系文字带胶囊衬底）
+        pw.expect(dossier.locator("#graphSvg rect.edge-pill")).not_to_have_count(0)
+        with dossier.expect_download() as dl_svg:
+            dossier.click("#exportSvgBtn")
+        assert dl_svg.value.suggested_filename.endswith(".svg")
+        pw.expect(dossier.locator("#exportPngBtn")).to_be_visible()
+        dossier.click("#exportPngBtn")
 
         # 拖动进度滑块至 EP16，验证未来关系与事实正常解锁
         dossier.locator("#epSlider").fill("16")

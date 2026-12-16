@@ -161,6 +161,17 @@ input[type="range"] { width: 100%; accent-color: var(--mint); cursor: pointer; }
   color: var(--mint);
   border-color: var(--mint);
 }
+.graph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mini-btn {
+  background: var(--card);
+  color: var(--mint);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font: 12px/1.5 inherit;
+  cursor: pointer;
+}
+.mini-btn:hover { border-color: var(--mint); background: #19443d; }
 @media (max-width: 900px) {
   .toolbar { grid-template-columns: 1fr; }
   .grid { grid-template-columns: 1fr; }

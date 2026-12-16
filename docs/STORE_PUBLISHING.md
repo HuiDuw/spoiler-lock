@@ -79,7 +79,7 @@
 | 宣传图 3（追番日历） | `docs/assets/calendar.png` | 展示每周日历视图与本地提醒 |
 | 宣传图 4（知识包中心） | `docs/assets/knowledge_hub.png` | 展示 Knowledge Hub 20 部作品清单与可选扩展筛选 |
 | 宣传图 5（追番战报卡） | `docs/assets/watch-card.png` | 展示 1080×1350 离线追番战报图导出效果 |
-| 宣传图 6（无剧透剧情档案） | `docs/assets/dossier_graph.png` | 展示纯离线进度锁角色关系图谱、大事记与伏笔板 |
+| 宣传图 6（无剧透剧情档案） | `docs/assets/dossier_graph.png` | 展示纯离线进度锁角色关系图谱（胶囊防重叠）、交互检索与 SVG/PNG 导出 |
 
 ---
 

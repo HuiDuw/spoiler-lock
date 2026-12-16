@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.26.0] - 2026-12-17
+- **全仓 20 部知识包 0 泄露强制门禁**：`scripts/validate_packs.py` 扩展同时扫描 `data/packs`（4 部内置）与 `hub/packs`（16 部 Hub），校验 `pack_id` 唯一性、实体引用完整性及 `AntiSpoilerPackAuditor` 零前向泄露（20/20 通过）。
+- **播放页交互式剧透热力时间轴**：`extension/content.js` 将 `#sl-heatmap` 升级为可点击时间按钮，高亮当前播放分钟游标（`.current`），点击任意分钟柱可定位播放器附近位置并展示匿名区间拦截计数 `#sl-hm-detail`（不保存原文）。
+- **离线剧情档案关系图防重叠优化与 SVG / 高清 PNG 导出**：`extension/dossier.js` 为关系边标签增加法向避让与深色圆角胶囊衬底（`.edge-pill`），新增导出纯函数 `buildExportSvgMarkup`，并在界面提供「导出 SVG」与 2x 高清「导出 PNG」按钮（仅导出当前锁死进度的安全关系网）。
+
 ## [0.25.0] - 2026-12-17
 - **Knowledge Hub 扩充至 20 部作品（Hub r6）**：新增《怪物 MONSTER》（`monster`，74 集）、《心理测量者 第一季》（`psycho_pass_s1`，22 集）、《CLANNAD ～AFTER STORY～》（`clannad_after_story`，24 集）与《来自新世界》（`shinsekai_yori`，25 集）4 部经典高口碑高剧透风险知识包，`registry.json` 与 `catalog.json` 同步升级至 `revision: 6`，通过零前向泄露审计、全后端入库测试与双端解锁翻转测试。
 - **双端性能微基准与可复现基准报告（`docs/BENCHMARKS.md`）**：扩展 `scripts/generate_benchmark_summary.py`，实测 Python `OnnxDanmakuScorer` 与浏览器同源 `StandaloneEngine`（Node）对 220 条非缓存弹幕的 Avg / P50 / P95 / P99 延迟、吞吐及扩展产物 1 MiB 预算占用比，并新增 `--write-doc docs/BENCHMARKS.md` 一键生成基准报告。

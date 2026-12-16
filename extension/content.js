@@ -44,6 +44,7 @@
   let count = 0;
   let pageHiddenCount = 0;
   let blockedBuckets = new Map();
+  let heatmapNote = "";
   let warning = "";
   let generation = 0;
   const $ = id => document.getElementById("sl-" + id);
@@ -69,13 +70,16 @@
   function renderHeatmap(ctx = context()) {
     const box = $("heatmap");
     const barsEl = $("hm-bars");
+    const detailEl = $("hm-detail");
     if (!box || !barsEl) return;
     if (!config.enabled || !blockedBuckets.size) {
       box.hidden = true;
       return;
     }
     box.hidden = false;
-    const videoDurMin = Math.floor((videoElement()?.duration || 0) / 60);
+    const video = videoElement();
+    const videoDurMin = Math.floor((video?.duration || 0) / 60);
+    const curMin = video && Number.isFinite(video.currentTime) ? Math.floor(video.currentTime / 60) : -1;
     const maxMinInData = Math.max(0, ...blockedBuckets.keys());
     const span = Math.max(maxMinInData + 1, videoDurMin + 1, 12);
     const bucketCount = Math.min(24, span);
@@ -96,14 +100,33 @@
     const maxBinHits = Math.max(1, ...bins.map(b => b.hits));
     if ($("hm-title")) $("hm-title").textContent = `本集剧透分布 (${totalHits} 条)`;
     if ($("hm-peak")) $("hm-peak").textContent = peakHits ? `峰值 ${String(peakMin).padStart(2, "0")}:00 (${peakHits} 条)` : "";
+    if (detailEl) {
+      detailEl.hidden = !heatmapNote;
+      detailEl.textContent = heatmapNote;
+    }
     barsEl.replaceChildren();
     for (const b of bins) {
-      const bar = document.createElement("span");
-      bar.className = "sl-hm-bar" + (b.hits > 0 ? " hit" : "");
-      bar.style.height = (b.hits ? Math.max(22, Math.round((b.hits / maxBinHits) * 100)) : 12) + "%";
       const endMin = b.startMin + binSize - 1;
+      const isCurrent = curMin >= b.startMin && curMin <= endMin;
+      const bar = document.createElement("button");
+      bar.type = "button";
+      bar.className = "sl-hm-bar" + (b.hits > 0 ? " hit" : "") + (isCurrent ? " current" : "");
+      bar.dataset.startMin = String(b.startMin);
+      bar.style.height = (b.hits ? Math.max(22, Math.round((b.hits / maxBinHits) * 100)) : 12) + "%";
       const rangeText = binSize === 1 ? `第 ${b.startMin} 分钟` : `第 ${b.startMin}~${endMin} 分钟`;
-      bar.title = `${rangeText}：拦截 ${b.hits} 条剧透`;
+      const desc = `${rangeText}：拦截 ${b.hits} 条剧透`;
+      bar.title = desc;
+      bar.setAttribute("aria-label", desc);
+      bar.addEventListener("click", () => {
+        const v = videoElement();
+        if (v && Number.isFinite(v.duration) && v.duration > 0) {
+          v.currentTime = Math.min(b.startMin * 60, Math.max(0, v.duration - 1));
+          heatmapNote = `已定位第 ${String(b.startMin).padStart(2, "0")}:00 附近 · 本段拦截 ${b.hits} 条剧透`;
+        } else {
+          heatmapNote = `${rangeText} · 本段拦截 ${b.hits} 条剧透`;
+        }
+        renderHeatmap(context());
+      });
       barsEl.appendChild(bar);
     }
   }
@@ -184,6 +207,7 @@
       send("SET_BADGE", { count });
       pageHiddenCount = 0;
       blockedBuckets = new Map();
+      heatmapNote = "";
       pageShield?.resetCache();
       pageShield?.clearMasks();
     }
@@ -696,6 +720,7 @@
         <div id="sl-heatmap" hidden>
           <div class="sl-hm-head"><span id="sl-hm-title"></span><span id="sl-hm-peak"></span></div>
           <div id="sl-hm-bars" aria-label="本集剧透拦截分布"></div>
+          <div id="sl-hm-detail" hidden></div>
         </div>
         <div id="sl-page-shield" hidden></div>
         <label class="sl-line">当前页面<select id="sl-pack"></select></label>

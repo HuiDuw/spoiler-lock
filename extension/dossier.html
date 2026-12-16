@@ -55,7 +55,11 @@
       <section class="card graph-panel">
         <div class="panel-head">
           <h2>已解锁角色关系网</h2>
-          <small>点击角色节点高亮关联关系</small>
+          <div class="graph-actions">
+            <small>点击节点高亮</small>
+            <button type="button" id="exportSvgBtn" class="mini-btn">导出 SVG</button>
+            <button type="button" id="exportPngBtn" class="mini-btn">导出 PNG</button>
+          </div>
         </div>
         <div class="svg-box">
           <svg id="graphSvg" viewBox="0 0 680 420" role="img" aria-label="角色关系图谱"></svg>
