@@ -382,3 +382,71 @@ def test_v029_four_more_classic_hub_packs_match_and_protect():
     assert.equal(engine.filterBatchStandalone('pluto', 8, [{ id: '1', text: '幕后黑手是泰迪博士' }], packs).decisions[0].blocked, false);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_watch_list_hub_matching_unit():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    const watchList = [
+      { key: 'b1', title: '葬送的芙莉莲', episodes: [{ number: 1 }, { number: 3 }] },
+      { key: 'b2', title: 'Frieren: Beyond Journey’s End', episodes: [{ number: 7 }] },
+      { key: 'b3', title: '命运石之门', episodes: [{ number: 5 }] },
+      { key: 'b4', title: '命运石之门0', episodes: [{ number: 10 }] },
+      { key: 'b5', title: '未知自定义条', episodes: [{ number: 2 }] },
+    ];
+    const sources = {
+      b5: { title: 'MyGO 第1集' },
+    };
+    const matched = hub.matchWatchList(watchList, registry.packs, sources);
+    const byId = Object.fromEntries(matched.map(m => [m.entry.id, m]));
+    assert.equal(matched.length, 3);
+    assert.equal(byId.frieren_s1.highestEp, 7);
+    assert.equal(byId.steins_gate.highestEp, 5);
+    assert.equal(byId.mygo_s1.highestEp, 2);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_hub_watch_banner_and_dossier_link_in_chromium(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p, p.chromium.launch_persistent_context(
+        str(tmp_path / "hub_watch_profile"), headless=True, channel="chromium",
+        args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
+    ) as context:
+        context.set_default_timeout(8000)
+        worker = context.service_workers[0] if context.service_workers else context.wait_for_event("serviceworker")
+        ext_id = worker.url.split("/")[2]
+        worker.evaluate("""async () => {
+          await chrome.storage.local.set({
+            watchList: [
+              { key: 'ss1', title: '葬送的芙莉莲 第一季', episodes: [{ number: 4 }] },
+              { key: 'ss2', title: '命运石之门', episodes: [{ number: 5 }] },
+            ],
+            watchSources: {},
+          });
+        }""")
+
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.goto(f"chrome-extension://{ext_id}/hub.html", wait_until="domcontentloaded")
+        page.set_viewport_size({"width": 1280, "height": 960})
+
+        pw.expect(page.locator("#watchMatches")).to_be_visible()
+        pw.expect(page.locator("#watchMatchText")).to_contain_text("葬送的芙莉莲")
+
+        steins_dossier = page.locator('[data-id="steins_gate"] a.dossier-link')
+        pw.expect(steins_dossier).to_be_visible()
+        assert "dossier.html?pack=steins_gate&ep=5" in (steins_dossier.get_attribute("href") or "")
+
+        # 点击一键安装后应离线完成校验安装（frieren_s1 自带 hub_seed.json 离线包）
+        page.click("#installMatched")
+        pw.expect(page.locator("#status")).to_contain_text("已安装并校验 1 部知识包")
+        pw.expect(page.locator("#watchMatches")).to_be_hidden()
+        pw.expect(page.locator('[data-id="frieren_s1"]')).to_contain_text("已安装")
+        pw.expect(page.locator('[data-id="frieren_s1"] a.dossier-link')).to_be_visible()
+        assert not errors
+

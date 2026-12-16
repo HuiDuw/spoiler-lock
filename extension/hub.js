@@ -8,7 +8,7 @@ const el = (tag, value, cls) => {
 };
 const hub = SpoilerHub;
 const storage = chrome.storage.local;
-const keys = ["hubCatalog","hubPacks","customPacks","hubChecked"];
+const keys = ["hubCatalog","hubPacks","customPacks","hubChecked","watchList","watchSources"];
 let local, registry, saved, filter = "all", busy = false;
 const focusId = () => location.hash.slice(1);
 const message = (value, error = false) => {
@@ -54,6 +54,31 @@ function rows() {
 
 function render() {
   const data = rows();
+  const matchedList = hub.matchWatchList(saved.watchList || [], registry.packs, saved.watchSources || {});
+  const matchedMap = new Map(matchedList.map(m => [m.entry.id, m]));
+  const missingMatched = matchedList.filter(m => !sourceFor(m.entry.id, saved).active && !sourceFor(m.entry.id, saved).custom);
+  const updatable = data.filter(r => r.update).map(r => r.p);
+
+  const watchBanner = $("watchMatches");
+  if (watchBanner) {
+    watchBanner.hidden = !missingMatched.length;
+    if (missingMatched.length) {
+      const names = missingMatched.slice(0, 4).map(m => `《${m.entry.title}》`).join("、") + (missingMatched.length > 4 ? " 等" : "");
+      $("watchMatchText").textContent = `你的追番片单中有 ${missingMatched.length} 部作品可启用专属知识包：${names}（仅本地匹配，不上传片单）。`;
+      $("installMatched").disabled = busy;
+      $("installMatched").onclick = () => run(() => installBatch(missingMatched.map(m => m.entry), "安装"));
+    }
+  }
+  const updateAllBtn = $("updateAll");
+  if (updateAllBtn) {
+    updateAllBtn.hidden = !updatable.length;
+    updateAllBtn.disabled = busy;
+    if (updatable.length) {
+      updateAllBtn.textContent = `一键更新全部 (${updatable.length})`;
+      updateAllBtn.onclick = () => run(() => installBatch(updatable, "更新"));
+    }
+  }
+
   const tests = {all:() => true, installed:r => r.active || r.custom, optional:r => !r.p.builtin, updates:r => r.update};
   for (const tab of document.querySelectorAll("nav button")) {
     const key = tab.dataset.filter;
@@ -97,6 +122,13 @@ function render() {
       if (isSeed(p)) actions.append(el("small","可离线安装"));
     }
     if (installed) button(base ? "恢复内置" : "移除",() => remove(p,installed),"secondary");
+    if (active || custom) {
+      const matched = matchedMap.get(p.id);
+      const safeEp = Math.max(1, matched?.highestEp || 1);
+      const link = el("a", "剧情档案 ↗", "dossier-link");
+      link.href = `dossier.html?pack=${encodeURIComponent(p.id)}&ep=${safeEp}`;
+      actions.append(link);
+    }
     item.append(cover(p.id),body,actions);
     $("list").append(item);
   }
@@ -147,8 +179,7 @@ async function checkUpdates() {
 function isSeed(p) {
   return p.id===hub.seed && local.packs.some(item => item.id===p.id && item.sha256===p.sha256);
 }
-async function install(p) {
-  message("正在获取并校验《"+p.title+"》…");
+async function applyPack(p) {
   const data = isSeed(p) ? await (await fetch("assets/hub_seed.json")).arrayBuffer() : await hub.fetchPack(p);
   const pack = await hub.verify(p,data,validatePack);
   await locked(async (state,current) => {
@@ -159,7 +190,28 @@ async function install(p) {
     if (active) hub.upgrade(active,p);
     await storage.set({hubPacks:{...state.hubPacks,[p.id]:{entry:p,pack}}});
   });
+}
+async function install(p) {
+  message("正在获取并校验《"+p.title+"》…");
+  await applyPack(p);
   message("《"+p.title+"》v"+p.version+" 已校验并启用。刷新已打开的播放页可重新过滤弹幕。");
+}
+async function installBatch(entries, actionLabel = "安装") {
+  if (!entries.length) return;
+  let ok = 0;
+  const failed = [];
+  for (const p of entries) {
+    message(`正在${actionLabel}《${p.title}》（${ok + failed.length + 1}/${entries.length}）…`);
+    try {
+      await applyPack(p);
+      ok++;
+    } catch (err) {
+      failed.push(`《${p.title}》(${err.message || err})`);
+    }
+  }
+  const summary = `已${actionLabel}并校验 ${ok} 部知识包` +
+    (failed.length ? `；失败 ${failed.length} 部：${failed.slice(0, 2).join("、")}` : "。刷新已打开的播放页可重新过滤弹幕。");
+  message(summary, failed.length > 0 && ok === 0);
 }
 async function remove(p,previous) {
   if (!confirm("移除《"+p.title+"》的 Hub 副本？内置包和手动包将保留。")) return;

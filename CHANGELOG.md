@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.32.0] - 2026-12-17
+- **Knowledge Hub × 追番中心智能联动推荐**：`extension/hub_core.js` 新增并导出纯函数 `matchWatchList(watchList, entries, sources)`，在本机将追番片单按中英文别名无剧透匹配目录知识包、去重并计算最远已看集数；`extension/hub.html` / `hub.js` 顶部新增「一键安装匹配包」推荐横幅（`#watchMatches`）与「一键更新全部」（`#updateAll`），批量拉取仍严格执行逐包 `SHA-256` 校验与 `chrome.locks` 串行写入。
+- **跨中心直达与无剧透剧情档案闭环**：知识包中心顶栏补齐「我的追番 ↗」「剧情档案 ↗」双入口；所有已启用知识包卡片新增「剧情档案 ↗」（`.dossier-link`），自动携带用户已看最远集数 `?pack=<id>&ep=<safeEp>` 锁定进度；同步刷新 `docs/assets/knowledge_hub.png`。
+
 ## [0.31.0] - 2026-12-17
 - **CLI 贡献者与运维工具链扩展**：`src/spoiler_lock/cli.py` 新增 `spoiler-lock audit <文件或目录>`（支持 Schema 校验、零前向泄露审计、`pack_id` 唯一性检测与 `--json` 输出）以及 `spoiler-lock list-packs`（支持 `--include-hub`/`--builtin-only`、`--json` 与时间轴粒度汇总）。
 - **本地工作台实时规模栏与多番筛选**：`src/spoiler_lock/server/static/index.html` 顶栏接入 `GET /api/stats/summary` 展示实时版本/番剧/角色/事实/词条及 INT8 状态（`#engineStatusBar`），新增番剧快速筛选框 `#packFilterInput`，并为未预设快捷按钮的 Hub 知识包自动生成多段里程碑与通用防剧透示例提问；同步刷新 `docs/assets/dashboard_preview.png` 与 `CONTRIBUTING.md`。

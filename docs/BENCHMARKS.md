@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本**：`v0.31.0` · **Knowledge Hub**：`r7 (24 部作品)` · **扩展包预算**：`671.2 KB / 1024 KB (65.5%)`
+> **版本**：`v0.32.0` · **Knowledge Hub**：`r7 (24 部作品)` · **扩展包预算**：`671.2 KB / 1024 KB (65.5%)`
 
 ---
 
@@ -23,8 +23,8 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4459 | 0.4277 | 0.74 | 0.8875 | 2240.3 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.3803 | 0.0921 | 1.8008 | 2.4591 | 2625.1 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4576 | 0.4253 | 0.7698 | 1.0655 | 2183.3 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.3882 | 0.0949 | 1.7452 | 2.424 | 2572.1 |
 
 ---
 

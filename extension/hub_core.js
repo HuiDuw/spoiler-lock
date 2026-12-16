@@ -188,7 +188,40 @@
     return found;
   }
 
-  const api = {catalog, advance, latest, compare, upgrade, verify, refresh, fetchPack, merge, match, playback, seed};
+  /**
+   * 在本地将追番片单与知识包目录按标题/关联标题匹配，去重并保留最远观看集数。
+   */
+  function matchWatchList(watchList, entries, sources = {}) {
+    if (!Array.isArray(watchList) || !Array.isArray(entries) || !entries.length) return [];
+    const byId = new Map();
+    for (const row of watchList) {
+      if (!row || typeof row !== "object") continue;
+      const candidates = [row.title, sources?.[row.key]?.title].filter(Boolean);
+      let matched = null;
+      for (const name of candidates) {
+        matched = match(name, entries);
+        if (matched) break;
+      }
+      if (!matched) continue;
+      let rawMax = 0;
+      for (const ep of row.episodes || []) {
+        if (Number.isInteger(ep?.number) && ep.number > rawMax) rawMax = ep.number;
+      }
+      const highestEp = Math.min(matched.episodes, Math.max(0, rawMax));
+      const prev = byId.get(matched.id);
+      if (!prev || highestEp > prev.highestEp) {
+        byId.set(matched.id, {
+          entry: matched,
+          rowKey: row.key || "",
+          rowTitle: row.title || matched.title,
+          highestEp,
+        });
+      }
+    }
+    return Array.from(byId.values());
+  }
+
+  const api = {catalog, advance, latest, compare, upgrade, verify, refresh, fetchPack, merge, match, matchWatchList, playback, seed};
   root.SpoilerHub = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

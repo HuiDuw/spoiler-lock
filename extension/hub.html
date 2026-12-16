@@ -18,17 +18,28 @@
       </svg>
       SpoilerLock <span>Knowledge Hub</span>
     </div>
-    <a href="https://github.com/HuiDuw/spoiler-lock/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">贡献知识包 ↗</a>
+    <div class="top-links">
+      <a href="shelf.html">我的追番 ↗</a>
+      <a href="dossier.html">剧情档案 ↗</a>
+      <a href="https://github.com/HuiDuw/spoiler-lock/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">贡献知识包 ↗</a>
+    </div>
   </div></header>
   <main class="wrap">
     <section class="heading">
       <div><h1>知识包中心</h1><p>按作品添加防剧透规则。匹配到对应播放页后，扩展会自动启用。</p></div>
       <div class="sync">
-        <button id="refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg>检查更新</button>
+        <div class="sync-buttons">
+          <button id="updateAll" class="primary" hidden>一键更新全部</button>
+          <button id="refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg>检查更新</button>
+        </div>
         <small id="revision"></small>
       </div>
     </section>
     <p id="status" role="status" hidden></p>
+    <section id="watchMatches" class="watch-banner" hidden>
+      <div id="watchMatchText"></div>
+      <button id="installMatched" class="primary">一键安装匹配包</button>
+    </section>
     <div class="toolbar">
       <nav aria-label="按状态筛选">
         <button data-filter="all" aria-pressed="true">全部</button>

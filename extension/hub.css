@@ -24,6 +24,10 @@ button:disabled{opacity:.5;cursor:progress}
 :focus-visible{outline:3px solid #e88144;outline-offset:3px}
 .sync{flex-direction:column;gap:6px;align-items:end}
 .sync small{font-size:12px}
+.sync-buttons,.top-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top-links a{white-space:nowrap}
+.primary{background:#ff7849;color:#152d2b}
+.watch-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 20px;margin-bottom:18px;border-radius:12px;background:var(--mint);border:1px solid #a8d4c1;color:var(--ink);font-size:14px}
 nav{gap:4px}
 nav button,.secondary{color:var(--sub);background:transparent}
 nav button[aria-pressed=true]{background:white;color:var(--ink);border-color:var(--line);box-shadow:0 2px 3px #15382b08}
@@ -43,7 +47,9 @@ details p{font:12px/1.7 ui-monospace,monospace;margin:6px 0}
 .actions .primary{background:#ff7849;color:#152d2b;min-width:108px}
 .actions small{width:100%;text-align:right}
 .badge{color:var(--green);background:var(--mint);padding:4px 11px;border-radius:6px;font-size:13px;font-weight:600}
-.secondary{border:1px solid var(--line);font-size:13px;padding:6px 12px}
+.secondary,.dossier-link{border:1px solid var(--line);font-size:13px;padding:6px 12px}
+.dossier-link{border-radius:9px;color:var(--ink);background:white;font-weight:600;text-decoration:none;white-space:nowrap}
+.dossier-link:hover{border-color:var(--green);color:var(--green);text-decoration:none}
 #status,#empty,aside{padding:14px 20px;border-radius:12px;font-size:14px;background:var(--mint);color:var(--green);overflow-wrap:anywhere}
 #status{margin-bottom:18px}
 #status.error{background:#ffe7da;color:#9d3417}
