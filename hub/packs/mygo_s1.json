@@ -1,0 +1,208 @@
+{
+  "schema_version": 2,
+  "pack_id": "mygo_s1",
+  "title": "BanG Dream! It's MyGO!!!!!",
+  "aliases": [
+    "MyGO",
+    "迷途之子",
+    "It's MyGO!!!!!",
+    "BanG Dream! It's MyGO"
+  ],
+  "total_episodes": 13,
+  "description": "《BanG Dream! It's MyGO!!!!!》（TV 全 13 集）防剧透知识包，严格封锁第 7 集《春日影》崩溃名场面与第 13 集丰川祥子真相。",
+  "entities": [
+    {
+      "id": "tomori",
+      "name": "高松灯",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "灯", "revealed_at_ep": 1 },
+        { "alias": "灯宝", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "感性细腻、常觉得自己与世界格格不入的高一少女，喜欢收集创可贴和石头。曾经是 CRYCHIC 的主唱，至今背负解散阴影，渴望“一生一起组乐队”。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "勇敢在台上独自朗诵内心心声《诗超绊》，用直白真挚的呐喊把四分五裂的队友重新拉回同一舞台。"
+        }
+      ]
+    },
+    {
+      "id": "anon",
+      "name": "千早爱音",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "爱音", "revealed_at_ep": 1 },
+        { "alias": "ano", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "从英国留学退回转入羽丘的开朗女生，爱出风头、有点小虚荣但行动力超强，为拉近人际关系拉拢高松灯重新组建乐队。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "在承受背负他人旧梦的失落退出后，被灯一句真诚挽留打动，放下心防正式成为乐队不可或缺的节奏吉他手。"
+        }
+      ]
+    },
+    {
+      "id": "soyo",
+      "name": "长崎爽世",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "爽世", "revealed_at_ep": 1 },
+        { "alias": "soyorin", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "大小姐名校月之森的温柔大姐姐型贝斯手，善于察言观色、包容照顾所有人。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "在首演舞台听见前乐队曲目《春日影》后当场情绪崩溃失控；实际上组建新乐队的初衷是为了暗中复活 CRYCHIC。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "卸下温柔假面彻底坦露自私与脆弱的一面后，反而与大家建立了直来直去的新型羁绊。"
+        }
+      ]
+    },
+    {
+      "id": "taki",
+      "name": "椎名立希",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "立希", "revealed_at_ep": 1 },
+        { "alias": "riki", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "花咲川作曲兼鼓手，性格暴躁直接、说话带刺但对音乐极其认真，格外守护高松灯的心血。"
+        }
+      ]
+    },
+    {
+      "id": "rana",
+      "name": "要乐奈",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        { "alias": "乐奈", "revealed_at_ep": 3 },
+        { "alias": "猫猫", "revealed_at_ep": 3 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "如流浪猫般神出鬼没、爱吃抹茶芭菲的天才野路子吉他少女，总是凭直觉跟紧“有趣的女人”高松灯。"
+        }
+      ]
+    },
+    {
+      "id": "sakiko",
+      "name": "丰川祥子",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "祥子", "revealed_at_ep": 1 },
+        { "alias": "大祥老师", "revealed_at_ep": 1 },
+        { "alias": "Oblivionis", "revealed_at_ep": 13 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "曾经亲手发起 CRYCHIC 又突然在雨夜冷酷宣布退团解散的核心钢琴少女，行为动机谜团重重。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "真相在季终揭晓：因家庭骤变沦落贫苦与父亲颓废，退学并打零工度日的她，亲手组建起商业蒙面乐队 Ave Mujica 试图靠音乐谋生。"
+        }
+      ]
+    },
+    {
+      "id": "mutsumi",
+      "name": "若叶睦",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "睦头人", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "寡言少语、喜欢种黄瓜的原 CRYCHIC 成员，是祥子极少数真正信任的人。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "mg_e1", "source": "anon", "target": "tomori", "relation": "相互治愈前行的主唱与吉他搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集爱音从零出发靠近内向的高松灯。" },
+    { "id": "mg_e2", "source": "soyo", "target": "sakiko", "relation": "苦苦恳求复辟前乐队的复杂执念", "valid_from_ep": 1, "valid_to_ep": 9, "evidence": "第1~9集爽世暗中追查并跪求祥子回归。" },
+    { "id": "mg_e3", "source": "tomori", "target": "soyo", "relation": "经《诗超绊》直面矛盾后重建的新乐队伙伴", "valid_from_ep": 10, "valid_to_ep": null, "evidence": "第10集灯亲自拽爽世登台以歌声和解。" }
+  ],
+  "facts": [
+    { "id": "mgf_01", "revealed_at_ep": 1, "entity_ids": ["tomori", "anon", "sakiko", "soyo", "taki"], "tags": ["CRYCHIC解散", "一生一世"], "summary": "一年前雨夜丰川祥子突然当众退团导致 CRYCHIC 崩盘。转入羽丘的千早爱音为了组乐队主动找上高松灯，阴差阳错再次将曾属旧团的爽世与立希聚拢起来。" },
+    { "id": "mgf_03", "revealed_at_ep": 3, "entity_ids": ["tomori", "sakiko", "rana"], "tags": ["初识初心", "吉他猫猫"], "summary": "第 3 集通过高松灯的第一视角回忆，重温了最初祥子在阳光下邀请灯一起写歌、彼此约定组乐队的纯净岁月；现实中天才吉他手要乐奈也加入排练。" },
+    { "id": "mgf_07", "revealed_at_ep": 7, "entity_ids": ["tomori", "anon", "soyo", "taki", "sakiko", "mutsumi"], "tags": ["春日影", "舞台崩溃"], "summary": "首次 Live 顺利开场，但乐奈突发弹起前奏，促使全队献唱原团队歌曲《春日影》。坐在台下观演的丰川祥子掩面冲出场外，台上的爽世情绪彻底失控崩溃，并在后台质问“为什么要演奏春日影！”。" },
+    { "id": "mgf_10", "revealed_at_ep": 10, "entity_ids": ["tomori", "anon", "soyo", "taki", "rana"], "tags": ["诗超绊", "破镜重圆"], "summary": "陷入散伙边缘后，高松灯鼓起勇气在 Live House 独自吟唱内心告白，并用温柔却坚定的牵手把爱音和爽世拉回舞台合奏《诗超绊》，五人终于痛哭破防和解。" },
+    { "id": "mgf_13", "revealed_at_ep": 13, "entity_ids": ["sakiko", "mutsumi"], "tags": ["Ave Mujica", "家道中落", "客服小祥"], "summary": "季终集全面转入新乐队 Ave Mujica 首演。随着演出落幕，揭晓祥子退团背后竟是家道骤衰与被逐出豪门、不得不放学后做电话客服兼职并独自照顾酗酒父亲的沉重现实。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "mgfs_01",
+      "title": "第 1 集丰川祥子为什么极其决绝甚至冷漠地宣布退出并解散 CRYCHIC",
+      "planted_ep": 1,
+      "resolved_ep": 13,
+      "planted_desc": "明明前几周还满脸笑意组织大家排练，祥子却在一个雨夜说出伤人话语单方面断绝联系。",
+      "resolved_desc": "第13集揭露祥子家庭破产、亲父被逐出家门，为了独立养家她甚至连上月之森的钢琴与时间都已无力维持。"
+    },
+    {
+      "id": "mgfs_02",
+      "title": "一直温顺迎合所有人的长崎爽世真实在乎的是什么",
+      "planted_ep": 2,
+      "resolved_ep": 7,
+      "planted_desc": "爽世对素不相识的爱音表现得异常热络，同时多次与冷淡的若叶睦私下联络。",
+      "resolved_desc": "爽世原本把新乐队当成复活 CRYCHIC 的跳板，直到第 7 集舞台响起那首禁曲后伪装彻底崩裂。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "为什么要演奏春日影", "revealed_at_ep": 7, "category": "meme", "entity_id": "soyo" },
+    { "term": "春日影破防", "revealed_at_ep": 7, "category": "plot", "entity_id": "soyo" },
+    { "term": "诗超绊", "revealed_at_ep": 10, "category": "plot", "entity_id": "tomori" },
+    { "term": "家道中落", "revealed_at_ep": 13, "category": "plot", "entity_id": "sakiko" },
+    { "term": "客服小祥", "revealed_at_ep": 13, "category": "meme", "entity_id": "sakiko" },
+    { "term": "Ave Mujica", "revealed_at_ep": 13, "category": "organization", "entity_id": "sakiko" },
+    { "term": "Oblivionis", "revealed_at_ep": 13, "category": "identity", "entity_id": "sakiko" }
+  ],
+  "events": [
+    {
+      "id": "mg_ev_haruhikage",
+      "kind": "plot",
+      "revealed_at_ep": 7,
+      "groups": [
+        ["春日影"],
+        ["破防", "崩溃", "为什么要演奏", "爽世"]
+      ],
+      "entity_ids": ["soyo", "sakiko"]
+    },
+    {
+      "id": "mg_ev_sakiko",
+      "kind": "identity",
+      "revealed_at_ep": 13,
+      "groups": [
+        ["祥子", "大祥", "小祥"],
+        ["家道中落", "破产", "客服", "酗酒", "Ave Mujica"]
+      ],
+      "entity_ids": ["sakiko"]
+    }
+  ]
+}

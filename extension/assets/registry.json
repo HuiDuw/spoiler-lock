@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 2,
+  "revision": 3,
   "packs": [
     {
       "id": "frieren_s1",
@@ -19,6 +19,58 @@
       "builtin": false,
       "bytes": 10490,
       "sha256": "8297a7573102ad6676a6821601eda739a8ed5d23ab623fa936eb1aaf6b8d2c63"
+    },
+    {
+      "id": "link_click_s1",
+      "title": "时光代理人",
+      "aliases": [
+        "时光代理人 第一季",
+        "LINK CLICK",
+        "時光代理人"
+      ],
+      "version": "1.0.0",
+      "edition": "国创第一季 · 正片 11 集",
+      "episodes": 11,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 9581,
+      "sha256": "127099bb6c0df006a1f00ea86cafde6c04f128ac3e2be4d96dc6e1310df721e8"
+    },
+    {
+      "id": "mygo_s1",
+      "title": "BanG Dream! It's MyGO!!!!!",
+      "aliases": [
+        "MyGO",
+        "迷途之子",
+        "It's MyGO!!!!!",
+        "BanG Dream! It's MyGO"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 9739,
+      "sha256": "5eb51cd28707c89738d185d0dec2d5e28e46ce4ba694c4e8e95a1c06e5a0c869"
+    },
+    {
+      "id": "summertime_render",
+      "title": "夏日重现",
+      "aliases": [
+        "サマータイムレンダ",
+        "Summer Time Rendering",
+        "夏日重現"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 25 集",
+      "episodes": 25,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 8988,
+      "sha256": "4afa7e40b69a30cf6ae831867d58160294639d0e57406eb7e49590d671e2f206"
     },
     {
       "id": "madoka_magica",

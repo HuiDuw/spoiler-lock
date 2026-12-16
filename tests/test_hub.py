@@ -154,3 +154,52 @@ def test_hub_in_chromium(tmp_path):
         pw.expect(player.locator("#sl-mode")).to_contain_text("通用模式")
         pw.expect(player.locator("#sl-hub")).to_be_visible()
         assert not errors
+
+
+def test_new_popular_hub_packs_match_and_protect():
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    // 1. 标题与别名匹配（严格避开第二季等误匹配）
+    assert.equal(hub.match('时光代理人 第一季 第3集', registry.packs).id, 'link_click_s1');
+    assert.equal(hub.match('LINK CLICK 第10集', registry.packs).id, 'link_click_s1');
+    assert.equal(hub.match('时光代理人 第二季 第1集', registry.packs), null);
+    assert.equal(hub.match('夏日重现 第8集', registry.packs).id, 'summertime_render');
+    assert.equal(hub.match("BanG Dream! It's MyGO!!!!! 第5集", registry.packs).id, 'mygo_s1');
+    assert.equal(hub.match('MyGO 第7集', registry.packs).id, 'mygo_s1');
+
+    // 2. 加载三个新增知识包验证早期集数拦剧透、揭晓集数后放行
+    const packs = {};
+    for (const id of ['link_click_s1', 'summertime_render', 'mygo_s1']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // 《时光代理人》：EP5 拦截 EP11 乔苓被附身事件，EP11 解锁放行
+    const lcEarly = engine.filterBatchStandalone('link_click_s1', 5, [{ id: '1', text: '乔苓被红眼附身捅了陆光' }], packs);
+    const lcDone = engine.filterBatchStandalone('link_click_s1', 11, [{ id: '1', text: '乔苓被红眼附身捅了陆光' }], packs);
+    assert.equal(lcEarly.decisions[0].blocked, true);
+    assert.equal(lcDone.decisions[0].blocked, false);
+
+    // 《夏日重现》：EP2 拦截四手真相与“影子潮”，EP16 解锁放行
+    const srEarly = engine.filterBatchStandalone('summertime_render', 2, [{ id: '1', text: '四手的真身其实是菱形祖先' }], packs);
+    const srDone = engine.filterBatchStandalone('summertime_render', 16, [{ id: '1', text: '四手的真身其实是菱形祖先' }], packs);
+    assert.equal(srEarly.decisions[0].blocked, true);
+    assert.equal(srDone.decisions[0].blocked, false);
+
+    // 《MyGO》：EP3 拦截 EP7 春日影名场面（含事件与词条触发），EP7 后已揭晓内容放行
+    const mgEarly = engine.filterBatchStandalone('mygo_s1', 3, [{ id: '1', text: '春日影演奏时爽世崩溃了' }], packs);
+    const mgDone = engine.filterBatchStandalone('mygo_s1', 7, [{ id: '1', text: '春日影演奏时爽世崩溃了' }], packs);
+    assert.equal(mgEarly.decisions[0].blocked, true);
+    assert.equal(mgEarly.decisions[0].reason.includes('mg_ev_haruhikage'), true);
+    assert.equal(mgDone.decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.16.0] - 2026-12-16
+- **商店上架标准图标与合规文档包**：基于 `mark.svg` 生成 `extension/icons/icon{16,48,128}.png` 并注册至 `manifest.json`（`icons` 与 `action.default_icon`）；新增中英双语隐私政策（`docs/PRIVACY.md`）及 Edge Add-ons / Chrome Web Store 一站式提交审核指南（`docs/STORE_PUBLISHING.md`），完整覆盖单一用途声明、逐项权限理由、No Remote Code 说明与商品页文案模板。
+- **热门番 Knowledge Hub 扩充（8 部作品）**：新增《时光代理人 第一季》（`link_click_s1`）、《夏日重现》（`summertime_render`）和《BanG Dream! It's MyGO!!!!!》（`mygo_s1`）3 部含组合 `events` 规则的 `schema_version: 2` 知识包并更新 `hub/catalog.json`（revision 3）与 `extension/assets/registry.json`，零前向泄露审计与跨端测试全部通过。
+
 ## [0.15.0] - 2026-12-16
 - **双端同源 INT8 零分歧对齐**：将浏览器端同源 `textcnn_int8.bin` 与 `textcnn_meta.json` 打包进 Python 核心包并实现矩阵向量化前向推理（单条 ~`0.40 ms`），彻底消除 `hacks` 子集 FP32 ONNX 与 INT8 之间的 2 处边界判定分歧（全量 704 条跨端 `0` 分歧，Python 端 `hacks` F1 从 `0.450` 升至 `0.500`，`timed` F1 升至 `0.6054`）。
 - **Hybrid RRF 检索底座升级**：新增 `OpenAICompatibleEmbedder` 与 SQLite `fact_embeddings` 持久向量缓存（支持维度不匹配及远端异常时无缝回退本地 128 维语义向量）。

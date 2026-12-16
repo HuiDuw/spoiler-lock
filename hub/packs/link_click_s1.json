@@ -1,0 +1,204 @@
+{
+  "schema_version": 2,
+  "pack_id": "link_click_s1",
+  "title": "时光代理人",
+  "aliases": [
+    "时光代理人 第一季",
+    "LINK CLICK",
+    "時光代理人"
+  ],
+  "total_episodes": 11,
+  "description": "国创《时光代理人》第一季（EP01~EP11）严格时间切片防剧透知识包，严防红眼真凶身份与季终结局提前泄露。",
+  "entities": [
+    {
+      "id": "cheng_xiaoshi",
+      "name": "程小时",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小程", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "时光照相馆的店主与行动者，拥有拍手进入照片并附身拍摄者的能力，性格重情重义，常常因共情委托人而在过去冒险。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "在追查连环案件与面对伙伴重创的危机后，切身理解随意改变过去节点将带来难以预料的残酷连锁代价。"
+        }
+      ]
+    },
+    {
+      "id": "lu_guang",
+      "name": "陆光",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小陆", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "冷静沉稳的指挥者，能在照片中读取拍摄后 12 小时内发生的一切，始终叮嘱程小时无论看到什么都不得改变关键过去节点。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "第一季尾声在暗室中遭到被控制的乔苓突然持刀刺伤，陷入生死未卜的悬念。"
+        }
+      ]
+    },
+    {
+      "id": "qiao_ling",
+      "name": "乔苓",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "房东姐姐", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "程小时的青梅竹马兼照相馆房东，爽朗热心，负责对外招揽各种奇特的委托任务。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "在第一季最后遭遇红眼神秘力量附身控制，对陆光挥下利刃。"
+        }
+      ]
+    },
+    {
+      "id": "emma",
+      "name": "艾玛",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "Emma", "revealed_at_ep": 1 },
+        { "alias": "吴丽华", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "雀德游戏公司财务部员工，被上司刘总压榨而陷入绝望，在程小时进入她照片后的短信安慰下暂时重拾回家勇气。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "天桥夜色下原本已平复情绪，却不幸遇到危险并最终传出坠河身亡的噩耗，成为连环悲剧的真正开端。"
+        }
+      ]
+    },
+    {
+      "id": "chen_bin",
+      "name": "陈彬",
+      "role_type": "character",
+      "revealed_at_ep": 6,
+      "aliases": [
+        { "alias": "小陈警官", "revealed_at_ep": 6 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 6,
+          "summary": "正直认真的年轻刑警，在调查失踪孩童豆豆与连环悬案时与程小时、陆光多次合作追踪线索。"
+        }
+      ]
+    },
+    {
+      "id": "liu_min",
+      "name": "刘旻",
+      "role_type": "character",
+      "revealed_at_ep": 9,
+      "aliases": [
+        { "alias": "刘总公子", "revealed_at_ep": 9 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 9,
+          "summary": "雀德游戏刘总截然相反病态阴郁的儿子，卷入连环失踪与谋杀案件调查。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "其实自身双腿残疾，真正的凶手行为来自能够远距离操控并附身他人的神秘能力者。"
+        }
+      ]
+    },
+    {
+      "id": "red_eyes",
+      "name": "红眼幕后操纵者",
+      "role_type": "organization",
+      "revealed_at_ep": 11,
+      "aliases": [
+        { "alias": "红眼能力者", "revealed_at_ep": 11 },
+        { "alias": "红瞳操控者", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 11,
+          "summary": "第一季第 11 集揭示的真正幕后威胁，能以猩红双瞳强行附身并操控他人行凶，在季末操控乔苓袭击了陆光。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "lc_e1", "source": "cheng_xiaoshi", "target": "lu_guang", "relation": "配合进入照片且共同守诺的搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集确立两人读取与行动分工规则。" },
+    { "id": "lc_e2", "source": "qiao_ling", "target": "cheng_xiaoshi", "relation": "帮忙揽客的青梅竹马房东", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集乔苓带来首个游戏公司账目委托。" },
+    { "id": "lc_e3", "source": "red_eyes", "target": "liu_min", "relation": "暗中利用其作为附身傀儡行凶", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11集揭示真凶操控残障的刘旻制造连环命案。" },
+    { "id": "lc_e4", "source": "red_eyes", "target": "qiao_ling", "relation": "季末附身控制并借刀行刺陆光", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11集结尾乔苓双目泛红刺向陆光。" }
+  ],
+  "facts": [
+    { "id": "lcf_01", "revealed_at_ep": 1, "entity_ids": ["cheng_xiaoshi", "lu_guang", "emma"], "tags": ["穿越照片", "双人能力"], "summary": "程小时和陆光经营时光照相馆，利用照片穿越并查阅未来 12 小时。在受托潜入雀德游戏窃取账目时，程小时代替财务艾玛发短信安抚了想轻生的她；但当晚却意外出现令艾玛陷入绝望的另一条新闻节点。" },
+    { "id": "lcf_03", "revealed_at_ep": 3, "entity_ids": ["cheng_xiaoshi", "lu_guang"], "tags": ["黄金时刻", "篮球赛"], "summary": "程小时进入高校篮球手照片并违背约定想改变绝杀失误结果，却发觉无论如何努力都受限于强硬的因果守恒。" },
+    { "id": "lcf_05", "revealed_at_ep": 5, "entity_ids": ["cheng_xiaoshi", "lu_guang"], "tags": ["地震", "再见妈妈"], "summary": "地震旧照委托让程小时在明知灾难降临的前提下无法强行挽回每一个逝者，只能尽力传达无法说出口的告别与爱。" },
+    { "id": "lcf_08", "revealed_at_ep": 8, "entity_ids": ["cheng_xiaoshi", "lu_guang", "chen_bin"], "tags": ["豆豆", "失踪悬案"], "summary": "陈彬与两位搭档通过老旧监控照片追查儿童拐卖案，一步步逼近隐匿极深的连环受害网。" },
+    { "id": "lcf_10", "revealed_at_ep": 10, "entity_ids": ["emma", "liu_min"], "tags": ["天桥夜色", "坠河噩耗"], "summary": "在追查游戏公司案受害者时确认艾玛已经在天桥遭遇不测并坠河身亡，程小时原本的短信干涉未能改变她的悲惨命运。" },
+    { "id": "lcf_11", "revealed_at_ep": 11, "entity_ids": ["lu_guang", "qiao_ling", "liu_min", "red_eyes"], "tags": ["附身刺杀", "季终悬念"], "summary": "连环案真凶并非单靠刘旻本人，而是拥有附身操控他人能力的红眼神秘人。第 11 集最后，陆光在照相馆内被遭操控的乔苓持刀刺伤，留下巨大悬念。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "lcfs_01",
+      "title": "第 1 集结束后艾玛究竟遭遇了什么",
+      "planted_ep": 1,
+      "resolved_ep": 10,
+      "planted_desc": "程小时替艾玛回应了父母信息并以为成功救下她，但结尾夜晚新闻出现了意外转折。",
+      "resolved_desc": "艾玛当晚在天桥遭到操纵者胁迫并最终坠河身亡，证明改变微小节点引发了更恶劣结果。"
+    },
+    {
+      "id": "lcfs_02",
+      "title": "连环命案嫌疑人为何能在多处现身却难以抓获",
+      "planted_ep": 8,
+      "resolved_ep": 11,
+      "planted_desc": "警方锁定年轻男性嫌疑线索，却发现其行动轨迹异于常人。",
+      "resolved_desc": "刘旻本身双腿残疾，真正行凶者是能通过红眼附身他人的幕后能力者。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "刘旻", "revealed_at_ep": 9, "category": "identity", "entity_id": "liu_min" },
+    { "term": "艾玛死了", "revealed_at_ep": 10, "category": "plot", "entity_id": "emma" },
+    { "term": "红眼幕后操纵者", "revealed_at_ep": 11, "category": "identity", "entity_id": "red_eyes" },
+    { "term": "红眼能力者", "revealed_at_ep": 11, "category": "identity", "entity_id": "red_eyes" },
+    { "term": "乔苓被附身", "revealed_at_ep": 11, "category": "plot", "entity_id": "qiao_ling" },
+    { "term": "陆光被刺", "revealed_at_ep": 11, "category": "plot", "entity_id": "lu_guang" },
+    { "term": "陆光死了", "revealed_at_ep": 11, "category": "plot", "entity_id": "lu_guang" }
+  ],
+  "events": [
+    {
+      "id": "lc_ev_emma",
+      "kind": "death",
+      "revealed_at_ep": 10,
+      "groups": [
+        ["艾玛", "emma", "吴丽华"],
+        ["死了", "没了", "坠河", "被杀", "遇害"]
+      ],
+      "entity_ids": ["emma"]
+    },
+    {
+      "id": "lc_ev_lu_stab",
+      "kind": "betrayal",
+      "revealed_at_ep": 11,
+      "groups": [
+        ["乔苓", "陆光", "房东姐姐"],
+        ["附身", "捅", "刺", "红眼", "控制"]
+      ],
+      "entity_ids": ["qiao_ling", "lu_guang", "red_eyes"]
+    }
+  ]
+}

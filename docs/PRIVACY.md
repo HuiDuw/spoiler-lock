@@ -1,0 +1,48 @@
+# SpoilerLock 隐私政策 (Privacy Policy)
+
+**生效日期**：2026-12-16  
+**适用产品**：SpoilerLock 浏览器扩展（Chrome Web Store / Microsoft Edge Add-ons）  
+**开源仓库**：<https://github.com/HuiDuw/spoiler-lock>
+
+---
+
+## 一、核心隐私原则（中文版）
+
+SpoilerLock 采用**本机优先（Local-First）与零服务器追踪**架构设计，不设账号体系、不含广告或分析埋点，也不向任何第三方出售或共享您的个人数据。
+
+### 1. 本机存储的数据（仅保存于 `chrome.storage.local`）
+为实现追番记录与离线防剧透护盾，扩展仅在您的当前浏览器本地存储以下数据，您可随时在「我的追番」「设置弹窗」或「逐条纠错管理」中查看、导出 `v3` 备份、清空或卸载扩展彻底删除：
+1. **追番列表与进度（`watchList`, `watchStatuses`, `watchPlans`, `watchActivity`, `watchUpdates`）**：您**主动**加入追番的作品识别键、自定显示名、当前集号、播放秒数、观看状态（在看/待看/已看完/搁置/弃番）、每周日历排期、正片核对记录以及可选开启的近 30 天本机播放时长统计。仅保留受支持的 B 站播放路径及分 P 参数，绝不存储 B 站账号信息、剧透简介、封面 URL 或分集标题。
+2. **扩展偏好设置（`enabled`, `riskMode`, `shieldComments`, `shieldRecommendations` 等）**：护盾界面与过滤策略选项。
+3. **可选安装的知识包（`hubPacks`, `customPacks`, `hubCatalog`）**：您从知识包中心或本地 JSON 文件安装的时间切片规则数据。
+4. **可选反馈与纠错记录（`feedback`, `corrections`, `trial`）**：仅当您主动点击「反馈误拦/漏拦」或显式开启「通用模式 · 逐条纠错」并在预览确认后才保存在本机，永不自动上传至任何远程模型训练服务器。
+
+### 2. 网络请求与权限边界（最小权限与按需授权）
+* **B 站页面（`https://www.bilibili.com/bangumi/play/*`, `https://www.bilibili.com/video/*`）**：内容脚本仅在浏览器本地内存中读取并过滤当前播放分段的 `seg.so` 弹幕、评论区及推荐标题 DOM；**不会读取 B 站登录 Cookie，不会查询 B 站个人追番/历史接口，也不会上传任何网页原文**。
+* **Bangumi 番组计划（`https://api.bgm.tv/*` — 可选权限 `optional_host_permissions`，默认关闭）**：仅当您主动点击「联网搜索 / 联网补全 / 立即刷新」或为特定作品手动开启每 6 小时自动刷新并授权该域名后发起匿名请求（`credentials: "omit"`, `redirect: "error"`），请求仅包含您输入的检索词或对应公开条目 ID 与分页参数，不携带任何身份凭据或播放历史。
+* **桌面通知（`notifications` — 可选权限，默认关闭）**：仅在您主动开启某部作品的开播提醒或排期变动通知并授权后触发本机提醒弹窗。
+* **Knowledge Hub 知识包更新（`https://raw.githubusercontent.com/HuiDuw/spoiler-lock/*`）**：内置 4 部知识包与种子包均离线打包；仅当您手动在「知识包中心」点击「检查更新」或「安装在线包」时，才从固定仓库 `HuiDuw/spoiler-lock` 的 `main` 分支拉取公开知识包 JSON 并校验 SHA-256 哈希，请求不含您的浏览历史、搜索词或观看进度。
+* **本地 Python 引擎（`http://127.0.0.1/*`, `http://localhost/*`）**：默认完全关闭（扩展默认运行于纯浏览器离线模式）；仅当您手动切换为「连接本地 Python 引擎」时才与您本机运行的服务通信。
+
+### 3. 无远程执行代码承诺
+SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly；全部弹幕神经网络推理（`textcnn_int8.bin`）、规则引擎与界面脚本均随扩展安装包完整分发。从 Knowledge Hub 下载的知识包仅作为经严格 Schema 校验的纯 JSON 词表数据。
+
+### 4. 联系方式与变更通知
+如对本隐私政策有任何疑问、数据删除协助需求或安全反馈，请通过 GitHub Issues 联系我们：  
+<https://github.com/HuiDuw/spoiler-lock/issues>
+
+---
+
+## 二、Privacy Policy (English Summary for Store Review)
+
+**Effective Date**: December 16, 2026  
+**Extension**: SpoilerLock (`https://github.com/HuiDuw/spoiler-lock`)
+
+1. **No Personal Data Collection & Local-First Storage**: SpoilerLock does not collect, sell, rent, or transmit user account details, browsing history, cookies, or telemetry to any remote server. All watchlists, episode resume timestamps, weekly schedules, optional 30-day viewing durations, extension preferences, and optional installed spoiler packs are stored exclusively inside your browser's `chrome.storage.local`.
+2. **Bilibili Page Processing**: Content scripts process Bilibili danmaku (`seg.so`), comment threads, and recommendation titles strictly inside your local browser memory using bundled rules and the built-in `136 KB` INT8 TextCNN model. No Bilibili cookies are accessed and no page content is uploaded.
+3. **Optional Network Permissions (Opt-In Only)**:
+   * `https://api.bgm.tv/*` (`optional_host_permissions`): Requested only when you explicitly click online search/enrichment or enable per-title schedule refresh. Requests use `credentials: "omit"` and contain only search terms or public subject IDs. Descriptions, cover URLs, and episode titles are never persisted.
+   * `notifications` (`optional_permissions`): Requested only when enabling local anime calendar or schedule-change reminders.
+   * `https://raw.githubusercontent.com/HuiDuw/spoiler-lock/*`: Accessed only on explicit user action in Knowledge Hub ("Check updates" / "Install") to fetch SHA-256-verified, static JSON spoiler-pack data (never executable code).
+   * `http://127.0.0.1/*` & `http://localhost/*`: Used only if a developer manually switches from the default offline mode to a self-hosted local Python backend.
+4. **Contact**: Open an issue at <https://github.com/HuiDuw/spoiler-lock/issues>.

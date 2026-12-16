@@ -1,0 +1,207 @@
+{
+  "schema_version": 2,
+  "pack_id": "summertime_render",
+  "title": "夏日重现",
+  "aliases": [
+    "サマータイムレンダ",
+    "Summer Time Rendering",
+    "夏日重現"
+  ],
+  "total_episodes": 25,
+  "description": "《夏日重现》（TV 全 25 集）时间切片防剧透知识包，严格封锁影子潮、四手真身及终局轮回机制等剧透。",
+  "entities": [
+    {
+      "id": "shinpei",
+      "name": "网代慎平",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "慎平", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "为参加青梅竹马小舟潮的葬礼从东京回到家乡日都岛的少年，性格冷静擅长俯瞰全局推理，在岛上遭遇致命袭击后获得了死亡回溯的时间轮回能力。"
+        },
+        {
+          "revealed_at_ep": 15,
+          "summary": "明确自己的回溯次数存在上限且每次死亡节点都在向后推移，开始联合伙伴制定多线作战讨伐幕后黑手。"
+        }
+      ]
+    },
+    {
+      "id": "ushio",
+      "name": "小舟潮",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "潮", "revealed_at_ep": 1 },
+        { "alias": "影子潮", "revealed_at_ep": 5 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "慎平的青梅竹马，活泼直率的金发少女。开篇已因下海救人而溺水身亡，但葬礼上她的死因与脖颈上的勒痕令众人起疑。"
+        },
+        {
+          "revealed_at_ep": 5,
+          "summary": "以带有小舟潮全部记忆与爱意的特殊存在形态重新出现在慎平身边，没有害人意志并成为慎平最强战力。"
+        }
+      ]
+    },
+    {
+      "id": "mio",
+      "name": "小舟澪",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "澪", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "小舟潮的妹妹，暗中仰慕着慎平，因姐姐突如其来的离世而深受打击。"
+        }
+      ]
+    },
+    {
+      "id": "hizuru",
+      "name": "南方日鹤",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "南云龙之介", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "返回日都岛的人气小说家，武力惊人且对岛上诡异现象了如指掌，其实体与孪生弟弟龙之介共用特殊关联。"
+        }
+      ]
+    },
+    {
+      "id": "sou",
+      "name": "菱形窗",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "窗", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "日都岛本地医院院长之子，慎平的好友，始终坚定协助慎平解开岛上的重重谜团。"
+        }
+      ]
+    },
+    {
+      "id": "shadow",
+      "name": "影子病",
+      "role_type": "organization",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "影子", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "日都岛流传的可怕怪谈：凡是看到自己一模一样身影的人都会在不久后被杀害并取而代之。"
+        }
+      ]
+    },
+    {
+      "id": "shide",
+      "name": "四手",
+      "role_type": "character",
+      "revealed_at_ep": 12,
+      "aliases": [
+        { "alias": "菱形纸垂彦", "revealed_at_ep": 16 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 12,
+          "summary": "身着诡异四臂盔甲操纵影子军团的幕后主谋，实力远超普通影子并试图阻止慎平的轮回。"
+        },
+        {
+          "revealed_at_ep": 16,
+          "summary": "真身为历代菱形家当主通过换体延续生命的疯狂祖先菱形纸垂彦，一切惨剧的操纵核心。"
+        }
+      ]
+    },
+    {
+      "id": "hiruko",
+      "name": "蛭子",
+      "role_type": "organization",
+      "revealed_at_ep": 11,
+      "aliases": [
+        { "alias": "波稻", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 11,
+          "summary": "在日都岛深处被供奉的未知古神源头，所有影子存在以及轮回之眼能力的本源。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "sr_e1", "source": "shinpei", "target": "ushio", "relation": "奔丧起疑并携手破局的青梅竹马", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1~5集慎平追查潮死因并与归来的潮会合。" },
+    { "id": "sr_e2", "source": "shinpei", "target": "hizuru", "relation": "共享情报协同作战的强力盟友", "valid_from_ep": 2, "valid_to_ep": null, "evidence": "第2集起日鹤成为关键战力与导师。" },
+    { "id": "sr_e3", "source": "shide", "target": "shinpei", "relation": "试图扼杀轮回的生死死敌", "valid_from_ep": 12, "valid_to_ep": null, "evidence": "第12集四手伏击并尝试抹杀慎平。" }
+  ],
+  "facts": [
+    { "id": "srf_01", "revealed_at_ep": 1, "entity_ids": ["shinpei", "ushio", "mio", "sou"], "tags": ["葬礼", "勒痕", "轮回"], "summary": "网代慎平回到日都岛参加青梅竹马小舟潮的葬礼，却听闻她颈部存在疑点。慎平与好友在寻找线索时遭遇持枪杀害，死亡后竟猛然回溯到自己登上轮渡回岛的 7 月 22 日清晨。" },
+    { "id": "srf_03", "revealed_at_ep": 3, "entity_ids": ["shinpei", "mio", "shadow", "hizuru"], "tags": ["双胞胎替换", "夏日祭危机"], "summary": "慎平与南方日鹤确认影子怪物的存在法则——影子只要扫描本体并杀害就能彻底替换身份。众人必须在 7 月 24 日夏日祭爆发全岛屠杀前打破死局。" },
+    { "id": "srf_05", "revealed_at_ep": 5, "entity_ids": ["shinpei", "ushio"], "tags": ["海岸重逢", "记忆保持"], "summary": "身怀潮全部温柔记忆的特殊身影现身并主动保护慎平，揭示潮溺亡前可能早就发现了敌人的存在并留下关键录音线索。" },
+    { "id": "srf_11", "revealed_at_ep": 11, "entity_ids": ["shinpei", "hizuru", "hiruko"], "tags": ["日都神社", "蛭子"], "summary": "众人逐步追查至日都神社禁地，接触到供奉在古神洞窟背后的存在蛭子与其最初宿主波稻。" },
+    { "id": "srf_16", "revealed_at_ep": 16, "entity_ids": ["shinpei", "shide"], "tags": ["四手真身", "菱形纸垂彦"], "summary": "多次压制众人的盔甲敌手四手终于被剥开面具，其真实身份竟是一代代换壳苟活数百年的祖先菱形纸垂彦。" },
+    { "id": "srf_25", "revealed_at_ep": 25, "entity_ids": ["shinpei", "ushio", "mio", "sou"], "tags": ["重现夏日", "完美结局"], "summary": "在彻底击败所有阴谋与清除常世威胁后，因果迎来没有怪物与惨剧的全新 7 月 22 日，慎平与小舟潮再次于夏日阳光下重逢。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "srfs_01",
+      "title": "小舟潮溺水救人时脖颈上为什么会有清晰勒痕",
+      "planted_ep": 1,
+      "resolved_ep": 5,
+      "planted_desc": "法医与伙伴私下发现小舟潮并非单纯体力不支溺亡，脖颈留有搏斗挣扎印记。",
+      "resolved_desc": "第5集起揭示潮当年在海边目击了替身怪物袭击同伴并与对方爆发死斗。"
+    },
+    {
+      "id": "srfs_02",
+      "title": "每次死亡后回溯的时间点为什么在悄然向后推移",
+      "planted_ep": 4,
+      "resolved_ep": 15,
+      "planted_desc": "慎平察觉轮回醒来的时间从轮渡码头逐渐推迟到了后半日。",
+      "resolved_desc": "回溯次数有限且节点固定前移，一旦消耗殆尽或被对手抢先覆盖就再无退路。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "影子潮", "revealed_at_ep": 5, "category": "identity", "entity_id": "ushio" },
+    { "term": "波稻", "revealed_at_ep": 11, "category": "identity", "entity_id": "hiruko" },
+    { "term": "蛭子", "revealed_at_ep": 11, "category": "organization", "entity_id": "hiruko" },
+    { "term": "四手", "revealed_at_ep": 12, "category": "identity", "entity_id": "shide" },
+    { "term": "菱形纸垂彦", "revealed_at_ep": 16, "category": "identity", "entity_id": "shide" }
+  ],
+  "events": [
+    {
+      "id": "sr_ev_ushio",
+      "kind": "return",
+      "revealed_at_ep": 5,
+      "groups": [
+        ["小舟潮", "潮"],
+        ["也是影子", "是影子", "影子潮"]
+      ],
+      "entity_ids": ["ushio"]
+    },
+    {
+      "id": "sr_ev_shide",
+      "kind": "identity",
+      "revealed_at_ep": 16,
+      "groups": [
+        ["四手", "菱形纸垂彦"],
+        ["幕后", "真身", "祖先", "黑手", "就是"]
+      ],
+      "entity_ids": ["shide"]
+    }
+  ]
+}

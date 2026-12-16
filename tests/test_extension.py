@@ -18,6 +18,9 @@ def test_extension_manifest_and_referenced_files() -> None:
     assert manifest["manifest_version"] == 3
     assert (EXT_DIR / manifest["background"]["service_worker"]).exists()
     assert (EXT_DIR / manifest["action"]["default_popup"]).exists()
+    for size in ("16", "48", "128"):
+        assert (EXT_DIR / manifest["icons"][size]).exists()
+        assert (EXT_DIR / manifest["action"]["default_icon"][size]).exists()
 
     for cs in manifest["content_scripts"]:
         for css_file in cs.get("css", []):

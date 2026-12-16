@@ -1,9 +1,21 @@
 {
-  "revision": 2,
+  "revision": 3,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
       "edition": "TV 第一季 · 单集版"
+    },
+    "link_click_s1": {
+      "version": "1.0.0",
+      "edition": "国创第一季 · 正片 11 集"
+    },
+    "summertime_render": {
+      "version": "1.0.0",
+      "edition": "TV 全 25 集"
+    },
+    "mygo_s1": {
+      "version": "1.0.0",
+      "edition": "TV 全 13 集"
     },
     "steins_gate": {
       "version": "1.0.0",
