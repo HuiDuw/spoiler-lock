@@ -1,0 +1,180 @@
+{
+  "schema_version": 2,
+  "pack_id": "odd_taxi",
+  "title": "奇巧计程车",
+  "aliases": [
+    "Odd Taxi",
+    "オッドタクシー",
+    "ODDTAXI"
+  ],
+  "total_episodes": 13,
+  "description": "《奇巧计程车》（TV 全 13 集）严格时间切片防剧透知识包，严格封锁小户川人类视角幻觉、三矢雪冒名顶替与最终真凶身份。",
+  "entities": [
+    {
+      "id": "odokawa",
+      "name": "小户川宏",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小户川", "revealed_at_ep": 1 },
+        { "alias": "海象", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "沉默寡言、略显偏执的 41 岁出租车司机，没有亲人也很少社交，日常只与常客及主治医生刚力交谈。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "幼时坠河后留下的视觉认知后遗症使他把周围人都看作动物；故事结尾接受治疗后视界恢复为真实人类。"
+        }
+      ]
+    },
+    {
+      "id": "shirakawa",
+      "name": "白川美保",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "白川", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在刚力诊所工作的羊驼护士，因为欣赏小户川的坦率而常去坐他的出租车。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "因早年债务受制于地下钱庄阴沟，私下学习卡波耶拉并在暗中想夺回关键证据。"
+        }
+      ]
+    },
+    {
+      "id": "dobu",
+      "name": "阴沟",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "多布", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "在街头活动的不法混混，盯上了小户川出租车的行车记录仪以及涉案少女去向。"
+        }
+      ]
+    },
+    {
+      "id": "tanaka",
+      "name": "田中一",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "田中", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 4,
+          "summary": "沉迷抽卡手游的普通上班族，幼年曾因擦肩而过的橡皮擦执念在心里埋下长期阴影，后来意外持有左轮手枪。"
+        }
+      ]
+    },
+    {
+      "id": "mitsuya_fake",
+      "name": "和田垣樱",
+      "role_type": "character",
+      "revealed_at_ep": 11,
+      "aliases": [
+        { "alias": "冒牌三矢雪", "revealed_at_ep": 11 },
+        { "alias": "和田垣", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 11,
+          "summary": "偶像组合 Mystery Kiss 的候补生；第 11–13 集揭晓她为了抢夺 C 位在事务所勒死真正的三矢雪，并假扮黑猫替身混入团队。"
+        }
+      ]
+    },
+    {
+      "id": "mitsuya_real",
+      "name": "三矢雪",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        { "alias": "三矢", "revealed_at_ep": 3 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "偶像团体 Mystery Kiss 中总是戴着面具的黑猫成员，同时牵扯进练马少女失踪案的调查。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "早在出道前夜就已遭遇事务所内部成员暗算遇害，尸体被沉入港湾，之后一直站在舞台上的黑猫成员其实是替身顶包。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "ot_e1", "source": "odokawa", "target": "shirakawa", "relation": "诊所常客与暗生情愫的护士", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集两人深夜同乘交谈。" },
+    { "id": "ot_e2", "source": "dobu", "target": "shirakawa", "relation": "握有债务把柄胁迫配合", "valid_from_ep": 5, "valid_to_ep": null, "evidence": "第5集交代白川曾私自拿诊所药品抵债。" },
+    { "id": "ot_e3", "source": "mitsuya_fake", "target": "mitsuya_real", "relation": "杀害并冒名顶替其偶像席位", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11~13集揭露练马失踪少女的真相。" }
+  ],
+  "facts": [
+    { "id": "otf_01", "revealed_at_ep": 1, "entity_ids": ["odokawa", "shirakawa"], "tags": ["失踪少女", "出租车日常"], "summary": "小户川独自驾驶出租车接送形形色色的乘客，而警方大门口等人都在追查十月初在练马一带失踪的高中女生下落。" },
+    { "id": "otf_04", "revealed_at_ep": 4, "entity_ids": ["tanaka"], "tags": ["抽卡手游", "童年阴影"], "summary": "游戏公司职员田中因没抽中稀有角色和过往自卑陷入极端失控，阴差阳错捡到遗失物，开始追踪曾在街上别过自己的小户川。" },
+    { "id": "otf_09", "revealed_at_ep": 9, "entity_ids": ["odokawa", "dobu"], "tags": ["悬赏追踪", "多线汇合"], "summary": "阴沟联手小户川策划反抢十亿元彩票诈骗黑金的行动，小户川家壁橱里发出声音的“秘密”也引来各路势力聚焦。" },
+    { "id": "otf_11", "revealed_at_ep": 11, "entity_ids": ["mitsuya_real", "mitsuya_fake"], "tags": ["沉尸港口", "顶包替身"], "summary": "警方从港口打捞起真正失踪少女的遗体，确认真正的三矢雪早在十月四日就已遇害；此后舞台上的黑猫一直由候补生假扮。" },
+    { "id": "otf_13", "revealed_at_ep": 13, "entity_ids": ["odokawa", "mitsuya_fake"], "tags": ["人类视角", "尾声反转"], "summary": "小户川坠河获救且视觉障碍康复，原来全剧的动物形象只是他脑中的认知投射；真凶在尾声上了小户川的出租车成为最后悬念。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "otfs_01",
+      "title": "小户川眼中的众人为何都是拟人化动物",
+      "planted_ep": 1,
+      "resolved_ep": 13,
+      "planted_desc": "小户川在诊所与街头接触的所有角色均呈现动物形态，且医生偶尔流露欲言又止的神色。",
+      "resolved_desc": "第13集揭露这源自小户川幼年创伤造成的视觉认知障碍，全员其实一直都是普通人类。"
+    },
+    {
+      "id": "otfs_02",
+      "title": "小户川家壁橱里说话的对象到底是谁",
+      "planted_ep": 2,
+      "resolved_ep": 12,
+      "planted_desc": "小户川每晚回到公寓都会隔着衣橱壁门和某位看不见的“室友”自言自语。",
+      "resolved_desc": "第12集揭示壁橱里只是一只他收养的黑猫，他长期对着宠物倾诉内心的孤独与往事。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "人类视角", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
+    { "term": "其实是人类", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
+    { "term": "脸盲症", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
+    { "term": "视觉障碍", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
+    { "term": "冒牌三矢雪", "revealed_at_ep": 11, "category": "identity", "entity_id": "mitsuya_fake" },
+    { "term": "和田垣", "revealed_at_ep": 11, "category": "identity", "entity_id": "mitsuya_fake" },
+    { "term": "衣橱里是猫", "revealed_at_ep": 12, "category": "plot", "entity_id": "odokawa" },
+    { "term": "三矢雪死了", "revealed_at_ep": 11, "category": "plot", "entity_id": "mitsuya_real" }
+  ],
+  "events": [
+    {
+      "id": "ot_ev_human",
+      "kind": "identity",
+      "revealed_at_ep": 13,
+      "groups": [
+        ["动物", "海象", "小户川"],
+        ["人类", "幻觉", "脸盲", "视觉障碍"]
+      ],
+      "entity_ids": ["odokawa"]
+    },
+    {
+      "id": "ot_ev_mitsuya",
+      "kind": "death",
+      "revealed_at_ep": 11,
+      "groups": [
+        ["三矢", "黑猫"],
+        ["死了", "沉尸", "冒牌", "替身", "顶包", "杀"]
+      ],
+      "entity_ids": ["mitsuya_real", "mitsuya_fake"]
+    }
+  ]
+}

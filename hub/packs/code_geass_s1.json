@@ -1,0 +1,161 @@
+{
+  "schema_version": 2,
+  "pack_id": "code_geass_s1",
+  "title": "反叛的鲁路修 第一季",
+  "aliases": [
+    "Code Geass",
+    "叛逆的鲁路修",
+    "Code Geass 反叛的鲁路修",
+    "Code Geass 反叛的鲁路修 第一季",
+    "鲁路修"
+  ],
+  "total_episodes": 25,
+  "description": "《Code Geass 反叛的鲁路修》第一季（EP01~EP25）防剧透知识包，严格封锁卡莲与朱雀互相试探、夏莉记忆消去、血染的尤菲与季终神根岛对决。",
+  "entities": [
+    {
+      "id": "lelouch",
+      "name": "鲁路修·兰佩路基",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "鲁路修", "revealed_at_ep": 1 },
+        { "alias": "Zero", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "表面是阿什弗德学园学生会副会长，实为被流放的布里塔尼亚皇子，偶然获赐绝对遵守命令的 Geass 能力后展开复仇计划。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "在与尤菲米娅会谈时因 Geass 意外失控酿成特区惨案，从此背负更沉重的罪孽带领黑色骑士团发动东京租界决战。"
+        }
+      ]
+    },
+    {
+      "id": "cc",
+      "name": "C.C.",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "披萨魔女", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "赐予鲁路修 Geass 能力的绿发神秘少女，以“共犯”身份留在他身边并热爱吃披萨。"
+        }
+      ]
+    },
+    {
+      "id": "suzaku",
+      "name": "枢木朱雀",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "朱雀", "revealed_at_ep": 1 },
+        { "alias": "白色骑士", "revealed_at_ep": 3 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "鲁路修幼年挚友，怀着“从帝国体制内部改变世界”的信念以荣誉布里塔尼亚人身份驾驶兰斯洛特。"
+        },
+        {
+          "revealed_at_ep": 25,
+          "summary": "第一季结尾在神根岛击破 Zero 面具并亲眼确认挚友身份，两人在枪口对峙中结束第一季。"
+        }
+      ]
+    },
+    {
+      "id": "euphemia",
+      "name": "尤菲米娅·li·布里塔尼亚",
+      "role_type": "character",
+      "revealed_at_ep": 5,
+      "aliases": [
+        { "alias": "尤菲", "revealed_at_ep": 5 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "善良温柔的帝国第三皇女，希望在 11 区推动日本人和平共处。"
+        },
+        {
+          "revealed_at_ep": 23,
+          "summary": "第 22–23 集因鲁路修失控发出的指令沦为行政特区屠杀悲剧的核心，最终在鲁路修怀中饮弹离世。"
+        }
+      ]
+    },
+    {
+      "id": "shirley",
+      "name": "夏莉·菲内特",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "夏莉", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "学园游泳部女生，暗恋鲁路修的同班同学。"
+        },
+        {
+          "revealed_at_ep": 14,
+          "summary": "在成田战役父亡并意外发现鲁路修真实面目后，于第 14 集被鲁路修使用 Geass 消除全部相关记忆。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "cg_e1", "source": "lelouch", "target": "cc", "relation": "签订契约的共犯", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集 C.C. 拯救鲁路修并赋予能力。" },
+    { "id": "cg_e2", "source": "lelouch", "target": "suzaku", "relation": "立场上水火不容却浑然不知彼此身份的挚友", "valid_from_ep": 2, "valid_to_ep": 24, "evidence": "第2集兰斯洛特登场起两人暗中对抗。" },
+    { "id": "cg_e3", "source": "suzaku", "target": "lelouch", "relation": "面具被击碎后决裂对峙的宿敌", "valid_from_ep": 25, "valid_to_ep": null, "evidence": "第25集神根岛撕下面具。" }
+  ],
+  "facts": [
+    { "id": "cgf_01", "revealed_at_ep": 1, "entity_ids": ["lelouch", "cc", "suzaku"], "tags": ["绝对遵守", "Geass契约"], "summary": "鲁路修被卷入反抗组织劫持实验舱的事件并重逢幼年好友朱雀，绝境中与 C.C. 订立契约获得能够命令他人绝对服从的 Geass。" },
+    { "id": "cgf_04", "revealed_at_ep": 4, "entity_ids": ["lelouch", "suzaku"], "tags": ["Zero登场", "营救朱雀"], "summary": "鲁路修披上假面化名 Zero 劫持军方囚车救出被当作替罪羊的朱雀，从此开始利用反抗军势力成立黑色骑士团。" },
+    { "id": "cgf_14", "revealed_at_ep": 14, "entity_ids": ["lelouch", "shirley"], "tags": ["记忆消除", "成田战后"], "summary": "夏莉被毛引导发现鲁路修正是 Zero 且间接害死其父，痛哭崩溃；鲁路修含泪用 Geass 抹去了她对自己的全部记忆。" },
+    { "id": "cgf_22", "revealed_at_ep": 22, "entity_ids": ["lelouch", "euphemia"], "tags": ["血染的尤菲", "Geass失控"], "summary": "鲁路修原本打算接受尤菲米娅设立日本特区的和解提议，却偏偏在此时眼睛常驻失控，脱口开玩笑的杀光日本人命令直接酿成血染会场悲剧。" },
+    { "id": "cgf_25", "revealed_at_ep": 25, "entity_ids": ["lelouch", "suzaku"], "tags": ["神根岛", "面具揭露"], "summary": "黑色骑士团发起黑色叛乱，却因妹妹娜娜莉被掳导致鲁路修中途离阵；追到神根岛的朱雀打碎 Zero 头盔，两人相互持枪扣下扳机画面定格。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "cgfs_01",
+      "title": "Geass 力量反复使用会有什么副作用",
+      "planted_ep": 15,
+      "resolved_ep": 22,
+      "planted_desc": "毛失去控制无法关闭心声能力，揭示 Geass 过度成长后会永久处于发动状态。",
+      "resolved_desc": "第 22 集鲁路修左眼突然失控暴走，导致行政特区惨案。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "血染的尤菲", "revealed_at_ep": 22, "category": "plot", "entity_id": "euphemia" },
+    { "term": "尤菲死了", "revealed_at_ep": 23, "category": "plot", "entity_id": "euphemia" },
+    { "term": "失控暴走", "revealed_at_ep": 22, "category": "plot", "entity_id": "lelouch" },
+    { "term": "掉面具", "revealed_at_ep": 25, "category": "plot", "entity_id": "suzaku" },
+    { "term": "夏莉失忆", "revealed_at_ep": 14, "category": "plot", "entity_id": "shirley" },
+    { "term": "消除记忆", "revealed_at_ep": 14, "category": "plot", "entity_id": "shirley" }
+  ],
+  "events": [
+    {
+      "id": "cg_ev_euphy",
+      "kind": "death",
+      "revealed_at_ep": 22,
+      "groups": [
+        ["尤菲", "皇女"],
+        ["血染", "死了", "屠杀", "失控", "开枪"]
+      ],
+      "entity_ids": ["euphemia", "lelouch"]
+    },
+    {
+      "id": "cg_ev_mask",
+      "kind": "identity",
+      "revealed_at_ep": 25,
+      "groups": [
+        ["朱雀", "神根岛"],
+        ["知道zero", "真面目", "揭穿", "掉面具"]
+      ],
+      "entity_ids": ["suzaku", "lelouch"]
+    }
+  ]
+}

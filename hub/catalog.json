@@ -1,5 +1,5 @@
 {
-  "revision": 3,
+  "revision": 4,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -16,6 +16,22 @@
     "mygo_s1": {
       "version": "1.0.0",
       "edition": "TV 全 13 集"
+    },
+    "odd_taxi": {
+      "version": "1.0.0",
+      "edition": "TV 全 13 集"
+    },
+    "code_geass_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 25 集"
+    },
+    "cyberpunk_edgerunners": {
+      "version": "1.0.0",
+      "edition": "全 10 集完结"
+    },
+    "bocchi_the_rock": {
+      "version": "1.0.0",
+      "edition": "TV 全 12 集"
     },
     "steins_gate": {
       "version": "1.0.0",

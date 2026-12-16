@@ -1,7 +1,62 @@
 {
   "format": 1,
-  "revision": 3,
+  "revision": 4,
   "packs": [
+    {
+      "id": "bocchi_the_rock",
+      "title": "孤独摇滚！",
+      "aliases": [
+        "Bocchi the Rock!",
+        "孤独摇滚",
+        "ぼっち・ざ・ろっく！",
+        "孤独摇滚!"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 12 集",
+      "episodes": 12,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 6440,
+      "sha256": "86cf729c84c30f903b90bed5b8510e7e132e49d068f73e387ea5d334bd3e8cf3"
+    },
+    {
+      "id": "code_geass_s1",
+      "title": "反叛的鲁路修 第一季",
+      "aliases": [
+        "Code Geass",
+        "叛逆的鲁路修",
+        "Code Geass 反叛的鲁路修",
+        "Code Geass 反叛的鲁路修 第一季",
+        "鲁路修"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 25 集",
+      "episodes": 25,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7308,
+      "sha256": "047d6d8672fba273de8e2c733425fbefedd4d7a56f00a33cef2db50d1aaa3a63"
+    },
+    {
+      "id": "cyberpunk_edgerunners",
+      "title": "赛博朋克：边缘行者",
+      "aliases": [
+        "Cyberpunk: Edgerunners",
+        "边缘行者",
+        "赛博朋克边缘行者",
+        "电驭叛客"
+      ],
+      "version": "1.0.0",
+      "edition": "全 10 集完结",
+      "episodes": 10,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7033,
+      "sha256": "acbc78a57d7e6c3833d39b84b9242ad1d6d9458a7cde095a7ffb25f4ad36aa3b"
+    },
     {
       "id": "frieren_s1",
       "title": "葬送的芙莉莲",
@@ -54,6 +109,23 @@
       "builtin": false,
       "bytes": 9739,
       "sha256": "5eb51cd28707c89738d185d0dec2d5e28e46ce4ba694c4e8e95a1c06e5a0c869"
+    },
+    {
+      "id": "odd_taxi",
+      "title": "奇巧计程车",
+      "aliases": [
+        "Odd Taxi",
+        "オッドタクシー",
+        "ODDTAXI"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 8182,
+      "sha256": "0b60bbcdfd529781cb7ed46a234bd3607816273351f42053252d297667fc8bfe"
     },
     {
       "id": "summertime_render",

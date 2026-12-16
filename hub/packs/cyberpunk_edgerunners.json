@@ -1,0 +1,163 @@
+{
+  "schema_version": 2,
+  "pack_id": "cyberpunk_edgerunners",
+  "title": "赛博朋克：边缘行者",
+  "aliases": [
+    "Cyberpunk: Edgerunners",
+    "边缘行者",
+    "赛博朋克边缘行者",
+    "电驭叛客"
+  ],
+  "total_episodes": 10,
+  "description": "《赛博朋克：边缘行者》（全 10 集）防剧透知识包，严格锁死第 6 集曼恩团灭、第 8 集法拉第背叛及大结局荒坂塔名场面。",
+  "entities": [
+    {
+      "id": "david",
+      "name": "大卫·马丁内斯",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "大卫", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "出身圣多明戈底层、勉强就读荒坂学院的少年，母亲惨遭横祸后毅然植入军用级斯安威斯坦踏入边缘行者世界。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "为救露西不惜穿上毁灭身体的金刚义体杀入荒坂塔，在与亚当·重锤死战后笑着确认露西安全并从容赴死。"
+        }
+      ]
+    },
+    {
+      "id": "lucy",
+      "name": "露西",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "露西娜", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "技艺高超的孤僻黑客少女，随身只背着简单的月球梦想与超梦体验，将大卫带入边缘行者小队。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "独自登上月面站在银光之中伸手触碰太阳回忆，带着大卫最后的守护活下去。"
+        }
+      ]
+    },
+    {
+      "id": "maine",
+      "name": "曼恩",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "老大", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "身材魁梧、讲义气的边缘行者小队首领，如兄长般带着大卫成长。"
+        },
+        {
+          "revealed_at_ep": 6,
+          "summary": "因过度加装重型义体陷入不可逆的赛博精神病幻觉，与朵莉欧在暴乱交火的烈焰中双双殒命。"
+        }
+      ]
+    },
+    {
+      "id": "rebecca",
+      "name": "丽贝卡",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "大瑞", "revealed_at_ep": 2 },
+        { "alias": "瑞贝卡", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "火爆直爽却比任何人都重感情、悄悄关心大卫的矮个子枪手少女。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "死守荒坂塔广场支援大卫逃生时，被高空轰落的亚当·重锤从天而降直接砸死。"
+        }
+      ]
+    },
+    {
+      "id": "faraday",
+      "name": "法拉第",
+      "role_type": "character",
+      "revealed_at_ep": 5,
+      "aliases": [
+        { "alias": "中间人", "revealed_at_ep": 5 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "替大公司穿针引线的四眼中间人。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "实则为讨好荒坂爬上高位彻底出卖小队与露西，将众人骗入生物力学装甲绝境陷阱。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "cp_e1", "source": "david", "target": "lucy", "relation": "立下带彼此前往月球之约的恋人", "valid_from_ep": 2, "valid_to_ep": null, "evidence": "第2集露西带大卫体验月球超梦。" },
+    { "id": "cp_e2", "source": "faraday", "target": "david", "relation": "重金引诱后彻底背叛出卖", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第8集法拉第绑架露西诱捕大卫。" }
+  ],
+  "facts": [
+    { "id": "cpf_01", "revealed_at_ep": 1, "entity_ids": ["david", "lucy"], "tags": ["斯安威斯坦", "夜之城开端"], "summary": "母亲在街头火拼余波中丧生后，一无所有的大卫赌命安装上母亲留下的军用芯片斯安威斯坦，并结识了黑客少女露西。" },
+    { "id": "cpf_06", "revealed_at_ep": 6, "entity_ids": ["maine", "david"], "tags": ["赛博精神病", "曼恩下线"], "summary": "任务陷入埋伏期间曼恩的神经彻底崩溃出现严重幻觉，拒绝卸载义体的他最终引爆炸药与伴侣朵莉欧一同葬身火海，将遗志托付给大卫。" },
+    { "id": "cpf_08", "revealed_at_ep": 8, "entity_ids": ["faraday", "lucy", "david"], "tags": ["设局出卖", "诱捕金刚"], "summary": "法拉第同军用科技和荒坂高层合谋，绑架露西并将免疫抑制剂渐失效应的大卫引向致命的新型义体陷阱。" },
+    { "id": "cpf_10", "revealed_at_ep": 10, "entity_ids": ["david", "lucy", "rebecca", "faraday"], "tags": ["亚当重锤", "月球结局"], "summary": "大卫一路杀回荒坂塔救下露西，而忠心守护的丽贝卡惨遭亚当·重锤空降踩死；大卫孤身殿后战死，唯有露西独活登上月球。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "cpfs_01",
+      "title": "露西究竟隐瞒了什么、为什么迟迟不回归队伍",
+      "planted_ep": 7,
+      "resolved_ep": 9,
+      "planted_desc": "大卫接班成为新队长后，露西突然隐居独行并屡屡在外抹除黑客痕迹。",
+      "resolved_desc": "露西其实是在拼命截杀荒坂派来追查大卫斯安威斯坦数据的黑客，暗中保护他免被抓去做人体实验。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "曼恩死了", "revealed_at_ep": 6, "category": "plot", "entity_id": "maine" },
+    { "term": "赛博精神病发作", "revealed_at_ep": 6, "category": "plot", "entity_id": "maine" },
+    { "term": "法拉第背叛", "revealed_at_ep": 8, "category": "plot", "entity_id": "faraday" },
+    { "term": "丽贝卡变成肉酱", "revealed_at_ep": 10, "category": "meme", "entity_id": "rebecca" },
+    { "term": "丽贝卡死了", "revealed_at_ep": 10, "category": "plot", "entity_id": "rebecca" },
+    { "term": "大卫死了", "revealed_at_ep": 10, "category": "plot", "entity_id": "david" },
+    { "term": "亚当重锤从天而降", "revealed_at_ep": 10, "category": "meme", "entity_id": "rebecca" },
+    { "term": "只有露西上了月球", "revealed_at_ep": 10, "category": "plot", "entity_id": "lucy" }
+  ],
+  "events": [
+    {
+      "id": "cp_ev_maine",
+      "kind": "death",
+      "revealed_at_ep": 6,
+      "groups": [
+        ["曼恩", "老大", "朵莉欧"],
+        ["死了", "炸死", "下线", "寄", "精神病"]
+      ],
+      "entity_ids": ["maine"]
+    },
+    {
+      "id": "cp_ev_ending",
+      "kind": "death",
+      "revealed_at_ep": 10,
+      "groups": [
+        ["丽贝卡", "大卫", "瑞贝卡"],
+        ["死了", "重锤", "踩扁", "肉酱", "只剩露西"]
+      ],
+      "entity_ids": ["david", "rebecca", "lucy"]
+    }
+  ]
+}

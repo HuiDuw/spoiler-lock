@@ -125,6 +125,13 @@ def test_recap_api_cli_and_standalone_zero_leak(tmp_path: Path) -> None:
         assert forbidden not in body["summary"]
     assert all(fs["status"] == "open" and fs["resolved_desc"] is None for fs in body["open_foreshadowings"])
 
+    # 工作台首页需内置 Recap 交互 Tab 与请求按钮
+    home_html = client.get("/").text
+    assert 'id="rightTabRecap"' in home_html
+    assert 'id="rightRecapView"' in home_html
+    assert 'id="btnGenerateRecap"' in home_html
+    assert "/api/recap" in home_html
+
     # tide_letters 秒级毫秒截断验证
     early = client.post("/api/recap", json={"pack_id": "tide_letters", "from_ep": 1, "to_ep": 2, "position_ms": 15000})
     late = client.post("/api/recap", json={"pack_id": "tide_letters", "from_ep": 1, "to_ep": 2, "position_ms": 20000})

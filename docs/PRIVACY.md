@@ -12,8 +12,8 @@ SpoilerLock 采用**本机优先（Local-First）与零服务器追踪**架构�
 
 ### 1. 本机存储的数据（仅保存于 `chrome.storage.local`）
 为实现追番记录与离线防剧透护盾，扩展仅在您的当前浏览器本地存储以下数据，您可随时在「我的追番」「设置弹窗」或「逐条纠错管理」中查看、导出 `v3` 备份、清空或卸载扩展彻底删除：
-1. **追番列表与进度（`watchList`, `watchStatuses`, `watchPlans`, `watchActivity`, `watchUpdates`）**：您**主动**加入追番的作品识别键、自定显示名、当前集号、播放秒数、观看状态（在看/待看/已看完/搁置/弃番）、每周日历排期、正片核对记录以及可选开启的近 30 天本机播放时长统计。仅保留受支持的 B 站播放路径及分 P 参数，绝不存储 B 站账号信息、剧透简介、封面 URL 或分集标题。
-2. **扩展偏好设置（`enabled`, `riskMode`, `shieldComments`, `shieldRecommendations` 等）**：护盾界面与过滤策略选项。
+1. **追番列表、评分手账与自定义屏蔽词（`watchList`, `watchStatuses`, `watchNotes`, `customKeywords`, `watchPlans`, `watchActivity`, `watchUpdates`）**：您**主动**加入追番的作品识别键、自定显示名、当前集号、播放秒数、观看状态（在看/待看/已看完/搁置/弃番）、本机评分与 200 字内私密短评、自定义作品/全局防剧透屏蔽词、每周日历排期、正片核对记录以及可选开启的近 30 天本机播放时长统计。仅保留受支持的 B 站播放路径及分 P 参数，绝不存储 B 站账号信息、剧透简介、封面 URL 或分集标题。
+2. **扩展偏好设置（`enabled`, `riskMode`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` 等）**：护盾界面与过滤策略选项。
 3. **可选安装的知识包（`hubPacks`, `customPacks`, `hubCatalog`）**：您从知识包中心或本地 JSON 文件安装的时间切片规则数据。
 4. **可选反馈与纠错记录（`feedback`, `corrections`, `trial`）**：仅当您主动点击「反馈误拦/漏拦」或显式开启「通用模式 · 逐条纠错」并在预览确认后才保存在本机，永不自动上传至任何远程模型训练服务器。
 
@@ -38,7 +38,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
 **Effective Date**: December 16, 2026  
 **Extension**: SpoilerLock (`https://github.com/HuiDuw/spoiler-lock`)
 
-1. **No Personal Data Collection & Local-First Storage**: SpoilerLock does not collect, sell, rent, or transmit user account details, browsing history, cookies, or telemetry to any remote server. All watchlists, episode resume timestamps, weekly schedules, optional 30-day viewing durations, extension preferences, and optional installed spoiler packs are stored exclusively inside your browser's `chrome.storage.local`.
+1. **No Personal Data Collection & Local-First Storage**: SpoilerLock does not collect, sell, rent, or transmit user account details, browsing history, cookies, or telemetry to any remote server. All watchlists, episode resume timestamps, local ratings/notes (`watchNotes`), custom filter keywords (`customKeywords`), weekly schedules, optional 30-day viewing durations, extension preferences, and optional installed spoiler packs are stored exclusively inside your browser's `chrome.storage.local`.
 2. **Bilibili Page Processing**: Content scripts process Bilibili danmaku (`seg.so`), comment threads, and recommendation titles strictly inside your local browser memory using bundled rules and the built-in `136 KB` INT8 TextCNN model. No Bilibili cookies are accessed and no page content is uploaded.
 3. **Optional Network Permissions (Opt-In Only)**:
    * `https://api.bgm.tv/*` (`optional_host_permissions`): Requested only when you explicitly click online search/enrichment or enable per-title schedule refresh. Requests use `credentials: "omit"` and contain only search terms or public subject IDs. Descriptions, cover URLs, and episode titles are never persisted.

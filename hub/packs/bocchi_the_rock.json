@@ -1,0 +1,140 @@
+{
+  "schema_version": 2,
+  "pack_id": "bocchi_the_rock",
+  "title": "孤独摇滚！",
+  "aliases": [
+    "Bocchi the Rock!",
+    "孤独摇滚",
+    "ぼっち・ざ・ろっく！",
+    "孤独摇滚!"
+  ],
+  "total_episodes": 12,
+  "description": "《孤独摇滚！》（TV 全 12 集）伴看与防剧透知识包，保护“吉他英雄”掉马甲、台风夜翻盘觉醒及第 12 集文化祭断弦救场等核心名场面。",
+  "entities": [
+    {
+      "id": "hitori",
+      "name": "后藤一里",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "波奇酱", "revealed_at_ep": 1 },
+        { "alias": "小孤独", "revealed_at_ep": 1 },
+        { "alias": "吉他英雄", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "极度社恐的高一女生，在壁橱里苦练吉他三年并以匿名“吉他英雄”身份在网络积攒人气，最大梦想是在文化祭大放异彩。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "经历了台风夜独奏翻盘与秀华祭即兴滑棒救场后，虽仍是社恐但终于作为纽带乐队核心吉他手迈出第一步。"
+        }
+      ]
+    },
+    {
+      "id": "nijika",
+      "name": "伊地知虹夏",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "虹夏", "revealed_at_ep": 1 },
+        { "alias": "多力多滋", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "温暖可靠的纽带乐队鼓手兼发起人，为了姐姐星歌的 Live House 梦想和乐队出人头地奔波。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "第 8 集结尾坦言自己早已察觉后藤一里就是崇拜已久的“吉他英雄”，却一直守护她的节奏等她亲口成长。"
+        }
+      ]
+    },
+    {
+      "id": "ryo",
+      "name": "山田凉",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "阿凉", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "富家却永远把零花钱花在买乐器上导致吃草的酷姐贝斯手与作曲担当，最擅长赞赏怪人音乐。"
+        }
+      ]
+    },
+    {
+      "id": "kita",
+      "name": "喜多郁代",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "喜多", "revealed_at_ep": 2 },
+        { "alias": "郁代", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "崇拜山田凉而冒充会弹吉他混入乐队又心虚逃跑的闪耀现充少女，回归后在后藤一里指点下迅速补上短板成为主唱兼和弦吉他。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "文化祭舞台发现后藤一里琴弦突然断裂且调音失效后，沉着拉长独奏节奏争取时间并靠“喜多郁代光环”撑过危机。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "br_e1", "source": "nijika", "target": "hitori", "relation": "把孤独吉他手拉上现实舞台的温暖引路人", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集虹夏在公园偶遇背吉他的波奇酱。" },
+    { "id": "br_e2", "source": "kita", "target": "hitori", "relation": "互相弥补短板的吉他师徒与同校挚友", "valid_from_ep": 3, "valid_to_ep": null, "evidence": "第3集波奇教导喜多按弦并一起归队。" }
+  ],
+  "facts": [
+    { "id": "brf_01", "revealed_at_ep": 1, "entity_ids": ["hitori", "nijika", "ryo"], "tags": ["壁橱吉他手", "纽带乐队"], "summary": "只会对着网友收获称赞却现实零朋友的后藤一里在公园意外被缺少吉他手救场的虹夏拽进 STARRY，人生第一次登箱演出。" },
+    { "id": "brf_03", "revealed_at_ep": 3, "entity_ids": ["hitori", "kita"], "tags": ["喜多归队", "双人教学"], "summary": "曾经逃跑的喜多郁代在后藤一里认真教导下鼓起勇气回到纽带乐队，四人主力阵容终于齐整。" },
+    { "id": "brf_08", "revealed_at_ep": 8, "entity_ids": ["hitori", "nijika", "ryo", "kita"], "tags": ["台风天Live", "觉醒独奏"], "summary": "暴雨台风让 STARRY 观众寥寥无几、乐队节奏散乱，后藤一里克服心魔用爆发性的即兴吉他 SOLO 力挽狂澜；事后虹夏在楼下说破早已认出她是“吉他英雄”。" },
+    { "id": "brf_12", "revealed_at_ep": 12, "entity_ids": ["hitori", "kita"], "tags": ["文化祭", "断弦滑棒"], "summary": "秀华祭压轴演出中途后藤一里的吉他第一弦忽然崩断且旋钮卡死，在喜多的机智托底掩护下，一里抓起酒瓶口用滑棒奏完《星座になるれたら》，最后兴奋跳水却忘了接住观众引发全场名场面。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "brfs_01",
+      "title": "虹夏到底知不知道波奇就是网络名人吉他英雄",
+      "planted_ep": 4,
+      "resolved_ep": 8,
+      "planted_desc": "虹夏多次鼓励没有自信的波奇并说起自己有个“让小店大热”的梦想。",
+      "resolved_desc": "第 8 集台风演后，虹夏对波奇挑明早认出了她那把同款吉他，但希望与她一步步站上大舞台。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "台风夜觉醒", "revealed_at_ep": 8, "category": "plot", "entity_id": "hitori" },
+    { "term": "认出吉他英雄", "revealed_at_ep": 8, "category": "plot", "entity_id": "nijika" },
+    { "term": "断弦救场", "revealed_at_ep": 12, "category": "plot", "entity_id": "hitori" },
+    { "term": "滑棒演奏", "revealed_at_ep": 12, "category": "plot", "entity_id": "hitori" },
+    { "term": "舞台跳水无人接", "revealed_at_ep": 12, "category": "meme", "entity_id": "hitori" }
+  ],
+  "events": [
+    {
+      "id": "br_ev_ep8",
+      "kind": "plot",
+      "revealed_at_ep": 8,
+      "groups": [
+        ["台风", "第8集"],
+        ["独奏", "救场", "觉醒", "认出吉他英雄"]
+      ],
+      "entity_ids": ["hitori", "nijika"]
+    },
+    {
+      "id": "br_ev_ep12",
+      "kind": "plot",
+      "revealed_at_ep": 12,
+      "groups": [
+        ["断弦", "酒瓶", "跳水"],
+        ["救场", "滑棒", "没人接"]
+      ],
+      "entity_ids": ["hitori", "kita"]
+    }
+  ]
+}

@@ -42,6 +42,12 @@
 #sl-signals,#sl-progress,#sl-qa,#sl-hub,#sl-correct {margin-top:12px}
 #sl-qa #sl-query {min-width:0;flex:1}
 #sl-qa #sl-ask {background:var(--sl-mint);color:var(--sl-ink)}
+.sl-qa-chips {display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px}
+#sl-overlay-root .sl-chip {
+  font-size:11px;padding:3px 8px;min-height:24px;border-radius:999px;
+  background:#0a201f;color:var(--sl-muted);border:1px solid var(--sl-line);
+}
+#sl-overlay-root .sl-chip:hover {color:var(--sl-mint);border-color:var(--sl-mint)}
 #sl-answer {max-height:26vh;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap}
 #sl-notice,#sl-feedback,#sl-policy-note,#sl-clock {color:var(--sl-muted);font-size:12px}
 #sl-notice {margin-top:10px}

@@ -646,7 +646,13 @@
         <div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label>
           <button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>
         <div id="sl-qa"><div class="sl-line"><input id="sl-query" aria-label="剧情问题" placeholder="询问已看完的剧情" maxlength="500">
-          <button id="sl-ask">提问</button><button id="sl-recap" type="button">前情提要</button></div><div id="sl-answer" role="status"></div></div>
+          <button id="sl-ask">提问</button><button id="sl-recap" type="button">前情提要</button></div>
+          <div id="sl-qa-chips" class="sl-qa-chips">
+            <button type="button" class="sl-chip" data-q="当前已登场的角色有哪些？">当前登场角色</button>
+            <button type="button" class="sl-chip" data-q="帮我梳理截至目前看过的核心主线">梳理已看主线</button>
+            <button type="button" class="sl-chip" data-q="有哪些目前还悬而未决的伏笔？">有哪些待解伏笔</button>
+          </div>
+          <div id="sl-answer" role="status"></div></div>
         <details id="sl-keywords-box">
           <summary>自定义防剧透词 (<span id="sl-kw-count">0</span>)</summary>
           <div class="sl-kw-form">
@@ -816,6 +822,14 @@
       refresh();
     };
     $("auto").onclick = () => { manualEpisode = null; pageShield?.resetCache(); clearAnswer(); refresh(); };
+    if ($("qa-chips")) {
+      $("qa-chips").onclick = event => {
+        const chip = event.target?.closest?.(".sl-chip");
+        if (!chip || !chip.dataset.q) return;
+        $("query").value = chip.dataset.q;
+        $("ask").click();
+      };
+    }
     $("ask").onclick = async () => {
       const ctx = context();
       const { pack, position_ms } = ctx;

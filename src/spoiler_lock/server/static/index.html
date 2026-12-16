@@ -335,6 +335,7 @@
         <div class="tabs">
           <button class="tab-btn" id="rightTabArena">⚠️ 剧透演示</button>
           <button class="tab-btn active" id="rightTabQa">防剧透问答 (SSE)</button>
+          <button class="tab-btn" id="rightTabRecap">📝 前情提要</button>
           <button class="tab-btn" id="rightTabDm">弹幕沙盒</button>
         </div>
         <span class="stat-pill" id="latencyBadge">READY</span>
@@ -411,6 +412,20 @@
         </div>
 
         <div class="dm-list" id="dmList"></div>
+      </div>
+
+      <!-- Tab 4: 无剧透前情提要 (Recap) -->
+      <div id="rightRecapView" class="panel-body hidden">
+        <div class="input-row" style="align-items:center;">
+          <label style="font-size:13px; color:var(--text-dim);">起始集数
+            <input type="number" id="recapFromEp" min="1" value="1" style="width:76px; margin-left:6px;" />
+          </label>
+          <span style="font-size:13px; color:var(--text-dim);">～ 截至当前滑块进度（<b id="recapToLabel" style="color:var(--amber);">EP05</b>）</span>
+          <button class="primary-btn" id="btnGenerateRecap" style="margin-left:auto;">生成无剧透前情提要</button>
+        </div>
+        <div id="recapGuardBanner" class="guard-banner guard-pass hidden"></div>
+        <div id="recapAnswerBox" class="answer-box">点击「生成无剧透前情提要」回顾已看过集数的核心事件、已解锁角色与待解伏笔，绝不泄密后续反转。</div>
+        <div id="recapMetaBox" class="trace-pre" style="margin-top:8px;"></div>
       </div>
     </section>
   </main>
@@ -571,6 +586,12 @@
       document.getElementById("epNum").textContent = state.episode;
       document.getElementById("epMax").textContent = state.totalEpisodes;
       document.getElementById("epNumInline").textContent = pad2(state.episode);
+      if (document.getElementById("recapToLabel")) {
+        document.getElementById("recapToLabel").textContent = `EP${pad2(state.episode)}`;
+      }
+      if (document.getElementById("recapFromEp")) {
+        document.getElementById("recapFromEp").max = Math.max(1, state.episode);
+      }
       document.getElementById("divergenceBadge").textContent = `LOCK · EP.${pad2(state.episode)}`;
       const preset = getPreset(state.packId);
       animateDivergence(preset.divergence(state.episode));
@@ -1022,9 +1043,59 @@
       document.getElementById("leftGraphView").classList.add("hidden");
     });
 
+    async function generateRecap() {
+      const btn = document.getElementById("btnGenerateRecap");
+      const box = document.getElementById("recapAnswerBox");
+      const banner = document.getElementById("recapGuardBanner");
+      const meta = document.getElementById("recapMetaBox");
+      if (!state.episode || state.packId === "generic") {
+        box.textContent = "请先选择具体番剧知识包以生成前情提要。";
+        return;
+      }
+      const fromEp = Math.max(1, Math.min(state.episode, Number(document.getElementById("recapFromEp").value) || 1));
+      btn.disabled = true;
+      btn.textContent = "生成中...";
+      box.textContent = "正在汇总已解锁事实并过第三层防剧透护栏...";
+      banner.classList.add("hidden");
+      meta.textContent = "";
+      try {
+        const res = await fetch("/api/recap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pack_id: state.packId,
+            from_ep: fromEp,
+            to_ep: state.episode,
+            position_ms: state.position_ms,
+            runtime_llm: getRuntimeLLM()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "生成失败");
+        box.textContent = data.summary || "";
+        banner.classList.remove("hidden", "guard-pass", "guard-blocked");
+        if (data.guardrail_report?.passed) {
+          banner.classList.add("guard-pass");
+          banner.innerHTML = `<span>✅ 第三层剧透审计通过（0 未来词条泄露）</span><span>EP${pad2(data.from_ep)}~EP${pad2(data.to_ep)}</span>`;
+        } else {
+          banner.classList.add("guard-blocked");
+          banner.textContent = "检测到潜在剧透描述，已自动切换为安全摘要。";
+        }
+        const chars = (data.unlocked_characters || []).join("、") || "无";
+        const fsTitles = (data.open_foreshadowings || []).map(f => `- ${f.title}`).join("\n");
+        meta.textContent = `【已解锁登场角色】${chars}\n【待解伏笔 (${(data.open_foreshadowings || []).length})】\n${fsTitles || "无"}`;
+      } catch (err) {
+        box.textContent = `前情提要生成失败：${err.message || err}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "生成无剧透前情提要";
+      }
+    }
+
     const rightTabs = [
       ["rightTabArena", "rightArenaView"],
       ["rightTabQa", "rightQaView"],
+      ["rightTabRecap", "rightRecapView"],
       ["rightTabDm", "rightDmView"],
     ];
     function showTab(viewId) {
@@ -1035,7 +1106,8 @@
     }
     rightTabs.forEach(([tabId, viewId]) => {
       document.getElementById(tabId).addEventListener("click", async () => {
-        if (state.packId !== "generic" && viewId !== "rightQaView" && !confirm("开发者演示含未解锁剧情，确定查看吗？")) return;
+        if (state.packId !== "generic" && !["rightQaView", "rightRecapView"].includes(viewId) &&
+            !confirm("开发者演示含未解锁剧情，确定查看吗？")) return;
         showTab(viewId);
         if (viewId === "rightDmView") await runDanmakuFilter();
       });
@@ -1045,6 +1117,7 @@
     document.getElementById("arenaInput").addEventListener("keydown", e => { if (e.key === "Enter") runArena(); });
     document.getElementById("btnAsk").addEventListener("click", askQuestionStream);
     document.getElementById("qaInput").addEventListener("keydown", e => { if (e.key === "Enter") askQuestionStream(); });
+    document.getElementById("btnGenerateRecap").addEventListener("click", generateRecap);
 
     document.getElementById("btnAddDm").addEventListener("click", async () => {
       const inp = document.getElementById("dmCustomInput");

@@ -203,3 +203,46 @@ def test_new_popular_hub_packs_match_and_protect():
     assert.equal(mgDone.decisions[0].blocked, false);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_v019_four_popular_hub_packs_match_and_protect():
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.packs.length, 12);
+    assert.equal(hub.match('奇巧计程车 第3集', registry.packs).id, 'odd_taxi');
+    assert.equal(hub.match('Code Geass 反叛的鲁路修 第一季 第5集', registry.packs).id, 'code_geass_s1');
+    assert.equal(hub.match('赛博朋克：边缘行者 第2集', registry.packs).id, 'cyberpunk_edgerunners');
+    assert.equal(hub.match('孤独摇滚！ 第4集', registry.packs).id, 'bocchi_the_rock');
+
+    const packs = {};
+    for (const id of ['odd_taxi', 'code_geass_s1', 'cyberpunk_edgerunners', 'bocchi_the_rock']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // Odd Taxi: EP4 拦截人类视觉障碍真相，EP13 解锁放行
+    assert.equal(engine.filterBatchStandalone('odd_taxi', 4, [{ id: '1', text: '小户川其实是视觉障碍' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('odd_taxi', 13, [{ id: '1', text: '小户川其实是视觉障碍' }], packs).decisions[0].blocked, false);
+
+    // Code Geass: EP10 拦截神根岛掉面具，EP25 解锁放行
+    assert.equal(engine.filterBatchStandalone('code_geass_s1', 10, [{ id: '1', text: '神根岛掉面具了' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('code_geass_s1', 25, [{ id: '1', text: '神根岛掉面具了' }], packs).decisions[0].blocked, false);
+
+    // Edgerunners: EP4 拦截曼恩精神病，EP6 解锁放行
+    assert.equal(engine.filterBatchStandalone('cyberpunk_edgerunners', 4, [{ id: '1', text: '曼恩精神病' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('cyberpunk_edgerunners', 6, [{ id: '1', text: '曼恩精神病' }], packs).decisions[0].blocked, false);
+
+    // Bocchi the Rock: EP5 拦截第12集滑棒演奏，EP12 解锁放行
+    assert.equal(engine.filterBatchStandalone('bocchi_the_rock', 5, [{ id: '1', text: '波奇用了滑棒演奏' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('bocchi_the_rock', 12, [{ id: '1', text: '波奇用了滑棒演奏' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

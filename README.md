@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.18.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.19.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | **📺 本机追番中心** | 离线 6,111 条番剧搜索、**批量文本离线加番**与按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态管理（在看/待看/已看完/搁置/弃番）+ 评分与私密短评手账 + 排序**；每周追番日历、桌面提醒、正片核对、近 30 天观看统计与 **PNG 战报图导出**；完整 `v3` 备份 | 扩展弹窗 → 「我的追番」 |
 | **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表与相关推荐标题** 及 **未解锁后续选集标题** 遮罩；支持 **作品专属 + 全局自定义防剧透屏蔽词**（弹幕/页面全链生效）与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 `136 KB` INT8 TextCNN + 规则/语义/集号上下文多层防线 | 安装扩展后刷新 B 站播放页 |
-| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、`DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答与动态关系图谱 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
+| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊、Web 工作台「📝 前情提要」交互面板与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
 | **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验）；SpoilerPack Studio 支持字幕溯源构建、`cue_ids` 毫秒反查、浏览器草稿保存与零前向泄露审计 | 扩展「知识包中心」 / `/studio` |
 
 <p align="center">
@@ -23,8 +23,9 @@
 </p>
 
 <details>
-<summary>查看更多截图（Knowledge Hub、SpoilerPack Studio 与旧版对比演示）</summary>
+<summary>查看更多截图（追番战报卡、Knowledge Hub、SpoilerPack Studio 与对比演示）</summary>
 
+![离线追番战报卡示例](docs/assets/watch-card.png)
 ![知识包中心](docs/assets/knowledge_hub.png)
 ![Studio 事件模拟器](docs/assets/studio_simulator.png)
 ![同屏对比演示（含示例剧透）](docs/assets/dashboard_preview.png)
@@ -106,6 +107,10 @@ spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
 | `link_click_s1` | 时光代理人 第一季 | 第 1～11 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `summertime_render` | 夏日重现 | 第 1～25 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `mygo_s1` | BanG Dream! It's MyGO!!!!! | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `odd_taxi` | 奇巧计程车 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `code_geass_s1` | 反叛的鲁路修 第一季 | 第 1～25 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `cyberpunk_edgerunners` | 赛博朋克：边缘行者 | 第 1～10 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `bocchi_the_rock` | 孤独摇滚！ | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
 
 ---
 
