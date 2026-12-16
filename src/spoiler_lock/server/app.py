@@ -38,12 +38,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
     store = TemporalStore(cfg.db_path, embedder=build_embedder(cfg))
     store.ingest_from_dir(cfg.packs_dir)
+    if cfg.hub_packs_dir and Path(cfg.hub_packs_dir).exists():
+        store.ingest_from_dir(cfg.hub_packs_dir)
     qa_engine = AntiSpoilerQAEngine(store=store, settings=cfg)
     danmaku_shield = DanmakuShield(store=store, settings=cfg)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         store.ingest_from_dir(cfg.packs_dir)
+        if cfg.hub_packs_dir and Path(cfg.hub_packs_dir).exists():
+            store.ingest_from_dir(cfg.hub_packs_dir)
         try:
             yield
         finally:

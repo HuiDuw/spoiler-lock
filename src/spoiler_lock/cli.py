@@ -35,11 +35,17 @@ def _load_store() -> TemporalStore:
 
 
 @app.command("init-db")
-def init_db() -> None:
+def init_db(
+    include_hub: bool = typer.Option(False, "--include-hub", help="同时导入 hub/packs 下的全部可选知识包"),
+) -> None:
     """初始化本地 SQLite 数据库并导入所有知识包。"""
     settings = get_settings()
     store = TemporalStore(settings.db_path)
     count = store.ingest_from_dir(settings.packs_dir)
+    if include_hub:
+        hub_dir = PROJECT_ROOT / "hub" / "packs"
+        if hub_dir.exists():
+            count += store.ingest_from_dir(hub_dir)
     console.print(f"[green]已成功初始化数据库并导入 {count} 个时间切片知识包 -> {settings.db_path}[/green]")
 
 
@@ -153,8 +159,17 @@ def graph(
 def serve(
     host: str = typer.Option("127.0.0.1", "--host", help="监听地址"),
     port: int = typer.Option(8000, "--port", help="监听端口"),
+    include_hub: bool = typer.Option(False, "--include-hub", help="同时加载 hub/packs 下的全部可选知识包"),
 ) -> None:
     """启动 FastAPI 服务与世界线防剧透交互工作台。"""
+    if include_hub:
+        from spoiler_lock.server.app import create_app
+
+        settings = get_settings()
+        settings.hub_packs_dir = str(PROJECT_ROOT / "hub" / "packs")
+        console.print(f"[green]启动 SpoilerLock 全量知识包工作台: http://{host}:{port}[/green]")
+        uvicorn.run(create_app(settings), host=host, port=port, reload=False)
+        return
     console.print(f"[green]启动 SpoilerLock 工作台: http://{host}:{port}[/green]")
     uvicorn.run("spoiler_lock.server.app:app", host=host, port=port, reload=False)
 

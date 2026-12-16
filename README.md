@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.21.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.22.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -56,8 +56,8 @@ pip install -e ".[dev]"
 pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
-spoiler-lock init-db
-spoiler-lock serve --port 8000
+spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 16 部知识包
+spoiler-lock serve --port 8000 --include-hub
 ```
 
 打开 `http://127.0.0.1:8000` 体验「世界线防剧透探测仪」与 SSE 流式伴看问答，打开 `http://127.0.0.1:8000/studio` 使用 **SpoilerPack Studio** 从字幕构建毫秒级知识包。命令行构建支持断点续跑与严格引用校验：
@@ -112,6 +112,10 @@ spoiler-lock doctor                       # 一键自检全部知识包零泄露
 | `code_geass_s1` | 反叛的鲁路修 第一季 | 第 1～25 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `cyberpunk_edgerunners` | 赛博朋克：边缘行者 | 第 1～10 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `bocchi_the_rock` | 孤独摇滚！ | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `erased` | 只有我不存在的城市 | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `promised_neverland_s1` | 约定的梦幻岛 第一季 | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `your_lie_in_april` | 四月是你的谎言 | 第 1～22 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `angel_beats` | Angel Beats! | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
 
 ---
 

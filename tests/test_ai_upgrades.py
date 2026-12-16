@@ -185,6 +185,29 @@ def test_cli_recap_and_doctor_commands() -> None:
     assert doc_res.exit_code == 0
     payload = json.loads(doc_res.stdout.strip())
     assert payload["ok"] is True
-    assert payload["hub_packs"] == 12
+    assert payload["hub_packs"] == 16
     assert payload["registry_synced"] is True
     assert payload["int8_ready"] is True
+
+
+def test_backend_include_hub_loads_all_16_packs(tmp_path: Path) -> None:
+    app = create_app(
+        Settings(
+            db_path=str(tmp_path / "full.db"),
+            packs_dir=str(PROJECT_ROOT / "data" / "packs"),
+            hub_packs_dir=str(PROJECT_ROOT / "hub" / "packs"),
+        )
+    )
+    client = TestClient(app)
+    packs = client.get("/api/packs").json()
+    assert len(packs) == 16
+    ids = {p["pack_id"] for p in packs}
+    assert {"steins_gate", "erased", "promised_neverland_s1", "your_lie_in_april", "angel_beats"}.issubset(ids)
+
+    recap = client.post("/api/recap", json={"pack_id": "erased", "from_ep": 1, "to_ep": 5}).json()
+    assert recap["guardrail_report"]["passed"] is True
+    assert "八代学" in recap["summary"]
+    assert "西园学" not in recap["summary"]
+
+    graph_early = client.get("/api/packs/odd_taxi/graph?episode=4").json()
+    assert all(fs["status"] == "open" for fs in graph_early["foreshadowings"])

@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.22.0] - 2026-12-17
+- **Knowledge Hub 扩充至 16 部作品（Hub r5）**：新增《只有我不存在的城市》（`erased`）、《约定的梦幻岛 第一季》（`promised_neverland_s1`）、《四月是你的谎言》（`your_lie_in_april`）与《Angel Beats!》（`angel_beats`）4 部 B 站高分悬疑/催泪防剧透刚需知识包，通过全量零前向泄露审计与多番保护测试。
+- **后端与 CLI 全量知识包一键载入**：`Settings` 新增 `hub_packs_dir`；`spoiler-lock init-db` 与 `spoiler-lock serve` 新增 `--include-hub` 开关，可一次性将全部 16 部内置 + Hub 知识包载入本地工作台与 `/api/recap`、`/api/packs/{id}/graph` 服务。
+
 ## [0.21.0] - 2026-12-17
 - **扩展端纯离线「无剧透剧情档案 & 动态角色关系图谱（Dossier）」**：新增 `extension/dossier.html`、`dossier.js`、`dossier.css` 与后台 `OPEN_DOSSIER` 入口，无需 Python 或网络即可直接在扩展内渲染截至当前观影集数（与播放秒数）的安全角色关系 SVG 网、已解锁人物档案、分集大事记与伏笔追踪板（未回收伏笔自动剥离真相），支持在页内安全拖动进度滑块。
 - **播放页护盾直接联动**：在 `#sl-progress` 新增「剧情档案 ↗」按钮，自动携带当前作品 ID、集号与播放秒数打开对应档案视图；新增 `tests/test_dossier.py` 单元测试与 Chromium 端到端回归测试。

@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "pack_id": "promised_neverland_s1",
+  "title": "约定的梦幻岛 第一季",
+  "aliases": [
+    "约定的梦幻岛",
+    "The Promised Neverland",
+    "約束のネバーランド",
+    "梦幻岛"
+  ],
+  "total_episodes": 12,
+  "description": "《约定的梦幻岛》第一季（全 12 集）防剧透知识包，严格锁死第 1 集孤儿院实为食人鬼“高级食用儿农场”真相、反水内鬼布局与诺曼出货越狱真相。",
+  "entities": [
+    {
+      "id": "emma_pn",
+      "name": "艾玛",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "天线宝宝", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "Grace Field 孤儿院里运动神经极佳、乐观执着的 11 岁橙发少女，最珍惜同院的每一位弟弟妹妹。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "带领所有 5 岁以上大孩子成功翻越高墙逃出孤儿院农场，迈向未知外面的世界。"
+        }
+      ]
+    },
+    {
+      "id": "norman",
+      "name": "诺曼",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "白毛天才", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "冷静温柔的满分天才少年，暗暗喜欢着艾玛，是逃亡计划的总设计师。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "第 9–10 集迎来“出货日”，在走上孤儿院大门之际却露出了出人意料的错愕神情并留下周密逃脱设计。"
+        }
+      ]
+    },
+    {
+      "id": "ray",
+      "name": "雷",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "黑毛", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "博览群书、毒舌沉着的高冷少年。"
+        },
+        {
+          "revealed_at_ep": 5,
+          "summary": "第 5 集自白自己从六岁前就是妈妈手下的“密探”，暗中忍辱六年只为筹备破坏发信器帮艾玛和诺曼逃走。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "实为妈妈伊莎贝拉的亲生儿子，原本打算纵火自焚吸引注意力，最终被艾玛劝阻一同活下来逃出农场。"
+        }
+      ]
+    },
+    {
+      "id": "isabella",
+      "name": "伊莎贝拉",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "妈妈", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "看似慈爱无私的孤儿院看护者“妈妈”。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "实则是替神秘农场主监视并培育“高级脑部食材”的高明饲养员，手里掌握追踪孩子芯片怀表。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "曾也是试图反抗绝境的饲养少女与雷的生母，目睹孩子们靠自己力量真正翻墙越狱后亲手放下了警报，默默祝愿他们幸福。"
+        }
+      ]
+    },
+    {
+      "id": "krone",
+      "name": "克洛涅",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        { "alias": "修女", "revealed_at_ep": 3 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "受总部调派前来孤儿院协助看守的黑人“修女”，暗地里企图抓到孩子们逃跑的把柄拉下伊莎贝拉上位。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "pn_e1", "source": "emma_pn", "target": "norman", "relation": "共同目睹大门惨案后发誓带全家逃亡的死党", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集两人送完玩偶夜探大门。" },
+    { "id": "pn_e2", "source": "isabella", "target": "ray", "relation": "彼此暗中博弈的饲养员与密探，实为亲生母子", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11~12集哼唱同一首怀表摇篮曲揭示血缘。" }
+  ],
+  "facts": [
+    { "id": "pnf_01", "revealed_at_ep": 1, "entity_ids": ["emma_pn", "norman"], "tags": ["孤儿院", "夜探大门"], "summary": "以为被好心人家领养的六岁女孩柯尼在门口卡车中早已惨遭不测献给怪物“鬼”，艾玛和诺曼在惊骇中明白这座温暖孤儿院背后藏着残酷饲养阴谋。" },
+    { "id": "pnf_05", "revealed_at_ep": 5, "entity_ids": ["ray", "norman", "emma_pn"], "tags": ["双面间谍", "反水"], "summary": "诺曼用三套不同说辞反推排查，逼出了一直帮“妈妈”通风报信的内鬼竟然是从头开始就策划脱狱的雷。" },
+    { "id": "pnf_10", "revealed_at_ep": 10, "entity_ids": ["norman", "isabella"], "tags": ["诺曼出货", "微笑离别"], "summary": "为了换取时间与反击筹码，诺曼坦然接受提前出货安排；离开前的暗门外他见到意想不到的房间布局，为同伴留下了逃脱图纸。" },
+    { "id": "pnf_12", "revealed_at_ep": 12, "entity_ids": ["emma_pn", "ray", "isabella"], "tags": ["高墙越狱", "纵火脱身"], "summary": "孩子们制造食堂大火假死并借助悬崖绳索滑越深渊，伊莎贝拉确认自己亲生儿子雷也在逃生名单后选择了祝福并撤除追击痕迹。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "pnfs_01",
+      "title": "每次“被领养”离开孤儿院的孩子们真的去了幸福新家庭吗",
+      "planted_ep": 1,
+      "resolved_ep": 2,
+      "planted_desc": "第1集开头温暖的孤儿院里充满欢笑，只有高墙外和脖子数字显得格格不入。",
+      "resolved_desc": "所有人都是待宰的“高级食用儿”，大脑越聪明肉质越被高阶怪物珍视。"
+    },
+    {
+      "id": "pnfs_02",
+      "title": "雷从小总哼唱且母亲从未察觉来源的那首旋律究竟是什么",
+      "planted_ep": 6,
+      "resolved_ep": 12,
+      "planted_desc": "雷居然保留着连胎儿期都仿佛有记忆的奇特摇篮曲片段。",
+      "resolved_desc": "那是伊莎贝拉当年怀着雷时反复哼唱的摇篮曲，证实了两人是亲生母子。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "食用儿农场", "revealed_at_ep": 2, "category": "plot", "entity_id": "isabella" },
+    { "term": "人肉农场", "revealed_at_ep": 2, "category": "plot", "entity_id": "isabella" },
+    { "term": "雷是内鬼", "revealed_at_ep": 5, "category": "identity", "entity_id": "ray" },
+    { "term": "雷是妈妈亲生儿子", "revealed_at_ep": 11, "category": "identity", "entity_id": "ray" },
+    { "term": "诺曼出货", "revealed_at_ep": 9, "category": "plot", "entity_id": "norman" },
+    { "term": "烧房子越狱", "revealed_at_ep": 12, "category": "plot", "entity_id": "emma_pn" },
+    { "term": "修女被吃", "revealed_at_ep": 8, "category": "plot", "entity_id": "krone" }
+  ],
+  "events": [
+    {
+      "id": "pn_ev_farm",
+      "kind": "plot",
+      "revealed_at_ep": 2,
+      "groups": [
+        ["孤儿院", "领养", "妈妈"],
+        ["农场", "家畜", "吃掉", "食材", "食用儿"]
+      ],
+      "entity_ids": ["isabella"]
+    },
+    {
+      "id": "pn_ev_mother_son",
+      "kind": "identity",
+      "revealed_at_ep": 11,
+      "groups": [
+        ["雷", "ray", "伊莎贝拉"],
+        ["亲生儿子", "母子", "亲妈", "摇篮曲"]
+      ],
+      "entity_ids": ["ray", "isabella"]
+    }
+  ]
+}

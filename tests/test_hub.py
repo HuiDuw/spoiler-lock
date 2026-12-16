@@ -214,7 +214,7 @@ def test_v019_four_popular_hub_packs_match_and_protect():
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.packs.length, 12);
+    assert.ok(registry.packs.length >= 12);
     assert.equal(hub.match('奇巧计程车 第3集', registry.packs).id, 'odd_taxi');
     assert.equal(hub.match('Code Geass 反叛的鲁路修 第一季 第5集', registry.packs).id, 'code_geass_s1');
     assert.equal(hub.match('赛博朋克：边缘行者 第2集', registry.packs).id, 'cyberpunk_edgerunners');
@@ -244,5 +244,50 @@ def test_v019_four_popular_hub_packs_match_and_protect():
     // Bocchi the Rock: EP5 拦截第12集滑棒演奏，EP12 解锁放行
     assert.equal(engine.filterBatchStandalone('bocchi_the_rock', 5, [{ id: '1', text: '波奇用了滑棒演奏' }], packs).decisions[0].blocked, true);
     assert.equal(engine.filterBatchStandalone('bocchi_the_rock', 12, [{ id: '1', text: '波奇用了滑棒演奏' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_v022_four_more_hub_packs_match_and_protect():
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.packs.length, 16);
+    assert.equal(hub.match('只有我不存在的城市 第3集', registry.packs).id, 'erased');
+    assert.equal(hub.match('约定的梦幻岛 第一季 第4集', registry.packs).id, 'promised_neverland_s1');
+    assert.equal(hub.match('四月是你的谎言 第8集', registry.packs).id, 'your_lie_in_april');
+    assert.equal(hub.match('Angel Beats! 第5集', registry.packs).id, 'angel_beats');
+
+    const packs = {};
+    for (const id of ['erased', 'promised_neverland_s1', 'your_lie_in_april', 'angel_beats']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // ERASED: EP3 拦截八代真凶与雏月婚姻反转，EP10/EP11 解锁放行
+    assert.equal(engine.filterBatchStandalone('erased', 3, [{ id: '1', text: '八代是凶手' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('erased', 10, [{ id: '1', text: '八代是凶手' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('erased', 3, [{ id: '1', text: '加代嫁给广美' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('erased', 11, [{ id: '1', text: '加代嫁给广美' }], packs).decisions[0].blocked, false);
+
+    // 约定的梦幻岛 第一季：EP3 拦截母子身份真相，EP11 解锁放行
+    assert.equal(engine.filterBatchStandalone('promised_neverland_s1', 3, [{ id: '1', text: '妈妈和雷是亲母子' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('promised_neverland_s1', 11, [{ id: '1', text: '妈妈和雷是亲母子' }], packs).decisions[0].blocked, false);
+
+    // 四月是你的谎言：EP8 拦截宫园薰离世真相，EP22 解锁放行
+    assert.equal(engine.filterBatchStandalone('your_lie_in_april', 8, [{ id: '1', text: '宫园薰离世' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('your_lie_in_april', 22, [{ id: '1', text: '宫园薰离世' }], packs).decisions[0].blocked, false);
+
+    // Angel Beats!: EP4 拦截心脏捐献反转，EP13 解锁放行
+    assert.equal(engine.filterBatchStandalone('angel_beats', 4, [{ id: '1', text: '立华奏当年移植了音无心脏' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('angel_beats', 13, [{ id: '1', text: '立华奏当年移植了音无心脏' }], packs).decisions[0].blocked, false);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

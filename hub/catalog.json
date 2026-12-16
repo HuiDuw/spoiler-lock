@@ -1,5 +1,5 @@
 {
-  "revision": 4,
+  "revision": 5,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -32,6 +32,22 @@
     "bocchi_the_rock": {
       "version": "1.0.0",
       "edition": "TV 全 12 集"
+    },
+    "erased": {
+      "version": "1.0.0",
+      "edition": "TV 全 12 集"
+    },
+    "promised_neverland_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 12 集"
+    },
+    "your_lie_in_april": {
+      "version": "1.0.0",
+      "edition": "TV 全 22 集"
+    },
+    "angel_beats": {
+      "version": "1.0.0",
+      "edition": "TV 全 13 集"
     },
     "steins_gate": {
       "version": "1.0.0",

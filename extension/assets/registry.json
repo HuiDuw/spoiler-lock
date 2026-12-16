@@ -1,7 +1,24 @@
 {
   "format": 1,
-  "revision": 4,
+  "revision": 5,
   "packs": [
+    {
+      "id": "angel_beats",
+      "title": "Angel Beats!",
+      "aliases": [
+        "Angel Beats",
+        "天使的心跳",
+        "AB"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 6142,
+      "sha256": "fed61dae489e5d1d28d3c8ca5be4169da784788407a621b1901193bf4d21e6a6"
+    },
     {
       "id": "bocchi_the_rock",
       "title": "孤独摇滚！",
@@ -56,6 +73,24 @@
       "builtin": false,
       "bytes": 7033,
       "sha256": "acbc78a57d7e6c3833d39b84b9242ad1d6d9458a7cde095a7ffb25f4ad36aa3b"
+    },
+    {
+      "id": "erased",
+      "title": "只有我不存在的城市",
+      "aliases": [
+        "ERASED",
+        "仆街",
+        "僕だけがいない街",
+        "只有我不存在的街道"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 12 集",
+      "episodes": 12,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7442,
+      "sha256": "dde4d57576e18f365f440c218e012f16aa0a3be82961ad52d00c895ff10f3582"
     },
     {
       "id": "frieren_s1",
@@ -128,6 +163,24 @@
       "sha256": "0b60bbcdfd529781cb7ed46a234bd3607816273351f42053252d297667fc8bfe"
     },
     {
+      "id": "promised_neverland_s1",
+      "title": "约定的梦幻岛 第一季",
+      "aliases": [
+        "约定的梦幻岛",
+        "The Promised Neverland",
+        "約束のネバーランド",
+        "梦幻岛"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 12 集",
+      "episodes": 12,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7605,
+      "sha256": "e979b350995d3b4d89437c3f9cacf6588b18f08cf5158e2a377973714ffab7e6"
+    },
+    {
       "id": "summertime_render",
       "title": "夏日重现",
       "aliases": [
@@ -143,6 +196,24 @@
       "builtin": false,
       "bytes": 8988,
       "sha256": "4afa7e40b69a30cf6ae831867d58160294639d0e57406eb7e49590d671e2f206"
+    },
+    {
+      "id": "your_lie_in_april",
+      "title": "四月是你的谎言",
+      "aliases": [
+        "四谎",
+        "Your Lie in April",
+        "四月は君の嘘",
+        "四月是你的谎言"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 22 集",
+      "episodes": 22,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 5670,
+      "sha256": "fffde141be3527c3d3e60c7b569fdeac12caad3a7d7c077724bc691d79caf1bb"
     },
     {
       "id": "madoka_magica",

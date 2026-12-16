@@ -1,0 +1,152 @@
+{
+  "schema_version": 2,
+  "pack_id": "erased",
+  "title": "只有我不存在的城市",
+  "aliases": [
+    "ERASED",
+    "仆街",
+    "僕だけがいない街",
+    "只有我不存在的街道"
+  ],
+  "total_episodes": 12,
+  "description": "《只有我不存在的城市》（TV 全 12 集）严格时间切片防剧透知识包，严格封锁八代学真凶身份、雏月加代未来婚姻去向与十五年昏迷反转。",
+  "entities": [
+    {
+      "id": "satoru",
+      "name": "藤沼悟",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "悟", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "拥有时间倒流现象“再上映”的不起眼青年漫画家，因母亲在家中被暗害并被嫁祸，触发强烈再上映回到 1988 年小学时代阻止连环诱拐案。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "在车沉冰湖昏迷十五年后于现代苏醒，起初失去小学时期的关键记忆，在挚友陪伴下重新回忆起并设计揭穿幕后黑手。"
+        }
+      ]
+    },
+    {
+      "id": "kayo",
+      "name": "雏月加代",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "雏月", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "1988 年北海道小学同班的沉默女孩，原本常遭母亲暴力虐待，也是连环儿童诱拐杀害案的首名失踪受害者。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "在悟与班主任协助下成功摆脱生母控制、被寄养至祖母身边，彻底改写原本惨死旧校舍的命运。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "长大后成为温暖坚强的年轻母亲，并与曾经并肩救人的同学杉田广美结婚育子。"
+        }
+      ]
+    },
+    {
+      "id": "airi",
+      "name": "片桐爱梨",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "爱梨", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "2006 年披萨店的开朗女高中生打工同事，哪怕悟背负弑母通缉罪名依然选择毫无保留信任他。"
+        }
+      ]
+    },
+    {
+      "id": "yashiro",
+      "name": "八代学",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "八代老师", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "藤沼悟小学五年级的温柔男班主任，关心学生心理与家庭状况，甚至协助查探雏月的遭遇。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "实为跨度十八年连环儿童诱拐与藤沼佐知子被害案的真正冷血凶手，将悟视作唯二的棋逢对手。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "er_e1", "source": "satoru", "target": "kayo", "relation": "穿越回童年拼命守护改变命运的同班女孩", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1~2集悟发现3月2日前必须拯救雏月。" },
+    { "id": "er_e2", "source": "satoru", "target": "airi", "relation": "现代世界给予唯一无条件信赖的伙伴", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1~2集爱梨收留遭通缉的悟。" },
+    { "id": "er_e3", "source": "yashiro", "target": "satoru", "relation": "隐藏假面的宿敌与制造沉湖陷害的凶手", "valid_from_ep": 10, "valid_to_ep": null, "evidence": "第10集八代在车中坦露一切并将悟沉入冰湖。" }
+  ],
+  "facts": [
+    { "id": "erf_01", "revealed_at_ep": 1, "entity_ids": ["satoru", "airi", "kayo"], "tags": ["再上映", "回到1988"], "summary": "母亲佐知子在超市看出当年诱拐案真凶面容却遭刺杀灭口，陷入绝望的藤沼悟爆发超强“再上映”，灵魂直接回到自己十一岁的小学教室。" },
+    { "id": "erf_08", "revealed_at_ep": 8, "entity_ids": ["satoru", "kayo"], "tags": ["废弃巴士", "成功避险"], "summary": "悟带雏月躲入废旧巴士度过关键生日夜，随后在多方联手下儿童咨询所介入救出了身陷家暴的雏月加代。" },
+    { "id": "erf_10", "revealed_at_ep": 10, "entity_ids": ["yashiro", "satoru"], "tags": ["真凶摊牌", "冰湖沉车"], "summary": "悟在替另一名嫌疑目标布陷阱时误上八代老师的车；车锁死且露出满盒糖果，八代学当场撕下面具坦白十八年前所有命案皆出其手，将悟困在车内沉入冰湖。" },
+    { "id": "erf_11", "revealed_at_ep": 11, "entity_ids": ["satoru", "kayo"], "tags": ["十五年苏醒", "加代重逢"], "summary": "悟熬过十五年植物人昏迷奇迹苏醒，虽暂失部分童年记忆，却看见推门探望自己的加代早已幸福长大、抱着与广美所生的婴儿微笑致意。" },
+    { "id": "erf_12", "revealed_at_ep": 12, "entity_ids": ["satoru", "yashiro", "airi"], "tags": ["医院屋顶", "落网与重逢"], "summary": "悟故意在医院天台用假跳楼激出彻底疯狂的八代，利用充气垫与埋伏警力让八代彻底认罪落网；结尾白雪飘落的桥下，悟与爱梨重新相遇。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "erfs_01",
+      "title": "1988 年与 2006 年连环杀人真凶究竟潜伏在何处",
+      "planted_ep": 2,
+      "resolved_ep": 10,
+      "planted_desc": "白鸟润并非真凶，真正犯案者熟悉孩子动向并总能精准避开怀疑。",
+      "resolved_desc": "真凶一直是深受信任的小学班主任八代学，他利用教师身份物色受害儿童。"
+    },
+    {
+      "id": "erfs_02",
+      "title": "八代的车手套箱里为什么装满戒烟糖果",
+      "planted_ep": 4,
+      "resolved_ep": 10,
+      "planted_desc": "车厢里堆满了整盒糖果，看似只是个人嗜好细节。",
+      "resolved_desc": "这是八代每次杀人冲动前克制或奖励自己的标志，也是暴露真相的关键物证。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "八代学是凶手", "revealed_at_ep": 10, "category": "identity", "entity_id": "yashiro" },
+    { "term": "老师是凶手", "revealed_at_ep": 10, "category": "identity", "entity_id": "yashiro" },
+    { "term": "八代是真凶", "revealed_at_ep": 10, "category": "identity", "entity_id": "yashiro" },
+    { "term": "西园学", "revealed_at_ep": 12, "category": "identity", "entity_id": "yashiro" },
+    { "term": "沉入冰湖", "revealed_at_ep": 10, "category": "plot", "entity_id": "satoru" },
+    { "term": "昏迷15年", "revealed_at_ep": 11, "category": "plot", "entity_id": "satoru" },
+    { "term": "嫁给广美", "revealed_at_ep": 11, "category": "plot", "entity_id": "kayo" }
+  ],
+  "events": [
+    {
+      "id": "er_ev_killer",
+      "kind": "identity",
+      "revealed_at_ep": 10,
+      "groups": [
+        ["八代", "老师", "班主任"],
+        ["真凶", "凶手", "变态", "杀害", "沉湖"]
+      ],
+      "entity_ids": ["yashiro", "satoru"]
+    },
+    {
+      "id": "er_ev_kayo",
+      "kind": "plot",
+      "revealed_at_ep": 11,
+      "groups": [
+        ["雏月", "加代"],
+        ["广美", "结婚", "嫁给", "孩子", "绿"]
+      ],
+      "entity_ids": ["kayo"]
+    }
+  ]
+}

@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     db_path: str = str(PROJECT_ROOT / "data" / "spoiler_lock.db")
     packs_dir: str = str(PROJECT_ROOT / "data" / "packs")
+    hub_packs_dir: str = ""
 
     model_config = SettingsConfigDict(
         env_prefix="SPOILER_LOCK_",

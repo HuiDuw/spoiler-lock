@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "pack_id": "your_lie_in_april",
+  "title": "四月是你的谎言",
+  "aliases": [
+    "四谎",
+    "Your Lie in April",
+    "四月は君の嘘",
+    "四月是你的谎言"
+  ],
+  "total_episodes": 22,
+  "description": "《四月是你的谎言》（TV 全 22 集）伴看与防剧透知识包，保护宫园薰重病危急发展及大结局遗书“唯一的谎言”告白。",
+  "entities": [
+    {
+      "id": "kousei",
+      "name": "有马公生",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "人形节拍器", "revealed_at_ep": 1 },
+        { "alias": "公生", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "曾被称作天才“人形节拍器”的钢琴少年，自母亲病逝的强烈阴影后便听不见自己弹奏的琴声。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "彻底解开心魔并将思念化入终场钢琴独奏，带着春风与花瓣告别挚爱重新走上音乐之路。"
+        }
+      ]
+    },
+    {
+      "id": "kaori",
+      "name": "宫园薰",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小薰", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "自由奔放、拉奏极具感染力却不守乐谱的小提琴少女，以喜欢渡亮太为名硬拽有马公生当伴奏重新站在舞台。"
+        },
+        {
+          "revealed_at_ep": 16,
+          "summary": "接连在台上台下昏倒并入院接受艰难治疗，面对日渐恶化的麻痹病情仍装作笑面鼓励公生。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "在高风险手术台上没能熬过那一年的冬天。留下的亲笔信终于揭开秘密：当年喜欢亮太只是一个想名正言顺靠近公生的“四月谎言”。"
+        }
+      ]
+    },
+    {
+      "id": "tsubaki",
+      "name": "泽部椿",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小椿", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "住在有马公生隔壁的垒球部青梅竹马，表面像姐姐一样大大咧咧，其实心底一直藏着对公生的暗恋。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "yl_e1", "source": "kaori", "target": "kousei", "relation": "生生把他从灰暗海底拉回绚烂春光中的搭档与初恋", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集樱花下相遇并邀约担任伴奏。" },
+    { "id": "yl_e2", "source": "tsubaki", "target": "kousei", "relation": "从小守在身边的青梅竹马", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集一直操心公生走出阴霾。" }
+  ],
+  "facts": [
+    { "id": "ylf_01", "revealed_at_ep": 1, "entity_ids": ["kousei", "kaori", "tsubaki"], "tags": ["樱花初遇", "伴奏约定"], "summary": "四月的樱花大道上，听不见琴声的灰暗少年有马公生遇到了小提琴少女宫园薰；后者以暗恋亮太为由让公生卷进充满色彩的世界。" },
+    { "id": "ylf_14", "revealed_at_ep": 14, "entity_ids": ["kaori", "kousei"], "tags": ["二次晕倒", "暗藏重病"], "summary": "宫园薰缺席联手比赛并因失神重摔入院，原本看似只是贫血的症状逐步暴露出不容乐观的神经顽疾。" },
+    { "id": "ylf_22", "revealed_at_ep": 22, "entity_ids": ["kousei", "kaori"], "tags": ["四月的谎言", "终章告别"], "summary": "公生终场独奏仿佛看见小薰踏着光华在身边共舞后消散；手术最终没能留住宫园薰。拆开她的遗书后公生泪流满面：所谓喜欢亮太只是唯一谎言，她自五岁起崇拜并爱慕的一直都是公生。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "ylfs_01",
+      "title": "宫园薰为什么每次吃药和在医院大厅停驻都强颜欢笑",
+      "planted_ep": 4,
+      "resolved_ep": 16,
+      "planted_desc": "小薰包里常备大量药片，在楼梯间偶尔抓紧栏杆站立不稳。",
+      "resolved_desc": "她自知时日无多且患有进行性重病，只想在有限生命里实现与偶像同台的梦想。"
+    },
+    {
+      "id": "ylfs_02",
+      "title": "标题里“四月是你的谎言”究竟指的是哪个秘密",
+      "planted_ep": 1,
+      "resolved_ep": 22,
+      "planted_desc": "小薰一见面就拜托小椿引荐她认识男主好友渡亮太，只让公生做“友人A”。",
+      "resolved_desc": "第22集遗书公开：这只是害怕破坏青梅竹马关系并给自己靠近借口的一句温柔谎言。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "宫园薰死了", "revealed_at_ep": 22, "category": "plot", "entity_id": "kaori" },
+    { "term": "小薰死了", "revealed_at_ep": 22, "category": "plot", "entity_id": "kaori" },
+    { "term": "手术失败", "revealed_at_ep": 22, "category": "plot", "entity_id": "kaori" },
+    { "term": "其实喜欢公生", "revealed_at_ep": 22, "category": "plot", "entity_id": "kaori" },
+    { "term": "唯一的谎言", "revealed_at_ep": 22, "category": "plot", "entity_id": "kaori" },
+    { "term": "友人A告别", "revealed_at_ep": 22, "category": "plot", "entity_id": "kousei" }
+  ],
+  "events": [
+    {
+      "id": "yl_ev_death",
+      "kind": "death",
+      "revealed_at_ep": 22,
+      "groups": [
+        ["宫园薰", "小薰", "女主"],
+        ["死了", "手术失败", "离世", "没了", "遗书"]
+      ],
+      "entity_ids": ["kaori"]
+    }
+  ]
+}

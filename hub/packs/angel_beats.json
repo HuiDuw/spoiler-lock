@@ -1,0 +1,126 @@
+{
+  "schema_version": 2,
+  "pack_id": "angel_beats",
+  "title": "Angel Beats!",
+  "aliases": [
+    "Angel Beats",
+    "天使的心跳",
+    "AB"
+  ],
+  "total_episodes": 13,
+  "description": "《Angel Beats!》（TV 全 13 集）防剧透知识包，严格封锁“天使”立华奏非神明而是人类、完成心愿即转生以及结局“心脏捐献”惊人反转。",
+  "entities": [
+    {
+      "id": "otonashi",
+      "name": "音无结弦",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "音无", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "一醒来就失去全部生前记忆、误入死后世界学园的少年，起初糊里糊涂被拉进反抗神明阵营“死后世界战线”。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "借由催眠回想起自己在隧道火车坍塌事故中尽全力抢救伤者、生前最后决定签署器官捐赠卡的无悔过往。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "大结局发现正是自己当年临终捐出的那颗心脏挽救了立华奏；两人互相抱紧后奏彻底实现心愿在怀中化光消散。"
+        }
+      ]
+    },
+    {
+      "id": "kanade",
+      "name": "立华奏",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "天使", "revealed_at_ep": 1 },
+        { "alias": "奏", "revealed_at_ep": 5 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在死后世界充当学生会长的银发寡言少女，常与“死后世界战线”交火，其实只是想让死后留有遗憾的大家能够好好毕业安息。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "来到死后世界徘徊不肯消失的唯一遗憾竟然是为了“向当年给自己移植心脏的恩人亲口说一声谢谢”；向音无道谢后微笑离去。"
+        }
+      ]
+    },
+    {
+      "id": "yuri",
+      "name": "仲村由理",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小百合", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "“死后世界战线（SSS）”高傲果断的创团女首领，生前惨剧令她誓言与制造不公命运的神对抗到底。"
+        }
+      ]
+    },
+    {
+      "id": "hinata",
+      "name": "日向秀树",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "日向", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "SSS 里性格仗义幽默的男二号，也是音无在死后世界第一个真心朋友，并陪伴守护无法正常起身的由依直到毕业。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "ab_e1", "source": "yuri", "target": "otonashi", "relation": "将失忆的新人拉入抗争阵营的队长与同伴", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集由理带队阻击天使。" },
+    { "id": "ab_e2", "source": "otonashi", "target": "kanade", "relation": "因心脏捐赠延续生命而跨越生死的感恩羁绊", "valid_from_ep": 13, "valid_to_ep": null, "evidence": "第13集毕业后留到最后两人揭开心脏真相。" }
+  ],
+  "facts": [
+    { "id": "abf_01", "revealed_at_ep": 1, "entity_ids": ["otonashi", "kanade", "yuri", "hinata"], "tags": ["死后世界", "麻婆豆腐"], "summary": "不会真正死去的学园中，仲村由理率领战线成员日常向“天使”发起滑稽却炽烈的游击战；其实天使本人也是平凡人类，爱吃学校极辣麻婆豆腐。" },
+    { "id": "abf_09", "revealed_at_ep": 9, "entity_ids": ["otonashi", "kanade"], "tags": ["隧道遇难", "器官捐献"], "summary": "音无终于寻回全部生前记忆：在暗无天日的隧道塌方中被困数天，在最后一口气里微笑着签署同意了全器官捐献卡，鼓励其余幸存者活下去。" },
+    { "id": "abf_10", "revealed_at_ep": 10, "entity_ids": ["hinata", "otonashi"], "tags": ["由依毕业", "弥补遗憾"], "summary": "日向兑现承诺向重瘫女孩由依求婚消除她人生最后一桩遗憾，使由依安心化为光粒毕业；音无下定决心留下来帮大家一个个告别过往。" },
+    { "id": "abf_13", "revealed_at_ep": 13, "entity_ids": ["otonashi", "kanade"], "tags": ["捐献心脏", "一声谢谢"], "summary": "毕业典礼散去，音无想同立华奏永远留在一起，奏却流泪靠近音无胸口揭开惊人秘密：她能多活一段时间靠的正是音无当年捐赠的那颗心脏；说出谢谢后奏瞬间消散。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "abfs_01",
+      "title": "既然所有遗憾解除的人就会消散，为何只有音无先是失忆、立华奏却也滞留至今",
+      "planted_ep": 5,
+      "resolved_ep": 13,
+      "planted_desc": "音无发现被叫做“天使”的立华奏其实内心寂寞、对每个人抱持温柔。",
+      "resolved_desc": "因生前接受了音无捐赠的心脏才苟活下来，立华奏执意留在死后世界只是为了能对从未谋面的恩人道声谢谢。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "捐献心脏", "revealed_at_ep": 13, "category": "plot", "entity_id": "otonashi" },
+    { "term": "音无的心脏", "revealed_at_ep": 13, "category": "plot", "entity_id": "kanade" },
+    { "term": "立华奏感谢", "revealed_at_ep": 13, "category": "plot", "entity_id": "kanade" },
+    { "term": "由依结婚消失", "revealed_at_ep": 10, "category": "plot", "entity_id": "hinata" },
+    { "term": "天使也是人类", "revealed_at_ep": 5, "category": "identity", "entity_id": "kanade" }
+  ],
+  "events": [
+    {
+      "id": "ab_ev_heart",
+      "kind": "identity",
+      "revealed_at_ep": 13,
+      "groups": [
+        ["音无", "立华奏", "天使"],
+        ["心脏", "捐", "移植", "谢谢"]
+      ],
+      "entity_ids": ["otonashi", "kanade"]
+    }
+  ]
+}
