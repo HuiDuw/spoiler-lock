@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>无剧透剧情档案 & 关系图谱 · SpoilerLock</title>
+  <link rel="stylesheet" href="dossier.css">
+  <script defer src="hub_core.js"></script>
+  <script defer src="dossier.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap bar-inner">
+      <div class="brand">
+        <img src="mark.svg" width="32" height="32" alt="">
+        <div>
+          <strong>SpoilerLock · 无剧透剧情档案</strong>
+          <small>纯浏览器离线运行 · 严格锁死当前观影进度</small>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="shelf.html">我的追番 ↗</a>
+        <a href="hub.html">知识包中心 ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="toolbar card">
+      <label class="field">作品
+        <select id="packSelect" aria-label="选择作品"></select>
+      </label>
+      <div class="slider-wrap">
+        <div class="slider-head">
+          <span>当前已看进度：<strong id="epLabel">EP01 / 24</strong> <small id="msLabel"></small></span>
+          <small id="lockBadge" class="lock-pill">进度安全锁定</small>
+        </div>
+        <input id="epSlider" type="range" min="1" max="24" value="1" aria-label="调整已看集数">
+      </div>
+      <div class="stats-row">
+        <span>角色 <b id="nodeCount">0</b></span>
+        <span>关系 <b id="edgeCount">0</b></span>
+        <span>事实 <b id="factCount">0</b></span>
+        <span>未解伏笔 <b id="openFsCount">0</b></span>
+      </div>
+    </section>
+
+    <div id="statusMsg" class="card" hidden></div>
+
+    <div class="grid">
+      <section class="card graph-panel">
+        <div class="panel-head">
+          <h2>已解锁角色关系网</h2>
+          <small>点击角色节点高亮关联关系</small>
+        </div>
+        <div class="svg-box">
+          <svg id="graphSvg" viewBox="0 0 680 420" role="img" aria-label="角色关系图谱"></svg>
+        </div>
+        <div id="nodeDetail" class="node-detail">
+          <strong>点击上方任意角色查看截至当前集数的安全档案</strong>
+          <p>未登场的角色、未来剧透别名以及尚未回收的伏笔真相均已从本地快照中物理剔除。</p>
+        </div>
+      </section>
+
+      <section class="card side-panel">
+        <div class="sub-block">
+          <div class="panel-head">
+            <h2>截至当前进度关键剧情</h2>
+            <small id="factsHint"></small>
+          </div>
+          <div id="factsList" class="timeline-list"></div>
+        </div>
+
+        <div class="sub-block">
+          <div class="panel-head">
+            <h2>伏笔状态追踪</h2>
+            <small>未回收伏笔不展示后续真相</small>
+          </div>
+          <div id="fsList" class="fs-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

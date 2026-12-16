@@ -107,6 +107,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:true});
       return;
     }
+    if (message.type === "OPEN_DOSSIER" && sender.tab && /^[A-Za-z0-9_-]{1,64}$/.test(message.pack_id)) {
+      const params = new URLSearchParams({ pack: message.pack_id });
+      if (Number.isInteger(message.ep) && message.ep >= 1) params.set("ep", String(message.ep));
+      if (Number.isInteger(message.ms) && message.ms >= 0) params.set("ms", String(message.ms));
+      await chrome.tabs.create({url:chrome.runtime.getURL("dossier.html") + "?" + params.toString()});
+      sendResponse({ok:true});
+      return;
+    }
     if (message.type === "OPEN_CORRECTIONS" && sender.tab?.id) {
       await chrome.tabs.create({url:chrome.runtime.getURL("corrections.html") + "?tab=" + sender.tab.id});
       sendResponse({ok:true});

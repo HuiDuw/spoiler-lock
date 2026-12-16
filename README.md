@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.20.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.21.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -15,7 +15,7 @@
 | **📺 本机追番中心** | 离线 6,111 条番剧搜索、**批量文本离线加番**与按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态管理（在看/待看/已看完/搁置/弃番）+ 评分与私密短评手账 + 排序**；每周追番日历、桌面提醒、正片核对、近 30 天观看统计与 **PNG 战报图导出**；完整 `v3` 备份 | 扩展弹窗 → 「我的追番」 |
 | **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表与相关推荐标题** 及 **未解锁后续选集标题** 遮罩；支持 **本集剧透拦截热力时间轴（Spoiler Density Sparkline）**、**作品专属 + 全局自定义屏蔽词**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 `136 KB` INT8 TextCNN | 安装扩展后刷新 B 站播放页 |
 | **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊、Web 工作台「📝 前情提要」交互面板与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
-| **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验）；SpoilerPack Studio 支持字幕溯源构建、`cue_ids` 毫秒反查、浏览器草稿保存与零前向泄露审计 | 扩展「知识包中心」 / `/studio` |
+| **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验）；扩展内置纯离线 **无剧透剧情档案 & 动态角色关系图谱（`dossier.html`）**；SpoilerPack Studio 支持字幕溯源构建、`cue_ids` 毫秒反查与零前向泄露审计 | 播放页「剧情档案 ↗」 / 知识包中心 / `/studio` |
 
 <p align="center">
   <img src="docs/assets/watchlist.png" width="48%" alt="追番中心示例">

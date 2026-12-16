@@ -328,6 +328,7 @@
     $("clock").textContent = hasTimeline ? "本集按播放进度解锁 · " + Math.floor(ctx.position_ms / 1000) + " 秒" : "";
     $("correct").hidden = !config.enabled || !config.collectCorrections || !!ctx.pack;
     $("qa").hidden = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
+    if ($("dossier")) $("dossier").disabled = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
     $("progress-note").hidden = !ctx.progressNote || !config.enabled;
     $("progress-note").textContent = ctx.progressNote;
     $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
@@ -704,7 +705,7 @@
         </select></label><div id="sl-policy-note" role="status"></div></div>
         <button hidden id="sl-hub"></button>
         <div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label>
-          <button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>
+          <button id="sl-auto">恢复自动</button><button id="sl-dossier" type="button">剧情档案 ↗</button><div id="sl-clock"></div></div>
         <div id="sl-qa"><div class="sl-line"><input id="sl-query" aria-label="剧情问题" placeholder="询问已看完的剧情" maxlength="500">
           <button id="sl-ask">提问</button><button id="sl-recap" type="button">前情提要</button></div>
           <div id="sl-qa-chips" class="sl-qa-chips">
@@ -882,6 +883,21 @@
       refresh();
     };
     $("auto").onclick = () => { manualEpisode = null; pageShield?.resetCache(); clearAnswer(); refresh(); };
+    if ($("dossier")) {
+      $("dossier").onclick = event => {
+        if (!event.isTrusted) return;
+        const ctx = context();
+        if (!ctx.pack) return;
+        const ep = ctx.position_ms == null ? ctx.episode : ctx.playing;
+        if (!ep) return;
+        chrome.runtime.sendMessage({
+          type: "OPEN_DOSSIER",
+          pack_id: ctx.pack.pack_id,
+          ep,
+          ms: ctx.position_ms ?? undefined,
+        });
+      };
+    }
     if ($("qa-chips")) {
       $("qa-chips").onclick = event => {
         const chip = event.target?.closest?.(".sl-chip");
