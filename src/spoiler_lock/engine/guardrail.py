@@ -51,9 +51,12 @@ class SpoilerGuardrail:
         2. 匹配剧透泄漏句式；
         若发现违规，绝不将原文本输出，自动降级为安全文本并记录违规详情。
         """
+        from spoiler_lock.danmaku.shield import normalize_danmaku_text
+
         future_terms = store.get_future_spoiler_terms(pack_id, episode, position_ms)
         violations: list[str] = []
-        answer_lower = answer.lower()
+        audit_text = normalize_danmaku_text(answer)
+        answer_lower = audit_text.lower()
 
         for item in future_terms:
             term = item.term.strip()
@@ -62,7 +65,7 @@ class SpoilerGuardrail:
             # 对纯英文短代号（如 FB / M4）启用边界匹配，避免误伤普通单词内部字母
             if re.fullmatch(r"[A-Za-z0-9_]+", term):
                 pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])", re.IGNORECASE)
-                hit = bool(pattern.search(answer))
+                hit = bool(pattern.search(audit_text))
             else:
                 hit = term.lower() in answer_lower
             if hit:
@@ -71,18 +74,18 @@ class SpoilerGuardrail:
                 )
 
         for label, pat in _LEAK_PHRASE_PATTERNS:
-            m = pat.search(answer)
+            m = pat.search(audit_text)
             if m:
                 violations.append(f"命中{label}: 「{m.group(0)}」")
 
         if pack_id == "steins_gate":
             for rule_name, reveal_ep, pat_a, pat_b in _COOCCURRENCE_RULES:
-                if episode - int(position_ms is not None) < reveal_ep and pat_a.search(answer) and pat_b.search(answer):
+                if episode - int(position_ms is not None) < reveal_ep and pat_a.search(audit_text) and pat_b.search(audit_text):
                     violations.append(f"命中第 {reveal_ep} 集才揭晓的跨实体剧透关联「{rule_name}」")
 
         # 通用事件级共现拦截（按句子级窗口检测，避免跨段落拼接前情提要误杀）
         cutoff = moment(episode, position_ms)
-        sentences = [s.strip() for s in re.split(r"[。！？!?\n]+", answer) if s.strip()] or [answer]
+        sentences = [s.strip() for s in re.split(r"[。！？!?\n]+", audit_text) if s.strip()] or [audit_text]
         for ev in store.get_events(pack_id):
             if moment(ev.revealed_at_ep, ev.revealed_at_ms) <= cutoff or not ev.groups:
                 continue

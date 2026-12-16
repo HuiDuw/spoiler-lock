@@ -14,13 +14,21 @@
   const RISK_POINTER_RE = /(后面|之后|接下来|下集|下一集|以后|将来|未来|结局|最终|最后|其实|原来|伏笔|回收|珍惜|别爱|刀|寄|死|杀|死去|黑化|背叛|叛徒|卧底|反派|真凶|凶手|幕后|boss|统括|二周目|三周目|多周目|原作|游戏党|漫画党|动画党|新人|第一次看|失忆|父女|女儿|父亲|骗|假血|替身|轮回|白鲸|怠惰|流星锤)/i;
   const CURRENT_REACTION_SAFE_RE = /^(?:这一幕|这集|这画风|这配音|这个眼神|这BGM|助手|真由理|桶子|凶真|冈伦|琉华子|菲利斯|店长|小圆|学姐|晓美焰|蕾姆|拉姆|艾米莉亚).{0,10}(?:好可爱|太帅了|笑死|封神|好燃|好听|绝了|绷不住|真香|太萌了|好温柔)$/;
 
+  function normalizeDanmakuText(raw) {
+    return String(raw || "")
+      .normalize("NFKC")
+      .replace(/[\u00ad\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff]/g, "")
+      .trim()
+      .replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,2}(?=[\u3400-\u9fff])/g, "");
+  }
+
   // Keep the language policy in sync with generic_rule via the shared test corpus.
-  const GENERIC_HARD = /^(?:要?领便当|会死|要下线|会复活|是内鬼|是卧底|会黑化)[!。]*$|(?:后面|接下来|之后|下一?集|最终|最后|结局|第\d+[集话]).{0,16}(?:会死|死了|被杀|牺牲|领便当|下线|复活|黑化|反水|背叛|真凶|团灭|反派|刀了|杀了)|(?:其实|原来|真实身份|真凶|凶手|幕后黑手).{0,8}(?:是|就是).{0,10}(?:卧底|凶手|反派|内鬼|真凶|幕后黑手|最终boss)|(?:真凶|凶手|幕后黑手|真实身份)就?是(?!谁|什么|哪|[?？])\S+|(?:剧透一下|结局剧透|剧透:).{2,}/i;
-  const GENERIC_HINT = /珍惜现在|好好珍惜|最后的笑容|前面有多甜|准备纸巾|便当预警|刀子预警|发刀预警|(?:二周目|多周目|原作党|漫画党|小说党|游戏党).{0,14}(?:泪目|破防|笑而不语|懂的都懂|伏笔|注意|别爱|细节)|(?:记住|注意看).{0,14}(?:后面|之后|伏笔|回来看|有用)|(?:后面|下一?集|接下来).{0,10}(?:有刀|很刀|高能|反转|泪目|爆哭)/;
+  const GENERIC_HARD = /^(?:要?领便当|会死|要下线|会复活|是内鬼|是卧底|会黑化)[!。]*$|(?:后面|接下来|之后|下一?集|最终|最后|结局|第\d+[集话]).{0,16}(?:会死|死了|被杀|牺牲|领便当|下线|复活|黑化|反水|背叛|真凶|团灭|反派|刀了|杀了)|(?:其实|原来|真实身份|真凶|凶手|幕后黑手).{0,8}(?:是|就是).{0,10}(?:卧底|凶手|反派|内鬼|真凶|幕后黑手|最终boss)|(?:真凶|凶手|幕后黑手|真实身份)就?是(?!谁|什么|哪|[?？])\S+|(?:剧透一下|结局剧透|剧透:).{2,}|全员(?:恶人|团灭|领便当|下线|皆死|寄了)|(?:大结局|真结局).{0,10}(?:全灭|死了|牺牲|黑化|反转|团灭)/i;
+  const GENERIC_HINT = /珍惜现在|好好珍惜|最后的笑容|前面有多甜|准备纸巾|便当预警|刀子预警|发刀预警|(?:二周目|多周目|原作党|漫画党|小说党|游戏党).{0,14}(?:泪目|破防|笑而不语|懂的都懂|伏笔|注意|别爱|细节)|(?:记住|注意看).{0,14}(?:后面|之后|伏笔|回来看|有用)|(?:后面|下一?集|接下来).{0,10}(?:有刀|很刀|高能|反转|泪目|爆哭)|提前上香|先上炷?香|千万别爱上|后面虐哭|全员发刀/;
   const GENERIC_SAFE = /^(?:(?:请|求|大家)?(?:别|不要|禁止|拒绝)剧透[!啊啦]*|(?:这集|这一幕|这个)?(?:画风|作画|配音|bgm|op|ed)(?:真|太|好|很)?(?:好听|好看|棒|绝了|好棒|好强|好美|好帅|赞|不错|好喜欢)[!了啊]*)$/i;
 
   function genericRule(text) {
-    const compact = text.replace(/\s+/g, "");
+    const compact = normalizeDanmakuText(text).replace(/\s+/g, "");
     // Whole-line idioms must be checked before 最后…死了.
     if (semantic.isChatter(compact)) return "SAFE";
     if (GENERIC_HARD.test(compact)) return "HARD_SPOILER";
@@ -222,8 +230,7 @@
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const id = item.id || `dm_${i + 1}`;
-        const cleaned = (item.text || "").normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g, "")
-          .replace(/(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, "").trim();
+        const cleaned = normalizeDanmakuText(item.text);
         const lowered = cleaned.toLowerCase();
 
         // 检查未来集数专属词条与未并轨共现
@@ -479,7 +486,7 @@
     }
   }
 
-  const api = { StandaloneEngine };
+  const api = { StandaloneEngine, normalizeDanmakuText };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   }

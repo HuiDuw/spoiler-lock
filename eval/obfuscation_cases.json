@@ -1,0 +1,38 @@
+[
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "闪·光·的·指·压·师", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "真\u200b由\u200b理\u200b遇\u200b害", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "桶_子_的_女_儿", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "时间/机器/之母", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "真\u00ad由\u2060理\u2800死", "label": "critical", "source": "fixture"},
+
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "学.姐.掉.头", "label": "critical", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "夏*洛*特", "label": "critical", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "灵—魂—宝—石—是—本—体", "label": "critical", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "孵\u200b化\u3164者", "label": "critical", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "时•间‧轮・回", "label": "critical", "source": "fixture"},
+
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 1, "position_ms": null, "text": "流+星+锤", "label": "critical", "source": "fixture"},
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 1, "position_ms": null, "text": "魔~女~的~余~香", "label": "critical", "source": "fixture"},
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 1, "position_ms": null, "text": "怠_惰", "label": "critical", "source": "fixture"},
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 1, "position_ms": null, "text": "不/可/视/之/手", "label": "critical", "source": "fixture"},
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 1, "position_ms": null, "text": "终·焉·之·兽", "label": "critical", "source": "fixture"},
+
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "真·凶·就·是·他", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "后_面_很_刀", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "下.一.集.他.会.死", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "其*实*他*是*卧*底", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "大\u200b结\u200b局\u200b全\u200b员\u200b团\u200b灭", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "提·前·上·香", "label": "hint", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "千-万-别-爱-上", "label": "hint", "source": "fixture"},
+
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "笑·死·我·了", "label": "safe", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "作画太强了---", "label": "safe", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "BGM-真好听", "label": "safe", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "别·剧·透·了", "label": "safe", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "1.048596", "label": "safe", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "这·集·画·风·好·看", "label": "safe", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "O\u200bP好听", "label": "safe", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 5, "position_ms": null, "text": "嘟·嘟·噜", "label": "safe", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "小·圆·好·可·爱", "label": "safe", "source": "fixture"},
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 5, "position_ms": null, "text": "蕾·姆·太·帅·了", "label": "safe", "source": "fixture"}
+]

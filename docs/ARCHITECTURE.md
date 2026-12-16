@@ -83,7 +83,8 @@ sequenceDiagram
    - 字符级词表查表（`max_len = 64`）与反量化 `weight = int8 * scale`；
    - 多尺度 1D 卷积（`Conv1d`, kernel = `2, 3, 4`）+ `ReLU` + `GlobalMaxPool` + `Linear` + `Softmax` 输出 `SAFE` / `MILD_HINT` / `HARD_SPOILER`；
    - 仅当开发者显式传入自定义 `model_path` 时才回退 `onnxruntime`。
-3. **跨端契约对齐实测**：
+3. **跨端契约对齐与抗混淆规范化实测**：
+   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u1160`/`\u200b`/`\u2800`/`\u3164` 等隐形符并折叠汉字间 1~2 个轻量拆字分隔符），并接入 `eval/obfuscation_cases.json`（32 条混淆对抗 + 带符号正常弹幕）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
    - Python 单条矩阵向量化推理延迟约 **~0.40 ms**；
    - `eval/precision_metrics.json` 与 `SpoilerBench --strict` 全量 **704 条**真实与对抗回放样本中，Python 端与浏览器扩展 `balanced` 模式跨端判定 **0 分歧**（`timed` 真实时间轴集 `F1 = 0.6054`，`hacks` 集从 `0.450` 升至 `0.500`）。
 

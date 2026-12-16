@@ -80,19 +80,33 @@ _L2_IMPLICIT_PATTERNS: list[tuple[str, re.Pattern[str], float, Literal["MILD_HIN
 ]
 
 
+_INVISIBLE_CHARS_RE = re.compile(r"[\u00ad\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff]")
+_CJK_OBFUSCATION_RE = re.compile(r"(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,2}(?=[\u3400-\u9fff])")
+
+
+def normalize_danmaku_text(raw: str) -> str:
+    """对弹幕与检测文本做 NFKC 规范化、隐形字符清理及汉字间拆字混淆折叠。"""
+    text = unicodedata.normalize("NFKC", raw or "")
+    text = _INVISIBLE_CHARS_RE.sub("", text).strip()
+    return _CJK_OBFUSCATION_RE.sub("", text)
+
+
 # 与扩展共享回归用例。无知识包时只判断措辞，不推断角色或关系已揭晓。
 _GENERIC_HARD = re.compile(
     r"^(?:要?领便当|会死|要下线|会复活|是内鬼|是卧底|会黑化)[!。]*$|(?:后面|接下来|之后|下[一]?集|最终|最后|结局|第\d+[集话]).{0,16}"
     r"(?:会死|死了|被杀|牺牲|领便当|下线|复活|黑化|反水|背叛|真凶|团灭|反派|刀了|杀了)"
     r"|(?:其实|原来|真实身份|真凶|凶手|幕后黑手).{0,8}(?:是|就是).{0,10}(?:卧底|凶手|反派|内鬼|真凶|幕后黑手|最终boss)"
     r"|(?:真凶|凶手|幕后黑手|真实身份)就?是(?!谁|什么|哪|[?？])\S+"
-    r"|(?:剧透一下|结局剧透|剧透:).{2,}", re.I,
+    r"|(?:剧透一下|结局剧透|剧透:).{2,}"
+    r"|全员(?:恶人|团灭|领便当|下线|皆死|寄了)"
+    r"|(?:大结局|真结局).{0,10}(?:全灭|死了|牺牲|黑化|反转|团灭)", re.I,
 )
 _GENERIC_HINT = re.compile(
     r"珍惜现在|好好珍惜|最后的笑容|前面有多甜|准备纸巾|便当预警|刀子预警|发刀预警"
     r"|(?:二周目|多周目|原作党|漫画党|小说党|游戏党).{0,14}(?:泪目|破防|笑而不语|懂的都懂|伏笔|注意|别爱|细节)"
     r"|(?:记住|注意看).{0,14}(?:后面|之后|伏笔|回来看|有用)"
     r"|(?:后面|下[一]?集|接下来).{0,10}(?:有刀|很刀|高能|反转|泪目|爆哭)"
+    r"|提前上香|先上炷?香|千万别爱上|后面虐哭|全员发刀"
 )
 _GENERIC_SAFE = re.compile(
     r"(?:请|求|大家)?(?:别|不要|禁止|拒绝)剧透[!啊啦]*|(?:这集|这一幕|这个)?(?:画风|作画|配音|bgm|op|ed)"
@@ -101,7 +115,7 @@ _GENERIC_SAFE = re.compile(
 
 
 def generic_rule(text: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | None:
-    compact = re.sub(r"\s+", "", text)
+    compact = re.sub(r"\s+", "", normalize_danmaku_text(text))
     # Resolve idioms such as 最后笑死了 before the broad death pattern.
     if is_chatter(compact):
         return "SAFE"
@@ -207,7 +221,7 @@ class HeuristicProgressScorer(L2ModelScorer):
 def match_event(events: list[PlotEvent], text: str, episode: int, at: int | None):
     """Literal matches only. A pack cannot inject executable expressions."""
     point = moment(episode, at)
-    normalized = unicodedata.normalize("NFKC", text).lower()
+    normalized = normalize_danmaku_text(text).lower()
     compact = re.sub(r"\s+", "", normalized)
 
     def hit(word):
@@ -284,11 +298,7 @@ class DanmakuShield:
 
         for idx, item in enumerate(req.items):
             item_id = item.id or f"dm_{idx + 1}"
-            text = unicodedata.normalize("NFKC", item.text)
-            text = re.sub(r"[\u200b-\u200f\ufeff]", "", text).strip()
-
-            # Inserted spaces must not bypass a Chinese term or change the short-text threshold.
-            text = re.sub(r"(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])", "", text)
+            text = normalize_danmaku_text(item.text)
             at = None
             interval = 0
             if timed:

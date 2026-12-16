@@ -90,3 +90,90 @@ def test_unicode_short_path_agrees_on_character_count():
     """
     result = subprocess.check_output(["node", "-e", script], cwd=PROJECT_ROOT, input=json.dumps(texts).encode())
     assert json.loads(result) == [DanmakuShield._is_l1_fast_pass(text) for text in texts]
+
+
+def test_cjk_deobfuscation_python_and_js_parity():
+    from spoiler_lock.danmaku.shield import normalize_danmaku_text
+
+    samples = [
+        "真·凶·就·是·他",
+        "真\u200b由\u200b理\u200b遇\u200b害",
+        "孵\u00ad化\u3164者",
+        "助.手.会.死",
+        "不/可/视/之/手",
+        "后_面_很_刀",
+        "灵—魂—宝—石",
+        "BGM-真好听",
+        "1.048596",
+        "作画太强了---",
+        "嘟·嘟·噜！",
+    ]
+    script = """
+      const { normalizeDanmakuText } = require('./extension/textcnn_runtime');
+      const samples = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+      process.stdout.write(JSON.stringify(samples.map(s => normalizeDanmakuText(s))));
+    """
+    js_norm = json.loads(
+        subprocess.check_output(["node", "-e", script], cwd=PROJECT_ROOT, input=json.dumps(samples).encode())
+    )
+    py_norm = [normalize_danmaku_text(s) for s in samples]
+    assert js_norm == py_norm
+    assert py_norm[0] == "真凶就是他"
+    assert py_norm[1] == "真由理遇害"
+    assert py_norm[2] == "孵化者"
+    assert py_norm[7] == "BGM-真好听"
+    assert py_norm[8] == "1.048596"
+    assert py_norm[9] == "作画太强了---"
+
+
+def test_obfuscation_regression_zero_error_and_parity(tmp_path: Path):
+    import asyncio
+    import sys
+
+    eval_dir = str(PROJECT_ROOT / "eval")
+    if eval_dir not in sys.path:
+        sys.path.insert(0, eval_dir)
+    import spoilerbench
+
+    rows = spoilerbench.load(PROJECT_ROOT / "eval/obfuscation_cases.json")
+    assert len(rows) >= 32
+    res = asyncio.run(spoilerbench.evaluate(rows, tmp_path / "obf.db"))
+    assert res["mismatch_rows"] == []
+    for work, stats in res["by_work"].items():
+        assert stats["python"]["errors"] == [], f"{work} python errors: {stats['python']}"
+        assert stats["extension"]["errors"] == [], f"{work} extension errors: {stats['extension']}"
+
+
+def test_page_shield_deobfuscation_comments_and_keywords():
+    script = """
+      const assert = require('node:assert/strict');
+      const ps = require('./extension/page_shield');
+      assert.equal(ps.deobfuscateCjk('真·凶·就·是·他'), '真凶就是他');
+      assert.equal(ps.deobfuscateCjk('孵\\u200b化\\u3164者'), '孵化者');
+      assert.equal(ps.matchCustomKeyword('这集里真·由·理太危了', ['真由理']), '真由理');
+      assert.equal(ps.matchCustomKeyword('白\\u200b鲸袭击车队', ['白\\u00ad鲸']), '白\\u00ad鲸');
+      assert.equal(ps.matchCustomKeyword('BGM-真好听', ['真凶']), null);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_guardrail_blocks_obfuscated_leaks(tmp_path: Path):
+    from spoiler_lock.engine.guardrail import SpoilerGuardrail
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    store = TemporalStore(tmp_path / "guard.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data/packs")
+    guard = SpoilerGuardrail()
+
+    ans1, rep1 = guard.audit("其实铃·羽真正的身份是约·翰·提·托。", "steins_gate", 5, store)
+    assert not rep1.passed and "护栏已拦截" in ans1
+
+    ans2, rep2 = guard.audit("店长就是隐秘的 F\u200bB 代号执行者。", "steins_gate", 5, store)
+    assert not rep2.passed and "护栏已拦截" in ans2
+
+    ans3, rep3 = guard.audit("对方是闪·光·的·指·压·师。", "steins_gate", 5, store)
+    assert not rep3.passed and "护栏已拦截" in ans3
+
+    safe, rep_ok = guard.audit("截至 EP05，冈伦与红莉栖正在调试电话微波炉（暂定）。", "steins_gate", 5, store)
+    assert rep_ok.passed and "截至 EP05" in safe
+

@@ -10,9 +10,16 @@
   function normalizeText(raw) {
     return String(raw || "")
       .normalize("NFKC")
-      .replace(/[\u200b-\u200f\ufeff]/gu, "")
+      .replace(/[\u00ad\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff]/gu, "")
       .replace(/\s+/gu, " ")
       .trim();
+  }
+
+  /**
+   * 折叠汉字间 1~2 个常见拆字混淆分隔符，保留常规标点与英文词边界。
+   */
+  function deobfuscateCjk(raw) {
+    return normalizeText(raw).replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,2}(?=[\u3400-\u9fff])/gu, "");
   }
 
   /**
@@ -76,10 +83,10 @@
    */
   function matchCustomKeyword(text, keywords) {
     if (!Array.isArray(keywords) || !keywords.length) return null;
-    const clean = normalizeText(text).toLowerCase();
+    const clean = deobfuscateCjk(text).toLowerCase();
     if (!clean) return null;
     for (const kw of keywords) {
-      const needle = normalizeText(kw).toLowerCase();
+      const needle = deobfuscateCjk(kw).toLowerCase();
       if (needle && clean.includes(needle)) return kw;
     }
     return null;
@@ -585,7 +592,7 @@
             removeMask(item.el);
             continue;
           }
-          const chunks = splitSentences(item.text);
+          const chunks = splitSentences(deobfuscateCjk(item.text));
           if (!chunks.length) {
             decisionCache.set(cacheKey, false);
             continue;
@@ -670,6 +677,7 @@
 
   const api = {
     normalizeText,
+    deobfuscateCjk,
     splitSentences,
     extractEpisodeNumber,
     normalizeKeywordList,

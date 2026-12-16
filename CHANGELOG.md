@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.30.0] - 2026-12-17
+- **双引擎同源抗拆字混淆标准化**：在 `src/spoiler_lock/danmaku/shield.py` 与 `extension/textcnn_runtime.js` 同步实现逐字符等价的 `normalize_danmaku_text` / `normalizeDanmakuText`，自动剥离 `\u00ad`、`\u115f`、`\u1160`（`NFKC(\u3164)`）、`\u200b-\u200f`、`\u2060-\u206f`、`\u2800` 等隐形填充符，并安全折叠汉字间 `·` / `.` / `/` / `_` / `*` / `—` 等拆字分隔符；同步扩展 `generic_rule`（「全员团灭」「全员领便当」「大结局……团灭」「提前上香」「全员发刀」等）。
+- **页面护盾与 AI 护栏全链路防绕过**：`extension/page_shield.js` 新增 `deobfuscateCjk`，保护 B 站评论/楼中楼/推荐标题/自定义屏蔽词不被插点或零宽字符绕过；`src/spoiler_lock/engine/guardrail.py` 在词表与事件共现审计前引入 `normalize_danmaku_text`。
+- **对抗混淆回归集与 CI 门禁升级**：新增 `eval/obfuscation_cases.json`（32 条跨作品/通用拆字对抗 + 带分隔符正常弹幕用例），`SpoilerBench --strict` 双引擎实现 0 误杀、0 漏检、0 跨端分歧；`.github/workflows/ci.yml` 接入该门禁并将运行环境升级至 Node.js 22。
+
 ## [0.29.0] - 2026-12-17
 - **Knowledge Hub 扩充至 24 部作品（Hub r7）**：新增《钢之炼金术师 FULLMETAL ALCHEMIST》（`fullmetal_alchemist_brotherhood`，64 集）、《死亡笔记》（`death_note`，37 集）、《来自深渊 第一季》（`made_in_abyss_s1`，13 集）与《冥王 PLUTO》（`pluto`，8 集）4 部经典长短篇悬疑/智斗知识包，`catalog.json` 与 `registry.json` 升级至 `revision: 7`，全仓 24 部通过零前向泄露审计与多端翻转测试。
 - **扩展弹窗快捷键提示 & 全套资产同步**：在 `extension/popup.html` 底部新增紧凑只读快捷键指引（`Alt+Shift+S` / `Alt+Shift+M`），同步刷新 `docs/assets/knowledge_hub.png`（Hub r7 · 24 部）与 `docs/BENCHMARKS.md`（48 题对抗统计 + 24 部规模）。
