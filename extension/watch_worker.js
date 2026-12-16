@@ -77,10 +77,50 @@ async function saveWatchList(sender, action) {
   return watchLock(async () => {
     const {type,key} = action;
     const {watchList} = await chrome.storage.local.get({watchList:[]});
+    if (type === "batchAdd") {
+      if (!fromCenter) return {ok:false};
+      const items = Array.isArray(action.items) ? action.items : [];
+      const {watchSources,watchNotes} = await chrome.storage.local.get({watchSources:{},watchNotes:{}});
+      const existing = new Set(watchList.map(r => r.key));
+      const additions = [];
+      const nextSources = {...watchSources};
+      let added = 0, skipped = 0;
+      for (const raw of items.slice(0, 50)) {
+        try {
+          const item = AnimeCatalog.source(raw?.source || raw);
+          const pendingKey = "bgm:" + item.id;
+          if (existing.has(pendingKey) || watchList.length + additions.length >= 100) {
+            skipped++;
+            continue;
+          }
+          existing.add(pendingKey);
+          additions.push({
+            key: pendingKey,
+            title: item.title,
+            total: item.eps || (Number.isInteger(raw?.totalHint) && raw.totalHint > 0 && raw.totalHint <= WatchShelf.maxEpisode ? raw.totalHint : 0),
+            policy: "",
+            active: false,
+            latest: 0,
+            episodes: [],
+          });
+          nextSources[pendingKey] = item;
+          added++;
+        } catch {
+          skipped++;
+        }
+      }
+      if (added) {
+        const nextList = WatchShelf.validate([...watchList, ...additions]);
+        await chrome.storage.local.set({watchList: nextList, watchSources: nextSources});
+        await reconcileWatch();
+        await WatchSync.schedule();
+      }
+      return {ok: true, added, skipped};
+    }
     if (["join","track","edit","restore"].includes(type)) {
       if (type === "restore") {
-        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,customKeywords} = await chrome.storage.local.get({
-          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}}
+        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,customKeywords,watchNotes} = await chrome.storage.local.get({
+          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{}
         });
         const now = Date.now();
         const bundle = WatchShelf.parseBundle(action.text,now);
@@ -93,12 +133,13 @@ async function saveWatchList(sender, action) {
         const nextSources = {...watchSources};
         const nextUpdates = {...watchUpdates};
         const nextStatuses = {...watchStatuses};
+        const nextNotes = {...watchNotes};
         const nextKeywords = {
           global: [...(customKeywords?.global || [])],
           works: {...(customKeywords?.works || {})},
         };
         const nextActivity = WatchPlanner.recent(watchActivity,new Date(now));
-        let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0, addedStatuses = 0, addedKeywords = 0;
+        let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0, addedStatuses = 0, addedKeywords = 0, addedNotes = 0;
 
         for (const k of addedKeys) {
           if (Object.hasOwn(bundle.plans,k)) {
@@ -116,6 +157,10 @@ async function saveWatchList(sender, action) {
           if (Object.hasOwn(bundle.statuses || {},k)) {
             nextStatuses[k] = bundle.statuses[k];
             addedStatuses++;
+          }
+          if (bundle.notes && Object.hasOwn(bundle.notes,k)) {
+            nextNotes[k] = bundle.notes[k];
+            addedNotes++;
           }
           if (bundle.keywords?.works && Object.hasOwn(bundle.keywords.works,k) && !Object.hasOwn(nextKeywords.works,k)) {
             nextKeywords.works[k] = [...bundle.keywords.works[k]];
@@ -145,6 +190,7 @@ async function saveWatchList(sender, action) {
         if (addedSources) patch.watchSources = nextSources;
         if (addedUpdates) patch.watchUpdates = nextUpdates;
         if (addedStatuses) patch.watchStatuses = nextStatuses;
+        if (addedNotes) patch.watchNotes = nextNotes;
         if (addedKeywords) patch.customKeywords = nextKeywords;
         if (addedActivityDays) patch.watchActivity = WatchPlanner.recent(nextActivity,new Date(now));
 
@@ -156,10 +202,18 @@ async function saveWatchList(sender, action) {
         return {
           ok:true,
           added:addedRows.length,
-          details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays,statuses:addedStatuses,keywords:addedKeywords}
+          details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays,statuses:addedStatuses,keywords:addedKeywords,notes:addedNotes}
         };
       }
       const next = WatchShelf.update(watchList,action);
+      if (type === "edit" && (action.score !== undefined || action.note !== undefined)) {
+        const {watchNotes} = await chrome.storage.local.get({watchNotes:{}});
+        const cleaned = WatchShelf.cleanNote({score: action.score ?? 0, note: action.note ?? "", updatedAt: Date.now()});
+        const nextNotes = {...watchNotes};
+        if (cleaned) nextNotes[key] = cleaned;
+        else delete nextNotes[key];
+        await chrome.storage.local.set({watchNotes:nextNotes});
+      }
       let statusChanged = false;
       const statusVal = action.status;
       if (type === "edit" && statusVal !== undefined) {
@@ -222,7 +276,7 @@ async function saveWatchList(sender, action) {
       return {ok:true};
     }
     if (type === "bind" || type === "unbind" || type === "remove") {
-      const {watchSources,watchStatuses} = await chrome.storage.local.get({watchSources:{},watchStatuses:{}});
+      const {watchSources,watchStatuses,watchNotes} = await chrome.storage.local.get({watchSources:{},watchStatuses:{},watchNotes:{}});
       if (type === "bind") {
         const item = AnimeCatalog.source(action.source);
         const pendingKey = "bgm:"+item.id;
@@ -239,6 +293,11 @@ async function saveWatchList(sender, action) {
             if (!watchStatuses[key]) watchStatuses[key] = watchStatuses[pendingKey];
             delete watchStatuses[pendingKey];
             patch.watchStatuses = watchStatuses;
+          }
+          if (watchNotes[pendingKey]) {
+            if (!watchNotes[key]) watchNotes[key] = watchNotes[pendingKey];
+            delete watchNotes[pendingKey];
+            patch.watchNotes = watchNotes;
           }
           delete watchPlans[pendingKey];
           delete watchSources[pendingKey];
@@ -266,6 +325,10 @@ async function saveWatchList(sender, action) {
           if (Object.hasOwn(watchStatuses,key)) {
             delete watchStatuses[key];
             patch.watchStatuses = watchStatuses;
+          }
+          if (Object.hasOwn(watchNotes,key)) {
+            delete watchNotes[key];
+            patch.watchNotes = watchNotes;
           }
           if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
             const nextWorks = {...customKeywords.works};

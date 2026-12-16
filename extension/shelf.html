@@ -10,6 +10,7 @@
 <script defer src="planner.js"></script>
 <script defer src="updates.js"></script>
 <script defer src="catalog.js"></script>
+<script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
 <script defer src="updates_page.js"></script>
 <script defer src="shelf_views.js"></script>
@@ -28,6 +29,7 @@
   <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
     <button class="cta" id="discover">＋ 搜番追番</button>
+    <button id="batchImport">批量加番</button>
     <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
     <button id="export" disabled>导出备份</button>
   </div></div>
@@ -52,7 +54,14 @@
       <button data-filter="hold" aria-pressed="false">搁置</button>
       <button data-filter="dropped" aria-pressed="false">弃番</button>
     </div>
-    <input id="search" type="search" placeholder="搜索作品" aria-label="搜索作品">
+    <div class="row search-sort">
+      <select id="sortBy" aria-label="排序方式">
+        <option value="recent">最近观看</option>
+        <option value="score">评分从高到低</option>
+        <option value="progress">完成度从高到低</option>
+      </select>
+      <input id="search" type="search" placeholder="搜索作品" aria-label="搜索作品">
+    </div>
   </div>
   <div id="cards"></div>
   <section id="empty">
@@ -89,6 +98,7 @@
   <div id="statsView" hidden>
     <div class="row page-title"><h1>观看统计</h1><div class="row controls">
       <button id="seven" aria-pressed="true">近 7 天</button><button id="thirty" aria-pressed="false">近 30 天</button>
+      <button class="cta" id="exportCard">导出战报图 PNG</button>
     </div></div>
     <div id="metrics"></div>
     <section class="timeplot">
@@ -171,6 +181,20 @@
     <label>追番状态<select id="workStatus">
       <option value="">正常追番（自动判断）</option><option value="hold">搁置</option><option value="dropped">弃番</option>
     </select></label>
+    <label>本机评分<select id="workScore">
+      <option value="0">未评分</option>
+      <option value="10">10 分 · 神作必看</option>
+      <option value="9">9 分 · 非常推荐</option>
+      <option value="8">8 分 · 佳作</option>
+      <option value="7">7 分 · 值得一看</option>
+      <option value="6">6 分 · 尚可</option>
+      <option value="5">5 分 · 一般</option>
+      <option value="4">4 分 · 偏弱</option>
+      <option value="3">3 分 · 较差</option>
+      <option value="2">2 分 · 劝退</option>
+      <option value="1">1 分 · 极差</option>
+    </select></label>
+    <label>私密短评（仅存本机）<textarea id="workNote" rows="2" maxlength="200" placeholder="写下只给自己看的观后感或避坑记录…"></textarea></label>
     <label>通用弹幕防护<select id="policy">
       <option value="">跟随全局策略</option><option value="protect">保护优先</option>
       <option value="balanced">平衡</option><option value="off">基础</option>
@@ -180,6 +204,20 @@
     <p id="error" role="alert"></p>
     <div class="row"><button id="remove" type="button">移出追番</button><button class="cta" id="save">保存修改</button></div>
   </form>
+</dialog>
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <div class="row"><h2 id="batchTitle">批量文本加番（离线）</h2><button type="button" id="closeBatch" aria-label="关闭">×</button></div>
+  <p class="suggestion">每行一部作品名（可附带如“孤独摇滚 8/12”或《番名》，最多 50 行）。纯离线匹配本地 6,111 条番剧库，不发送网络请求。</p>
+  <textarea id="batchInput" rows="6" placeholder="例如：&#10;命运石之门&#10;《葬送的芙莉莲》 12/28&#10;孤独摇滚 第5集"></textarea>
+  <div class="row" style="margin:10px 0">
+    <button type="button" id="previewBatch">离线匹配预览</button>
+    <small id="batchStatus"></small>
+  </div>
+  <div id="batchMatches"></div>
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="cancelBatch">取消</button>
+    <button type="button" class="cta" id="confirmBatch" disabled>确认加入待看</button>
+  </div>
 </dialog>
 </body>
 </html>

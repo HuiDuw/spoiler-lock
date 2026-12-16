@@ -123,7 +123,8 @@
     check([format,extendedFormat].includes(data?.format) && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
     return validate(data.rows).map(row => ({...row, active:false}));
   }
-  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords"]);
+  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords", "notes"]);
+  const noteAllowedKeys = new Set(["score", "note", "updatedAt"]);
   const planAllowedKeys = new Set(["days", "time", "notify", "lead", "since", "sent"]);
   const updateAllowedKeys = new Set(["confirmed", "skipped", "added", "baseline"]);
   const baselineAllowedKeys = new Set(["day", "ep", "sort", "eid"]);
@@ -157,6 +158,29 @@
       check(eid >= 0);
       return {day: v.day, ep, sort, eid};
     });
+  }
+  function cleanNote(raw) {
+    if (raw === undefined || raw === null) return null;
+    allowedKeys(raw, noteAllowedKeys, "追番记录格式无效");
+    const score = raw.score === undefined ? 0 : raw.score;
+    check(integer(score, 0, 10), "追番记录格式无效");
+    const note = raw.note === undefined ? "" : String(raw.note).replace(/[\p{Cc}\p{Cf}]/gu, " ").trim();
+    check(typeof (raw.note ?? "") === "string" && note.length <= 200, "追番记录格式无效");
+    const updatedAt = raw.updatedAt === undefined ? 0 : raw.updatedAt;
+    check(integer(updatedAt, 0, 1e14), "追番记录格式无效");
+    if (!score && !note) return null;
+    return {score, note, updatedAt};
+  }
+  function cleanNotes(raw, allowWorkKeys = null) {
+    if (raw === undefined || raw === null) return {};
+    check(plainObject(raw), "追番记录格式无效");
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (allowWorkKeys && !allowWorkKeys.has(k)) continue;
+      const cleaned = cleanNote(v);
+      if (cleaned) out[k] = cleaned;
+    }
+    return out;
   }
   function cleanKeywords(raw, allowWorkKeys = null) {
     if (raw === undefined || raw === null) return {global: [], works: {}};
@@ -242,10 +266,19 @@
         exportedKeywords = {global: [], works: {}};
       }
     }
+    let exportedNotes = {};
+    if (state?.notes) {
+      try {
+        exportedNotes = cleanNotes(state.notes, keys);
+      } catch {
+        exportedNotes = {};
+      }
+    }
+    const hasNotes = Object.keys(exportedNotes).length > 0;
     const hasKeywords = exportedKeywords.global.length || Object.keys(exportedKeywords.works).length;
     if (!Object.keys(cleanPlans).length && !Object.keys(cleanSources).length &&
         !Object.keys(cleanUpdates).length && !Object.keys(cleanActivity).length &&
-        !Object.keys(cleanStatuses).length && !hasKeywords) {
+        !Object.keys(cleanStatuses).length && !hasKeywords && !hasNotes) {
       return backup(rows);
     }
     const out = {
@@ -258,6 +291,7 @@
       statuses: cleanStatuses,
     };
     if (hasKeywords) out.keywords = exportedKeywords;
+    if (hasNotes) out.notes = exportedNotes;
     return out;
   }
   function parseBundle(text, now = Date.now()) {
@@ -273,6 +307,7 @@
         activity: {},
         statuses: {},
         keywords: {global: [], works: {}},
+        notes: {},
       };
     }
     check(data?.format === bundleFormat, "请选择追番中心导出的 JSON");
@@ -368,6 +403,7 @@
     }
 
     const parsedKeywords = cleanKeywords(data.keywords, new Set(rowMap.keys()));
+    const parsedNotes = cleanNotes(data.notes, new Set(rowMap.keys()));
 
     return {
       format: bundleFormat,
@@ -378,6 +414,7 @@
       activity: cleanActivity,
       statuses: cleanStatuses,
       keywords: parsedKeywords,
+      notes: parsedNotes,
     };
   }
   function update(rows, action) {
@@ -432,7 +469,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,parseBundle,validate,format,bundleFormat,maxBytes,maxBundleBytes,validStatuses};
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,parseBundle,cleanNote,cleanNotes,validate,format,bundleFormat,maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

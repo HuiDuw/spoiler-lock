@@ -100,5 +100,40 @@
     if (item.end && WatchPlanner.dateKey(d) > item.end) return null;
     return {date:d,time:String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
   }
-  root.AnimeCatalog = {source,index,search,online,details,suggestion,origin};
+  /**
+   * 离线批量文本片单解析（支持《番名》、番名 12/24、番名 第12集 等常见行格式，最多 50 行）。
+   */
+  function parseBatchLines(text, indexEntries) {
+    if (typeof text !== "string" || !Array.isArray(indexEntries)) return [];
+    const lines = text.split(/\r?\n/u).map(s => clean(s)).filter(Boolean).slice(0, 50);
+    const results = [];
+    for (const line of lines) {
+      let query = line;
+      let epHint = 0;
+      let totalHint = 0;
+      const ratio = /(?:\s+|[:：])(\d{1,4})\s*\/\s*(\d{1,4})\s*$/u.exec(query);
+      if (ratio) {
+        epHint = Math.min(9999, Number(ratio[1]) || 0);
+        totalHint = Math.min(9999, Number(ratio[2]) || 0);
+        query = query.slice(0, ratio.index).trim();
+      } else {
+        const epMatch = /(?:\s+|[:：])(?:第\s*(\d{1,4})\s*[话話集]|ep?\.?\s*(\d{1,4}))\s*$/iu.exec(query);
+        if (epMatch) {
+          epHint = Math.min(9999, Number(epMatch[1] || epMatch[2]) || 0);
+          query = query.slice(0, epMatch.index).trim();
+        }
+      }
+      query = query.replace(/^《(.+)》$/u, "$1").trim();
+      const hits = query ? search(indexEntries, query) : [];
+      results.push({
+        line,
+        query,
+        matched: hits[0] || null,
+        epHint,
+        totalHint,
+      });
+    }
+    return results;
+  }
+  root.AnimeCatalog = {source,index,search,online,details,suggestion,parseBatchLines,origin};
 })(globalThis);

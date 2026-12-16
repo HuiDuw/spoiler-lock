@@ -2,7 +2,7 @@
 
 const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
-let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, offset = 0, selected = null, period = 7, original;
+let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, notes = {}, offset = 0, selected = null, period = 7, original;
 let currentDay = dateKey(new Date());
 
 function display() {
@@ -199,8 +199,21 @@ $("clearTime").onclick = async () => {
   try { await commit({type:"clearTime"}); notify("已清空观看时长。"); }
   catch (err) { notify(err.message); }
 };
+if ($("exportCard")) {
+  $("exportCard").onclick = () => {
+    const summary = WatchCard.buildSummary({rows, activity, notes, statuses, period, now: new Date()});
+    const canvas = document.createElement("canvas");
+    WatchCard.renderCanvas(canvas, summary);
+    const dataUrl = canvas.toDataURL("image/png");
+    const a = node("a");
+    a.href = dataUrl;
+    a.download = "spoilerlock-watch-card.png";
+    a.click();
+    notify("已生成近 " + period + " 天高清追番战报卡（1080×1350 PNG）。");
+  };
+}
 
-const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchMeter:false,watchNoticeFailed:false};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},watchMeter:false,watchNoticeFailed:false};
 function load(data) {
   try {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
@@ -210,6 +223,7 @@ function load(data) {
     if ("watchActivity" in data) activity = data.watchActivity;
     if ("watchStatuses" in data) statuses = data.watchStatuses;
     if ("customKeywords" in data) keywords = data.customKeywords || {global:[],works:{}};
+    if ("watchNotes" in data) notes = data.watchNotes || {};
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
     display();

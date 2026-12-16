@@ -19,10 +19,14 @@ function card(row) {
   num.append(node("b",waiting ? "＋" : String(ep.number).padStart(2,"0")));
   const info = node("div");
   const statusTag = statusNames[statuses[row.key]];
-  info.append(node("h2",row.title),node("small",waiting ? (statusTag ? statusTag + " · " : "") + "尚未关联播放记录" : [
+  const noteObj = notes[row.key];
+  const heading = node("h2",row.title);
+  if (noteObj?.score) heading.append(node("span","★ " + noteObj.score + "/10","score-badge"));
+  info.append(heading,node("small",waiting ? (statusTag ? statusTag + " · " : "") + "尚未关联播放记录" : [
     statusTag || (row.active ? "记录中" : "已暂停"), policies[row.policy] || "跟随全局", "最远第 " + highest + " 集"
   ].join(" · ")));
   if (source) info.append(node("small","Bangumi · "+source.id+" · "+source.title,"bound"));
+  if (noteObj?.note) info.append(node("div","“" + noteObj.note + "”","note-line"));
   const meter = node("div", "", "meter");
   if (row.total) {
     const bar = node("progress");
@@ -79,10 +83,12 @@ function render() {
     $("continue").textContent = "去 B 站找番 ↗";
   }
   const search = $("search").value.trim().toLowerCase();
+  const sortBy = $("sortBy")?.value || "recent";
   const visible = rows.filter(row => {
     const source = sources[row.key];
     const st = statuses[row.key] || "";
-    if (![row.title,source?.title,source?.original].some(name => name?.toLowerCase().includes(search))) return false;
+    const noteText = notes[row.key]?.note || "";
+    if (![row.title,source?.title,source?.original,noteText].some(name => name?.toLowerCase().includes(search))) return false;
     if (filter === "all") return true;
     if (filter === "hold" || filter === "dropped") return st === filter;
     if (WatchShelf.pending(row)) return filter === "pending";
@@ -90,6 +96,12 @@ function render() {
     if (filter === "done") return stats(row).finished;
     return filter === "watching" && row.active && !st && !stats(row).finished;
   });
+  if (sortBy === "score") {
+    visible.sort((a, b) => (notes[b.key]?.score || 0) - (notes[a.key]?.score || 0));
+  } else if (sortBy === "progress") {
+    const ratio = r => r.total ? stats(r).completed / r.total : (stats(r).completed ? 0.5 : 0);
+    visible.sort((a, b) => ratio(b) - ratio(a) || stats(b).completed - stats(a).completed);
+  }
   $("cards").replaceChildren(...visible.map(card));
   if (!visible.length && rows.length) $("cards").append(node("p","没有符合条件的作品。"));
   $("tabs").firstElementChild.textContent = "全部 " + rows.length;
@@ -116,6 +128,8 @@ function openEditor(row) {
   $("active").checked = row.active;
   $("policy").value = row.policy;
   $("workStatus").value = statuses[row.key] || "";
+  $("workScore").value = String(notes[row.key]?.score || 0);
+  $("workNote").value = notes[row.key]?.note || "";
   $("ep").replaceChildren(...[...row.episodes].sort((a,b) => a.number-b.number)
     .map(e => new Option("第 " + e.number + " 集" + (e.done ? " ✓" : ""),String(e.number))));
   $("ep").value = row.latest;
@@ -143,6 +157,8 @@ $("editForm").onsubmit = async event => {
       total:$("total").valueAsNumber,policy:$("policy").value,
       active:workStatus ? false : $("active").checked,
       status:workStatus,
+      score:Number($("workScore").value || 0),
+      note:$("workNote").value.trim(),
       at:seconds("at"),peak:seconds("peak"),done:$("done").checked});
     $("editor").close();
     notify("修改已保存到本机。");
@@ -166,9 +182,74 @@ $("tabs").onclick = event => {
   render();
 };
 $("search").oninput = render;
+if ($("sortBy")) $("sortBy").onchange = render;
+let batchCandidates = [];
+async function previewBatchImport() {
+  if (typeof catalogReady !== "undefined") await catalogReady;
+  const parsed = AnimeCatalog.parseBatchLines($("batchInput").value, typeof index !== "undefined" ? index : []);
+  batchCandidates = parsed;
+  const container = $("batchMatches");
+  container.replaceChildren();
+  const existing = new Set(rows.map(r => r.key));
+  let matchedCount = 0;
+  for (let i = 0; i < parsed.length; i++) {
+    const entry = parsed[i];
+    const row = node("label", "", "batch-row");
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.dataset.idx = String(i);
+    const already = entry.matched && existing.has("bgm:" + entry.matched.id);
+    chk.disabled = !entry.matched || already;
+    chk.checked = !!(entry.matched && !already);
+    if (chk.checked) matchedCount++;
+    const labelText = entry.matched
+      ? `《${entry.matched.title}》 (${entry.matched.eps || entry.totalHint || "?"}集)`
+      : `未匹配：${entry.line}`;
+    row.append(chk, document.createTextNode(labelText));
+    if (already) row.append(node("small", "已在片单"));
+    else if (entry.matched) row.append(node("small", "Bangumi #" + entry.matched.id));
+    container.append(row);
+  }
+  $("batchStatus").textContent = parsed.length
+    ? `共 ${parsed.length} 行，可新增 ${matchedCount} 部`
+    : "请先粘贴至少一行作品名。";
+  $("confirmBatch").disabled = matchedCount === 0;
+}
+if ($("batchImport")) {
+  $("batchImport").onclick = () => {
+    batchCandidates = [];
+    $("batchMatches").replaceChildren();
+    $("batchStatus").textContent = "";
+    $("confirmBatch").disabled = true;
+    $("batchDialog").showModal();
+  };
+  $("closeBatch").onclick = $("cancelBatch").onclick = () => $("batchDialog").close();
+  $("previewBatch").onclick = () => previewBatchImport().catch(() => {});
+  $("batchMatches").onchange = () => {
+    const checked = $("batchMatches").querySelectorAll("input:checked").length;
+    $("confirmBatch").disabled = checked === 0;
+  };
+  $("confirmBatch").onclick = async () => {
+    const picked = [...$("batchMatches").querySelectorAll("input:checked")]
+      .map(el => batchCandidates[Number(el.dataset.idx)])
+      .filter(c => c?.matched)
+      .map(c => ({ source: c.matched, totalHint: c.totalHint }));
+    if (!picked.length) return;
+    $("confirmBatch").disabled = true;
+    try {
+      const { added, skipped } = await commit({ type: "batchAdd", items: picked });
+      $("batchDialog").close();
+      notify(`批量加番完成：新增 ${added} 部待看` + (skipped ? `，跳过 ${skipped} 部。` : "。"));
+    } catch (err) {
+      $("batchStatus").textContent = err.message;
+    } finally {
+      $("confirmBatch").disabled = false;
+    }
+  };
+}
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集进度、追番状态、自定义屏蔽词、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
-  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords});
+  if (!confirm("备份含作品名、分集进度、追番状态、评分笔记、自定义屏蔽词、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
+  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords,notes});
   const blob = new Blob([JSON.stringify(bundle)],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
@@ -186,7 +267,7 @@ $("file").onchange = async () => {
     const bundle = WatchShelf.parseBundle(text);
     const hasExtras = Object.keys(bundle.plans).length || Object.keys(bundle.sources).length ||
       Object.keys(bundle.updates).length || Object.keys(bundle.activity).length ||
-      Object.keys(bundle.statuses || {}).length ||
+      Object.keys(bundle.statuses || {}).length || Object.keys(bundle.notes || {}).length ||
       (bundle.keywords?.global?.length || Object.keys(bundle.keywords?.works || {}).length);
     const extraHint = hasExtras
       ? "将同步恢复新导入作品的排期、关联资料、正片核对与近 30 天时长；桌面提醒、自动刷新与自动记录默认关闭。"
