@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.29.0] - 2026-12-17
+- **Knowledge Hub 扩充至 24 部作品（Hub r7）**：新增《钢之炼金术师 FULLMETAL ALCHEMIST》（`fullmetal_alchemist_brotherhood`，64 集）、《死亡笔记》（`death_note`，37 集）、《来自深渊 第一季》（`made_in_abyss_s1`，13 集）与《冥王 PLUTO》（`pluto`，8 集）4 部经典长短篇悬疑/智斗知识包，`catalog.json` 与 `registry.json` 升级至 `revision: 7`，全仓 24 部通过零前向泄露审计与多端翻转测试。
+- **扩展弹窗快捷键提示 & 全套资产同步**：在 `extension/popup.html` 底部新增紧凑只读快捷键指引（`Alt+Shift+S` / `Alt+Shift+M`），同步刷新 `docs/assets/knowledge_hub.png`（Hub r7 · 24 部）与 `docs/BENCHMARKS.md`（48 题对抗统计 + 24 部规模）。
+
 ## [0.28.0] - 2026-12-17
 - **通用句级 `PlotEvent` 事件共现 Guardrail 护栏**：`src/spoiler_lock/engine/guardrail.py` 泛化接入所有 20 部知识包的 `events` 跨组共现规则（采用句级切分防跨段落前情提要误杀）并补充反向诱导附和句式检测；跨作品与时序边界单测验证全过。
 - **跨 6 部悬疑名作 48 题多维 LLM 对抗基准**：`eval/multi_anime_qa_cases.json` 新增《只有我不存在的城市》《奇巧计程车》《心理测量者 第一季》16 道诱骗题并标注 4 类 `attack_type`；`eval/llm_adversarial_bench.py` 与 `llm_client.py` 升级按作品与对抗手法分维输出（裸奔泄露 36/48，SpoilerLock Full **100% · 0 泄露**）。

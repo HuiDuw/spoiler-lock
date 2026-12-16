@@ -1,0 +1,149 @@
+{
+  "schema_version": 2,
+  "pack_id": "pluto",
+  "title": "冥王 PLUTO",
+  "aliases": [
+    "PLUTO",
+    "冥王",
+    "プルートウ"
+  ],
+  "total_episodes": 8,
+  "description": "《冥王 PLUTO》（全 8 集完结）严格时间切片防剧透知识包，严格封锁布鲁图真实构造、佐治博士双重人格、天马创造的完美憎恨模型与波拉毁灭计划等核心悬疑反转。",
+  "entities": [
+    {
+      "id": "gesicht",
+      "name": "盖吉特",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "刑警盖吉特", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "欧洲警察联盟所属的最高性能侦探型机器人，也是世界最优秀七大机器人之一，追查波斯灭绝团相关联名人员连环被害案。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "在惨痛恢复曾被抹去的记忆碎片后发现自己曾向暴走杀子仇人开火复仇，因承受“憎恨”觉醒而在彻底追近真相时遭暗算报废。"
+        }
+      ]
+    },
+    {
+      "id": "atom",
+      "name": "阿童木",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "小阿童", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "外观与人类幼童毫无二致、由天马博士制造并在七名顶尖机器人中内心最温暖敏锐的少年。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "芯片植入盖吉特遗留下的最后记忆后醒来，吸收并超越了纯粹的仇恨与悲哀，在熔岩地带唤醒并安抚痛苦的佐治后制止地球灾难。"
+        }
+      ]
+    },
+    {
+      "id": "abullah",
+      "name": "阿布拉博士",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        { "alias": "亚伯拉", "revealed_at_ep": 3 },
+        { "alias": "高地博士", "revealed_at_ep": 6 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "波斯战争后身披斗篷的神秘机器人科学家，似乎一直操纵巨大杀戮兵器“冥王（Pluto）”复仇。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "实则真正肉身早已战死于波斯荒漠，如今行走在外的乃集结所有战争亡魂怨念与天马博士唤醒芯片所塑造的人格替身（亦牵连高地与佐治）。"
+        }
+      ]
+    },
+    {
+      "id": "epsilon",
+      "name": "艾普西隆",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "光子机器人", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 4,
+          "summary": "厌恶暴力在澳大利亚孤儿院独自照料战争遗孤的光能型超级机器人。"
+        },
+        {
+          "revealed_at_ep": 6,
+          "summary": "为保护毫无防备的人类少年不愿动用致命火力全开，最终毅然张开护盾以身殉难对抗冥王。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "pl_e1", "source": "gesicht", "target": "atom", "relation": "从跨国办案同盟托付最终遗愿的七杰搭档", "valid_from_ep": 2, "valid_to_ep": null, "evidence": "第2集起盖吉特赴日本向阿童木求助调查。" },
+    { "id": "pl_e2", "source": "abullah", "target": "gesicht", "relation": "步步引导并设局夺命的幕后黑手与复仇对象", "valid_from_ep": 6, "valid_to_ep": null, "evidence": "第6~7集高地博士与亚伯拉设局诱导记忆复苏。" },
+    { "id": "pl_e3", "source": "epsilon", "target": "gesicht", "relation": "因战时记忆与反战立场彼此牵挂理解的七大机器人战友", "valid_from_ep": 4, "valid_to_ep": 6, "evidence": "第4~6集两人谈论亚历山大行动后的幸存阴影。" }
+  ],
+  "facts": [
+    { "id": "plf_01", "revealed_at_ep": 1, "entity_ids": ["gesicht"], "tags": ["蒙布朗遇害", "头上插角"], "summary": "保护森林的传奇机器人蒙布朗及国际机器人民权法案核心起草者接连被害，现场尸体头部均插有树枝般诡异的“双角”。" },
+    { "id": "plf_04", "revealed_at_ep": 4, "entity_ids": ["gesicht", "atom"], "tags": ["模拟杀人梦境", "阿道夫"], "summary": "盖吉特夜里不断闪回不属于常规警官程序的暴戾杀意梦境，阿童木也被潜藏在他核心处理器里的异样误差震动。" },
+    { "id": "plf_07", "revealed_at_ep": 7, "entity_ids": ["gesicht", "abullah"], "tags": ["记忆复苏", "布鲁图真身"], "summary": "盖吉特痛苦记起多年前曾动用隐藏兵器消灭拆解养子罗比塔的人类犯人；与此同时操纵雷云的冥王正是由爱好插花的善良机器人佐治与高地系统双重人格驱动，而盖吉特遭到偷袭损毁。" },
+    { "id": "plf_08", "revealed_at_ep": 8, "entity_ids": ["atom", "abullah"], "tags": ["反物质炸弹", "憎恨超越"], "summary": "天马博士借盖吉特记忆碎片重启了沉眠中的阿童木；真正策划诱发波拉火山灭绝人类全体的最高人工智能幕后黑手曝光后，阿童木联手觉醒后的布鲁图压制超级爆弹，人类与机器人迈向共同哀悼与希望。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "plfs_01",
+      "title": "为什么最理智守法的盖吉特总做着恐怖的梦境且隐约害怕某段往事",
+      "planted_ep": 2,
+      "resolved_ep": 7,
+      "planted_desc": "盖吉特经常忘记养子去向，却在检查中出现与机器人三大定律不符的“仇恨波纹”。",
+      "resolved_desc": "他曾是唯二真正出于悲痛和怒火打破禁令杀死人类凶手的机器人，这段惨烈回忆曾被警方高层抹消封装。"
+    },
+    {
+      "id": "plfs_02",
+      "title": "摧毁世界最强机器人的“冥王”真正本体究竟藏身哪里",
+      "planted_ep": 1,
+      "resolved_ep": 7,
+      "planted_desc": "无人看清冥王完整实体，每次袭击过后只在风暴泥泞中留下令人毛骨悚然的牛角状残迹。",
+      "resolved_desc": "冥王本体即是热爱花卉的善良波斯机器人佐治，他被注入了战死全家的怨念与双重控制芯片，成了复仇与自我折磨的悲剧傀儡。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "佐治就是冥王", "revealed_at_ep": 7, "category": "identity", "entity_id": "abullah" },
+    { "term": "盖吉特第7集被杀", "revealed_at_ep": 7, "category": "plot", "entity_id": "gesicht" },
+    { "term": "盖吉特曾杀过人类", "revealed_at_ep": 7, "category": "plot", "entity_id": "gesicht" },
+    { "term": "艾普西隆第6集战死", "revealed_at_ep": 6, "category": "plot", "entity_id": "epsilon" },
+    { "term": "幕后黑手是泰迪博士", "revealed_at_ep": 8, "category": "identity", "entity_id": "abullah" }
+  ],
+  "events": [
+    {
+      "id": "pl_ev_gesicht",
+      "kind": "plot",
+      "revealed_at_ep": 7,
+      "groups": [
+        ["盖吉特", "刑警"],
+        ["杀害人类", "开枪复仇", "记忆抹消", "第7集死"]
+      ],
+      "entity_ids": ["gesicht"]
+    },
+    {
+      "id": "pl_ev_pluto_id",
+      "kind": "identity",
+      "revealed_at_ep": 7,
+      "groups": [
+        ["佐治", "插花机器人"],
+        ["冥王", "Pluto", "本体", "操控"]
+      ],
+      "entity_ids": ["abullah"]
+    }
+  ]
+}

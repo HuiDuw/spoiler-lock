@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 6,
+  "revision": 7,
   "packs": [
     {
       "id": "angel_beats",
@@ -93,6 +93,23 @@
       "sha256": "acbc78a57d7e6c3833d39b84b9242ad1d6d9458a7cde095a7ffb25f4ad36aa3b"
     },
     {
+      "id": "death_note",
+      "title": "死亡笔记",
+      "aliases": [
+        "DEATH NOTE",
+        "デスノート",
+        "小本子"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 37 集",
+      "episodes": 37,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7063,
+      "sha256": "0487aa98113eff318f55c45ef5978421e426e4aa4ea799a3dd1a668cb4ac2991"
+    },
+    {
       "id": "erased",
       "title": "只有我不存在的城市",
       "aliases": [
@@ -129,6 +146,24 @@
       "sha256": "8297a7573102ad6676a6821601eda739a8ed5d23ab623fa936eb1aaf6b8d2c63"
     },
     {
+      "id": "fullmetal_alchemist_brotherhood",
+      "title": "钢之炼金术师 FULLMETAL ALCHEMIST",
+      "aliases": [
+        "钢之炼金术师 FA",
+        "钢炼 FA",
+        "Fullmetal Alchemist: Brotherhood",
+        "鋼の錬金術師 FULLMETAL ALCHEMIST"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 64 集 · FA 版",
+      "episodes": 64,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 8068,
+      "sha256": "1fdaf1029d7bddb3b5eef1cebd95655adecc88e51f9d73e4e9b1e47c7d2bc650"
+    },
+    {
       "id": "link_click_s1",
       "title": "时光代理人",
       "aliases": [
@@ -144,6 +179,23 @@
       "builtin": false,
       "bytes": 9581,
       "sha256": "127099bb6c0df006a1f00ea86cafde6c04f128ac3e2be4d96dc6e1310df721e8"
+    },
+    {
+      "id": "made_in_abyss_s1",
+      "title": "来自深渊 第一季",
+      "aliases": [
+        "来自深渊",
+        "Made in Abyss",
+        "メイドインアビス"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 6874,
+      "sha256": "4f6ea10edbc0a64870f6b8a88be82493f74067053a1b2aea8ac08e1a1b058dba"
     },
     {
       "id": "monster",
@@ -196,6 +248,23 @@
       "builtin": false,
       "bytes": 8182,
       "sha256": "0b60bbcdfd529781cb7ed46a234bd3607816273351f42053252d297667fc8bfe"
+    },
+    {
+      "id": "pluto",
+      "title": "冥王 PLUTO",
+      "aliases": [
+        "PLUTO",
+        "冥王",
+        "プルートウ"
+      ],
+      "version": "1.0.0",
+      "edition": "全 8 集完结",
+      "episodes": 8,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7465,
+      "sha256": "8171522f19bd7e325f7404badae7f37d62795dd956643e7a380235bdb6123abc"
     },
     {
       "id": "promised_neverland_s1",

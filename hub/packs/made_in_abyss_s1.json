@@ -1,0 +1,140 @@
+{
+  "schema_version": 2,
+  "pack_id": "made_in_abyss_s1",
+  "title": "来自深渊 第一季",
+  "aliases": [
+    "来自深渊",
+    "Made in Abyss",
+    "メイドインアビス"
+  ],
+  "total_episodes": 13,
+  "description": "《来自深渊 第一季》（TV 全 13 集）严格时间切片防剧透知识包，严格封锁奥森不动卿秘辛、深界四层与五层生骸诅咒及娜娜奇/米蒂悲惨过往真相。",
+  "entities": [
+    {
+      "id": "riko",
+      "name": "莉可",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小莉可", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在奥斯孤儿院成长的见习“赤笛”探窟家，带着从绝界母亲莱莎送回的遗物白笛与信件渴望下潜到深渊最底层。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "从不动卿奥森口中得知自己出生时原本是死胎，全靠特级遗物“免除诅咒之笼”才获得行动方向直指底层的奇异生命。"
+        }
+      ]
+    },
+    {
+      "id": "reg",
+      "name": "雷格",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "机器人少年", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "莉可在深界一层遗迹边缘捡到的失忆类人机器人少年，双臂可发射火葬炮并伸长，完全免疫阿比斯上升诅咒。"
+        }
+      ]
+    },
+    {
+      "id": "ozen",
+      "name": "奥森",
+      "role_type": "character",
+      "revealed_at_ep": 6,
+      "aliases": [
+        { "alias": "不动卿", "revealed_at_ep": 6 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 6,
+          "summary": "驻守深界二层监视基地的传奇“白笛”不动卿，举止阴森却曾受莉可生母莱莎所托照料并测试这支年幼探窟小队。"
+        }
+      ]
+    },
+    {
+      "id": "nanachi",
+      "name": "娜娜奇",
+      "role_type": "character",
+      "revealed_at_ep": 10,
+      "aliases": [
+        { "alias": "毛茸茸", "revealed_at_ep": 10 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 10,
+          "summary": "隐居深界四层的奇异“生骸”医者，能看见阿比斯力场波动并出手救治在穿山毒刺下重伤垂危的莉可。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "原本也是贫民窟孤儿，曾被黎明卿波多尔多当作电梯人体实验体，以朋友米蒂承接全部诅咒惨变形为代价才侥幸保有自我意识与毛茸茸外貌，托付雷格解放米蒂后加入向下旅程。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "mia_e1", "source": "riko", "target": "reg", "relation": "立下约定共赴深渊最底层的双人搭档", "valid_from_ep": 2, "valid_to_ep": null, "evidence": "第2集两人偷偷潜出奥斯开启绝界之旅。" },
+    { "id": "mia_e2", "source": "ozen", "target": "riko", "relation": "以严酷实战训练磨练并告知身世之谜的前辈白笛", "valid_from_ep": 7, "valid_to_ep": null, "evidence": "第7~8集奥森教导莉可与雷格生存技能后放行。" },
+    { "id": "mia_e3", "source": "nanachi", "target": "riko", "relation": "接救性命并与之一同继续潜入深界的生骸伙伴", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11~13集娜娜奇协助小队并立誓同行。" }
+  ],
+  "facts": [
+    { "id": "miaf_02", "revealed_at_ep": 2, "entity_ids": ["riko", "reg"], "tags": ["莱莎的白笛", "诀别下潜"], "summary": "探险队带回“消灭卿”莱莎遗失的白笛及仅写着“在阿比斯之底等待”的信封，莉可和雷格彻夜盗走遗物潜入深渊。" },
+    { "id": "miaf_07", "revealed_at_ep": 7, "entity_ids": ["riko", "ozen"], "tags": ["免除诅咒之笼", "出生之谜"], "summary": "奥森道破残酷细节：莉可出生即窒息夭折，被莱莎和奥森放入特级遗物盒子里复活后始终怀揣向深渊底部移动的本能。" },
+    { "id": "miaf_10", "revealed_at_ep": 10, "entity_ids": ["riko", "reg", "nanachi"], "tags": ["穿山毒兽", "力场观测"], "summary": "深界四层“巨人之杯”遭遇恐怖毒刺怪物“穿山兽”，莉可左臂中剧毒险些丧命，神秘毛茸茸生物娜娜奇现身将其带回基地。" },
+    { "id": "miaf_13", "revealed_at_ep": 13, "entity_ids": ["nanachi", "reg"], "tags": ["电梯实验", "米蒂安息"], "summary": "一小时加长最终话揭示娜娜奇与米蒂惨遭黎明卿骗入深界五层升空装置，米蒂承受双倍六层“丧失人性”诅咒化作不死怪物；雷格用火葬炮助米蒂从痛苦中安息后带着娜娜奇再度起航。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "miafs_01",
+      "title": "为什么奥森的秘密基地屋子里会关着完全不说话的大块肉团",
+      "planted_ep": 6,
+      "resolved_ep": 7,
+      "planted_desc": "奥森在监视基地内藏着神秘的方块容器，一度令莉可极度畏惧。",
+      "resolved_desc": "容器正是“免除诅咒之笼”，曾用来复活出生即死去的婴儿莉可；放生肉块后总会挣扎爬回阿比斯深处方向。"
+    },
+    {
+      "id": "miafs_02",
+      "title": "娜娜奇身旁始终陪护的不死生物“米蒂”从何而来",
+      "planted_ep": 11,
+      "resolved_ep": 13,
+      "planted_desc": "不会说话、受了伤仍迅速愈合的黏稠生物令莉可倍感奇怪，娜娜奇对它极为珍视又痛苦。",
+      "resolved_desc": "米蒂原本同样是人类女孩，在五层双人电梯实验中替娜娜奇独揽了双倍致命诅咒才变成永生不死的扭曲存在。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "莉可原本是死胎", "revealed_at_ep": 7, "category": "identity", "entity_id": "riko" },
+    { "term": "免除诅咒之笼复活", "revealed_at_ep": 7, "category": "plot", "entity_id": "riko" },
+    { "term": "黎明卿电梯实验", "revealed_at_ep": 13, "category": "plot", "entity_id": "nanachi" },
+    { "term": "米蒂是娜娜奇挚友", "revealed_at_ep": 13, "category": "identity", "entity_id": "nanachi" },
+    { "term": "火葬炮超度米蒂", "revealed_at_ep": 13, "category": "plot", "entity_id": "nanachi" }
+  ],
+  "events": [
+    {
+      "id": "mia_ev_riko_birth",
+      "kind": "identity",
+      "revealed_at_ep": 7,
+      "groups": [
+        ["莉可", "婴儿"],
+        ["死胎", "复活", "除咒之笼"]
+      ],
+      "entity_ids": ["riko"]
+    },
+    {
+      "id": "mia_ev_mitty",
+      "kind": "plot",
+      "revealed_at_ep": 13,
+      "groups": [
+        ["米蒂", "娜娜奇"],
+        ["电梯", "火葬炮", "人类变成", "波多尔多"]
+      ],
+      "entity_ids": ["nanachi", "reg"]
+    }
+  ]
+}

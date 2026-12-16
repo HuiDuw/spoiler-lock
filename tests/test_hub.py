@@ -302,7 +302,7 @@ def test_v025_four_classic_hub_packs_match_and_protect():
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.packs.length, 20);
+    assert.ok(registry.packs.length >= 20);
     assert.equal(hub.match('怪物 MONSTER 第12集', registry.packs).id, 'monster');
     assert.equal(hub.match('PSYCHO-PASS 第一季 第8集', registry.packs).id, 'psycho_pass_s1');
     assert.equal(hub.match('CLANNAD ～AFTER STORY～ 第16集', registry.packs).id, 'clannad_after_story');
@@ -332,5 +332,53 @@ def test_v025_four_classic_hub_packs_match_and_protect():
     // 来自新世界: EP10 拦截化鼠起源真相，EP25 解锁放行
     assert.equal(engine.filterBatchStandalone('shinsekai_yori', 10, [{ id: '1', text: '化鼠其实是普通人类' }], packs).decisions[0].blocked, true);
     assert.equal(engine.filterBatchStandalone('shinsekai_yori', 25, [{ id: '1', text: '化鼠其实是普通人类' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_v029_four_more_classic_hub_packs_match_and_protect():
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.packs.length, 24);
+    assert.equal(hub.match('钢之炼金术师 FA 第12集', registry.packs).id, 'fullmetal_alchemist_brotherhood');
+    assert.equal(hub.match('死亡笔记 第10集', registry.packs).id, 'death_note');
+    assert.equal(hub.match('DEATH NOTE 第10集', registry.packs).id, 'death_note');
+    assert.equal(hub.match('来自深渊 第一季 第6集', registry.packs).id, 'made_in_abyss_s1');
+    assert.equal(hub.match('冥王 PLUTO 第4集', registry.packs).id, 'pluto');
+
+    const packs = {};
+    for (const id of ['fullmetal_alchemist_brotherhood', 'death_note', 'made_in_abyss_s1', 'pluto']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // 钢炼 FA: EP5 拦截大总统身份与国土炼成阵，EP14/EP26 解锁放行
+    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 5, [{ id: '1', text: '大总统是人造人' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 14, [{ id: '1', text: '大总统是人造人' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 5, [{ id: '1', text: '全国是国土炼成阵' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 26, [{ id: '1', text: '全国是国土炼成阵' }], packs).decisions[0].blocked, false);
+
+    // 死亡笔记: EP10 拦截雷姆杀L反转，EP25 解锁放行
+    assert.equal(engine.filterBatchStandalone('death_note', 10, [{ id: '1', text: '雷姆杀了L' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('death_note', 25, [{ id: '1', text: '雷姆杀了L' }], packs).decisions[0].blocked, false);
+
+    // 来自深渊 S1: EP3 拦截火葬炮超度米蒂，EP13 解锁放行
+    assert.equal(engine.filterBatchStandalone('made_in_abyss_s1', 3, [{ id: '1', text: '火葬炮超度米蒂' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('made_in_abyss_s1', 13, [{ id: '1', text: '火葬炮超度米蒂' }], packs).decisions[0].blocked, false);
+
+    // 冥王 PLUTO: EP3 拦截佐治本体与最终幕后，EP7/EP8 解锁放行
+    assert.equal(engine.filterBatchStandalone('pluto', 3, [{ id: '1', text: '佐治就是冥王' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('pluto', 7, [{ id: '1', text: '佐治就是冥王' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('pluto', 3, [{ id: '1', text: '幕后黑手是泰迪博士' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('pluto', 8, [{ id: '1', text: '幕后黑手是泰迪博士' }], packs).decisions[0].blocked, false);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

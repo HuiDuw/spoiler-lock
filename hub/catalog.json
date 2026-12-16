@@ -1,5 +1,5 @@
 {
-  "revision": 6,
+  "revision": 7,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -64,6 +64,22 @@
     "shinsekai_yori": {
       "version": "1.0.0",
       "edition": "TV 全 25 集"
+    },
+    "fullmetal_alchemist_brotherhood": {
+      "version": "1.0.0",
+      "edition": "TV 全 64 集 · FA 版"
+    },
+    "death_note": {
+      "version": "1.0.0",
+      "edition": "TV 全 37 集"
+    },
+    "made_in_abyss_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 13 集"
+    },
+    "pluto": {
+      "version": "1.0.0",
+      "edition": "全 8 集完结"
     },
     "steins_gate": {
       "version": "1.0.0",

@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.28.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.29.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -57,7 +57,7 @@ pip install -e ".[dev]"
 pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
-spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 20 部知识包
+spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 24 部知识包
 spoiler-lock serve --port 8000 --include-hub
 ```
 
@@ -121,6 +121,10 @@ spoiler-lock doctor                       # 一键自检全部知识包零泄露
 | `psycho_pass_s1` | 心理测量者 第一季 | 第 1～22 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `clannad_after_story` | CLANNAD ～AFTER STORY～ | 第 1～24 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `shinsekai_yori` | 来自新世界 | 第 1～25 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `fullmetal_alchemist_brotherhood` | 钢之炼金术师 FULLMETAL ALCHEMIST | 第 1～64 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `death_note` | 死亡笔记 | 第 1～37 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `made_in_abyss_s1` | 来自深渊 第一季 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `pluto` | 冥王 PLUTO | 第 1～8 集 | Knowledge Hub 可选安装（集级 + 事件） |
 
 ---
 
