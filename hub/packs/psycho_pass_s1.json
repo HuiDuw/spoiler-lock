@@ -1,0 +1,155 @@
+{
+  "schema_version": 2,
+  "pack_id": "psycho_pass_s1",
+  "title": "心理测量者 第一季",
+  "aliases": [
+    "PSYCHO-PASS",
+    "PSYCHO-PASS 第一季",
+    "心理测量者",
+    "サイコパス"
+  ],
+  "total_episodes": 22,
+  "description": "《心理测量者 第一季》（TV 全 22 集）严格时间切片防剧透知识包，严格封锁槙岛圣护免罪体质、西比拉系统生体大脑真相与宜野座父子渊源等核心剧透。",
+  "entities": [
+    {
+      "id": "akane",
+      "name": "常守朱",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "小朱", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "以全班唯一 A 级成绩分配至公安局刑事科一系的新人监视官，心理弹性极强，面对突发劫持事件竟在现场击昏执意开火的前辈执行官。"
+        },
+        {
+          "revealed_at_ep": 17,
+          "summary": "直面西比拉系统真实面貌仍保持色相清澈的罕见正义守护者，坚持法律与人的尊严不能完全被系统吞并。"
+        }
+      ]
+    },
+    {
+      "id": "kogami",
+      "name": "狡啮慎也",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "狡啮", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "昔日同为一系精英监视官，因过度执着于“标本事件”导致犯罪系数上升被降格为受监管猎犬般的执行官。"
+        },
+        {
+          "revealed_at_ep": 19,
+          "summary": "为阻止逃脱体制审判的宿敌继续祸乱社会，脱离开公安局只身踏上脱离 Dominator 控制的私刑追猎之路。"
+        }
+      ]
+    },
+    {
+      "id": "makishima",
+      "name": "槙岛圣护",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "槙岛", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "隐藏在多起猎奇杀人案幕后、从容阅读古典哲学的神秘白发幕后操盘手，不断向不同潜在犯递送作案动机。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "无论在何等残酷暴行现场心理指数始终维持极低的“免罪体质者”，西比拉系统的 Dominator 对其无法启动执法模式。"
+        },
+        {
+          "revealed_at_ep": 17,
+          "summary": "知晓并极度鄙视西比拉系统虚伪根基，被系统视作最稀缺的大脑样本却断然拒绝融入其中。"
+        }
+      ]
+    },
+    {
+      "id": "ginoza",
+      "name": "宜野座伸元",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "宜野座", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "严厉拘谨的一系资深监视官，对执行官极为苛刻且时常焦虑自身色相浊化，背后似隐藏对过去执法失败的阴影。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "实为同系老派执行官征陆智己的亲生儿子，在父亲为掩护自己于混乱中牺牲后释怀心结，决心接过执行官的职责继续前行。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "pp_e1", "source": "akane", "target": "kogami", "relation": "相互信赖并多次跨越体制限制配合的上下级搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集首战后两人建立起超越普通监管关系的默契。" },
+    { "id": "pp_e2", "source": "kogami", "target": "makishima", "relation": "贯穿两代刑侦案件的不共戴天宿敌", "valid_from_ep": 11, "valid_to_ep": 22, "evidence": "第11集雪原与地下工场正面对决，好友船原雪在其面前被害。" },
+    { "id": "pp_e3", "source": "ginoza", "target": "akane", "relation": "共同扛起公安局一系查案重担的同僚监视官", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集起指导常守朱执行现场勤务。" }
+  ],
+  "facts": [
+    { "id": "ppf_01", "revealed_at_ep": 1, "entity_ids": ["akane", "kogami", "ginoza"], "tags": ["初次出勤", "Dominator"], "summary": "常守朱首日上班便遇上绑架人质危机，面对犯罪系数飙升的受害人质，小朱用麻醉枪制止了即将处决的狡啮而改写了系统预设处置结果。" },
+    { "id": "ppf_11", "revealed_at_ep": 11, "entity_ids": ["akane", "makishima"], "tags": ["免罪体质", "船原雪"], "summary": "小朱亲眼目睹槙岛残忍杀害挚友船原雪，却震惊发现手中的 Dominator 读出极低犯罪系数而无法扣动扳机。" },
+    { "id": "ppf_16", "revealed_at_ep": 16, "entity_ids": ["akane", "makishima"], "tags": ["Nona塔", "狡啮追捕"], "summary": "小朱与狡啮合力擒获槙岛，然而公安局局长禾生壤宗在顶层单独提审槙岛并企图另作安排。" },
+    { "id": "ppf_17", "revealed_at_ep": 17, "entity_ids": ["makishima"], "tags": ["西比拉真相", "免罪者大脑"], "summary": "禾生揭开震撼真相：所谓“西比拉系统”并非冰冷超算，而是由约两百名具备同样特质的“免罪体质者”活体大脑联网组成的合议中枢。" },
+    { "id": "ppf_18", "revealed_at_ep": 18, "entity_ids": ["ginoza"], "tags": ["征陆父子", "色相释怀"], "summary": "随着危机升级，宜野座与老执行官征陆智己的父子关系在生死一线间彻底摊牌。" },
+    { "id": "ppf_22", "revealed_at_ep": 22, "entity_ids": ["kogami", "makishima", "akane"], "tags": ["麦田终决", "禾生真相"], "summary": "在企图用超氧麦田病毒摧毁粮食自给体系的最后决战里，狡啮在谷物孤岛亲手枪杀槙岛后消逝于世界体制之外，而小朱继续守望一系。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "ppfs_01",
+      "title": "西比拉系统究竟依靠什么运算裁决全人类心灵",
+      "planted_ep": 1,
+      "resolved_ep": 17,
+      "planted_desc": "整座城市的绝对治安与 Dominator 审判看似源自严密客观的精密AI与脑波扫描硬件。",
+      "resolved_desc": "其核心实际上是由所有脱离普通道德共情框架的免罪体质罪犯活体大脑拼接而成的集合体。"
+    },
+    {
+      "id": "ppfs_02",
+      "title": "为什么宜野座伸元始终对征陆大叔异常别扭却又暗暗关心",
+      "planted_ep": 4,
+      "resolved_ep": 18,
+      "planted_desc": "宜野座训斥执行官时总格外严防征陆靠前，两人言语间透着非同寻常的家庭压抑感。",
+      "resolved_desc": "征陆智己正是宜野座的亲生父亲，当年因隐形遗传焦虑受牵连而沦为潜在犯。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "西比拉系统是活人大脑", "revealed_at_ep": 17, "category": "plot", "entity_id": "makishima" },
+    { "term": "一堆罪犯大脑", "revealed_at_ep": 17, "category": "plot", "entity_id": "makishima" },
+    { "term": "征陆是宜野座父亲", "revealed_at_ep": 18, "category": "identity", "entity_id": "ginoza" },
+    { "term": "征陆智己牺牲", "revealed_at_ep": 21, "category": "plot", "entity_id": "ginoza" },
+    { "term": "狡啮击毙槙岛", "revealed_at_ep": 22, "category": "plot", "entity_id": "makishima" }
+  ],
+  "events": [
+    {
+      "id": "pp_ev_sibyl",
+      "kind": "plot",
+      "revealed_at_ep": 17,
+      "groups": [
+        ["西比拉", "系统"],
+        ["大脑", "免罪体质", "活体", "集合"]
+      ],
+      "entity_ids": ["makishima"]
+    },
+    {
+      "id": "pp_ev_father",
+      "kind": "identity",
+      "revealed_at_ep": 18,
+      "groups": [
+        ["征陆", "大叔"],
+        ["宜野座", "父子", "亲生父亲"]
+      ],
+      "entity_ids": ["ginoza"]
+    }
+  ]
+}

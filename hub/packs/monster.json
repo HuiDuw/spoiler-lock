@@ -1,0 +1,165 @@
+{
+  "schema_version": 2,
+  "pack_id": "monster",
+  "title": "怪物",
+  "aliases": [
+    "MONSTER",
+    "怪物 MONSTER",
+    "モンスター"
+  ],
+  "total_episodes": 74,
+  "description": "《怪物 MONSTER》（TV 全 74 集）严格时间切片防剧透知识包，严格封锁 511 金德海姆实验、双胞胎姓名与互换过往、艾伦身份及伦克态度逆转等跨篇核心真相。",
+  "entities": [
+    {
+      "id": "tenma",
+      "name": "天马贤三",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "天马医生", "revealed_at_ep": 1 },
+        { "alias": "Dr. 天马", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "德国艾斯勒纪念医院的日本籍天才脑外科医生，出于“所有生命平等”的信念，违抗院长命令救下了头部中弹的小男孩约翰而非市长。"
+        },
+        {
+          "revealed_at_ep": 5,
+          "summary": "九年后升任外科部长，却发现当年救下的少年早已变成冷酷的连环杀人魔，医院高层连环中毒死亡使自己反遭警方重点怀疑。"
+        },
+        {
+          "revealed_at_ep": 73,
+          "summary": "追迹至卢恩海姆风暴夜，最终在枪口前再度选择救治被醉汉击倒垂危的约翰，贯彻了始终未曾动摇的医生誓言。"
+        }
+      ]
+    },
+    {
+      "id": "johan",
+      "name": "约翰·李贝尔特",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "约翰", "revealed_at_ep": 1 },
+        { "alias": "没有名字的怪物", "revealed_at_ep": 38 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "1986 年双亲遇害、头部遭受枪击的冰冷金发少年，经天马贤三手术救活后与妹妹安娜一同神秘消失。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "拥有超常洞察力、优雅谈吐与心理操控天赋的青年，游走于战后旧东德地下网络并精准清除知情者。"
+        },
+        {
+          "revealed_at_ep": 42,
+          "summary": "曾被送入旧东德孤儿院“511 金德海姆”接受人性改造实验，但凭借自身意志反而诱导整个设施走向自毁与崩溃。"
+        }
+      ]
+    },
+    {
+      "id": "nina",
+      "name": "妮娜·弗多拿",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "安娜·李贝尔特", "revealed_at_ep": 6 },
+        { "alias": "妮娜", "revealed_at_ep": 6 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "1986 年李贝尔特家灭门惨案后失神幸存的双胞胎妹妹，不久便被亲切的新养父母收养并抹去痛苦经历。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "化名妮娜·弗多拿在海德堡法学院就读，收到陌生生日邮件后前往别墅却不幸痛失养父母，踏上寻找并亲手阻止哥哥的旅途。"
+        },
+        {
+          "revealed_at_ep": 69,
+          "summary": "在布拉格旧宅与老照片重现中找回完整童年碎片：真正曾孤身赴红蔷薇屋敷“三只青蛙”目睹惨剧的人是她自己，而非后来将记忆当成自身经历的哥哥。"
+        }
+      ]
+    },
+    {
+      "id": "lunge",
+      "name": "伦克警部",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        { "alias": "伦克", "revealed_at_ep": 4 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 4,
+          "summary": "联邦调查局极具偏执记忆习惯（手指不断空中打字）的精英警官，深信“约翰只是天马分裂出来的杀人替身人格”，多年执着追捕天马。"
+        },
+        {
+          "revealed_at_ep": 67,
+          "summary": "独自潜入布拉格并顺藤摸瓜查明法兰兹·波纳帕达与红蔷薇屋敷铁证后，终于承认约翰是真实存在的怪物并撤回对天马的错误定罪。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "mn_e1", "source": "tenma", "target": "johan", "relation": "亲手救活却不得不千里追猎的宿敌患者", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "第4集九年后的病房里约翰当着天马的面枪杀嫌疑犯。" },
+    { "id": "mn_e2", "source": "tenma", "target": "nina", "relation": "相互扶持试图阻止约翰暴行的同伴", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第8集逃亡后妮娜决定协助天马追寻真相。" },
+    { "id": "mn_e3", "source": "lunge", "target": "tenma", "relation": "从死盯凶嫌转变为彻查真凶的战友关系", "valid_from_ep": 67, "valid_to_ep": null, "evidence": "第67集伦克掌握了法兰兹·波纳帕达的真实记录。" }
+  ],
+  "facts": [
+    { "id": "mnf_01", "revealed_at_ep": 1, "entity_ids": ["tenma", "johan", "nina"], "tags": ["手术选择", "1986夜"], "summary": "天马拒绝向权贵低头，按先来后到原则替头部中枪的少年约翰主刀；手术成功，但院方与高层因市长身亡而疯狂打压天马。" },
+    { "id": "mnf_04", "revealed_at_ep": 4, "entity_ids": ["tenma", "johan", "lunge"], "tags": ["九年重逢", "医院悬案"], "summary": "九年后天马目睹患者容克被长大的约翰冷血处决，伦克警部接手调查并将怀疑锁定在受益晋升的天马身上。" },
+    { "id": "mnf_38", "revealed_at_ep": 38, "entity_ids": ["johan", "nina"], "tags": ["无名怪物", "图书室焚火"], "summary": "慕尼黑大学图书馆火灾夜，约翰读完旧捷克绘本《没有名字的怪物》后在烈焰与惊恐中彻底主导现场，让休瓦特父子陷入噩梦。" },
+    { "id": "mnf_42", "revealed_at_ep": 42, "entity_ids": ["johan"], "tags": ["511金德海姆", "互换装扮"], "summary": "追查至布拉格后逐步浮现当年 511 金德海姆的实验档案与母亲为掩护孩子让兄妹穿着相同少女洋装的秘密。" },
+    { "id": "mnf_69", "revealed_at_ep": 69, "entity_ids": ["nina", "johan"], "tags": ["红蔷薇屋敷", "记忆错位"], "summary": "妮娜直面深埋心底的创伤：当年亲历法兰兹·波纳帕达毒性酒会虐杀并逃回家讲给哥哥听的是自己，而约翰将她的噩梦视作了自己的原罪。" },
+    { "id": "mnf_74", "revealed_at_ep": 74, "entity_ids": ["tenma", "johan"], "tags": ["卢恩海姆", "空病床"], "summary": "卢恩海姆小城陷入自相残杀后，再度被天马救回性命的约翰昏迷数年；大结局病房窗边空无一人，只余下被掀开的洁白床单与天马对母爱抉择的微弱回忆。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "mnfs_01",
+      "title": "当年走进红蔷薇屋敷遭遇惨剧的究竟是谁",
+      "planted_ep": 41,
+      "resolved_ep": 69,
+      "planted_desc": "兄妹二人对“三只青蛙”和满地尸体拥有几乎重合却微妙错位的碎片记忆。",
+      "resolved_desc": "实际被母亲交出并被带往红蔷薇屋敷亲历惨案的是妹妹安娜（妮娜），约翰只是在归来听她哭诉后吸收了这段记忆。"
+    },
+    {
+      "id": "mnfs_02",
+      "title": "伦克警部一直坚信约翰不存在的原因与最终转折",
+      "planted_ep": 5,
+      "resolved_ep": 67,
+      "planted_desc": "伦克执意把所有与约翰相关的线索归结为天马伪造的二重人格。",
+      "resolved_desc": "在追查波纳帕达绘本与捷克秘密警察档案后，伦克亲手推翻了自己的错误推理并前往卢恩海姆向天马致歉。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "红蔷薇屋敷去的是妮娜", "revealed_at_ep": 69, "category": "identity", "entity_id": "nina" },
+    { "term": "去实验的是安娜", "revealed_at_ep": 69, "category": "identity", "entity_id": "nina" },
+    { "term": "约翰大结局逃走了", "revealed_at_ep": 74, "category": "plot", "entity_id": "johan" },
+    { "term": "天马再次救活约翰", "revealed_at_ep": 73, "category": "plot", "entity_id": "tenma" },
+    { "term": "伦克最后帮天马洗清嫌疑", "revealed_at_ep": 67, "category": "plot", "entity_id": "lunge" }
+  ],
+  "events": [
+    {
+      "id": "mn_ev_rose",
+      "kind": "identity",
+      "revealed_at_ep": 69,
+      "groups": [
+        ["红蔷薇屋敷", "三只青蛙"],
+        ["安娜", "妮娜", "妹妹"]
+      ],
+      "entity_ids": ["nina", "johan"]
+    },
+    {
+      "id": "mn_ev_ending",
+      "kind": "plot",
+      "revealed_at_ep": 74,
+      "groups": [
+        ["病床", "窗户", "床单"],
+        ["空", "逃", "消失", "醒"]
+      ],
+      "entity_ids": ["johan"]
+    }
+  ]
+}

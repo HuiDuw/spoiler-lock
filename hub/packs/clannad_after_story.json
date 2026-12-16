@@ -1,0 +1,159 @@
+{
+  "schema_version": 2,
+  "pack_id": "clannad_after_story",
+  "title": "CLANNAD ～AFTER STORY～",
+  "aliases": [
+    "CLANNAD AS",
+    "CLANNAD 第二季",
+    "团子大家族 第二季",
+    "CLANNAD AFTER STORY"
+  ],
+  "total_episodes": 24,
+  "description": "《CLANNAD ～AFTER STORY～》（TV 全 24 集）严格时间切片防剧透知识包，严格封锁古河渚产后离世、冈崎汐病逝与向日葵花田和解及幻想世界光玉重启等催泪核心真相。",
+  "entities": [
+    {
+      "id": "tomoya",
+      "name": "冈崎朋也",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "朋也", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "从光坂高校毕业步入社会的青年，做着辛苦的电工活独自维持租屋生计，梦想和深爱的恋人一起打造温暖小家。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "经历长达五年的自暴自弃后，终于带着年幼女儿出门远行，在奶奶和向日葵田重逢回忆里明白父爱的重量。"
+        }
+      ]
+    },
+    {
+      "id": "nagisa",
+      "name": "古河渚",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "渚", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "体质柔弱却极其坚韧的少女，因高三复读错失同届毕业，在古河面包店协助父母并期盼有朝一日健康成婚。"
+        },
+        {
+          "revealed_at_ep": 16,
+          "summary": "坚持在家中冒着极高风寒风险生下可爱的女儿后微笑着告别人生，成为朋也生命中永远无可替代的温暖光线。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "随着小镇收集无数幸福的光玉汇聚跨界奇迹，命运重新折返分娩那一刻，母女二人奇迹般安全存活于全新幸福时间线。"
+        }
+      ]
+    },
+    {
+      "id": "ushio",
+      "name": "冈崎汐",
+      "role_type": "character",
+      "revealed_at_ep": 16,
+      "aliases": [
+        { "alias": "小汐", "revealed_at_ep": 16 },
+        { "alias": "幻想世界的少女", "revealed_at_ep": 22 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 16,
+          "summary": "朋也与古河渚诞下的女儿，自幼由外公古河秋生与外婆早苗在面包店温柔抚养长大。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "继承了“能哭的地方只有厕所和爸爸怀里”的倔强约定，陪着痛哭失声的爸爸重新连结起断裂已久的亲情。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "遗传了与母亲相同的奇特小镇共生体弱病症，寒冬旅途中在爸爸怀里安详闭眼，其灵魂实则也是幻想世界独自守护残破机械人的少女。"
+        }
+      ]
+    },
+    {
+      "id": "直幸",
+      "name": "冈崎直幸",
+      "role_type": "character",
+      "revealed_at_ep": 10,
+      "aliases": [
+        { "alias": "朋也父亲", "revealed_at_ep": 10 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 10,
+          "summary": "曾因工伤酗酒与朋也关系冷漠破裂的老父亲，后因涉事被抓使儿子错失关键升职机会。"
+        },
+        {
+          "revealed_at_ep": 19,
+          "summary": "倾尽积蓄与半生心力只为将朋也抚育成真正的大人，最终在朋也含泪原谅后安心回到乡下母亲身边养老。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "cl_e1", "source": "tomoya", "target": "nagisa", "relation": "相互扶持跨过疾病与生死考量的挚爱夫妻", "valid_from_ep": 9, "valid_to_ep": null, "evidence": "第9~13集两人正式领证完婚共同生活。" },
+    { "id": "cl_e2", "source": "tomoya", "target": "ushio", "relation": "经历了五年逃避后终于在花田相拥的父女", "valid_from_ep": 18, "valid_to_ep": null, "evidence": "第18集向日葵田与回家新干线上父女痛哭相认。" },
+    { "id": "cl_e3", "source": "tomoya", "target": "直幸", "relation": "从积怨冰封最终体会彼此付出的父子和解", "valid_from_ep": 19, "valid_to_ep": null, "evidence": "第19集朋也与老父亲正式辞别并致谢他的养育。" }
+  ],
+  "facts": [
+    { "id": "clf_09", "revealed_at_ep": 9, "entity_ids": ["tomoya", "nagisa"], "tags": ["樱花坡道", "求婚"], "summary": "大雪纷飞与风吹过樱花坡道后，在朋友和家人祝福下，朋也正式向渚求婚并得到古河一家全力许可。" },
+    { "id": "clf_16", "revealed_at_ep": 16, "entity_ids": ["tomoya", "nagisa", "ushio"], "tags": ["大雪分娩", "诀别"], "summary": "在连日暴雪封路无法前往医院的冬夜家中，古河渚艰难诞下女儿小汐，随后在朋也声嘶力竭呼喊中力竭永别。" },
+    { "id": "clf_18", "revealed_at_ep": 18, "entity_ids": ["tomoya", "ushio"], "tags": ["向日葵田", "丢失的机器人"], "summary": "早苗阿姨悄悄促成父女首次单独出行；在无边向日葵花田找到父亲买给自己的破旧玩具机器人后，小汐在爸爸怀抱中说出改变一切的哭泣宣言。" },
+    { "id": "clf_21", "revealed_at_ep": 21, "entity_ids": ["tomoya", "ushio"], "tags": ["冬雪重逢", "幻想世界"], "summary": "小汐同样罹患与母亲类似与小镇命运绑定怪病却坚持想再同爸爸去旅行，最终在茫茫大雪夜倒在朋也怀中。" },
+    { "id": "clf_22", "revealed_at_ep": 22, "entity_ids": ["tomoya", "nagisa", "ushio"], "tags": ["光玉奇迹", "时间重启"], "summary": "贯穿两季的幻想世界残破机器人（朋也）与孤单少女（小汐）终于忆起彼此，累积的所有温暖“光玉”化作奇迹令小镇时空回溯至产房瞬间，挽回了妻女的幸福未来。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "clfs_01",
+      "title": "屡次出现的灰暗幻想世界少女与垃圾拼凑机器人究竟是谁",
+      "planted_ep": 1,
+      "resolved_ep": 22,
+      "planted_desc": "每一段主线起伏之间，荒凉只有冬雪的幻想世界里都有一个无名少女与无言机械人相互依偎。",
+      "resolved_desc": "少女就是死后灵魂游荡于幻想维度的小汐，机械人则是朋也跨越大雪愿望与陪伴的化身，共同汇集光玉触发重启奇迹。"
+    },
+    {
+      "id": "clfs_02",
+      "title": "传说中小镇飘浮的微小发光球体（光玉）有何真实作用",
+      "planted_ep": 7,
+      "resolved_ep": 22,
+      "planted_desc": "唯有极少数人偶尔能瞥见的微弱光球象征人与人真正获得幸福的瞬间。",
+      "resolved_desc": "光玉累积足够的羁绊力量后，在剧末拯救了注定逝去的古河渚和小汐，让故事改写为合家圆满。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "古河渚难产去世", "revealed_at_ep": 16, "category": "plot", "entity_id": "nagisa" },
+    { "term": "渚生完孩子死了", "revealed_at_ep": 16, "category": "plot", "entity_id": "nagisa" },
+    { "term": "小汐死了", "revealed_at_ep": 21, "category": "plot", "entity_id": "ushio" },
+    { "term": "机械人是朋也", "revealed_at_ep": 22, "category": "identity", "entity_id": "tomoya" },
+    { "term": "光玉奇迹复活", "revealed_at_ep": 22, "category": "plot", "entity_id": "nagisa" }
+  ],
+  "events": [
+    {
+      "id": "cl_ev_nagisa",
+      "kind": "plot",
+      "revealed_at_ep": 16,
+      "groups": [
+        ["渚", "古河渚"],
+        ["去世", "死了", "难产", "走了", "刀"]
+      ],
+      "entity_ids": ["nagisa"]
+    },
+    {
+      "id": "cl_ev_ushio",
+      "kind": "plot",
+      "revealed_at_ep": 21,
+      "groups": [
+        ["小汐", "冈崎汐"],
+        ["死了", "没了", "冬雪", "幻想世界"]
+      ],
+      "entity_ids": ["ushio"]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "revision": 5,
+  "revision": 6,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -48,6 +48,22 @@
     "angel_beats": {
       "version": "1.0.0",
       "edition": "TV 全 13 集"
+    },
+    "monster": {
+      "version": "1.0.0",
+      "edition": "TV 全 74 集"
+    },
+    "psycho_pass_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 22 集"
+    },
+    "clannad_after_story": {
+      "version": "1.0.0",
+      "edition": "TV 全 24 集"
+    },
+    "shinsekai_yori": {
+      "version": "1.0.0",
+      "edition": "TV 全 25 集"
     },
     "steins_gate": {
       "version": "1.0.0",

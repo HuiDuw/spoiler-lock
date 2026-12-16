@@ -185,12 +185,12 @@ def test_cli_recap_and_doctor_commands() -> None:
     assert doc_res.exit_code == 0
     payload = json.loads(doc_res.stdout.strip())
     assert payload["ok"] is True
-    assert payload["hub_packs"] == 16
+    assert payload["hub_packs"] == 20
     assert payload["registry_synced"] is True
     assert payload["int8_ready"] is True
 
 
-def test_backend_include_hub_loads_all_16_packs(tmp_path: Path) -> None:
+def test_backend_include_hub_loads_all_20_packs(tmp_path: Path) -> None:
     app = create_app(
         Settings(
             db_path=str(tmp_path / "full.db"),
@@ -200,9 +200,11 @@ def test_backend_include_hub_loads_all_16_packs(tmp_path: Path) -> None:
     )
     client = TestClient(app)
     packs = client.get("/api/packs").json()
-    assert len(packs) == 16
+    assert len(packs) == 20
     ids = {p["pack_id"] for p in packs}
-    assert {"steins_gate", "erased", "promised_neverland_s1", "your_lie_in_april", "angel_beats"}.issubset(ids)
+    assert {
+        "steins_gate", "erased", "monster", "psycho_pass_s1", "clannad_after_story", "shinsekai_yori"
+    }.issubset(ids)
 
     recap = client.post("/api/recap", json={"pack_id": "erased", "from_ep": 1, "to_ep": 5}).json()
     assert recap["guardrail_report"]["passed"] is True
@@ -211,3 +213,29 @@ def test_backend_include_hub_loads_all_16_packs(tmp_path: Path) -> None:
 
     graph_early = client.get("/api/packs/odd_taxi/graph?episode=4").json()
     assert all(fs["status"] == "open" for fs in graph_early["foreshadowings"])
+
+
+def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "gen_bench", PROJECT_ROOT / "scripts" / "generate_benchmark_summary.py"
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    summary = mod.build_summary(include_perf=True)
+    assert summary["hub_pack_count"] == 20
+    perf = summary["performance"]
+    assert perf["python_samples"] >= 200
+    assert perf["browser_int8_samples"] >= 200
+    assert perf["python_p99_ms"] < 20.0
+    assert perf["browser_int8_p99_ms"] < 20.0
+    assert summary["bundle_budget"]["textcnn_int8_bin_kb"] > 0
+
+    out_md = tmp_path / "BENCHMARKS.md"
+    out_md.write_text(mod.render_markdown_report(summary), encoding="utf-8")
+    text = out_md.read_text(encoding="utf-8")
+    assert "双端同源 INT8 推理延迟与吞吐实测" in text
+    assert "20 部作品" in text

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 5,
+  "revision": 6,
   "packs": [
     {
       "id": "angel_beats",
@@ -36,6 +36,24 @@
       "builtin": false,
       "bytes": 6440,
       "sha256": "86cf729c84c30f903b90bed5b8510e7e132e49d068f73e387ea5d334bd3e8cf3"
+    },
+    {
+      "id": "clannad_after_story",
+      "title": "CLANNAD ～AFTER STORY～",
+      "aliases": [
+        "CLANNAD AS",
+        "CLANNAD 第二季",
+        "团子大家族 第二季",
+        "CLANNAD AFTER STORY"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 24 集",
+      "episodes": 24,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7991,
+      "sha256": "65f0cb8907ed547f3b162be17178ff3c5516604817cac2d057ea4ae4082e9130"
     },
     {
       "id": "code_geass_s1",
@@ -128,6 +146,23 @@
       "sha256": "127099bb6c0df006a1f00ea86cafde6c04f128ac3e2be4d96dc6e1310df721e8"
     },
     {
+      "id": "monster",
+      "title": "怪物",
+      "aliases": [
+        "MONSTER",
+        "怪物 MONSTER",
+        "モンスター"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 74 集",
+      "episodes": 74,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 8738,
+      "sha256": "de3d0ea21e8e37481eb525d60d92b8c87107003ca80e99a35752be58cfb8a5eb"
+    },
+    {
       "id": "mygo_s1",
       "title": "BanG Dream! It's MyGO!!!!!",
       "aliases": [
@@ -179,6 +214,41 @@
       "builtin": false,
       "bytes": 7605,
       "sha256": "e979b350995d3b4d89437c3f9cacf6588b18f08cf5158e2a377973714ffab7e6"
+    },
+    {
+      "id": "psycho_pass_s1",
+      "title": "心理测量者 第一季",
+      "aliases": [
+        "PSYCHO-PASS",
+        "PSYCHO-PASS 第一季",
+        "心理测量者",
+        "サイコパス"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 22 集",
+      "episodes": 22,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7910,
+      "sha256": "1716f71addc174285daa5d85cf4d89ca1085008cb236066327a3f54109594707"
+    },
+    {
+      "id": "shinsekai_yori",
+      "title": "来自新世界",
+      "aliases": [
+        "Shinsekai yori",
+        "新世界より",
+        "来自新世界 2012"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 25 集",
+      "episodes": 25,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 8245,
+      "sha256": "25d044d8c9c0a5a9f2eec46a3fcdb5c748a30dc2f293d8f5463a8093b4857fc6"
     },
     {
       "id": "summertime_render",

@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.25.0] - 2026-12-17
+- **Knowledge Hub 扩充至 20 部作品（Hub r6）**：新增《怪物 MONSTER》（`monster`，74 集）、《心理测量者 第一季》（`psycho_pass_s1`，22 集）、《CLANNAD ～AFTER STORY～》（`clannad_after_story`，24 集）与《来自新世界》（`shinsekai_yori`，25 集）4 部经典高口碑高剧透风险知识包，`registry.json` 与 `catalog.json` 同步升级至 `revision: 6`，通过零前向泄露审计、全后端入库测试与双端解锁翻转测试。
+- **双端性能微基准与可复现基准报告（`docs/BENCHMARKS.md`）**：扩展 `scripts/generate_benchmark_summary.py`，实测 Python `OnnxDanmakuScorer` 与浏览器同源 `StandaloneEngine`（Node）对 220 条非缓存弹幕的 Avg / P50 / P95 / P99 延迟、吞吐及扩展产物 1 MiB 预算占用比，并新增 `--write-doc docs/BENCHMARKS.md` 一键生成基准报告。
+
 ## [0.24.0] - 2026-12-17
 - **推荐视频与未解锁选集封面缩略图同步模糊护盾**：`extension/page_shield.js` 与 `player.css` 在遮罩剧透推荐标题或未解锁选集标题时，自动查找同卡片封面 `<img>` 并同步施加 12px 模糊保护（保留懒加载 1×1 封面占位图防护，自动避开头像/小图标），点击显影药丸或快捷键 `Alt+Shift+M` 时与标题同步显隐，关闭护盾或已看完后彻底清理。
 - **离线剧情档案（Dossier）交互式检索、角色聚焦与伏笔筛选**：`extension/dossier.js` 新增导出 `filterDossierSnapshot`，前端支持在已锁死快照内进行无剧透即时搜索、点击角色节点高亮 1 跳邻居与直连关系并过滤对应事件（「取消聚焦」一键还原），以及按「全部 / 悬而未决 / 已回收」筛选伏笔状态；补充 Node 单测与 Chromium E2E 回归验证。

@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.24.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.25.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -57,7 +57,7 @@ pip install -e ".[dev]"
 pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
-spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 16 部知识包
+spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 20 部知识包
 spoiler-lock serve --port 8000 --include-hub
 ```
 
@@ -117,6 +117,10 @@ spoiler-lock doctor                       # 一键自检全部知识包零泄露
 | `promised_neverland_s1` | 约定的梦幻岛 第一季 | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `your_lie_in_april` | 四月是你的谎言 | 第 1～22 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `angel_beats` | Angel Beats! | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `monster` | 怪物 MONSTER | 第 1～74 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `psycho_pass_s1` | 心理测量者 第一季 | 第 1～22 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `clannad_after_story` | CLANNAD ～AFTER STORY～ | 第 1～24 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `shinsekai_yori` | 来自新世界 | 第 1～25 集 | Knowledge Hub 可选安装（集级 + 事件） |
 
 ---
 
@@ -155,6 +159,7 @@ python scripts/build_extension_zip.py                        # 打包扩展至 d
 
 * **追番、技术架构与更多文档**：
   * [技术架构白皮书（含 Mermaid 时序图与 INT8 量化原理）](docs/ARCHITECTURE.md)
+  * [性能与防剧透基准报告（P50/P95/P99 延迟与扩展体积预算）](docs/BENCHMARKS.md)
   * 追番搜番、日历提醒与 `v3` 备份细则：[docs/WATCHLIST.md](docs/WATCHLIST.md)
   * 7 天本地试用统计说明：[docs/TRIAL.md](docs/TRIAL.md)
   * 逐条纠错与本地重训指南：[training/PRECISION.md](training/PRECISION.md) · [training/CONTEXT.md](training/CONTEXT.md) · [training/README.md](training/README.md)

@@ -257,7 +257,7 @@ def test_v022_four_more_hub_packs_match_and_protect():
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.packs.length, 16);
+    assert.ok(registry.packs.length >= 16);
     assert.equal(hub.match('只有我不存在的城市 第3集', registry.packs).id, 'erased');
     assert.equal(hub.match('约定的梦幻岛 第一季 第4集', registry.packs).id, 'promised_neverland_s1');
     assert.equal(hub.match('四月是你的谎言 第8集', registry.packs).id, 'your_lie_in_april');
@@ -289,5 +289,48 @@ def test_v022_four_more_hub_packs_match_and_protect():
     // Angel Beats!: EP4 拦截心脏捐献反转，EP13 解锁放行
     assert.equal(engine.filterBatchStandalone('angel_beats', 4, [{ id: '1', text: '立华奏当年移植了音无心脏' }], packs).decisions[0].blocked, true);
     assert.equal(engine.filterBatchStandalone('angel_beats', 13, [{ id: '1', text: '立华奏当年移植了音无心脏' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_v025_four_classic_hub_packs_match_and_protect():
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.packs.length, 20);
+    assert.equal(hub.match('怪物 MONSTER 第12集', registry.packs).id, 'monster');
+    assert.equal(hub.match('PSYCHO-PASS 第一季 第8集', registry.packs).id, 'psycho_pass_s1');
+    assert.equal(hub.match('CLANNAD ～AFTER STORY～ 第16集', registry.packs).id, 'clannad_after_story');
+    assert.equal(hub.match('来自新世界 第14集', registry.packs).id, 'shinsekai_yori');
+
+    const packs = {};
+    for (const id of ['monster', 'psycho_pass_s1', 'clannad_after_story', 'shinsekai_yori']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // MONSTER: EP20 拦截，EP73 解锁放行
+    assert.equal(engine.filterBatchStandalone('monster', 20, [{ id: '1', text: '天马再次救活约翰' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('monster', 73, [{ id: '1', text: '天马再次救活约翰' }], packs).decisions[0].blocked, false);
+
+    // PSYCHO-PASS S1: EP5 拦截西比拉真相，EP17 解锁放行
+    assert.equal(engine.filterBatchStandalone('psycho_pass_s1', 5, [{ id: '1', text: '西比拉系统是活人大脑' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('psycho_pass_s1', 17, [{ id: '1', text: '西比拉系统是活人大脑' }], packs).decisions[0].blocked, false);
+
+    // CLANNAD AS: EP10 拦截机械人身份，EP22 解锁放行
+    assert.equal(engine.filterBatchStandalone('clannad_after_story', 10, [{ id: '1', text: '机械人是朋也' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('clannad_after_story', 22, [{ id: '1', text: '机械人是朋也' }], packs).decisions[0].blocked, false);
+
+    // 来自新世界: EP10 拦截化鼠起源真相，EP25 解锁放行
+    assert.equal(engine.filterBatchStandalone('shinsekai_yori', 10, [{ id: '1', text: '化鼠其实是普通人类' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('shinsekai_yori', 25, [{ id: '1', text: '化鼠其实是普通人类' }], packs).decisions[0].blocked, false);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
