@@ -250,5 +250,6 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     text = out_md.read_text(encoding="utf-8")
     assert "双端同源 INT8 推理延迟与吞吐实测" in text
     assert "32 部作品" in text
-    assert "8 作品" in text
+    assert "12 作品" in text
+    assert "84 题" in text
     assert "抗拆字混淆回归" in text

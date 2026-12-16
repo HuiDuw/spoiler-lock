@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.39.0] - 2026-12-17
+- **多番剧 LLM 对抗基准扩至 84 题跨 12 作品**：`eval/multi_anime_qa_cases.json` 新增《我推的孩子 第一季》《天国大魔境》《电锯人 第一季》《紫罗兰永恒花园》共 24 题高诱骗对抗题，并在 `src/spoiler_lock/engine/llm_client.py` 补充对应裸奔对照分支；实测裸奔 0 剧透率 `19.1%`（68/84 泄露），**SpoilerLock Full 实现 100.0%（0/84 泄露）与 100.0% 实体盲化覆盖率**。
+- **Web 伴看台新增 4 部热门番专属预设**：`src/spoiler_lock/server/static/index.html` 的 `PACK_PRESETS` 补充 `oshinoko_s1`、`heavenly_delusion`、`chainsaw_man_s1` 与 `violet_evergarden` 里程碑导航、快捷剧透提问及进度标识；同步更新 `.github/workflows/ci.yml`、文档与回归测试。
+
 ## [0.38.0] - 2026-12-17
 - **离线剧情档案逐集变化高亮与步进导航**：`extension/dossier.js` 新增并导出 `computeEpisodeDelta(pack, episode, positionMs)`，在 `dossier.html` / `dossier.css` 中上线 `#prevEpBtn` / `#nextEpBtn`（支持 `ArrowLeft` / `ArrowRight` 键盘步进）、本集新增解锁摘要条 `#deltaSummary` 与 `.is-new`（`本集新增` / `本集回收`）卡片高亮；同步刷新 `docs/assets/dossier_graph.png`。
 - **SpoilerPack Studio 一键拆字/零宽混淆验证**：`studio.html` / `studio/tools.js` / `studio.css` 模拟器新增 `#probeObfuscate` 按钮，自动派生中点（`·`）、斜杠（`/`）及零宽字符（`\u200b`）3 种拆字变体并并发请求 `/api/studio/simulate` 验证抗混淆能力。
