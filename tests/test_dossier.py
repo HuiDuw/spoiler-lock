@@ -63,6 +63,15 @@ def test_dossier_snapshot_unit_zero_forward_leak():
     for (const bad of ['Rounder', '桶子的女儿', 'FB', '自尽']) {
       assert.ok(!svg5.includes(bad), 'SVG 导出泄露词: ' + bad);
     }
+
+    // 导出 Markdown 无剧透笔记严格剔除未来信息与未回收伏笔真相
+    const md5 = D.exportDossierMarkdown(s5);
+    assert.ok(md5.includes('《命运石之门》无剧透剧情档案（截至 EP05）'));
+    assert.ok(md5.includes('冈部伦太郎'));
+    assert.ok(md5.includes('悬而未决'));
+    for (const bad of ['约翰·提托是铃羽', '闪光的指压师', 'Rounder', '桶子的女儿', 'FB', '自尽']) {
+      assert.ok(!md5.includes(bad), 'Markdown 导出泄露词: ' + bad);
+    }
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -132,4 +141,32 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP16")
         dossier.click('.fs-filter-btn[data-fs-filter="all"]')
         assert int(dossier.locator("#factCount").inner_text()) > 0
+        assert not errors
+
+
+def test_dossier_watchlist_sync_and_markdown_export(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "sync_profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(8000)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        ext_id = worker.url.split("/")[2]
+        worker.evaluate("""async () => {
+          await chrome.storage.local.set({
+            watchList: [{ key: 'sg1', title: '命运石之门', episodes: [{ number: 5 }] }],
+            watchSources: {},
+          });
+        }""")
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.goto(f"chrome-extension://{ext_id}/dossier.html?pack=steins_gate", wait_until="domcontentloaded")
+        pw.expect(page.locator("#lockBadge")).to_contain_text("已同步追番")
+        pw.expect(page.locator("#lockBadge")).to_contain_text("EP05")
+        with page.expect_download() as dl_md:
+            page.click("#exportMdBtn")
+        assert dl_md.value.suggested_filename == "spoilerlock-dossier-steins_gate-ep05.md"
         assert not errors

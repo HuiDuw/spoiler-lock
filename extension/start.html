@@ -30,6 +30,13 @@
       <div id="samples"></div>
       <div class="line"><span></span></div>
       <div class="row"><small>01:24 / 24:00</small><small id="summary"></small></div>
+      <div class="sandbox">
+        <div class="row sandbox-row">
+          <input id="sandboxInput" type="text" maxlength="96" placeholder="试着输入一条弹幕（如：真·凶·就·是·他 或 这集作画好稳）" aria-label="输入测试弹幕">
+          <button id="sandboxBtn" type="button">检测</button>
+        </div>
+        <small id="sandboxResult" role="status">纯本机 INT8 推理试测，不上传输入内容。</small>
+      </div>
     </section>
   </div>
   <section class="choice">

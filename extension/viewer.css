@@ -95,6 +95,12 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .sample[data-blocked=true] b {color:#ffb495}
 .line {background:#ffffff30;border-radius:4px;margin-bottom:6px}
 .line span {display:block;width:6%;background:var(--orange);height:4px;border-radius:4px}
+.sandbox {margin-top:14px;padding-top:12px;border-top:1px solid #ffffff1f;display:grid;gap:7px}
+.sandbox-row {gap:8px}
+.sandbox input {flex:1;min-width:0;font-size:13px;padding:7px 10px}
+.sandbox button {white-space:nowrap;font-size:13px;padding:7px 12px}
+#sandboxResult[data-blocked="true"] {color:#ffb495;font-weight:600}
+#sandboxResult[data-blocked="false"] {color:#a6f4cb;font-weight:600}
 fieldset {margin:0;padding:0;border:0;min-width:0}
 legend {font-weight:700;font-size:17px;padding:0;margin:0 0 12px}
 .profiles,.steps {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}

@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.33.0] - 2026-12-17
+- **使用指南页实时本机弹幕试测沙盒**：`extension/start.html` / `start.js` / `viewer.css` 在演示卡内新增实时输入框 `#sandboxInput` 与检测按钮 `#sandboxBtn`，直接运行本机 `136 KB` INT8 TextCNN + 抗拆字规范化规则，并随风险策略切换即时重测与显示毫秒耗时。
+- **离线剧情档案追番进度同步与 Markdown 笔记导出**：`extension/dossier.js` 新增 `exportDossierMarkdown(snapshot)`（严格只含已解锁角色、关系、事实与伏笔，绝不泄露未来词条或未回收真相），`dossier.html` 新增「导出笔记 MD」按钮；无 `ep` 参数访问时自动读取 `watchList` 最远已看集数安全锁定并标示 `已同步追番 · EPxx`。
+
 ## [0.32.0] - 2026-12-17
 - **Knowledge Hub × 追番中心智能联动推荐**：`extension/hub_core.js` 新增并导出纯函数 `matchWatchList(watchList, entries, sources)`，在本机将追番片单按中英文别名无剧透匹配目录知识包、去重并计算最远已看集数；`extension/hub.html` / `hub.js` 顶部新增「一键安装匹配包」推荐横幅（`#watchMatches`）与「一键更新全部」（`#updateAll`），批量拉取仍严格执行逐包 `SHA-256` 校验与 `chrome.locks` 串行写入。
 - **跨中心直达与无剧透剧情档案闭环**：知识包中心顶栏补齐「我的追番 ↗」「剧情档案 ↗」双入口；所有已启用知识包卡片新增「剧情档案 ↗」（`.dossier-link`），自动携带用户已看最远集数 `?pack=<id>&ep=<safeEp>` 锁定进度；同步刷新 `docs/assets/knowledge_hub.png`。

@@ -59,10 +59,45 @@ function preview() {
     return line;
   }));
   $("summary").textContent = "预计隐藏 " + decisions.filter(d => d.blocked).length + " / 3 条";
+  if ($("sandboxInput")?.value.trim()) runSandbox();
+}
+
+/**
+ * 实时运行指南页内嵌沙盒中的本机 INT8 + 抗混淆规则检测。
+ */
+function runSandbox() {
+  const input = $("sandboxInput");
+  const out = $("sandboxResult");
+  if (!input || !out) return;
+  const text = input.value.trim();
+  if (!text) {
+    delete out.dataset.blocked;
+    out.textContent = "纯本机 INT8 推理试测，不上传输入内容。";
+    return;
+  }
+  if (!engine.loaded) {
+    out.textContent = "离线模型仍在加载，请稍候再试。";
+    return;
+  }
+  const t0 = performance.now();
+  const { decisions } = engine.filterBatchStandalone(
+    "generic", 3, [{ id: "sb", text, video_time_sec: 85 }], {}, false, 0, true, selected
+  );
+  const ms = Math.max(0.1, performance.now() - t0).toFixed(1);
+  const blocked = !!decisions[0]?.blocked;
+  out.dataset.blocked = String(blocked);
+  out.textContent = (blocked ? "🛡️ 将隐藏" : "✅ 将保留") + `（策略：${names[selected]} · ${ms} ms）`;
 }
 
 document.querySelector("fieldset").onchange = event => prefs.edit("riskMode", event.target.value);
 $("apply").onclick = () => prefs.save();
+$("sandboxBtn")?.addEventListener("click", runSandbox);
+$("sandboxInput")?.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    runSandbox();
+  }
+});
 
 const ratings = {good:"体验不错", over:"误拦偏多", miss:"漏了剧透", slow:"加载慢"};
 function render() {

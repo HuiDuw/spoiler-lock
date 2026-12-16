@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本**：`v0.32.0` · **Knowledge Hub**：`r7 (24 部作品)` · **扩展包预算**：`671.2 KB / 1024 KB (65.5%)`
+> **版本**：`v0.33.0` · **Knowledge Hub**：`r7 (24 部作品)` · **扩展包预算**：`672.7 KB / 1024 KB (65.7%)`
 
 ---
 
@@ -23,8 +23,8 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4576 | 0.4253 | 0.7698 | 1.0655 | 2183.3 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.3882 | 0.0949 | 1.7452 | 2.424 | 2572.1 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4368 | 0.4176 | 0.6773 | 0.835 | 2287.4 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.3966 | 0.1237 | 1.8647 | 2.4497 | 2516.4 |
 
 ---
 
@@ -32,7 +32,7 @@
 
 | 产物 / 内置资产路径 | 实测大小 (KB) | 说明 |
 |---|---|---|
-| `dist/spoiler-lock-extension.zip` | **671.2 KB** | 商店可上传分发包（占 1 MiB 预算 **65.5%**） |
+| `dist/spoiler-lock-extension.zip` | **672.7 KB** | 商店可上传分发包（占 1 MiB 预算 **65.7%**） |
 | `extension/assets/textcnn_int8.bin` | 133.2 KB | 端侧离线 INT8 TextCNN 量化权重 |
 | `extension/assets/packs_bundle.json` | 62.1 KB | 默认离线内置知识包（4 部） |
 | `extension/assets/registry.json` | 10.8 KB | Hub r7 全量 24 部目录元数据与校验和 |

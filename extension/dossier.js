@@ -313,7 +313,60 @@
     return out.join("\n");
   }
 
-  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup };
+  /**
+   * 严格基于当前进度已截断的无剧透快照生成 Markdown 笔记，绝不输出未解锁信息或未回收伏笔真相。
+   */
+  function exportDossierMarkdown(snapshot) {
+    if (!snapshot || !snapshot.pack_id) return "";
+    const epTag = `EP${String(snapshot.episode || 1).padStart(2, "0")}`;
+    const lines = [
+      `# 《${snapshot.title || "未命名作品"}》无剧透剧情档案（截至 ${epTag}）`,
+      "",
+      `> 由 SpoilerLock 纯本地生成 · 角色 ${(snapshot.nodes || []).length} 名 · 关系 ${(snapshot.edges || []).length} 条 · 事实 ${(snapshot.facts || []).length} 条`,
+      "",
+      "## 已解锁角色",
+    ];
+    if (snapshot.nodes && snapshot.nodes.length) {
+      for (const n of snapshot.nodes) {
+        const aliasStr = n.aliases && n.aliases.length ? `（别名：${n.aliases.join("、")}）` : "";
+        lines.push(`- **${n.name}**${aliasStr}：${n.summary || "暂未补充档案"}`);
+      }
+    } else {
+      lines.push("- 暂无已解锁角色");
+    }
+    lines.push("", "## 当前人物关系");
+    if (snapshot.edges && snapshot.edges.length) {
+      const nameMap = new Map((snapshot.nodes || []).map(n => [n.id, n.name]));
+      for (const e of snapshot.edges) {
+        lines.push(`- ${nameMap.get(e.source) || e.source} —[${e.relation}]→ ${nameMap.get(e.target) || e.target}`);
+      }
+    } else {
+      lines.push("- 暂无已解锁人物关系");
+    }
+    lines.push("", "## 已发生关键剧情");
+    if (snapshot.facts && snapshot.facts.length) {
+      for (const f of snapshot.facts) {
+        lines.push(`- **[EP${String(f.revealed_at_ep).padStart(2, "0")}]** ${f.summary}`);
+      }
+    } else {
+      lines.push("- 暂无已解锁剧情事实");
+    }
+    lines.push("", "## 伏笔追踪");
+    if (snapshot.foreshadowings && snapshot.foreshadowings.length) {
+      for (const fs of snapshot.foreshadowings) {
+        if (fs.status === "resolved" && fs.resolved_desc) {
+          lines.push(`- [已回收 · EP${fs.resolved_ep}] **${fs.title}**：${fs.planted_desc} → 揭晓：${fs.resolved_desc}`);
+        } else {
+          lines.push(`- [悬而未决 · EP${fs.planted_ep} 埋设] **${fs.title}**：${fs.planted_desc}`);
+        }
+      }
+    } else {
+      lines.push("- 暂无伏笔记录");
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup, exportDossierMarkdown };
   root.SpoilerDossier = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -329,6 +382,8 @@
   let lastViewSnap = null;
   let searchQuery = "";
   let fsFilter = "all";
+  let watchedEpMap = new Map();
+  let isSyncedFromWatch = false;
 
   function renderGraph(viewSnap) {
     const svg = $("graphSvg");
@@ -539,7 +594,8 @@
     slider.value = String(currentEp);
     $("epLabel").textContent = `EP${String(currentEp).padStart(2, "0")} / ${pack.total_episodes}`;
     $("msLabel").textContent = currentMs != null ? `· ${(currentMs / 1000).toFixed(1)} 秒进度锁死` : "";
-    $("lockBadge").textContent = `锁定 《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
+    const lockPrefix = isSyncedFromWatch ? "已同步追番 · " : "进度安全锁定 · ";
+    $("lockBadge").textContent = `${lockPrefix}《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
 
     const baseSnap = buildDossierSnapshot(pack, currentEp, currentMs);
     if (selectedNodeId && !baseSnap.nodes.some(n => n.id === selectedNodeId)) selectedNodeId = null;
@@ -562,11 +618,17 @@
 
   async function init() {
     const [stored, registry, builtIn] = await Promise.all([
-      chrome.storage.local.get(["customPacks", "hubPacks"]),
+      chrome.storage.local.get(["customPacks", "hubPacks", "watchList", "watchSources"]),
       fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
       fetch(chrome.runtime.getURL("assets/packs_bundle.json")).then(r => r.json()).catch(() => ({})),
     ]);
     packs = SpoilerHub.merge(builtIn, stored, registry);
+    watchedEpMap = new Map();
+    if (typeof SpoilerHub?.matchWatchList === "function") {
+      for (const m of SpoilerHub.matchWatchList(stored.watchList || [], registry.packs || [], stored.watchSources || {})) {
+        if (m.highestEp > 0) watchedEpMap.set(m.entry.id, m.highestEp);
+      }
+    }
     const list = Object.values(packs);
     if (!list.length) {
       $("statusMsg").hidden = false;
@@ -578,20 +640,32 @@
     const reqEp = Number(params.get("ep"));
     const reqMs = params.get("ms");
     currentPackId = packs[reqPack] ? reqPack : list[0].pack_id;
-    currentEp = Number.isInteger(reqEp) && reqEp >= 1 ? reqEp : 1;
+    if (Number.isInteger(reqEp) && reqEp >= 1) {
+      currentEp = reqEp;
+      isSyncedFromWatch = false;
+    } else if (watchedEpMap.get(currentPackId) > 0) {
+      currentEp = watchedEpMap.get(currentPackId);
+      isSyncedFromWatch = true;
+    } else {
+      currentEp = 1;
+      isSyncedFromWatch = false;
+    }
     currentMs = reqMs != null && /^\d+$/.test(reqMs) ? Number(reqMs) : null;
 
     $("packSelect").replaceChildren(...list.map(p => new Option(`${p.title} (${p.total_episodes}集)`, p.pack_id)));
     $("packSelect").value = currentPackId;
     $("packSelect").onchange = () => {
       currentPackId = $("packSelect").value;
-      currentEp = 1;
+      const watched = watchedEpMap.get(currentPackId) || 0;
+      currentEp = watched > 0 ? watched : 1;
+      isSyncedFromWatch = watched > 0;
       currentMs = null;
       selectedNodeId = null;
       renderCurrent();
     };
     $("epSlider").oninput = () => {
       currentEp = Number($("epSlider").value) || 1;
+      isSyncedFromWatch = false;
       currentMs = null;
       renderCurrent();
     };
@@ -658,6 +732,15 @@
           canvas.toBlob(blob => { if (blob) downloadBlob(blob, name); }, "image/png");
         };
         img.src = dataUrl;
+      });
+    }
+
+    if ($("exportMdBtn")) {
+      $("exportMdBtn").addEventListener("click", () => {
+        if (!lastViewSnap) return;
+        const md = exportDossierMarkdown(lastViewSnap);
+        const name = `spoilerlock-dossier-${lastViewSnap.pack_id}-ep${String(lastViewSnap.episode).padStart(2, "0")}.md`;
+        downloadBlob(new Blob([md], { type: "text/markdown;charset=utf-8" }), name);
       });
     }
     renderCurrent();
