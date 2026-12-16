@@ -1081,7 +1081,7 @@
           banner.classList.add("guard-blocked");
           banner.textContent = "检测到潜在剧透描述，已自动切换为安全摘要。";
         }
-        const chars = (data.unlocked_characters || []).join("、") || "无";
+        const chars = (data.active_characters || []).map(c => c.name).join("、") || "无";
         const fsTitles = (data.open_foreshadowings || []).map(f => `- ${f.title}`).join("\n");
         meta.textContent = `【已解锁登场角色】${chars}\n【待解伏笔 (${(data.open_foreshadowings || []).length})】\n${fsTitles || "无"}`;
       } catch (err) {

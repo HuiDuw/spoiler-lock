@@ -54,11 +54,11 @@ function rows() {
 
 function render() {
   const data = rows();
-  const tests = {all:() => true, installed:r => r.active || r.custom, updates:r => r.update};
+  const tests = {all:() => true, installed:r => r.active || r.custom, optional:r => !r.p.builtin, updates:r => r.update};
   for (const tab of document.querySelectorAll("nav button")) {
     const key = tab.dataset.filter;
     tab.setAttribute("aria-pressed",key===filter);
-    tab.textContent = {all:"全部",installed:"已启用",updates:"可更新"}[key]+"  "+data.filter(tests[key]).length;
+    tab.textContent = {all:"全部",installed:"已启用",optional:"可选扩展",updates:"可更新"}[key]+"  "+data.filter(tests[key]).length;
   }
   const time = saved.hubChecked ? new Date(saved.hubChecked).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 已检查" : "离线目录";
   $("revision").textContent = "r"+registry.revision+" · "+time;

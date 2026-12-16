@@ -43,6 +43,7 @@
   let question = 0;
   let count = 0;
   let pageHiddenCount = 0;
+  let blockedBuckets = new Map();
   let warning = "";
   let generation = 0;
   const $ = id => document.getElementById("sl-" + id);
@@ -65,6 +66,47 @@
         },
       }) : null)
     : null;
+  function renderHeatmap(ctx = context()) {
+    const box = $("heatmap");
+    const barsEl = $("hm-bars");
+    if (!box || !barsEl) return;
+    if (!config.enabled || !blockedBuckets.size) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const videoDurMin = Math.floor((videoElement()?.duration || 0) / 60);
+    const maxMinInData = Math.max(0, ...blockedBuckets.keys());
+    const span = Math.max(maxMinInData + 1, videoDurMin + 1, 12);
+    const bucketCount = Math.min(24, span);
+    const binSize = Math.ceil(span / bucketCount);
+    const bins = Array.from({ length: bucketCount }, () => ({ hits: 0, startMin: 0 }));
+    for (let i = 0; i < bucketCount; i++) bins[i].startMin = i * binSize;
+
+    let peakMin = 0, peakHits = 0, totalHits = 0;
+    for (const [minute, hits] of blockedBuckets.entries()) {
+      totalHits += hits;
+      if (hits > peakHits) {
+        peakHits = hits;
+        peakMin = minute;
+      }
+      const b = Math.min(bucketCount - 1, Math.floor(minute / binSize));
+      bins[b].hits += hits;
+    }
+    const maxBinHits = Math.max(1, ...bins.map(b => b.hits));
+    if ($("hm-title")) $("hm-title").textContent = `本集剧透分布 (${totalHits} 条)`;
+    if ($("hm-peak")) $("hm-peak").textContent = peakHits ? `峰值 ${String(peakMin).padStart(2, "0")}:00 (${peakHits} 条)` : "";
+    barsEl.replaceChildren();
+    for (const b of bins) {
+      const bar = document.createElement("span");
+      bar.className = "sl-hm-bar" + (b.hits > 0 ? " hit" : "");
+      bar.style.height = (b.hits ? Math.max(22, Math.round((b.hits / maxBinHits) * 100)) : 12) + "%";
+      const endMin = b.startMin + binSize - 1;
+      const rangeText = binSize === 1 ? `第 ${b.startMin} 分钟` : `第 ${b.startMin}~${endMin} 分钟`;
+      bar.title = `${rangeText}：拦截 ${b.hits} 条剧透`;
+      barsEl.appendChild(bar);
+    }
+  }
   function renderPageShieldLine(ctx = context()) {
     const line = $("page-shield");
     if (!line) return;
@@ -141,6 +183,7 @@
       clearAnswer();
       send("SET_BADGE", { count });
       pageHiddenCount = 0;
+      blockedBuckets = new Map();
       pageShield?.resetCache();
       pageShield?.clearMasks();
     }
@@ -249,6 +292,7 @@
     $("checked").textContent = total;
     $("hidden").textContent = count;
     $("pending").textContent = incomplete;
+    renderHeatmap(ctx);
     renderPageShieldLine(ctx);
     pageShield?.schedule();
     $("quick").hidden = !config.enabled || !!ctx.pack;
@@ -393,7 +437,8 @@
     const current = generation;
     const capture = config.collectCorrections && !ctx.pack ? new Map() : null;
     const job = {current, capture, items: capture ? items : null, episode: ctx.playing,
-      risk_mode: riskMode, size: items.length, mode: config.runMode, fallback: 0};
+      risk_mode: riskMode, size: items.length, mode: config.runMode, fallback: 0,
+      blockedMinutes: new Map()};
     jobs.set(requestId, job);
     // A discarded page request may never send an acknowledgement.
     setTimeout(() => jobs.delete(requestId), 5000);
@@ -406,8 +451,9 @@
       // Missing timestamps abstain from episode review. Never merge with timed copies.
       const key = timeSensitive ? JSON.stringify([item.text, item.video_time_sec])
         : genericTimed ? Number.isFinite(item.video_time_sec) + ":" + item.text : item.text;
-      if (!groups.has(key)) groups.set(key, { item, ids: [] });
+      if (!groups.has(key)) groups.set(key, { item, ids: [], itemsMap: new Map() });
       groups.get(key).ids.push(item.id);
+      groups.get(key).itemsMap.set(item.id, item);
       byId.set(item.id, groups.get(key));
     }
     const unique = Array.from(groups.values(), g => g.item);
@@ -421,6 +467,13 @@
         const target = d.blocked ? blockedIds : safeIds;
         for (const id of byId.get(item.id).ids) {
           target.push(id);
+          if (d.blocked) {
+            const orig = byId.get(item.id).itemsMap?.get(id) || item;
+            if (Number.isFinite(orig.video_time_sec) && orig.video_time_sec >= 0) {
+              const minute = Math.min(240, Math.floor(orig.video_time_sec / 60));
+              job.blockedMinutes.set(minute, (job.blockedMinutes.get(minute) || 0) + 1);
+            }
+          }
           if (d.fallback) job.fallback++;
           if (job.capture) job.capture.set(id, {
             kind: d.blocked ? "fp" : "fn", mode: d.fallback ? "standalone" : job.mode
@@ -500,6 +553,9 @@
             mode, risk_mode:job.risk_mode, text:item.text.trim()});
         }
         recent = recent.slice(-4000);
+      }
+      for (const [minute, hits] of (job.blockedMinutes || new Map()).entries()) {
+        blockedBuckets.set(minute, (blockedBuckets.get(minute) || 0) + hits);
       }
       const {count:hidden, undecided:pending} = event.data;
       if (![hidden,pending].every(n => Number.isInteger(n) && n >= 0 && n <= job.size)) return;
@@ -635,6 +691,10 @@
           <div><b id="sl-checked">0</b>本页处理</div>
           <div><b id="sl-hidden">0</b>已隐藏</div>
           <div><b id="sl-pending">0</b>未完成</div>
+        </div>
+        <div id="sl-heatmap" hidden>
+          <div class="sl-hm-head"><span id="sl-hm-title"></span><span id="sl-hm-peak"></span></div>
+          <div id="sl-hm-bars" aria-label="本集剧透拦截分布"></div>
         </div>
         <div id="sl-page-shield" hidden></div>
         <label class="sl-line">当前页面<select id="sl-pack"></select></label>

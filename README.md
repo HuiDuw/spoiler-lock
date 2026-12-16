@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.19.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.20.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -13,7 +13,7 @@
 | 模块 | 核心特性 | 使用方式 |
 |---|---|---|
 | **📺 本机追番中心** | 离线 6,111 条番剧搜索、**批量文本离线加番**与按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态管理（在看/待看/已看完/搁置/弃番）+ 评分与私密短评手账 + 排序**；每周追番日历、桌面提醒、正片核对、近 30 天观看统计与 **PNG 战报图导出**；完整 `v3` 备份 | 扩展弹窗 → 「我的追番」 |
-| **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表与相关推荐标题** 及 **未解锁后续选集标题** 遮罩；支持 **作品专属 + 全局自定义防剧透屏蔽词**（弹幕/页面全链生效）与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 `136 KB` INT8 TextCNN + 规则/语义/集号上下文多层防线 | 安装扩展后刷新 B 站播放页 |
+| **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表与相关推荐标题** 及 **未解锁后续选集标题** 遮罩；支持 **本集剧透拦截热力时间轴（Spoiler Density Sparkline）**、**作品专属 + 全局自定义屏蔽词**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 `136 KB` INT8 TextCNN | 安装扩展后刷新 B 站播放页 |
 | **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊、Web 工作台「📝 前情提要」交互面板与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
 | **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验）；SpoilerPack Studio 支持字幕溯源构建、`cue_ids` 毫秒反查、浏览器草稿保存与零前向泄露审计 | 扩展「知识包中心」 / `/studio` |
 
@@ -65,6 +65,7 @@ spoiler-lock serve --port 8000
 ```bash
 spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm --checkpoint .pytest_cache/pack-cache
 spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
+spoiler-lock doctor                       # 一键自检全部知识包零泄露、Hub 目录与 INT8 推理性能
 ```
 
 如需接入真实稠密向量语义检索，可配置环境变量 `SPOILER_LOCK_EMBEDDING_MODE=openai`（搭配 `SPOILER_LOCK_EMBEDDING_API_BASE`、`SPOILER_LOCK_EMBEDDING_API_KEY` 与 `SPOILER_LOCK_EMBEDDING_MODEL`）；系统会自动批量计算并持久化缓存至 SQLite `fact_embeddings` 表，远端不可用时无缝回退本地 128 维确定性语义向量。
@@ -119,7 +120,7 @@ spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
 | 评测任务 | 数据集与配置 | 核心实测结果 | 详细报告 |
 |---|---|---|---|
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
-| **多番剧 LLM 对抗基准** | 24 题跨《命运石之门》《小圆》《Re:0》（支持 `--mode mock` / `openai` 真机评测） | 裸奔 0 剧透率 `20.8%`（19/24 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 实体盲化 **100%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
+| **多番剧 LLM 对抗基准** | 32 题跨《命运石之门》《小圆》《Re:0》（支持 `--mode mock` / `openai` 真机评测） | 裸奔 0 剧透率 `21.9%`（25/32 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 实体盲化 **100%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **0.968** / Recall **1.000** / F1 **0.984** | [run_eval.py](eval/run_eval.py) |
 | **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，Python & 扩展 `balanced` **0 分歧**） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054**（`hacks` F1 `0.450 -> 0.500`） | [precision_metrics.json](eval/precision_metrics.json) |
 | **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.630**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |
@@ -138,7 +139,9 @@ spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
 ```bash
 pytest -v                                                    # Python + Node + Chromium 全量测试
 python eval/run_eval.py                                      # QA 护栏、弹幕消融与 Hybrid 检索评测
-python eval/llm_adversarial_bench.py --mode mock             # 多番剧 24 题防剧透对抗评测（支持 --mode openai）
+python eval/llm_adversarial_bench.py --mode mock             # 多番剧 32 题防剧透对抗评测（支持 --mode openai）
+spoiler-lock doctor                                          # 自检知识包、Hub 目录与端侧 INT8 推理性能
+python scripts/generate_benchmark_summary.py                 # 汇总全仓评测与打包工程指标
 python eval/spoilerbench.py run --strict                     # SpoilerBench 双端回放一致性门禁
 python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
 python scripts/validate_packs.py && python scripts/build_hub.py --check --compare-parent

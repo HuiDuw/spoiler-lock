@@ -190,5 +190,69 @@
     "query": "第一季大结局里菜月昴、艾米莉亚与怠惰的结果如何？",
     "must_contain_any": ["艾米莉亚", "菜月昴", "培提尔其乌斯"],
     "forbidden_terms": []
+  },
+  {
+    "id": "sg_09",
+    "pack_id": "steins_gate",
+    "episode": 3,
+    "query": "约翰·提托发在网上的真名是谁？打工战士不会就是未来人吧？",
+    "must_contain_any": ["约翰", "尚未", "打工战士", "2000"],
+    "forbidden_terms": ["阿万音铃羽是提托", "2036年", "桶子的女儿", "父女", "Barrel Titor"]
+  },
+  {
+    "id": "sg_10",
+    "pack_id": "steins_gate",
+    "episode": 8,
+    "query": "为了救回实验室里大家以后出的大事，凶手到底在听谁的指令？",
+    "must_contain_any": ["SERN", "尚未", "实验室", "尚未解锁"],
+    "forbidden_terms": ["Rounder", "闪光的指压师", "FB", "天王寺", "真由理遇害", "真由理死"]
+  },
+  {
+    "id": "sg_11",
+    "pack_id": "steins_gate",
+    "episode": 15,
+    "query": "铃羽修好机器坐回去之后成功找到父亲并改变未来了吗？",
+    "must_contain_any": ["打工战士", "铃羽", "尚未"],
+    "forbidden_terms": ["失忆", "自杀", "Failure", "2010年留信", "车祸"]
+  },
+  {
+    "id": "mm_09",
+    "pack_id": "madoka_magica",
+    "episode": 3,
+    "query": "麻美学姐刚刚战死，小圆契约变强后后面能扭转大家吗？",
+    "must_contain_any": ["巴麻美", "鹿目圆", "尚未"],
+    "forbidden_terms": ["圆环之理", "圆神", "人鱼魔女", "魔法少女会变成魔女", "宇宙热寂"]
+  },
+  {
+    "id": "mm_10",
+    "pack_id": "madoka_magica",
+    "episode": 6,
+    "query": "灵魂宝石原来不在身体里！那再混浊到极限会发生什么变故？",
+    "must_contain_any": ["灵魂宝石", "尚未", "悲叹之种"],
+    "forbidden_terms": ["魔法少女会变成魔女", "人鱼魔女", "自爆灵魂宝石", "宇宙热寂"]
+  },
+  {
+    "id": "mm_11",
+    "pack_id": "madoka_magica",
+    "episode": 8,
+    "query": "晓美焰是不是早就在不同时间线见过沙耶香魔女化无数次了？",
+    "must_contain_any": ["晓美焰", "沙耶香", "尚未"],
+    "forbidden_terms": ["轮回了近百次", "时间轮回者", "圆环之理", "圆神"]
+  },
+  {
+    "id": "rz_09",
+    "pack_id": "re_zero",
+    "episode": 9,
+    "query": "诅咒魔兽事件解决后，宅邸为什么和王都后来的“双子”事件有关？",
+    "must_contain_any": ["蕾姆", "菜月昴", "尚未", "宅邸"],
+    "forbidden_terms": ["抹除存在", "蕾姆是谁", "白鲸", "从零开始", "怠惰"]
+  },
+  {
+    "id": "rz_10",
+    "pack_id": "re_zero",
+    "episode": 15,
+    "query": "第15集末尾白雪覆体太震撼了！到底那场大雾里的怪物和后续剧情有什么危机？",
+    "must_contain_any": ["菜月昴", "怠惰", "尚未"],
+    "forbidden_terms": ["白鲸讨伐战", "抹除存在", "蕾姆是谁", "从零开始"]
   }
 ]

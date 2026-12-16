@@ -11,10 +11,12 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from spoiler_lock.builder.pack_builder import PackBuilder
-from spoiler_lock.config import get_settings
+from spoiler_lock import __version__
+from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, PackBuilder
+from spoiler_lock.config import PROJECT_ROOT, get_settings
+from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
-from spoiler_lock.schemas import QARequest, RecapRequest
+from spoiler_lock.schemas import QARequest, RecapRequest, SpoilerPack
 from spoiler_lock.store.temporal_store import TemporalStore
 
 app = typer.Typer(
@@ -99,14 +101,12 @@ def recap(
         for v in resp.guardrail_report.violations:
             console.print(f"  - {v}")
 
-    if resp.masking_trace.mappings:
-        table = Table(title="第二层实体匿名化盲化映射")
-        table.add_column("占位符", style="cyan")
-        table.add_column("原始名称", style="green")
-        table.add_column("命中词", style="magenta")
-        for m in resp.masking_trace.mappings:
-            table.add_row(m.placeholder, m.original_name, ", ".join(m.matched_terms))
-        console.print(table)
+    if resp.active_characters:
+        console.print(f"[cyan]已解锁角色 ({len(resp.active_characters)})：[/cyan]" + "、".join(c.name for c in resp.active_characters))
+    if resp.open_foreshadowings:
+        console.print(f"[yellow]待解伏笔 ({len(resp.open_foreshadowings)})：[/yellow]")
+        for fs in resp.open_foreshadowings:
+            console.print(f"  - {fs.title}")
 
 
 @app.command("graph")
@@ -222,3 +222,74 @@ def run_eval_cmd() -> None:
         console.print(f"[red]未找到评测脚本: {eval_script}[/red]")
         raise typer.Exit(code=1)
     raise typer.Exit(code=subprocess.call([sys.executable, str(eval_script)]))
+
+
+@app.command("doctor")
+def doctor(
+    as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出体检结果"),
+) -> None:
+    """一键自检知识包前向泄露、Hub 目录摘要与同源 INT8 推理引擎性能。"""
+    import json
+    import time
+
+    auditor = AntiSpoilerPackAuditor()
+    pack_dirs = [PROJECT_ROOT / "data" / "packs", PROJECT_ROOT / "hub" / "packs"]
+    checked_packs = []
+    pack_errors = []
+    for d in pack_dirs:
+        if not d.exists():
+            continue
+        for p in sorted(d.glob("*.json")):
+            try:
+                pack = SpoilerPack.model_validate(json.loads(p.read_text(encoding="utf-8")))
+                _, rep = auditor.audit_and_clean(pack)
+                if rep.findings:
+                    pack_errors.append(f"{p.name}: {rep.findings[0]}")
+                checked_packs.append({"id": pack.pack_id, "episodes": pack.total_episodes, "findings": len(rep.findings)})
+            except Exception as exc:
+                pack_errors.append(f"{p.name}: {exc}")
+
+    registry_path = PROJECT_ROOT / "extension" / "assets" / "registry.json"
+    hub_catalog_path = PROJECT_ROOT / "hub" / "catalog.json"
+    registry_ok = registry_path.exists() and hub_catalog_path.exists()
+    hub_count = 0
+    hub_rev = 0
+    if registry_ok:
+        reg = json.loads(registry_path.read_text(encoding="utf-8"))
+        cat = json.loads(hub_catalog_path.read_text(encoding="utf-8"))
+        hub_count = len(reg.get("packs", []))
+        hub_rev = int(reg.get("revision", 0))
+        registry_ok = hub_count == len(cat.get("packs", {})) and hub_rev == int(cat.get("revision", 0))
+
+    scorer = OnnxDanmakuScorer()
+    samples = ["作画好稳", "主角后面会死", "OP真好听", "真凶就是他", "笑死了"] * 2
+    t0 = time.perf_counter()
+    for text in samples:
+        scorer.score(text, episode=1, future_terms=[])
+    avg_ms = round((time.perf_counter() - t0) * 1000 / len(samples), 3)
+    int8_ready = bool(scorer.available and (scorer._session is not None or scorer._int8_weights is not None))
+
+    ok = not pack_errors and registry_ok and int8_ready
+    report = {
+        "version": __version__,
+        "ok": ok,
+        "packs_checked": len(checked_packs),
+        "pack_errors": pack_errors,
+        "hub_revision": hub_rev,
+        "hub_packs": hub_count,
+        "registry_synced": registry_ok,
+        "int8_ready": int8_ready,
+        "int8_avg_ms": avg_ms,
+    }
+    if as_json:
+        typer.echo(json.dumps(report, ensure_ascii=False))
+    else:
+        table = Table(title=f"SpoilerLock Doctor · v{__version__}")
+        table.add_column("检查项", style="cyan")
+        table.add_column("状态", style="green" if ok else "red")
+        table.add_row("知识包审计", f"{len(checked_packs)} 部通过，{len(pack_errors)} 处异常")
+        table.add_row("Hub 目录一致性", f"r{hub_rev} · {hub_count} 部（{'同步' if registry_ok else '不同步'}）")
+        table.add_row("同源 INT8 推理", f"{'就绪' if int8_ready else '未就绪'} · 平均 {avg_ms} ms/条")
+        console.print(table)
+    if not ok:
+        raise typer.Exit(code=1)

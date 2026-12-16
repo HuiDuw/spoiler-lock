@@ -2,6 +2,12 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.20.0] - 2026-12-17
+- **播放页「本集剧透拦截热力时间轴（Spoiler Density Sparkline）」**：在不保存任何弹幕原文的前提下，按分钟桶聚合本集已隐藏弹幕数量，在护盾抽屉实时绘制高能剧透分布柱状图并标注高危峰值分钟（如 `峰值 18:00 (6 条)`），切集自动重置。
+- **Knowledge Hub 可选扩展一键筛选**：新增「可选扩展」筛选 Tab，在 12 部作品规模下帮助用户快速区分内置包与 Hub 在线扩展包。
+- **CLI 一键自检 `spoiler-lock doctor` 与 `recap` 修复**：新增 `spoiler-lock doctor`（支持 `--json` 输出），一键校验全部内置与 Hub 知识包前向泄露、目录摘要一致性及同源 INT8 平均推理延迟；同步修复 `spoiler-lock recap` CLI 输出角色与待解伏笔展示。
+- **多番剧 LLM 对抗评测扩充至 32 题 + 指标汇总工具**：新增 8 条跨三部作品的暗喻/反问/诱导高难题（共 32 题，SpoilerLock Full 保持 0 泄露 / 100.0%）；新增 `scripts/generate_benchmark_summary.py` 汇总工程交付指标。
+
 ## [0.19.0] - 2026-12-17
 - **Knowledge Hub 扩充至 12 部热门作品**：新增《奇巧计程车》（`odd_taxi`）、《反叛的鲁路修 第一季》（`code_geass_s1`）、《赛博朋克：边缘行者》（`cyberpunk_edgerunners`）与《孤独摇滚！》（`bocchi_the_rock`）4 部 `schema_version: 2` 知识包并更新 `hub/catalog.json`（revision 4）与 `extension/assets/registry.json`，零前向泄露审计与多番保护测试全部通过。
 - **播放页快捷无剧透提问胶囊**：在 B 站播放页护盾问答框下增加 `当前登场角色`、`梳理已看主线`、`有哪些待解伏笔` 3 枚一键提问胶囊，减少输入成本。

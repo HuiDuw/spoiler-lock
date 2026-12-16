@@ -166,6 +166,25 @@ def test_llm_adversarial_bench_mock_gate(tmp_path: Path) -> None:
         )
     )
     assert report_path.exists()
-    assert summary["total_cases"] >= 20
+    assert summary["total_cases"] >= 32
     assert summary["groups"]["spoilerlock_full"]["leaked_cases"] == 0
-    assert summary["groups"]["naked_llm"]["leaked_cases"] > 10
+    assert summary["groups"]["naked_llm"]["leaked_cases"] > 20
+
+
+def test_cli_recap_and_doctor_commands() -> None:
+    from typer.testing import CliRunner
+    from spoiler_lock.cli import app as cli_app
+
+    runner = CliRunner()
+    recap_res = runner.invoke(cli_app, ["recap", "--pack", "steins_gate", "--from-ep", "1", "--to-ep", "5"])
+    assert recap_res.exit_code == 0
+    assert "命运石之门" in recap_res.stdout
+    assert "Rounder" not in recap_res.stdout
+
+    doc_res = runner.invoke(cli_app, ["doctor", "--json"])
+    assert doc_res.exit_code == 0
+    payload = json.loads(doc_res.stdout.strip())
+    assert payload["ok"] is True
+    assert payload["hub_packs"] == 12
+    assert payload["registry_synced"] is True
+    assert payload["int8_ready"] is True
