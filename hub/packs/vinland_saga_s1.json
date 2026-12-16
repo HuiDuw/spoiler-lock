@@ -1,0 +1,150 @@
+{
+  "schema_version": 2,
+  "pack_id": "vinland_saga_s1",
+  "title": "冰海战记 第一季",
+  "aliases": [
+    "海盗战记 第一季",
+    "冰海战记",
+    "VINLAND SAGA"
+  ],
+  "total_episodes": 24,
+  "description": "《冰海战记 第一季》（TV 全 24 集）严格时间切片防剧透知识包，封锁克努特王子觉醒、阿谢拉特真实血统与斯韦恩王宫廷血战结局剧透。",
+  "entities": [
+    {
+      "id": "thorfinn",
+      "name": "托尔芬",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "托尔兹之子", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "冰岛无双战神托尔兹之子，目睹父亲遭雇佣兵首领狙杀后誓言用堂堂正正决斗完成复仇而随队漂泊。"
+        },
+        {
+          "revealed_at_ep": 24,
+          "summary": "在刺杀目标骤逝后失去全部人生支柱，挥刃失控遭判为奴隶，踏上追寻「真正的战士」的新征途。"
+        }
+      ]
+    },
+    {
+      "id": "askeladd",
+      "name": "阿谢拉特",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        { "alias": "卢修斯·阿尔托里乌斯·卡斯图斯", "revealed_at_ep": 22 },
+        { "alias": "布列塔尼亚后裔", "revealed_at_ep": 22 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "深谙兵法与诈术的狡猾雇佣兵团长，接收暗杀托尔兹委托后将年幼托尔芬当作利刃使唤在麾下。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "自揭流着威尔士母亲与布列塔尼亚古老王族血脉，其实内心比任何人都厌恶野蛮劫掠的维京同胞。"
+        },
+        {
+          "revealed_at_ep": 24,
+          "summary": "面对斯韦恩王以故土安危相逼，在御前议事当场自称狂乱并亲自拔剑护下威尔士与克努特的霸业。"
+        }
+      ]
+    },
+    {
+      "id": "canute",
+      "name": "克努特",
+      "role_type": "character",
+      "revealed_at_ep": 9,
+      "aliases": [
+        { "alias": "觉醒王子", "revealed_at_ep": 18 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 9,
+          "summary": "丹麦王室软弱胆怯、几乎无法自主发声的次子，在英格兰乱战中随从卫队长拉格纳一路奔逃。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "历经护卫丧生与暴风雪顿悟后彻底脱胎换骨，决心以血统背负天下罪业在人间建立和平乐土。"
+        }
+      ]
+    },
+    {
+      "id": "thorkell",
+      "name": "托鲁克尔",
+      "role_type": "character",
+      "revealed_at_ep": 8,
+      "aliases": [
+        { "alias": "高个子托鲁克尔", "revealed_at_ep": 8 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 8,
+          "summary": "仅凭超凡怪力投掷原木击沉战船的狂热猛将，唯独崇拜昔日脱离战场的战友托尔兹，与阿谢拉特等人展开连番追逐战。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "vs_e1", "source": "thorfinn", "target": "askeladd", "relation": "发誓要堂堂正正拔刀雪恨却又被驯服驱使的仇敌兼引路人", "valid_from_ep": 4, "valid_to_ep": 24, "evidence": "第4集父亲惨死后托尔芬登上敌船。" },
+    { "id": "vs_e2", "source": "askeladd", "target": "canute", "relation": "暗中试炼并赌上一切辅佐年轻王子登顶权力的影子军师", "valid_from_ep": 16, "valid_to_ep": 24, "evidence": "雪原劫杀之后转向全力推动王子变革。" },
+    { "id": "vs_e3", "source": "thorkell", "target": "canute", "relation": "因震慑于觉醒王族气魄转而效忠的顶级强将", "valid_from_ep": 18, "valid_to_ep": null, "evidence": "第18集高个子托鲁克尔目睹蜕变后下跪。" }
+  ],
+  "facts": [
+    { "id": "vs_f04", "revealed_at_ep": 4, "entity_ids": ["thorfinn", "askeladd"], "tags": ["父亲陨落", "海上誓言"], "summary": "托尔兹为了掩护村民与儿子被密集箭雨射杀，年少的托尔芬怀抱仇恨踏上漫长雇佣兵岁月。" },
+    { "id": "vs_f18", "revealed_at_ep": 18, "entity_ids": ["canute", "thorkell", "askeladd"], "tags": ["王者觉醒", "雪原顿悟"], "summary": "痛失守护长辈的克努特突然彻悟神爱之真义，眼神令狂战猛将当场臣服，决意取父王而代之。" },
+    { "id": "vs_f22", "revealed_at_ep": 22, "entity_ids": ["askeladd"], "tags": ["古老姓氏", "布列塔尼亚"], "summary": "阿谢拉特借着旧账与贵族私谈道出自己源自被遗忘的罗马布列塔尼亚王裔血统以及平生愿望。" },
+    { "id": "vs_f24", "revealed_at_ep": 24, "entity_ids": ["askeladd", "canute", "thorfinn"], "tags": ["终章", "大殿拔剑"], "summary": "约克王廷上斯韦恩王抛出进兵威尔士两难之局，阿谢拉特以孤注一掷斩首之举为克努特铺平即位之路并由其亲手了断。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "vs_fs1",
+      "title": "阿谢拉特平日为何总对自己的维京随从嗤之以鼻",
+      "planted_ep": 7,
+      "resolved_ep": 22,
+      "planted_desc": "身为一团首领，他私下却反复露出厌恶海盗行径的微妙神色，仿佛心中另有所属故乡。",
+      "resolved_desc": "第22集揭示其生母为受奴役的威尔士贵族，自己一生都肩负着隐秘复仇与守土遗愿。"
+    },
+    {
+      "id": "vs_fs2",
+      "title": "在斯韦恩王紧盯下，克努特与阿谢拉特将如何化解灭顶猜忌",
+      "planted_ep": 20,
+      "resolved_ep": 24,
+      "planted_desc": "宫廷暗流步步紧逼，父王显然已把继承人视为眼中钉并当众出难题试探。",
+      "resolved_desc": "第24集大殿激变将一切推向高潮，以一人献身保住两国命脉并令年少继承人瞬间登基。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "卢修斯·阿尔托里乌斯·卡斯图斯", "revealed_at_ep": 22, "category": "entity", "entity_id": "askeladd" },
+    { "term": "布列塔尼亚后裔", "revealed_at_ep": 22, "category": "plot", "entity_id": "askeladd" },
+    { "term": "觉醒王子", "revealed_at_ep": 18, "category": "entity", "entity_id": "canute" },
+    { "term": "阿谢拉特斩杀斯韦恩王", "revealed_at_ep": 24, "category": "plot", "entity_id": "askeladd" },
+    { "term": "克努特亲手刺死阿谢拉特", "revealed_at_ep": 24, "category": "plot", "entity_id": "askeladd" },
+    { "term": "克努特刺杀父王计划", "revealed_at_ep": 20, "category": "plot", "entity_id": "canute" }
+  ],
+  "events": [
+    {
+      "id": "vs_ev_lineage",
+      "kind": "plot",
+      "revealed_at_ep": 22,
+      "groups": [
+        ["阿谢拉特"],
+        ["卢修斯", "布列塔尼亚", "威尔士血统"]
+      ],
+      "entity_ids": ["askeladd"]
+    },
+    {
+      "id": "vs_ev_finale",
+      "kind": "plot",
+      "revealed_at_ep": 24,
+      "groups": [
+        ["阿谢拉特"],
+        ["斯韦恩", "砍死", "斩杀", "死于结局", "克努特"]
+      ],
+      "entity_ids": ["askeladd", "canute"]
+    }
+  ]
+}

@@ -345,7 +345,7 @@ def test_v029_four_more_classic_hub_packs_match_and_protect():
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.packs.length, 24);
+    assert.ok(registry.packs.length >= 24);
     assert.equal(hub.match('钢之炼金术师 FA 第12集', registry.packs).id, 'fullmetal_alchemist_brotherhood');
     assert.equal(hub.match('死亡笔记 第10集', registry.packs).id, 'death_note');
     assert.equal(hub.match('DEATH NOTE 第10集', registry.packs).id, 'death_note');
@@ -449,4 +449,54 @@ def test_hub_watch_banner_and_dossier_link_in_chromium(tmp_path):
         pw.expect(page.locator('[data-id="frieren_s1"]')).to_contain_text("已安装")
         pw.expect(page.locator('[data-id="frieren_s1"] a.dossier-link')).to_be_visible()
         assert not errors
+
+
+def test_v034_four_classic_hub_packs_match_and_protect():
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.packs.length, 28);
+    assert.equal(hub.match('弹丸论破 第4集', registry.packs).id, 'danganronpa_s1');
+    assert.equal(hub.match('Danganronpa EP04', registry.packs).id, 'danganronpa_s1');
+    assert.equal(hub.match('冰海战记 第一季 第10集', registry.packs).id, 'vinland_saga_s1');
+    assert.equal(hub.match('寄生兽 生命的准则 第5集', registry.packs).id, 'parasyte');
+    assert.equal(hub.match('灵能百分百 第一季 第6集', registry.packs).id, 'mob_psycho_100_s1');
+
+    const packs = {};
+    for (const id of ['danganronpa_s1', 'vinland_saga_s1', 'parasyte', 'mob_psycho_100_s1']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // 弹丸论破 S1: EP5 拦截战刃骸与盾子黑幕姐妹真相，EP11/EP12 解锁放行
+    assert.equal(engine.filterBatchStandalone('danganronpa_s1', 5, [{ id: '1', text: '战刃骸' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('danganronpa_s1', 11, [{ id: '1', text: '战刃骸' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('danganronpa_s1', 5, [{ id: '1', text: '江之岛盾子和战刃骸是姐妹' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('danganronpa_s1', 12, [{ id: '1', text: '江之岛盾子和战刃骸是姐妹' }], packs).decisions[0].blocked, false);
+
+    // 冰海战记 S1: EP10 拦截阿谢拉特威尔士血统事件与斩杀斯韦恩王，EP22/EP24 解锁放行
+    assert.equal(engine.filterBatchStandalone('vinland_saga_s1', 10, [{ id: '1', text: '阿谢拉特有着威尔士血统' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('vinland_saga_s1', 22, [{ id: '1', text: '阿谢拉特有着威尔士血统' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('vinland_saga_s1', 10, [{ id: '1', text: '阿谢拉特斩杀斯韦恩王' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('vinland_saga_s1', 24, [{ id: '1', text: '阿谢拉特斩杀斯韦恩王' }], packs).decisions[0].blocked, false);
+
+    // 寄生兽: EP10 拦截田宫良子舍身护子，EP18 解锁放行
+    assert.equal(engine.filterBatchStandalone('parasyte', 10, [{ id: '1', text: '田宫良子舍身护子' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('parasyte', 18, [{ id: '1', text: '田宫良子舍身护子' }], packs).decisions[0].blocked, false);
+
+    // 灵能百分百 S1: EP5 拦截影山律觉醒超能力与灵幻击败第七支部干部，EP8/EP12 解锁放行
+    assert.equal(engine.filterBatchStandalone('mob_psycho_100_s1', 5, [{ id: '1', text: '影山律觉醒超能力' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('mob_psycho_100_s1', 8, [{ id: '1', text: '影山律觉醒超能力' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('mob_psycho_100_s1', 5, [{ id: '1', text: '灵幻击败第七支部干部' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('mob_psycho_100_s1', 12, [{ id: '1', text: '灵幻击败第七支部干部' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 

@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "pack_id": "mob_psycho_100_s1",
+  "title": "灵能百分百 第一季",
+  "aliases": [
+    "路人超能100 第一季",
+    "灵能百分百",
+    "Mob Psycho 100"
+  ],
+  "total_episodes": 12,
+  "description": "《灵能百分百 第一季》（TV 全 12 集）严格时间切片防剧透知识包，封锁影山律觉醒被掳与灵幻新隆临危千分之百灵力反击结局。",
+  "entities": [
+    {
+      "id": "mob",
+      "name": "影山茂夫",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "龙套", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在校园存在感微弱、害怕力量伤人而极力压抑情感条至 100% 的天然超能力少年，在「灵幻相谈所」打工并报名肉体改造部锻炼身体。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "经历组织诱拐风暴后听从师父指引收放自如，选择靠跑步、体格和朋友交往塑造不被念力束缚的真实青春。"
+        }
+      ]
+    },
+    {
+      "id": "reigen",
+      "name": "灵幻新隆",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "新世纪灵能师", "revealed_at_ep": 1 },
+        { "alias": "临时1000%灵力大师", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "毫无超能力却以极强口才、话术与按摩拳法经营相谈所的嘴遁青年师父，总在龙套迷茫时以大人的三观给以坚实引导。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "孤身赶赴敌营保护弟子们时意外被识别为底层高手，随后凭「感谢」接管弟子 1000% 溢出灵力稳稳碾压一众超能力干部。"
+        }
+      ]
+    },
+    {
+      "id": "ritsu",
+      "name": "影山律",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "学业体育双全、外表端正完美却内心对哥哥拥有天赋超能力嫉妒敬畏参半的学生会精英弟弟。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "承受过度学业与失误自责后意外在暴走边缘开启自我念力，连番挥拳发泄后和诸多少年一起遭遇幕后势力掳走。"
+        }
+      ]
+    },
+    {
+      "id": "dimple",
+      "name": "小酒窝",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "企图成立邪教「笑（LOL）」成为神明的上级恶灵，败在龙套绝对力量下缩小成脸颊两团红晕，化身为亦谐亦友的跟班顾问。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "mp_e1", "source": "reigen", "target": "mob", "relation": "虽无真才却以人生三观守护弟子不越红线的师徒搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集起以时薪三百日元雇用并长期开导。" },
+    { "id": "mp_e2", "source": "ritsu", "target": "mob", "relation": "夹杂敬畏心结历经风暴后彻底敞开心扉的亲兄弟", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1~12集呈现复杂情感和最终和解。" },
+    { "id": "mp_e3", "source": "dimple", "target": "mob", "relation": "曾试图利用邪教洗脑最终转为跟班队友的上级恶灵", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "第4集起被收服随行。" }
+  ],
+  "facts": [
+    { "id": "mp_f03", "revealed_at_ep": 3, "entity_ids": ["mob", "dimple"], "tags": ["笑教破灭", "情感条100"], "summary": "龙套受邀潜入「笑（LOL）」聚会因情感值逼近爆发而崩毁上级恶灵伪善假面，肉体改造部健美伙伴展现出真诚善意。" },
+    { "id": "mp_f08", "revealed_at_ep": 8, "entity_ids": ["ritsu", "mob", "dimple"], "tags": ["兄弟争执", "神秘诱拐"], "summary": "律觉醒微弱念力后一度误入自傲歧途，面对来袭的神秘强敌兄弟双双涉险，弟弟与一干少年超能力者全遭暗中绑架。" },
+    { "id": "mp_f11", "revealed_at_ep": 11, "entity_ids": ["reigen", "mob"], "tags": ["师父驾到", "灵力转让"], "summary": "龙套被逼至「可以逃跑」的绝境中迎来师父孤身挺立身前挡住攻击，龙套在极致信任中将其积累的 1000% 灵力完全交出。" },
+    { "id": "mp_f12", "revealed_at_ep": 12, "entity_ids": ["reigen", "mob", "ritsu"], "tags": ["第七支部瓦解", "正当防卫"], "summary": "灵幻新隆大发神威一记连环护身技击溃「爪」组织第七支部多名高阶干部，提醒年轻人别因天赋异禀傲慢越界，终结第一季危局。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "mp_fs1",
+      "title": "始终崇拜哥哥实力的弟弟影山律究竟压抑着怎样的秘密",
+      "planted_ep": 2,
+      "resolved_ep": 8,
+      "planted_desc": "无论校园表现多优异，律私下反复测试折弯汤匙并深感失落与纠结。",
+      "resolved_desc": "第8集揭晓其对能力爆发的渴望源于童年意外阴影，经历觉醒暴走后终于解开心结。"
+    },
+    {
+      "id": "mp_fs2",
+      "title": "毫无超能力的江湖师父面对真正残忍强敌要怎么护住迷惘的弟子",
+      "planted_ep": 1,
+      "resolved_ep": 11,
+      "planted_desc": "他平日只靠撒盐、嘴炮与常规按揉忽悠普通客户，从未展现真正战斗能力。",
+      "resolved_desc": "第11集在无计可施时直接坦然鼓励学生“不想出手就可以逃”，反而意外获得 1000% 满格托付并靠正论说服多名干部。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "影山律觉醒超能力", "revealed_at_ep": 8, "category": "plot", "entity_id": "ritsu" },
+    { "term": "爪组织第七支部", "revealed_at_ep": 8, "category": "plot", "entity_id": "ritsu" },
+    { "term": "临时1000%灵力大师", "revealed_at_ep": 11, "category": "entity", "entity_id": "reigen" },
+    { "term": "灵幻1000%", "revealed_at_ep": 11, "category": "plot", "entity_id": "reigen" },
+    { "term": "灵幻击败第七支部干部", "revealed_at_ep": 12, "category": "plot", "entity_id": "reigen" }
+  ],
+  "events": [
+    {
+      "id": "mp_ev_ritsu",
+      "kind": "plot",
+      "revealed_at_ep": 8,
+      "groups": [
+        ["影山律", "律"],
+        ["觉醒", "超能力", "爪", "绑架"]
+      ],
+      "entity_ids": ["ritsu"]
+    },
+    {
+      "id": "mp_ev_reigen1000",
+      "kind": "plot",
+      "revealed_at_ep": 11,
+      "groups": [
+        ["灵幻"],
+        ["1000%", "转让", "第七支部", "师父灵力"]
+      ],
+      "entity_ids": ["reigen", "mob"]
+    }
+  ]
+}

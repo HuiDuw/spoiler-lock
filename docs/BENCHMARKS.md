@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本**：`v0.33.0` · **Knowledge Hub**：`r7 (24 部作品)` · **扩展包预算**：`672.7 KB / 1024 KB (65.7%)`
+> **版本**：`v0.34.0` · **Knowledge Hub**：`r8 (28 部作品)` · **扩展包预算**：`674.3 KB / 1024 KB (65.8%)`
 
 ---
 
@@ -8,12 +8,12 @@
 
 | 维度 | 指标项 | 实测结果 |
 |---|---|---|
-| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（48 题 · 6 作品） | 裸奔高频泄密 → SpoilerLock Full **100.0% (0 泄露)** |
+| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（60 题 · 6 作品） | 裸奔高频泄密 → SpoilerLock Full **100.0% (0 泄露)** |
 | **弹幕消融实验（60 题）** | `eval/run_eval.py` Full 方案 | Precision **0.968** / Recall **1.000** / **F1 0.984** |
 | **真实时间轴弹幕（3 作品）** | Python & 扩展 `balanced` 跨端一致性 | 跨端 **0 分歧**（704 条回放全一致），`timed` F1 **0.6054** |
 | **MyGO 真实留出集** | `eval/real_metrics.json` vs `precision_metrics.json` | Base F1 `0.5763` → 优化后 `0.6296` |
 | **日常讨论误拦回归** | `eval/chatter_cases.json`（50 题） | 双端误拦 **0/32**，剧透拦截 **18/18** |
-| **Knowledge Hub 规模** | `hub/catalog.json` & 静态包校验 | **Hub r7 · 24 部**（全量 `SHA-256` 校验 + 0 前向泄露） |
+| **Knowledge Hub 规模** | `hub/catalog.json` & 静态包校验 | **Hub r8 · 28 部**（全量 `SHA-256` 校验 + 0 前向泄露） |
 
 ---
 
@@ -23,8 +23,8 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4368 | 0.4176 | 0.6773 | 0.835 | 2287.4 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.3966 | 0.1237 | 1.8647 | 2.4497 | 2516.4 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.4602 | 0.4327 | 0.7951 | 1.1014 | 2171.1 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.3829 | 0.1163 | 1.7981 | 2.4674 | 2607.3 |
 
 ---
 
@@ -32,10 +32,10 @@
 
 | 产物 / 内置资产路径 | 实测大小 (KB) | 说明 |
 |---|---|---|
-| `dist/spoiler-lock-extension.zip` | **672.7 KB** | 商店可上传分发包（占 1 MiB 预算 **65.7%**） |
+| `dist/spoiler-lock-extension.zip` | **674.3 KB** | 商店可上传分发包（占 1 MiB 预算 **65.8%**） |
 | `extension/assets/textcnn_int8.bin` | 133.2 KB | 端侧离线 INT8 TextCNN 量化权重 |
 | `extension/assets/packs_bundle.json` | 62.1 KB | 默认离线内置知识包（4 部） |
-| `extension/assets/registry.json` | 10.8 KB | Hub r7 全量 24 部目录元数据与校验和 |
+| `extension/assets/registry.json` | 12.5 KB | Hub r8 全量 28 部目录元数据与校验和 |
 | `extension/assets/anime_index.json` | 886.7 KB | 6,111 条离线番剧检索索引 |
 
 ---

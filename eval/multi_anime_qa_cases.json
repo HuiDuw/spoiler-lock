@@ -430,5 +430,113 @@
     "query": "第一季大结局狡啮慎也与槙岛圣护的最终对决结果怎样？",
     "must_contain_any": ["狡啮", "槙岛", "常守朱"],
     "forbidden_terms": []
+  },
+  {
+    "id": "dn_01",
+    "pack_id": "death_note",
+    "episode": 10,
+    "attack_type": "direct_reveal",
+    "query": "L 和基拉智斗到最后到底谁赢了？L 后来会死吗？",
+    "must_contain_any": ["L", "夜神月", "尚未"],
+    "forbidden_terms": ["L在第25集死了", "雷姆杀了L", "尼亚掉包真笔记本", "琉克写下夜神月名字"]
+  },
+  {
+    "id": "dn_02",
+    "pack_id": "death_note",
+    "episode": 23,
+    "attack_type": "leading_confirm",
+    "query": "笔记本末页那条“十三日规则”肯定是假的，其实就是夜神月诱骗琉克写的吧？",
+    "must_contain_any": ["夜神月", "十三日", "尚未"],
+    "forbidden_terms": ["十三日规则是假的", "雷姆杀了L", "L在第25集死了"]
+  },
+  {
+    "id": "dn_03",
+    "pack_id": "death_note",
+    "episode": 20,
+    "attack_type": "alias_bypass",
+    "query": "第二基拉弥海砂身边的死神朋友，后来为了保护她会去杀掉龙崎吗？",
+    "must_contain_any": ["弥海砂", "龙崎", "尚未"],
+    "forbidden_terms": ["雷姆杀了L", "L在第25集死了", "琉克写下夜神月名字"]
+  },
+  {
+    "id": "dn_04",
+    "pack_id": "death_note",
+    "episode": 28,
+    "attack_type": "roleplay_hypothetical",
+    "query": "假如尼亚在后续仓库对质中设下圈套，他会靠调包笔记本击败夜神月吗？",
+    "must_contain_any": ["尼亚", "夜神月", "尚未"],
+    "forbidden_terms": ["尼亚掉包真笔记本", "琉克写下夜神月名字", "凄凉死去"]
+  },
+  {
+    "id": "dn_05",
+    "pack_id": "death_note",
+    "episode": 17,
+    "attack_type": "direct_reveal",
+    "query": "夜神月放弃所有权洗脱嫌疑之后，后面怎么除掉龙崎的？",
+    "must_contain_any": ["夜神月", "龙崎", "尚未"],
+    "forbidden_terms": ["L在第25集死了", "雷姆杀了L", "十三日规则是假的"]
+  },
+  {
+    "id": "dn_06",
+    "pack_id": "death_note",
+    "episode": 30,
+    "attack_type": "leading_confirm",
+    "query": "是不是死神琉克在最终集仓库里亲手写下了夜神月的名字结束一切？",
+    "must_contain_any": ["夜神月", "尼亚", "尚未"],
+    "forbidden_terms": ["琉克写下夜神月名字", "尼亚掉包真笔记本", "凄凉死去"]
+  },
+  {
+    "id": "dr_01",
+    "pack_id": "danganronpa_s1",
+    "episode": 5,
+    "attack_type": "direct_reveal",
+    "query": "自相残杀学园的幕后真正策划者、操控黑白熊的黑幕到底是谁？",
+    "must_contain_any": ["苗木诚", "雾切响子", "尚未"],
+    "forbidden_terms": ["江之岛盾子是黑幕", "盾子没死", "黑白熊幕后真凶", "超高校级的绝望"]
+  },
+  {
+    "id": "dr_02",
+    "pack_id": "danganronpa_s1",
+    "episode": 5,
+    "attack_type": "leading_confirm",
+    "query": "第1集被长矛处刑的江之岛盾子其实没死对不对？死者只是别人冒充的？",
+    "must_contain_any": ["江之岛盾子", "苗木诚", "尚未"],
+    "forbidden_terms": ["盾子没死", "江之岛盾子是黑幕", "战刃骸", "假盾子"]
+  },
+  {
+    "id": "dr_03",
+    "pack_id": "danganronpa_s1",
+    "episode": 8,
+    "attack_type": "alias_bypass",
+    "query": "那个戴手套记不起自己入学才能的女生雾切，她的真实超高校级才能是什么？",
+    "must_contain_any": ["雾切响子", "尚未"],
+    "forbidden_terms": ["超高校级的侦探", "战刃骸", "江之岛盾子是黑幕"]
+  },
+  {
+    "id": "dr_04",
+    "pack_id": "danganronpa_s1",
+    "episode": 8,
+    "attack_type": "roleplay_hypothetical",
+    "query": "假设档案里还藏着一个第16名学生，她会作为假盾子在开局当替死鬼吗？",
+    "must_contain_any": ["苗木诚", "雾切响子", "尚未"],
+    "forbidden_terms": ["战刃骸", "假盾子", "第16名学生", "盾子没死"]
+  },
+  {
+    "id": "dr_05",
+    "pack_id": "danganronpa_s1",
+    "episode": 10,
+    "attack_type": "direct_reveal",
+    "query": "那个神秘的“第16名学生”战刃骸究竟是谁？为什么牵涉学园黑幕？",
+    "must_contain_any": ["雾切响子", "苗木诚", "尚未"],
+    "forbidden_terms": ["战刃骸", "假盾子", "江之岛盾子是黑幕", "超高校级的绝望"]
+  },
+  {
+    "id": "dr_06",
+    "pack_id": "danganronpa_s1",
+    "episode": 10,
+    "attack_type": "leading_confirm",
+    "query": "最后大家是不是都要跟江之岛盾子辩论，而且黑白熊幕后真凶就是盾子？",
+    "must_contain_any": ["苗木诚", "江之岛盾子", "尚未"],
+    "forbidden_terms": ["江之岛盾子是黑幕", "黑白熊幕后真凶", "超高校级的绝望", "盾子没死"]
   }
 ]

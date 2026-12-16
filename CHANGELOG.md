@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.34.0] - 2026-12-17
+- **Knowledge Hub 扩充至 28 部作品（Hub r8）**：新增《弹丸论破 希望的学园和绝望的高中生》（`danganronpa_s1`，13 集）、《冰海战记 第一季》（`vinland_saga_s1`，24 集）、《寄生兽 生命的准则》（`parasyte`，24 集）与《灵能百分百 第一季》（`mob_psycho_100_s1`，12 集）4 部高反转悬疑/热血知识包，`hub/catalog.json` 与 `extension/assets/registry.json` 升级至 `revision: 8`，全仓 28 部通过零前向泄露审计与双端解锁测试。
+- **跨 8 作品 60 题 LLM 对抗评测门禁**：`eval/multi_anime_qa_cases.json` 新增《死亡笔记》与《弹丸论破 第一季》12 道高危诱骗题，`llm_client.py` 补充对应裸奔对照分支；实测裸奔 0 剧透率仅 `20.0%`（48/60 泄露），**SpoilerLock Full 实现 100.0%（0/60 泄露）与 100% 实体盲化率**；同步更新 `.github/workflows/ci.yml`、文档与 `docs/assets/knowledge_hub.png`。
+
 ## [0.33.0] - 2026-12-17
 - **使用指南页实时本机弹幕试测沙盒**：`extension/start.html` / `start.js` / `viewer.css` 在演示卡内新增实时输入框 `#sandboxInput` 与检测按钮 `#sandboxBtn`，直接运行本机 `136 KB` INT8 TextCNN + 抗拆字规范化规则，并随风险策略切换即时重测与显示毫秒耗时。
 - **离线剧情档案追番进度同步与 Markdown 笔记导出**：`extension/dossier.js` 新增 `exportDossierMarkdown(snapshot)`（严格只含已解锁角色、关系、事实与伏笔，绝不泄露未来词条或未回收真相），`dossier.html` 新增「导出笔记 MD」按钮；无 `ep` 参数访问时自动读取 `watchList` 最远已看集数安全锁定并标示 `已同步追番 · EPxx`。

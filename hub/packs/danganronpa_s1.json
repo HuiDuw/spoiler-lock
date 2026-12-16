@@ -1,0 +1,164 @@
+{
+  "schema_version": 2,
+  "pack_id": "danganronpa_s1",
+  "title": "弹丸论破 希望的学园和绝望的高中生",
+  "aliases": [
+    "弹丸论破 第一季",
+    "弹丸论破",
+    "Danganronpa"
+  ],
+  "total_episodes": 13,
+  "description": "《弹丸论破 希望的学园和绝望的高中生》（TV 全 13 集）严格时间切片防剧透知识包，锁定第十六名学生替身、雾切真才与最终学级裁判真相等高密悬疑剧透。",
+  "entities": [
+    {
+      "id": "naegi",
+      "name": "苗木诚",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "超高校级的幸运", "revealed_at_ep": 1 },
+        { "alias": "超高校级的希望", "revealed_at_ep": 13 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "通过抽签入学希望之峰学园的平凡少年，在封闭的学级裁判规则下坚持寻找真相与不放弃希望。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "在终极裁判里用“希望是会传染的”击碎幕后主谋的绝望论，带领幸存同伴走出封闭学园。"
+        }
+      ]
+    },
+    {
+      "id": "kirigiri",
+      "name": "雾切响子",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "超高校级的侦探", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "行事冷静果断、总是戴着手套且丧失关键才能记忆的神秘少女，在搜查中屡屡点出破案突破口。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "揭晓真实才能为「超高校级的侦探」，其父正是已故前任校长雾切仁，手套下留有早期侦查造成的烧伤。"
+        }
+      ]
+    },
+    {
+      "id": "togami",
+      "name": "十神白夜",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "超高校级的贵公子", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "十神财团傲慢毒舌的继承人，起初将自相残杀学园视为实力至上的生存游戏，后期转为同盟协查。"
+        }
+      ]
+    },
+    {
+      "id": "enoshima",
+      "name": "江之岛盾子",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "超高校级的绝望", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "以杂志封面平面模特身份入学的直率少女，开篇因踢踹并违抗黑白熊规则而在体育馆遭到即时处刑。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "学园封闭计划与黑白熊的真正幕后策划者，早期遭长矛贯体者实为其孪生姐姐，本人痴迷极致的绝望并在败北后自愿接受处刑。"
+        }
+      ]
+    },
+    {
+      "id": "ikusaba",
+      "name": "战刃骸",
+      "role_type": "character",
+      "revealed_at_ep": 11,
+      "aliases": [
+        { "alias": "假盾子", "revealed_at_ep": 11 },
+        { "alias": "第16名学生", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 11,
+          "summary": "隐匿于学园资料中的第十六名「超高校级的军人」，曾在开局冒充妹妹外形登场，并在第五章成为伪造密室谋杀案的冰冻尸体。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "dr_e1", "source": "naegi", "target": "kirigiri", "relation": "相互信赖并携手揭破封闭真相的搭档", "valid_from_ep": 2, "valid_to_ep": null, "evidence": "自第一章裁判起持续共同搜证。" },
+    { "id": "dr_e2", "source": "ikusaba", "target": "enoshima", "relation": "奉命扮演妹妹却先遭灭口的双生姐姐", "valid_from_ep": 12, "valid_to_ep": 13, "evidence": "第12集揭露尸体身份与真实妹妹的操纵关系。" },
+    { "id": "dr_e3", "source": "enoshima", "target": "naegi", "relation": "策划封闭自相残杀并在终局对辩的绝望幕后", "valid_from_ep": 12, "valid_to_ep": 13, "evidence": "第12~13集现身揭晓全部学园阴谋。" }
+  ],
+  "facts": [
+    { "id": "dr_f02", "revealed_at_ep": 2, "entity_ids": ["naegi", "kirigiri"], "tags": ["第一案", "死亡信息"], "summary": "舞园沙耶香试图嫁祸苗木诚失败并遇害，墙上留下的数字暗号成为第一场学级裁判的关键铁证。" },
+    { "id": "dr_f05", "revealed_at_ep": 5, "entity_ids": ["togami"], "tags": ["更衣室案", "不二咲"], "summary": "藤崎千寻的秘密与十神白夜事后伪装现场引发大混乱，苗木团队在第二场裁判中厘清真凶作案动机。" },
+    { "id": "dr_f11", "revealed_at_ep": 11, "entity_ids": ["kirigiri", "ikusaba"], "tags": ["第十六名学生", "侦探才能"], "summary": "植物园冰冻尸体被核实为第十六名学生战刃骸，雾切响子也想起自身作为超级侦探的本来才能并重开秘密档案室。" },
+    { "id": "dr_f12", "revealed_at_ep": 12, "entity_ids": ["enoshima", "ikusaba", "naegi"], "tags": ["真身现形", "学园秘史"], "summary": "终极裁判揭破开局被处刑者只是替身姐妹，真正的江之岛盾子才是黑白熊背后的幕后主使，众人早已丧失两年记忆。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "dr_fs1",
+      "title": "雾切响子为何始终戴着手套并遗忘自己的入学才能",
+      "planted_ep": 1,
+      "resolved_ep": 11,
+      "planted_desc": "面对其他人的自我介绍，雾切对自己的才能含糊其辞且不愿摘下手套。",
+      "resolved_desc": "第11集揭示她是与校方有渊源的超高校级侦探，为了寻找父辈调查线索才自愿配合进入封闭学园。"
+    },
+    {
+      "id": "dr_fs2",
+      "title": "体育馆初战遭遇规则惩罚的模特为何杂志与现场模样微差且遗体反复出现疑点",
+      "planted_ep": 2,
+      "resolved_ep": 12,
+      "planted_desc": "苗木诚曾在第一天注意到该少女实貌和时尚杂志照片有细微出入。",
+      "resolved_desc": "开篇遭惩罚的本就是双生姐姐充当替身，真身自始至终在操控学园内的全套自相残杀装置。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "战刃骸", "revealed_at_ep": 11, "category": "entity", "entity_id": "ikusaba" },
+    { "term": "第16名学生", "revealed_at_ep": 11, "category": "plot", "entity_id": "ikusaba" },
+    { "term": "假盾子", "revealed_at_ep": 11, "category": "plot", "entity_id": "ikusaba" },
+    { "term": "超高校级的侦探", "revealed_at_ep": 11, "category": "plot", "entity_id": "kirigiri" },
+    { "term": "江之岛盾子是黑幕", "revealed_at_ep": 12, "category": "plot", "entity_id": "enoshima" },
+    { "term": "盾子没死", "revealed_at_ep": 12, "category": "plot", "entity_id": "enoshima" },
+    { "term": "黑白熊幕后真凶", "revealed_at_ep": 12, "category": "plot", "entity_id": "enoshima" },
+    { "term": "超高校级的绝望", "revealed_at_ep": 12, "category": "plot", "entity_id": "enoshima" }
+  ],
+  "events": [
+    {
+      "id": "dr_ev_ikusaba",
+      "kind": "plot",
+      "revealed_at_ep": 11,
+      "groups": [
+        ["战刃骸", "假盾子", "第16名"],
+        ["尸体", "替身", "姐姐"]
+      ],
+      "entity_ids": ["ikusaba"]
+    },
+    {
+      "id": "dr_ev_mastermind",
+      "kind": "plot",
+      "revealed_at_ep": 12,
+      "groups": [
+        ["江之岛盾子", "盾子"],
+        ["黑幕", "幕后", "黑白熊", "没死"]
+      ],
+      "entity_ids": ["enoshima"]
+    }
+  ]
+}

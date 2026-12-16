@@ -1,5 +1,5 @@
 {
-  "revision": 7,
+  "revision": 8,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -80,6 +80,22 @@
     "pluto": {
       "version": "1.0.0",
       "edition": "全 8 集完结"
+    },
+    "danganronpa_s1": {
+      "version": "1.0.0",
+      "edition": "TV 全 13 集"
+    },
+    "vinland_saga_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 24 集"
+    },
+    "parasyte": {
+      "version": "1.0.0",
+      "edition": "TV 全 24 集"
+    },
+    "mob_psycho_100_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 12 集"
     },
     "steins_gate": {
       "version": "1.0.0",

@@ -1,0 +1,156 @@
+{
+  "schema_version": 2,
+  "pack_id": "parasyte",
+  "title": "寄生兽 生命的准则",
+  "aliases": [
+    "寄生兽",
+    "Parasyte -the maxim-",
+    "寄生獣 セイの格率"
+  ],
+  "total_episodes": 24,
+  "description": "《寄生兽 生命的准则》（TV 全 24 集）严格时间切片防剧透知识包，封锁泉新一心脏遭修补、田宫良子托孤与后藤最终决战等核心情节。",
+  "entities": [
+    {
+      "id": "shinichi",
+      "name": "泉新一",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "被神秘孢子寄生于右手的普通男高中生，尽力在与体内部位共存同时隐瞒身份守卫家人和校园日常。"
+        },
+        {
+          "revealed_at_ep": 6,
+          "summary": "胸口遭到重创贯通后被右手机能修补再生，肌肉体魄暴涨但情感共情逐渐降温，摘下眼镜开启全新生存态。"
+        }
+      ]
+    },
+    {
+      "id": "migi",
+      "name": "米奇",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "右", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "未能侵入宿主脑部而扎根右臂的冷静寄生体，唯独追求个体存活效率，与新一形成共生共同体。"
+        },
+        {
+          "revealed_at_ep": 24,
+          "summary": "在与最强聚合体激战融合短暂感悟生命联结后，为尊重宿主人类身份归隐进入深层长眠。"
+        }
+      ]
+    },
+    {
+      "id": "satomi",
+      "name": "村野里美",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "泉新一的青梅竹马兼同校女生，在周边日渐冷冽异变时一次次凭借直觉追问“你还是真正的泉新一吗”。"
+        }
+      ]
+    },
+    {
+      "id": "reiko",
+      "name": "田宫良子",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "田村玲子", "revealed_at_ep": 6 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "寄宿在泉新一所在高中的神秘代课女教师，理智洞察同族起源并秘密实验观察人类繁殖规律。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "历经怀胎产子体会出超越食性本能的人类母爱，为了掩护怀中婴儿在特警枪火下用身躯铸成护盾陨落。"
+        }
+      ]
+    },
+    {
+      "id": "gotou",
+      "name": "后藤",
+      "role_type": "character",
+      "revealed_at_ep": 13,
+      "aliases": [
+        { "alias": "五体合一怪物", "revealed_at_ep": 13 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 13,
+          "summary": "被统御全身五只协同寄生生物的顶级危险体，具备接近枪弹难伤的压倒性防身速度与战力。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "ps_e1", "source": "shinichi", "target": "migi", "relation": "迫于宿命共享身体与性命的反差共生搭档", "valid_from_ep": 1, "valid_to_ep": 24, "evidence": "第1集起寄生右手共生。" },
+    { "id": "ps_e2", "source": "satomi", "target": "shinichi", "relation": "察觉剧变却依然维系人类底线的恋人", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "贯穿全篇守护人性记忆。" },
+    { "id": "ps_e3", "source": "reiko", "target": "shinichi", "relation": "由冷酷实验观察者转变为托孤交棒者的同族先驱", "valid_from_ep": 15, "valid_to_ep": 18, "evidence": "第18集最终托付婴儿后去世。" }
+  ],
+  "facts": [
+    { "id": "ps_f02", "revealed_at_ep": 2, "entity_ids": ["shinichi", "migi", "reiko"], "tags": ["校舍遭遇", "物种本能"], "summary": "学校里出现另一名异类女教师，新一初次面对拥有完备社会伪装的高智商狩猎同族危机。" },
+    { "id": "ps_f06", "revealed_at_ep": 6, "entity_ids": ["shinichi", "migi"], "tags": ["心肺贯通", "异化重构"], "summary": "回家面临血亲遇难骤变的新一胸口致命受创，右手散解部分细胞流向其躯干勉强保住生机却改变了身心结构。" },
+    { "id": "ps_f18", "revealed_at_ep": 18, "entity_ids": ["reiko", "shinichi"], "tags": ["公园枪战", "母爱觉醒"], "summary": "一直研究人类为何流泪的实验室先驱，用生命最后一刻抱紧婴儿站定在密集火力前，并替新一找回失落的泪水。" },
+    { "id": "ps_f23", "revealed_at_ep": 23, "entity_ids": ["shinichi", "migi", "gotou"], "tags": ["垃圾山决战", "毒性反噬"], "summary": "在荒废污染垃圾场陷入死境的新一用沾满化学毒物的生锈铁棒捅穿强敌无防备弱点，终结最强实验体威胁。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "ps_fs1",
+      "title": "田宫良子为何要和同族产下纯粹的人类婴儿",
+      "planted_ep": 4,
+      "resolved_ep": 18,
+      "planted_desc": "面对冷酷食性规律，女教师坚持生下毫无超常力量的普通人类孩子并暗自琢磨人类意义。",
+      "resolved_desc": "第18集揭示她在养育中领悟了“非我族类亦可托付爱意”，最终舍命保全孩子离开。"
+    },
+    {
+      "id": "ps_fs2",
+      "title": "右手的神秘伙伴最终能否陪伴新一走完普通人的一生",
+      "planted_ep": 1,
+      "resolved_ep": 24,
+      "planted_desc": "两者仅受制于共存生存协议，彼此生活方式始终存在不可弥合的冲突。",
+      "resolved_desc": "终局危机平息后，右手体贴选择自行陷入永恒沉睡，让新一重新找回完整普通双手（仅在天台紧急救下里美一瞬苏醒过）。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "新一心脏被刺穿由米奇修补", "revealed_at_ep": 6, "category": "plot", "entity_id": "shinichi" },
+    { "term": "田村玲子", "revealed_at_ep": 6, "category": "entity", "entity_id": "reiko" },
+    { "term": "五体合一怪物", "revealed_at_ep": 13, "category": "entity", "entity_id": "gotou" },
+    { "term": "田宫良子舍身护子", "revealed_at_ep": 18, "category": "plot", "entity_id": "reiko" },
+    { "term": "垃圾山毒棒击杀后藤", "revealed_at_ep": 23, "category": "plot", "entity_id": "gotou" },
+    { "term": "米奇沉睡", "revealed_at_ep": 24, "category": "plot", "entity_id": "migi" }
+  ],
+  "events": [
+    {
+      "id": "ps_ev_reiko",
+      "kind": "plot",
+      "revealed_at_ep": 18,
+      "groups": [
+        ["田宫良子", "田村玲子"],
+        ["死", "护子", "枪杀", "牺牲", "婴儿"]
+      ],
+      "entity_ids": ["reiko"]
+    },
+    {
+      "id": "ps_ev_gotou",
+      "kind": "plot",
+      "revealed_at_ep": 23,
+      "groups": [
+        ["后藤"],
+        ["垃圾", "铁棒", "毒", "死"]
+      ],
+      "entity_ids": ["gotou"]
+    }
+  ]
+}

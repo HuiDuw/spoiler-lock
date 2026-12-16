@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 7,
+  "revision": 8,
   "packs": [
     {
       "id": "angel_beats",
@@ -91,6 +91,23 @@
       "builtin": false,
       "bytes": 7033,
       "sha256": "acbc78a57d7e6c3833d39b84b9242ad1d6d9458a7cde095a7ffb25f4ad36aa3b"
+    },
+    {
+      "id": "danganronpa_s1",
+      "title": "弹丸论破 希望的学园和绝望的高中生",
+      "aliases": [
+        "弹丸论破 第一季",
+        "弹丸论破",
+        "Danganronpa"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7701,
+      "sha256": "68e09a013e05c182b26baa9aff665950738abe14fe6bf1d7ee07a88c94d9705a"
     },
     {
       "id": "death_note",
@@ -198,6 +215,23 @@
       "sha256": "4f6ea10edbc0a64870f6b8a88be82493f74067053a1b2aea8ac08e1a1b058dba"
     },
     {
+      "id": "mob_psycho_100_s1",
+      "title": "灵能百分百 第一季",
+      "aliases": [
+        "路人超能100 第一季",
+        "灵能百分百",
+        "Mob Psycho 100"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 12 集",
+      "episodes": 12,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 6843,
+      "sha256": "432a09ff85c52ddb6ac8e1b2fd3d3da4b4359058d0176d42038dfc63a1a14dd8"
+    },
+    {
       "id": "monster",
       "title": "怪物",
       "aliases": [
@@ -248,6 +282,23 @@
       "builtin": false,
       "bytes": 8182,
       "sha256": "0b60bbcdfd529781cb7ed46a234bd3607816273351f42053252d297667fc8bfe"
+    },
+    {
+      "id": "parasyte",
+      "title": "寄生兽 生命的准则",
+      "aliases": [
+        "寄生兽",
+        "Parasyte -the maxim-",
+        "寄生獣 セイの格率"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 24 集",
+      "episodes": 24,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7022,
+      "sha256": "5293a7d97d413369bd948badc4d123a4d19705d5808386b253b4bfbba309353b"
     },
     {
       "id": "pluto",
@@ -335,6 +386,23 @@
       "builtin": false,
       "bytes": 8988,
       "sha256": "4afa7e40b69a30cf6ae831867d58160294639d0e57406eb7e49590d671e2f206"
+    },
+    {
+      "id": "vinland_saga_s1",
+      "title": "冰海战记 第一季",
+      "aliases": [
+        "海盗战记 第一季",
+        "冰海战记",
+        "VINLAND SAGA"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 24 集",
+      "episodes": 24,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7185,
+      "sha256": "94289f9c2883e052871522be4696092461b985a6fd2e9344ed16dc668fcc1974"
     },
     {
       "id": "your_lie_in_april",
