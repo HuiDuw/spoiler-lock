@@ -460,7 +460,7 @@ def test_v034_four_classic_hub_packs_match_and_protect():
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.packs.length, 28);
+    assert.ok(registry.packs.length >= 28);
     assert.equal(hub.match('弹丸论破 第4集', registry.packs).id, 'danganronpa_s1');
     assert.equal(hub.match('Danganronpa EP04', registry.packs).id, 'danganronpa_s1');
     assert.equal(hub.match('冰海战记 第一季 第10集', registry.packs).id, 'vinland_saga_s1');
@@ -499,4 +499,79 @@ def test_v034_four_classic_hub_packs_match_and_protect():
     assert.equal(engine.filterBatchStandalone('mob_psycho_100_s1', 12, [{ id: '1', text: '灵幻击败第七支部干部' }], packs).decisions[0].blocked, false);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_v037_four_hub_packs_match_and_protect(tmp_path):
+    import asyncio
+    from spoiler_lock.danmaku.shield import DanmakuShield
+    from spoiler_lock.schemas import DanmakuFilterRequest, DanmakuItem
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.revision, 9);
+    assert.equal(registry.packs.length, 32);
+    assert.equal(hub.match('我推的孩子 第1集', registry.packs).id, 'oshinoko_s1');
+    assert.equal(hub.match('【我推的孩子】 第6集', registry.packs).id, 'oshinoko_s1');
+    assert.equal(hub.match('天国大魔境 第4集', registry.packs).id, 'heavenly_delusion');
+    assert.equal(hub.match('电锯人 第3集', registry.packs).id, 'chainsaw_man_s1');
+    assert.equal(hub.match('紫罗兰永恒花园 第7集', registry.packs).id, 'violet_evergarden');
+
+    const packs = {};
+    for (const id of ['oshinoko_s1', 'heavenly_delusion', 'chainsaw_man_s1', 'violet_evergarden']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // 我推的孩子 S1
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 3, [{ id: '1', text: '神木光' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 10, [{ id: '1', text: '神木光' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 3, [{ id: '1', text: '黑川茜侧写还原星野爱' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 6, [{ id: '1', text: '黑川茜侧写还原星野爱' }], packs).decisions[0].blocked, false);
+
+    // 天国大魔境
+    assert.equal(engine.filterBatchStandalone('heavenly_delusion', 3, [{ id: '1', text: '竹早春希' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('heavenly_delusion', 8, [{ id: '1', text: '竹早春希' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('heavenly_delusion', 3, [{ id: '1', text: '蛭子病变体' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('heavenly_delusion', 11, [{ id: '1', text: '蛭子病变体' }], packs).decisions[0].blocked, false);
+
+    // 电锯人 S1
+    assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 3, [{ id: '1', text: '未来恶魔' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 11, [{ id: '1', text: '未来恶魔' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 3, [{ id: '1', text: '玛奇玛中枪复活' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 9, [{ id: '1', text: '玛奇玛中枪复活' }], packs).decisions[0].blocked, false);
+
+    // 紫罗兰永恒花园
+    assert.equal(engine.filterBatchStandalone('violet_evergarden', 3, [{ id: '1', text: '安的母亲' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('violet_evergarden', 10, [{ id: '1', text: '安的母亲' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('violet_evergarden', 3, [{ id: '1', text: '基尔伯特战死' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('violet_evergarden', 8, [{ id: '1', text: '基尔伯特战死' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+    # 校验 Python 端 DanmakuShield 与浏览器端同步拦截与解锁
+    store = TemporalStore(tmp_path / "v037_hub.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data/packs")
+    store.ingest_from_dir(PROJECT_ROOT / "hub/packs")
+    shield = DanmakuShield(store=store)
+    cases = [
+        ("oshinoko_s1", 3, 10, "神木光"),
+        ("heavenly_delusion", 3, 8, "竹早春希"),
+        ("chainsaw_man_s1", 3, 11, "未来恶魔"),
+        ("violet_evergarden", 3, 10, "安的母亲"),
+    ]
+    for pid, ep_early, ep_done, text in cases:
+        res_early = asyncio.run(shield.filter_batch(DanmakuFilterRequest(pack_id=pid, episode=ep_early, items=[DanmakuItem(id="1", text=text)])))
+        res_done = asyncio.run(shield.filter_batch(DanmakuFilterRequest(pack_id=pid, episode=ep_done, items=[DanmakuItem(id="1", text=text)])))
+        assert res_early.decisions[0].blocked is True, f"{pid} EP{ep_early} should block {text}"
+        assert res_done.decisions[0].blocked is False, f"{pid} EP{ep_done} should unlock {text}"
 

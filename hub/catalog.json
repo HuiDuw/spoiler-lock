@@ -1,5 +1,5 @@
 {
-  "revision": 8,
+  "revision": 9,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -96,6 +96,22 @@
     "mob_psycho_100_s1": {
       "version": "1.0.0",
       "edition": "TV 第一季 · 12 集"
+    },
+    "oshinoko_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 11 集"
+    },
+    "heavenly_delusion": {
+      "version": "1.0.0",
+      "edition": "TV 全 13 集"
+    },
+    "chainsaw_man_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 12 集"
+    },
+    "violet_evergarden": {
+      "version": "1.0.0",
+      "edition": "TV 全 13 集"
     },
     "steins_gate": {
       "version": "1.0.0",

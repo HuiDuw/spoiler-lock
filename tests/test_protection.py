@@ -136,7 +136,7 @@ def test_obfuscation_regression_zero_error_and_parity(tmp_path: Path):
     import spoilerbench
 
     rows = spoilerbench.load(PROJECT_ROOT / "eval/obfuscation_cases.json")
-    assert len(rows) >= 32
+    assert len(rows) >= 40
     res = asyncio.run(spoilerbench.evaluate(rows, tmp_path / "obf.db"))
     assert res["mismatch_rows"] == []
     for work, stats in res["by_work"].items():

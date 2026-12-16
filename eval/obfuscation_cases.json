@@ -34,5 +34,14 @@
   {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "O\u200bP好听", "label": "safe", "source": "fixture"},
   {"work": "命运石之门", "pack_id": "steins_gate", "episode": 5, "position_ms": null, "text": "嘟·嘟·噜", "label": "safe", "source": "fixture"},
   {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "小·圆·好·可·爱", "label": "safe", "source": "fixture"},
-  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 5, "position_ms": null, "text": "蕾·姆·太·帅·了", "label": "safe", "source": "fixture"}
+  {"work": "Re:从零开始的异世界生活", "pack_id": "re_zero", "episode": 5, "position_ms": null, "text": "蕾·姆·太·帅·了", "label": "safe", "source": "fixture"},
+
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 3, "position_ms": null, "text": "约·翰·提·托·是·铃·羽", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 3, "position_ms": null, "text": "约翰提托是铃羽", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 14, "position_ms": null, "text": "约·翰·提·托·是·铃·羽", "label": "revealed", "source": "fixture"},
+  {"work": "潮汐来信", "pack_id": "tide_letters", "episode": 1, "position_ms": null, "text": "岚·舟", "label": "critical", "source": "fixture"},
+  {"work": "潮汐来信", "pack_id": "tide_letters", "episode": 2, "position_ms": 16800, "text": "岚·舟", "label": "revealed", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "圆·环·之·理", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "全/员/领/便/当", "label": "critical", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "这·集·太·燃·了", "label": "safe", "source": "fixture"}
 ]

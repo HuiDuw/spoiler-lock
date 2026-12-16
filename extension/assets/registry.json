@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 8,
+  "revision": 9,
   "packs": [
     {
       "id": "angel_beats",
@@ -36,6 +36,24 @@
       "builtin": false,
       "bytes": 6440,
       "sha256": "86cf729c84c30f903b90bed5b8510e7e132e49d068f73e387ea5d334bd3e8cf3"
+    },
+    {
+      "id": "chainsaw_man_s1",
+      "title": "电锯人 第一季",
+      "aliases": [
+        "电锯人",
+        "链锯人",
+        "Chainsaw Man",
+        "チェンソーマン"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 12 集",
+      "episodes": 12,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7645,
+      "sha256": "c652639b9fbbd1f3134bb0a73dbf96173e26ae77372f56a5cf4c7c2b959eb20e"
     },
     {
       "id": "clannad_after_story",
@@ -181,6 +199,23 @@
       "sha256": "1fdaf1029d7bddb3b5eef1cebd95655adecc88e51f9d73e4e9b1e47c7d2bc650"
     },
     {
+      "id": "heavenly_delusion",
+      "title": "天国大魔境",
+      "aliases": [
+        "Heavenly Delusion",
+        "Tengoku Daimakyou",
+        "天国大魔境 第一季"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7670,
+      "sha256": "b3ddb247c526492cad9007cbe3d0ccc24486873ac7b5177f7d9d477af517f527"
+    },
+    {
       "id": "link_click_s1",
       "title": "时光代理人",
       "aliases": [
@@ -282,6 +317,24 @@
       "builtin": false,
       "bytes": 8182,
       "sha256": "0b60bbcdfd529781cb7ed46a234bd3607816273351f42053252d297667fc8bfe"
+    },
+    {
+      "id": "oshinoko_s1",
+      "title": "我推的孩子 第一季",
+      "aliases": [
+        "我推的孩子",
+        "【我推的孩子】",
+        "Oshi no Ko",
+        "推しの子"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 11 集",
+      "episodes": 11,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7970,
+      "sha256": "2bc9d4ef6fc5891d4bdc881b3be5cfd07b29b08a2ce9bf3e95db5ad8c067aa67"
     },
     {
       "id": "parasyte",
@@ -403,6 +456,23 @@
       "builtin": false,
       "bytes": 7185,
       "sha256": "94289f9c2883e052871522be4696092461b985a6fd2e9344ed16dc668fcc1974"
+    },
+    {
+      "id": "violet_evergarden",
+      "title": "紫罗兰永恒花园",
+      "aliases": [
+        "Violet Evergarden",
+        "薇尔莉特",
+        "京紫"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 6725,
+      "sha256": "725305b5f0df2fffcb662ba8e6379de5b36f30919899eeb4097383a59894bf77"
     },
     {
       "id": "your_lie_in_april",

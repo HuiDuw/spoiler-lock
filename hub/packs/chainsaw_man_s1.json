@@ -1,0 +1,165 @@
+{
+  "schema_version": 2,
+  "pack_id": "chainsaw_man_s1",
+  "title": "电锯人 第一季",
+  "aliases": [
+    "电锯人",
+    "链锯人",
+    "Chainsaw Man",
+    "チェンソーマン"
+  ],
+  "total_episodes": 12,
+  "description": "《电锯人 第一季》（TV 全 12 集）严格时间切片防剧透知识包，封锁公安特异课遭遇伏击、重要前辈牺牲与高层异能压制等剧情转折。",
+  "entities": [
+    {
+      "id": "denji",
+      "name": "电次",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "波奇塔宿主", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "背负亡父巨债与链锯魔犬波奇塔相依为命的贫困少年，遇害重伤后心脏与波奇塔融合成为公安对魔特异四课恶魔猎人。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "学会借用链锯锁链战术击败强敌并逐渐在伙伴共居日常中萌生情感牵绊，却仍在梦境中面对神秘紧闭之门。"
+        }
+      ]
+    },
+    {
+      "id": "makima",
+      "name": "玛奇玛",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "神秘操控者", "revealed_at_ep": 9 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "接手并支配电次生活的内阁直属公安高阶长官，温柔声线下藏着深不可测的威压。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "中弹倒地后安然起身并在京都高山神社以死刑犯为代价远程施展无法阻挡的压扁仪式，恐怖能力震慑全员。"
+        }
+      ]
+    },
+    {
+      "id": "aki",
+      "name": "早川秋",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        { "alias": "未来恶魔宿主", "revealed_at_ep": 11 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "立志复仇的严肃公安前辈，同时负责看管合租公寓里闹腾的电次与血魔帕瓦。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "失去昔日搭档并被大幅削减寿命代价后，同意让新契约者寄宿右眼，却被告知日后自身命运“未来最惨”。"
+        }
+      ]
+    },
+    {
+      "id": "himeno",
+      "name": "姬野",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 4,
+          "summary": "戴着眼罩、经验丰富却因连番失去徒弟内心背负痛苦的公安老前辈，与早川秋相伴多年。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "在突发街头暗杀狙击战中为救下重伤的早川秋并唤醒电次，果断献祭全身而化作衣衫消逝在战场。"
+        }
+      ]
+    },
+    {
+      "id": "samurai_sword",
+      "name": "武士刀",
+      "role_type": "character",
+      "revealed_at_ep": 8,
+      "aliases": [
+        { "alias": "黑帮孙子", "revealed_at_ep": 8 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 8,
+          "summary": "向公安特异四课发动联合伏击的武器人，以极速居合拔刀重创团队成员，第12集在电车对决中被电次巧计斩断制伏。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "csm_e1", "source": "denji", "target": "makima", "relation": "被绝对服从的赏识与掌控着的下属和上司", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集带回公安效力。" },
+    { "id": "csm_e2", "source": "himeno", "target": "aki", "relation": "甘愿拼尽一切守护后生安全的老搭档前辈", "valid_from_ep": 4, "valid_to_ep": 8, "evidence": "第8集为保护秋牺牲自己。" },
+    { "id": "csm_e3", "source": "denji", "target": "aki", "relation": "由最初互相嫌弃转变为共同托付伙伴的合租战友", "valid_from_ep": 3, "valid_to_ep": null, "evidence": "经历旅馆围困和特训并肩作战。" }
+  ],
+  "facts": [
+    { "id": "csm_f02", "revealed_at_ep": 2, "entity_ids": ["denji", "makima", "aki"], "tags": ["入队", "特异四课"], "summary": "电次加入公安特异四课并被安排住进早川秋家中开启奇特同居搭档生活。" },
+    { "id": "csm_f08", "revealed_at_ep": 8, "entity_ids": ["himeno", "aki", "denji", "samurai_sword"], "tags": ["街头袭击", "姬野牺牲"], "summary": "多名公安成员遭冷枪伏击损失惨重，为助秋脱困与拉响关键拉环，女前辈耗尽全部存在消逝于当场。" },
+    { "id": "csm_f09", "revealed_at_ep": 9, "entity_ids": ["makima", "samurai_sword"], "tags": ["京都仪式", "远程抹杀"], "summary": "明明被近距离打穿身躯的长官居然无伤撤退至京都高地神社，通过喊出敌方姓氏远程碾压多名武装杀手。" },
+    { "id": "csm_f11", "revealed_at_ep": 11, "entity_ids": ["aki"], "tags": ["新契约", "未来视野"], "summary": "失去原本契约优势的秋冒险入牢签下极其苛刻预知类恶魔，却引来对方大笑感叹他的未来惨烈无比。" },
+    { "id": "csm_f12", "revealed_at_ep": 12, "entity_ids": ["denji", "aki", "samurai_sword"], "tags": ["电车决战", "复仇踢裆"], "summary": "特异四课反攻黑帮据点并由电次智破高速居合攻势生擒对手，秋与电次合力送出一场荒诞的“默哀交响”。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "csm_fs1",
+      "title": "电次梦中那扇反复传出波奇塔警告声的紧锁大门背后藏着什么",
+      "planted_ep": 5,
+      "resolved_ep": 12,
+      "planted_desc": "深层睡梦总会出现一扇木门，忠实伙伴反复叮嘱绝对不能推开那扇门。",
+      "resolved_desc": "第一季结尾门扉依然半掩呼唤着电次去揭破尘封多年的记忆谜团，成为串联后续核心真相的大伏笔。"
+    },
+    {
+      "id": "csm_fs2",
+      "title": "玛奇玛新干线上遭到狙击却几乎没有真实死亡表现的诡异秘密",
+      "planted_ep": 8,
+      "resolved_ep": 9,
+      "planted_desc": "原本倒在车厢内的公安长官并未现出常规急救反应。",
+      "resolved_desc": "第9集证实她不仅毫发无伤反杀袭警分子，其背后究竟承载何种等级恶魔力量更显深不可测。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "姬野死了", "revealed_at_ep": 8, "category": "plot", "entity_id": "himeno" },
+    { "term": "姬野献祭消失", "revealed_at_ep": 8, "category": "plot", "entity_id": "himeno" },
+    { "term": "玛奇玛中枪复活", "revealed_at_ep": 9, "category": "plot", "entity_id": "makima" },
+    { "term": "京都神社捏死", "revealed_at_ep": 9, "category": "plot", "entity_id": "makima" },
+    { "term": "早川秋未来最惨", "revealed_at_ep": 11, "category": "plot", "entity_id": "aki" },
+    { "term": "未来恶魔", "revealed_at_ep": 11, "category": "entity", "entity_id": "aki" },
+    { "term": "姬野只剩衣服", "revealed_at_ep": 8, "category": "plot", "entity_id": "himeno" }
+  ],
+  "events": [
+    {
+      "id": "csm_ev_himeno",
+      "kind": "plot",
+      "revealed_at_ep": 8,
+      "groups": [
+        ["姬野", "前辈"],
+        ["牺牲", "献祭", "消失", "死了", "只剩衣服"]
+      ],
+      "entity_ids": ["himeno"]
+    },
+    {
+      "id": "csm_ev_makima",
+      "kind": "plot",
+      "revealed_at_ep": 9,
+      "groups": [
+        ["玛奇玛", "坏女人"],
+        ["中枪", "复活", "捏死", "压扁", "死刑犯"]
+      ],
+      "entity_ids": ["makima"]
+    }
+  ]
+}

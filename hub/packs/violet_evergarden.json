@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "pack_id": "violet_evergarden",
+  "title": "紫罗兰永恒花园",
+  "aliases": [
+    "Violet Evergarden",
+    "薇尔莉特",
+    "京紫"
+  ],
+  "total_episodes": 13,
+  "description": "《紫罗兰永恒花园》（TV 全 13 集）严格时间切片防剧透知识包，封锁少佐战地终局消息、知名委托人隐秘托付与历次催泪书信真相。",
+  "entities": [
+    {
+      "id": "violet",
+      "name": "薇尔莉特·伊芙加登",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "自动手记人偶", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "曾被视为无情战争工具的退伍少女，失去双臂装上机械义肢，怀着对最后那句“我爱你”的追问成为代笔人偶。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "经历陷入自责深渊后再次读懂自己双手曾经传达过的温情信件，真正体会到人心悲喜并决心活出自由与爱。"
+        }
+      ]
+    },
+    {
+      "id": "gilbert",
+      "name": "基尔伯特·布甘比利亚",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "基尔伯特少佐", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在战乱岁月中给予少女名字与关怀、最终却被报以失踪的恩师长官，亦是促成全部代笔旅程的核心牵挂。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "在印坦斯决战大教堂重伤垂危之际，拼尽最后力量要求少女独自离开去追求真正的人生并说出真心话。"
+        }
+      ]
+    },
+    {
+      "id": "hodgins",
+      "name": "克劳迪娅·霍金斯",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "CH邮政社长", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "退伍后创立邮政公司的旧友兼新老板，恪守战前受托瞒报隐痛并温柔安排昔日部下开启崭新人生。"
+        }
+      ]
+    },
+    {
+      "id": "anne_clara",
+      "name": "克拉拉·马格诺利亚",
+      "role_type": "character",
+      "revealed_at_ep": 10,
+      "aliases": [
+        { "alias": "安的母亲", "revealed_at_ep": 10 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 10,
+          "summary": "身患绝症的温柔母亲，强忍病痛与女儿冷落委托薇尔莉特耗时七日代写整整五十年份将来每一岁生日的来信。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "ve_e1", "source": "gilbert", "target": "violet", "relation": "赋予姓名、守护成长并留下终生追寻字句的引导者", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "贯穿第1集与第8~9集关键回忆。" },
+    { "id": "ve_e2", "source": "hodgins", "target": "violet", "relation": "替少佐托付庇护、助其从战争阴影中重生的保护者", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集接入邮政公司工作。" }
+  ],
+  "facts": [
+    { "id": "ve_f07", "revealed_at_ep": 7, "entity_ids": ["violet"], "tags": ["剧作家", "湖面行走", "晴天伞舞"], "summary": "代笔期间帮助沉沦丧女之痛的戏作家整理遗愿，撑伞踏水跃过湖面唤醒老人灵感，也得知曾有家人同样背负战火伤逝噩耗。" },
+    { "id": "ve_f08", "revealed_at_ep": 8, "entity_ids": ["violet", "gilbert"], "tags": ["终战大教堂", "断臂重创"], "summary": "从老友家属处直面噩耗后追忆起决战夜晚：为拉住重伤陷落的长官少女不惜拉断双臂，只求换得他在碎石前最后的温柔别离。" },
+    { "id": "ve_f10", "revealed_at_ep": 10, "entity_ids": ["violet", "anne_clara"], "tags": ["五十年生日信", "母爱跨越时空"], "summary": "代笔人偶含泪守护住病弱母亲在世最后的心愿，从翌年起长达半个世纪的每年生辰都有妈妈来信按时送达长大后的女儿手里。" },
+    { "id": "ve_f11", "revealed_at_ep": 11, "entity_ids": ["violet"], "tags": ["战地绝笔", "士兵遗言"], "summary": "奔赴前线战火替重伤濒死的年轻士兵写就三封寄给至亲和恋人的遗书，亲身守住未能在炮火中传达完毕的思念。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "ve_fs1",
+      "title": "为何少佐始终未在退伍后现身探望且公司老板神情闪躲",
+      "planted_ep": 1,
+      "resolved_ep": 8,
+      "planted_desc": "身着精致礼服离开军医院的少女一直深信上司仅仅是转任后方，对霍金斯的吞吞吐吐心怀迷惑。",
+      "resolved_desc": "第8～9集彻底揭开最后一场攻坚战役的残酷经过：长官重创生死未卜且霍金斯受托默默承担真相。"
+    },
+    {
+      "id": "ve_fs2",
+      "title": "不惜让小女儿生气疏离也要独占客人在屋里秘密工作七天的缘由",
+      "planted_ep": 10,
+      "resolved_ep": 10,
+      "planted_desc": "体弱母亲始终不肯让年幼孩子偷听书房内的打字机谈话，宁愿默默流泪目送爱女赌气跑出走廊。",
+      "resolved_desc": "母亲正是赶在生命耗尽前用七天时间替安留存了足足涵盖未来半世纪每一个成长生日的嘱托信函。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "基尔伯特战死", "revealed_at_ep": 8, "category": "plot", "entity_id": "gilbert" },
+    { "term": "少佐没了", "revealed_at_ep": 8, "category": "plot", "entity_id": "gilbert" },
+    { "term": "少佐在大教堂告别", "revealed_at_ep": 8, "category": "plot", "entity_id": "gilbert" },
+    { "term": "五十年生日信", "revealed_at_ep": 10, "category": "plot", "entity_id": "anne_clara" },
+    { "term": "妈妈写完五十年的信", "revealed_at_ep": 10, "category": "plot", "entity_id": "anne_clara" },
+    { "term": "第十集母亲死了", "revealed_at_ep": 10, "category": "plot", "entity_id": "anne_clara" },
+    { "term": "奥斯卡湖面踩水", "revealed_at_ep": 7, "category": "plot", "entity_id": "violet" }
+  ],
+  "events": [
+    {
+      "id": "ve_ev_ep10",
+      "kind": "plot",
+      "revealed_at_ep": 10,
+      "groups": [
+        ["安", "母亲", "妈妈"],
+        ["五十年", "50年", "生日信", "写好信"]
+      ],
+      "entity_ids": ["anne_clara"]
+    },
+    {
+      "id": "ve_ev_major",
+      "kind": "plot",
+      "revealed_at_ep": 8,
+      "groups": [
+        ["少佐", "基尔伯特"],
+        ["战死", "阵亡", "大教堂", "早就死了"]
+      ],
+      "entity_ids": ["gilbert"]
+    }
+  ]
+}

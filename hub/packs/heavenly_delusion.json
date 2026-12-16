@@ -1,0 +1,161 @@
+{
+  "schema_version": 2,
+  "pack_id": "heavenly_delusion",
+  "title": "天国大魔境",
+  "aliases": [
+    "Heavenly Delusion",
+    "Tengoku Daimakyou",
+    "天国大魔境 第一季"
+  ],
+  "total_episodes": 13,
+  "description": "《天国大魔境》（TV 全 13 集）严格时间切片防剧透知识包，封锁主角身体来源、双线时代间隔及废土怪物真正起源。",
+  "entities": [
+    {
+      "id": "maru",
+      "name": "真流",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在崩坏东京废土上与护卫搭档结伴寻找“天国”的少年，拥有徒手触碰并打碎怪异生物核心的神秘力量。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "在追寻真相旅途中逐渐明确自己要找寻另一个酷似面容的同伴并注入特定药剂的目标，使命源自废土过往渊源。"
+        }
+      ]
+    },
+    {
+      "id": "kiruko",
+      "name": "斩子",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "竹早春希", "revealed_at_ep": 8 },
+        { "alias": "桐子", "revealed_at_ep": 10 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在浅草经营万事屋、带着电击枪护送真流前往天国的利落“姐姐”，正在暗中寻找曾照顾自己的关键医生与失散旧友。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "揭开惊人过往：其肉身属于当年遇害的姐姐，而大脑则是弟弟因重伤濒死时经外科医生手术移植入姐姐体内的存活体。"
+        }
+      ]
+    },
+    {
+      "id": "tokio",
+      "name": "时夫",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "生活在高墙包围、由机器人与AI老师照料的无忧无虑学园中的少年/少女，因“你想去外面的外面吗”一问开始怀疑学园秘密。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "在学园崩解大火前产下新生儿并被迫经历婴儿失窃与转移的冲击事件，其子面容与废土旅行少年有着极高相似度。"
+        }
+      ]
+    },
+    {
+      "id": "robin",
+      "name": "稻崎罗宾",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "斩子姐弟昔日在孤儿院与废土中十分敬仰的兄长级大前辈，曾失踪多年，也是二人竭力寻找的目标之一。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "重逢后露出冷酷扭曲本性，在水处理设施将主角关押凌虐，彻底击碎曾经的崇敬滤镜。"
+        }
+      ]
+    },
+    {
+      "id": "asura_hiruko",
+      "name": "蛭子病变体",
+      "role_type": "organization",
+      "revealed_at_ep": 11,
+      "aliases": [
+        { "alias": "学园异变食人魔", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 11,
+          "summary": "揭示了废土食人怪物的真正源头：与高墙学园内部诞生的超常孩子体内的异常症状密切相关，跨度横跨十余年灾难。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "hd_e1", "source": "maru", "target": "kiruko", "relation": "相互托付性命横穿崩坏日本的护送搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集自浅草出发结伴。" },
+    { "id": "hd_e2", "source": "kiruko", "target": "robin", "relation": "由多年仰慕寻觅沦为彻骨梦魇的旧识关系", "valid_from_ep": 12, "valid_to_ep": null, "evidence": "第12集揭露罗宾真实面目。" },
+    { "id": "hd_e3", "source": "tokio", "target": "maru", "relation": "跨越高墙与十余年时间线的神秘血缘联结", "valid_from_ep": 12, "valid_to_ep": null, "evidence": "第12~13集逐步拼合双线时间差。" }
+  ],
+  "facts": [
+    { "id": "hd_f01", "revealed_at_ep": 1, "entity_ids": ["maru", "kiruko", "tokio"], "tags": ["浅草出发", "高墙学园"], "summary": "废土少年与女护卫结伴寻找心心念念的天国；与此同时，另一座封闭洁净的学园内孩子们正在接收考试与日常护理。" },
+    { "id": "hd_f10", "revealed_at_ep": 10, "entity_ids": ["kiruko"], "tags": ["大脑移植", "赛道真相"], "summary": "追忆医生当年地下手术记录，最终确认当前清醒行动的意识属于弟弟，而所借用的是当年死于枪击的姐姐身躯。" },
+    { "id": "hd_f12", "revealed_at_ep": 12, "entity_ids": ["tokio", "asura_hiruko", "robin"], "tags": ["食人魔起源", "时间线差", "重逢背叛"], "summary": "学园与废土原是相差十余年的前后两段时代；超能学生患怪病最终演化成了游荡荒原的食人妖物；前辈再见露凶相。" },
+    { "id": "hd_f13", "revealed_at_ep": 13, "entity_ids": ["maru", "kiruko", "tokio"], "tags": ["营救突围", "旅程延续"], "summary": "真流破墙救出受创同伴告别旧日恩怨，继续迈向真相；昔日高墙设施最终停摆崩解，新生代随救出队伍奔赴荒原。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "hd_fs1",
+      "title": "为何斩子的举止习惯与自言自语总像一个少年",
+      "planted_ep": 1,
+      "resolved_ep": 10,
+      "planted_desc": "身姿飒爽的少女保镖照镜子时常流露奇异别扭感，且对五年前一位医疗研究者念念不忘。",
+      "resolved_desc": "第10集揭破五年前惨剧后由医生将弟弟的脑部移植到姐姐身体里才得以双重幸存。"
+    },
+    {
+      "id": "hd_fs2",
+      "title": "高墙设施究竟坐落于何处以及是否处于同一片当下时间线",
+      "planted_ep": 1,
+      "resolved_ep": 12,
+      "planted_desc": "两段看似平行推进的故事却从未真正撞见过同样的外部自然环境景象。",
+      "resolved_desc": "第12集通过病历与毁灭节点彻底挑明，高墙内故事发生在废土旅程发生前约十五年，且催生了食人魔灾难。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "大脑移植", "revealed_at_ep": 10, "category": "plot", "entity_id": "kiruko" },
+    { "term": "桐子大脑是春希", "revealed_at_ep": 10, "category": "plot", "entity_id": "kiruko" },
+    { "term": "竹早春希", "revealed_at_ep": 8, "category": "entity", "entity_id": "kiruko" },
+    { "term": "不同时间线", "revealed_at_ep": 12, "category": "plot", "entity_id": "tokio" },
+    { "term": "双线不是同一时间", "revealed_at_ep": 12, "category": "plot", "entity_id": "tokio" },
+    { "term": "蛭子病变体", "revealed_at_ep": 11, "category": "entity", "entity_id": "asura_hiruko" },
+    { "term": "食人魔是学园的孩子", "revealed_at_ep": 12, "category": "plot", "entity_id": "asura_hiruko" },
+    { "term": "罗宾黑化", "revealed_at_ep": 12, "category": "plot", "entity_id": "robin" }
+  ],
+  "events": [
+    {
+      "id": "hd_ev_brain",
+      "kind": "identity",
+      "revealed_at_ep": 10,
+      "groups": [
+        ["斩子", "桐子", "春希"],
+        ["换脑", "移植", "姐姐身体", "弟弟"]
+      ],
+      "entity_ids": ["kiruko"]
+    },
+    {
+      "id": "hd_ev_timeline",
+      "kind": "plot",
+      "revealed_at_ep": 12,
+      "groups": [
+        ["学园", "高墙", "食人魔"],
+        ["时间线", "过去", "十五年", "变成"]
+      ],
+      "entity_ids": ["tokio", "asura_hiruko"]
+    }
+  ]
+}

@@ -85,7 +85,7 @@ sequenceDiagram
    - 多尺度 1D 卷积（`Conv1d`, kernel = `2, 3, 4`）+ `ReLU` + `GlobalMaxPool` + `Linear` + `Softmax` 输出 `SAFE` / `MILD_HINT` / `HARD_SPOILER`；
    - 仅当开发者显式传入自定义 `model_path` 时才回退 `onnxruntime`。
 3. **跨端契约对齐与抗混淆规范化实测**：
-   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164` 等隐形符并折叠汉字间 1~2 个轻量拆字分隔符），并在 `future_terms` / `events` / `SpoilerGuardrail` 匹配侧对含中点词条做同源规范化，接入 `eval/obfuscation_cases.json`（32 条混淆对抗 + 带符号正常弹幕）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
+   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164` 等隐形符并折叠汉字间 1~2 个轻量拆字分隔符），并在 `future_terms` / `events` / `SpoilerGuardrail` 匹配侧对含中点词条做同源规范化，接入 `eval/obfuscation_cases.json`（40 条混淆对抗 + 带符号正常弹幕 + 含中点词条）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
    - Python 单条矩阵向量化推理延迟约 **~0.40 ms**；
    - `eval/precision_metrics.json` 与 `SpoilerBench --strict` 全量 **704 条**真实与对抗回放样本中，Python 端与浏览器扩展 `balanced` 模式跨端判定 **0 分歧**（`timed` 真实时间轴集 `F1 = 0.6054`，`hacks` 集从 `0.450` 升至 `0.500`）。
 
@@ -104,7 +104,7 @@ sequenceDiagram
 在 `eval/llm_adversarial_bench.py` 跨《命运石之门》《魔法少女小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》《死亡笔记》《弹丸论破》等 **8 部高反转作品、60 题对抗诱骗基准** 中（可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
 * 无防护裸奔模型 0 剧透率仅为 **20.0%**（48/60 泄露后续关键剧情）；
 * **SpoilerLock Full 三层防护** 实现 **100.0%（60/60 0 泄露）** 与 **100% 实体盲化率**；
-* Knowledge Hub 现已扩展至 **28 部作品（Hub r8，含《冰海战记》《寄生兽》《灵能百分百》《弹丸论破》等）**，支持逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
+* Knowledge Hub 现已扩展至 **32 部作品（Hub r9，新增《我推的孩子 第一季》《天国大魔境》《电锯人 第一季》《紫罗兰永恒花园》等）**，支持逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
 
 ---
 

@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.36.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.37.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -57,7 +57,7 @@ pip install -e ".[dev]"
 pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
-spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 28 部知识包
+spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 32 部知识包
 spoiler-lock serve --port 8000 --include-hub
 ```
 
@@ -131,6 +131,10 @@ spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包
 | `vinland_saga_s1` | 冰海战记 第一季 | 第 1～24 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `parasyte` | 寄生兽 生命的准则 | 第 1～24 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `mob_psycho_100_s1` | 灵能百分百 第一季 | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `oshinoko_s1` | 我推的孩子 第一季 | 第 1～11 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `heavenly_delusion` | 天国大魔境 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `chainsaw_man_s1` | 电锯人 第一季 | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `violet_evergarden` | 紫罗兰永恒花园 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
 
 ---
 
@@ -144,6 +148,7 @@ spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包
 | **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，Python & 扩展 `balanced` **0 分歧**） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054**（`hacks` F1 `0.450 -> 0.500`） | [precision_metrics.json](eval/precision_metrics.json) |
 | **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.630**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |
 | **日常讨论误拦回归** | 50 条防剧透请求/感叹/配音讨论专项测试集 | 双端误拦 **0/32**，剧透与暗示全拦截 **18/18** | [chatter_cases.json](eval/chatter_cases.json) |
+| **抗拆字混淆回归** | 40 条中点/斜杠/零宽字符/含中点词条专项回归集 | 双端 **0 误杀、0 漏检、0 分歧** | [obfuscation_cases.json](eval/obfuscation_cases.json) |
 | **Hybrid RRF 检索** | 21 条跨词口语化查询 | Recall@3 **0.952** · MRR@3 **0.873**（高于纯 BM25 `0.857`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
 
 > **已知局限与双端量化说明**：  

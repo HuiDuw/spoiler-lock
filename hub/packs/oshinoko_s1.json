@@ -1,0 +1,169 @@
+{
+  "schema_version": 2,
+  "pack_id": "oshinoko_s1",
+  "title": "我推的孩子 第一季",
+  "aliases": [
+    "我推的孩子",
+    "【我推的孩子】",
+    "Oshi no Ko",
+    "推しの子"
+  ],
+  "total_episodes": 11,
+  "description": "《我推的孩子 第一季》（TV 全 11 集）严格时间切片防剧透知识包，封锁主角前世纠葛、演艺圈星途真相与幕后生父线索。",
+  "entities": [
+    {
+      "id": "ai_hoshino",
+      "name": "星野爱",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "传说中的不动C位", "revealed_at_ep": 1 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "以极致耀眼笑容风靡偶像团体 B 小町的十六岁少女偶像，隐瞒外界秘密产下龙凤胎并对孩子怀抱笨拙而炽热的爱。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "以一场猝然陨落的悲剧改变双胞胎兄妹人生轨迹的传奇偶像，临终前终于说出并非谎言的“我爱你们”。"
+        }
+      ]
+    },
+    {
+      "id": "aqua",
+      "name": "阿库亚",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "星野爱久爱海", "revealed_at_ep": 1 },
+        { "alias": "转生后的医生", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "继承了极度崇拜偶像爱的妇产科医生雨宫吾郎记忆而重生的双胞胎哥哥，童年看似早熟却时刻守护着舞台梦想。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "目睹悲剧发生后立誓不惜化身演艺圈幕后工作者，一步步沿着加密手机通讯录追索幕后策划者真相的冷峻少年。"
+        }
+      ]
+    },
+    {
+      "id": "ruby",
+      "name": "露比",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "星野瑠美衣", "revealed_at_ep": 1 },
+        { "alias": "天童寺纱理奈转世", "revealed_at_ep": 2 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "双胞胎妹妹，充满纯粹能量，渴望有朝一日能站上母亲曾闪耀过的演唱会巨蛋舞台。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "与有马加奈、MEM啾组成新生 B 小町在偶像祭舞台首次开唱，延续偶像时代之梦。"
+        }
+      ]
+    },
+    {
+      "id": "akane",
+      "name": "黑川茜",
+      "role_type": "character",
+      "revealed_at_ep": 5,
+      "aliases": [
+        { "alias": "侧写天才女演员", "revealed_at_ep": 6 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "隶属剧团“Lalalai”的认真年轻女演员，在恋爱真人秀节目中受剪辑风波重创险些轻生，被阿库亚出手拉回。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "依靠超凡人物侧写能力逆推出过往偶像不为人知的隐秘人生片段，让阿库亚大为震动并开始利用其推理洞察线索。"
+        }
+      ]
+    },
+    {
+      "id": "kamiki",
+      "name": "神木光",
+      "role_type": "character",
+      "revealed_at_ep": 10,
+      "aliases": [
+        { "alias": "双胞胎生父", "revealed_at_ep": 10 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 10,
+          "summary": "剧团“Lalalai”过往出身、与旧日偶像悲剧存在深层血缘和幕后牵连的神秘男人，亦是阿库亚决心追查到底的终极目标。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "onk_e1", "source": "aqua", "target": "ruby", "relation": "同为星野爱诞下的龙凤胎兄妹", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集起共同成长。" },
+    { "id": "onk_e2", "source": "aqua", "target": "akane", "relation": "因恋爱节目缔结契约情侣兼推理协力搭档", "valid_from_ep": 7, "valid_to_ep": null, "evidence": "第7集黑川茜侧写还原星野爱引发阿库亚高度关注。" },
+    { "id": "onk_e3", "source": "kamiki", "target": "aqua", "relation": "隐匿演艺圈幕后的父子与复仇宿敌关系", "valid_from_ep": 10, "valid_to_ep": null, "evidence": "剧团关联线索逐渐指向其生父背景。" }
+  ],
+  "facts": [
+    { "id": "onk_f01", "revealed_at_ep": 1, "entity_ids": ["ai_hoshino", "aqua", "ruby"], "tags": ["乡下诊所", "转生", "悲剧终幕"], "summary": "医治偶像秘孕的医生遭狂热跟踪狂暗算后转生成为双胞胎兄妹，多年后却在搬家出发巨蛋演出当天眼睁睁看到门口突袭事件降临。" },
+    { "id": "onk_f06", "revealed_at_ep": 6, "entity_ids": ["akane", "aqua"], "tags": ["网暴风波", "完美侧写"], "summary": "遭受恶意剪辑网暴险些坠桥的黑川茜在节目后展开精密角色剖析，令观众与阿库亚惊觉她能精准复刻当年的传奇偶像神态。" },
+    { "id": "onk_f07", "revealed_at_ep": 7, "entity_ids": ["akane", "aqua", "ai_hoshino"], "tags": ["推理还原", "假情侣"], "summary": "黑川茜通过剧团背景与行为资料推理出偶像当年极有可能已生育子女，阿库亚震惊之下决定借助她的才华继续调查。" },
+    { "id": "onk_f11", "revealed_at_ep": 11, "entity_ids": ["ruby", "aqua"], "tags": ["新生B小町", "JIF初舞台"], "summary": "新生 B 小町在大型偶像祭完成首秀大获成功，露比正式踏上追赶母亲光芒的新起点，演艺圈深处黑暗追查亦拉开新章。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "onk_fs1",
+      "title": "当初是谁将精准的新居门牌住址泄密给了狂热袭击者",
+      "planted_ep": 1,
+      "resolved_ep": 10,
+      "planted_desc": "能够掌握诊所医生行程和极少数人知晓的新公寓地址，说明幕后一定存在极深层次的圈内协从者。",
+      "resolved_desc": "阿库亚沿着电话密码及剧团过去联络网步步深挖，线索最终指向曾经在圈内与昔日少女接触过的生父。"
+    },
+    {
+      "id": "onk_fs2",
+      "title": "恋爱真人秀重创后的女演员如何帮助追查演艺圈谜团",
+      "planted_ep": 5,
+      "resolved_ep": 7,
+      "planted_desc": "看似性格普通容易崩溃的年轻女配角在剧团经历过扎实的演技训练。",
+      "resolved_desc": "第6～7集展示她极其惊人的资料收集与侧写洞察力，直接看穿已故偶像的隐秘过往并成为重要契约搭档。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "星野爱遇刺", "revealed_at_ep": 2, "category": "plot", "entity_id": "ai_hoshino" },
+    { "term": "星野爱死了", "revealed_at_ep": 2, "category": "plot", "entity_id": "ai_hoshino" },
+    { "term": "爱在第一集下线", "revealed_at_ep": 2, "category": "plot", "entity_id": "ai_hoshino" },
+    { "term": "黑川茜侧写还原星野爱", "revealed_at_ep": 6, "category": "plot", "entity_id": "akane" },
+    { "term": "黑川茜识破爱有孩子", "revealed_at_ep": 7, "category": "plot", "entity_id": "akane" },
+    { "term": "双胞胎生父", "revealed_at_ep": 10, "category": "entity", "entity_id": "kamiki" },
+    { "term": "神木光", "revealed_at_ep": 10, "category": "entity", "entity_id": "kamiki" },
+    { "term": "纱理奈转世成露比", "revealed_at_ep": 2, "category": "plot", "entity_id": "ruby" }
+  ],
+  "events": [
+    {
+      "id": "onk_ev_ai_death",
+      "kind": "plot",
+      "revealed_at_ep": 2,
+      "groups": [
+        ["星野爱", "爱"],
+        ["遇刺", "被杀", "死了", "便当"]
+      ],
+      "entity_ids": ["ai_hoshino"]
+    },
+    {
+      "id": "onk_ev_father",
+      "kind": "identity",
+      "revealed_at_ep": 10,
+      "groups": [
+        ["生父", "父亲", "幕后真凶"],
+        ["神木光", "剧团", "拉拉莱"]
+      ],
+      "entity_ids": ["kamiki", "aqua"]
+    }
+  ]
+}
