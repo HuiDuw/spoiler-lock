@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.17.0] - 2026-12-17
+- **全域页面防剧透 2.0（未解锁选集标题 + 弹幕列表 + 新版选择器加固）**：弹窗新增 `未解锁选集标题防剧透遮罩`（`shieldEpisodeTitles`）独立开关；自动解析 B 站分集与多 P 合集集号，对晚于当前集数的未解锁选集标题施加密集模糊遮罩并阻止未显影态直接切集，并覆盖播放器右侧弹幕列表及新版推荐卡片容器；全剧标为「已看完」后仍自动暂停页面防护。
+- **自定义「作品专属 + 全局」防剧透屏蔽词（`customKeywords`）**：在播放页护盾抽屉新增可折叠屏蔽词面板，支持添加仅针对当前作品或全局生效的词条（每列表上限 80 条），添加后同时拦截 `seg.so` 弹幕流、评论区、楼中楼、推荐标题与选集标题，并已完整纳入 `spoilerlock-watchlist-v3` 备份（兼容无 `keywords` 的旧版备份）。
+- **播放页快捷控制**：新增 `Alt+Shift+S`（展开/收起护盾抽屉）与 `Alt+Shift+M`（一键临时显影/重新隐藏当前页全部已遮罩元素）全局快捷键。
+
 ## [0.16.0] - 2026-12-16
 - **商店上架标准图标与合规文档包**：基于 `mark.svg` 生成 `extension/icons/icon{16,48,128}.png` 并注册至 `manifest.json`（`icons` 与 `action.default_icon`）；新增中英双语隐私政策（`docs/PRIVACY.md`）及 Edge Add-ons / Chrome Web Store 一站式提交审核指南（`docs/STORE_PUBLISHING.md`），完整覆盖单一用途声明、逐项权限理由、No Remote Code 说明与商品页文案模板。
 - **热门番 Knowledge Hub 扩充（8 部作品）**：新增《时光代理人 第一季》（`link_click_s1`）、《夏日重现》（`summertime_render`）和《BanG Dream! It's MyGO!!!!!》（`mygo_s1`）3 部含组合 `events` 规则的 `schema_version: 2` 知识包并更新 `hub/catalog.json`（revision 3）与 `extension/assets/registry.json`，零前向泄露审计与跨端测试全部通过。

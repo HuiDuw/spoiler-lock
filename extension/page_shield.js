@@ -5,6 +5,7 @@
   const VALID_SENTENCE_SPLIT = /[。！？!?；;\n]+/u;
   const CLAUSE_SPLIT = /[，,、\s]+/u;
   const MAX_CHUNKS = 8;
+  const MAX_KEYWORDS_PER_LIST = 80;
 
   function normalizeText(raw) {
     return String(raw || "")
@@ -12,6 +13,76 @@
       .replace(/[\u200b-\u200f\ufeff]/gu, "")
       .replace(/\s+/gu, " ")
       .trim();
+  }
+
+  /**
+   * 从选集/分P 文本中提取正整数集号（1..9999），无法识别返回 null。
+   */
+  function extractEpisodeNumber(raw) {
+    const clean = normalizeText(raw);
+    if (!clean) return null;
+    const patterns = [
+      /第\s*([1-9]\d{0,3})\s*[话話集]/u,
+      /\b(?:EP|E|P)\s*([1-9]\d{0,3})(?=\b|\s|[:：._\-|])/iu,
+      /^([1-9]\d{0,3})(?:\s+|[:：.\-、]+)\S/u,
+      /^([1-9]\d{0,3})$/u,
+    ];
+    for (const re of patterns) {
+      const m = re.exec(clean);
+      if (!m) continue;
+      const num = Number(m[1]);
+      if (Number.isInteger(num) && num >= 1 && num <= 9999) return num;
+    }
+    return null;
+  }
+
+  /**
+   * 清洗自定义屏蔽词列表：NFKC + 去空白 + 过滤控制字符 + 忽略大小写去重，限制最多 80 条。
+   */
+  function normalizeKeywordList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const raw of list) {
+      if (typeof raw !== "string") continue;
+      const clean = normalizeText(raw).replace(/[\p{Cc}\p{Cf}]/gu, "");
+      if (clean.length < 1 || clean.length > 40) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+      if (out.length >= MAX_KEYWORDS_PER_LIST) break;
+    }
+    return out;
+  }
+
+  /**
+   * 合并全局屏蔽词与当前作品专属屏蔽词。
+   */
+  function collectActiveKeywords(store, workKey, packId) {
+    if (!store || typeof store !== "object") return [];
+    const merged = [
+      ...normalizeKeywordList(store.global),
+      ...(workKey && store.works ? normalizeKeywordList(store.works[workKey]) : []),
+      ...(packId && packId !== "generic" && store.works && ("pack:" + packId) !== workKey
+        ? normalizeKeywordList(store.works["pack:" + packId])
+        : []),
+    ];
+    return normalizeKeywordList(merged);
+  }
+
+  /**
+   * 使用自定义词表做 NFKC 小写包含匹配，返回命中的第一个屏蔽词或 null。
+   */
+  function matchCustomKeyword(text, keywords) {
+    if (!Array.isArray(keywords) || !keywords.length) return null;
+    const clean = normalizeText(text).toLowerCase();
+    if (!clean) return null;
+    for (const kw of keywords) {
+      const needle = normalizeText(kw).toLowerCase();
+      if (needle && clean.includes(needle)) return kw;
+    }
+    return null;
   }
 
   function splitSentences(raw) {
@@ -76,6 +147,24 @@
     ".recommend-video-card .title",
     ".bpx-player-ending-related-item-title",
     "#reco_list .info a[title]",
+    "#recommend-list .title",
+    ".video-card-common .title",
+    ".video-page-operator-card-small .title",
+  ].join(", ");
+
+  const EPISODE_TITLE_SELECTORS = [
+    ".ep-item .ep-title",
+    "[class*='epList'] [class*='epTitle']",
+    "[class*='numberListItem'] [class*='title']",
+    ".video-pod__item .title-txt",
+    ".pod-item .title",
+    ".list-box .part",
+    ".multi-page .part",
+  ].join(", ");
+
+  const DANMAKU_LIST_SELECTORS = [
+    ".bpx-player-dm-list .dm-info-dm",
+    ".danmaku-info-row .danmaku-info-dm",
   ].join(", ");
 
   const SHADOW_STYLE_CSS = `
@@ -174,7 +263,7 @@
       return false;
     }
 
-    function collectTargets(enableComments, enableRecos) {
+    function collectTargets(enableComments, enableRecos, enableEpTitles) {
       const targets = [];
       const seenEl = new Set();
       const roots = walkRoots(document);
@@ -182,6 +271,12 @@
       for (const r of roots) {
         if (enableComments) {
           for (const el of r.querySelectorAll(LIGHT_COMMENT_SELECTORS)) {
+            if (!seenEl.has(el)) {
+              seenEl.add(el);
+              targets.push({ el, kind: "comment", text: normalizeText(el.textContent) });
+            }
+          }
+          for (const el of r.querySelectorAll(DANMAKU_LIST_SELECTORS)) {
             if (!seenEl.has(el)) {
               seenEl.add(el);
               targets.push({ el, kind: "comment", text: normalizeText(el.textContent) });
@@ -205,8 +300,17 @@
             }
           }
         }
+        if (enableEpTitles) {
+          for (const el of r.querySelectorAll(EPISODE_TITLE_SELECTORS)) {
+            if (!seenEl.has(el)) {
+              seenEl.add(el);
+              const text = normalizeText(el.getAttribute("title") || el.textContent);
+              targets.push({ el, kind: "episode_title", text, epNum: extractEpisodeNumber(text) });
+            }
+          }
+        }
       }
-      return targets.filter(t => t.text.length > 2);
+      return targets.filter(t => t.text.length > 2 || (t.kind === "episode_title" && t.epNum != null));
     }
 
     function setRevealed(el, pill, revealed) {
@@ -223,15 +327,19 @@
         el.style.userSelect = "none";
         pill.setAttribute("data-revealed", "false");
         const kind = el.getAttribute("data-sl-kind");
-        pill.textContent = kind === "recommendation"
-          ? "🛡 疑似剧透标题 · 点击显影"
-          : "🛡 疑似含后续剧情 · 点击查看";
+        const epNum = el.getAttribute("data-sl-ep");
+        pill.textContent = kind === "episode_title"
+          ? (epNum ? `🛡 第 ${epNum} 集未解锁标题 · 点击显影` : "🛡 疑似剧透选集标题 · 点击显影")
+          : kind === "recommendation"
+            ? "🛡 疑似剧透标题 · 点击显影"
+            : "🛡 疑似含后续剧情 · 点击查看";
       }
     }
 
-    function ensureMask(el, kind) {
+    function ensureMask(el, kind, epNum = null) {
       const state = el.getAttribute("data-sl-shield");
       if (state === "hidden" || state === "revealed") {
+        if (epNum != null) el.setAttribute("data-sl-ep", String(epNum));
         maskedElements.add(el);
         return;
       }
@@ -240,6 +348,8 @@
       const maskId = el.getAttribute("data-sl-mask-id") || ("m" + (++idSeq));
       el.setAttribute("data-sl-mask-id", maskId);
       el.setAttribute("data-sl-kind", kind);
+      if (epNum != null) el.setAttribute("data-sl-ep", String(epNum));
+      else el.removeAttribute("data-sl-ep");
 
       let pill = rootNode.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`) || null;
       if (!pill) {
@@ -256,11 +366,12 @@
         el.parentNode?.insertBefore(pill, el);
       }
 
-      if (kind === "recommendation" && !el.hasAttribute("data-sl-link-guarded")) {
+      if ((kind === "recommendation" || kind === "episode_title") && !el.hasAttribute("data-sl-link-guarded")) {
         el.setAttribute("data-sl-link-guarded", "1");
-        const anchor = el.closest?.("a") || (el.tagName === "A" ? el : null);
-        if (anchor) {
-          anchor.addEventListener("click", event => {
+        const guardTarget = el.closest?.("a, .ep-item, .video-pod__item, .pod-item, .list-box li") ||
+          (el.tagName === "A" ? el : null);
+        if (guardTarget) {
+          guardTarget.addEventListener("click", event => {
             if (el.getAttribute("data-sl-shield") !== "hidden") return;
             event.preventDefault();
             event.stopPropagation();
@@ -281,6 +392,7 @@
       }
       el.removeAttribute("data-sl-shield");
       el.removeAttribute("data-sl-kind");
+      el.removeAttribute("data-sl-ep");
       el.removeAttribute("data-sl-mask-id");
       el.style.removeProperty("filter");
       el.style.removeProperty("opacity");
@@ -298,16 +410,33 @@
       if (changed) updateCount();
     }
 
-    function updateCount() {
+    function activeCount() {
       let count = 0;
-      for (const el of maskedElements) {
+      for (const el of [...maskedElements]) {
         if (!el.isConnected) {
           maskedElements.delete(el);
           continue;
         }
         if (el.getAttribute("data-sl-shield")) count++;
       }
-      onCountChange?.(count);
+      return count;
+    }
+
+    function updateCount() {
+      onCountChange?.(activeCount());
+    }
+
+    function toggleAllRevealed() {
+      const active = [...maskedElements].filter(el => el.isConnected && el.getAttribute("data-sl-shield"));
+      if (!active.length) return { count: 0, revealed: false };
+      const shouldReveal = active.some(el => el.getAttribute("data-sl-shield") === "hidden");
+      for (const el of active) {
+        const maskId = el.getAttribute("data-sl-mask-id");
+        const rootNode = el.getRootNode();
+        const pill = maskId && rootNode?.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`);
+        if (pill) setRevealed(el, pill, shouldReveal);
+      }
+      return { count: active.length, revealed: shouldReveal };
     }
 
     async function scanNow() {
@@ -320,26 +449,55 @@
         observeRoot(document.documentElement || document);
         const ctx = getContext();
         const cfg = ctx.config || {};
-        if (!cfg.enabled || shouldAutoPause(ctx) || (!cfg.shieldComments && !cfg.shieldRecommendations)) {
+        const enableEpTitles = cfg.shieldEpisodeTitles !== false;
+        if (!cfg.enabled || shouldAutoPause(ctx) || (!cfg.shieldComments && !cfg.shieldRecommendations && !enableEpTitles)) {
           clearMasks();
           return;
         }
         if (!cfg.shieldComments) clearMasks("comment");
         if (!cfg.shieldRecommendations) clearMasks("recommendation");
+        if (!enableEpTitles) clearMasks("episode_title");
 
-        const targets = collectTargets(!!cfg.shieldComments, !!cfg.shieldRecommendations);
+        const targets = collectTargets(!!cfg.shieldComments, !!cfg.shieldRecommendations, enableEpTitles);
         const packs = getPacks();
         const riskMode = ctx.pack ? cfg.riskMode : ctx.pageRisk || ctx.follow?.policy || cfg.riskMode;
-        const pageSig = [ctx.pack_id, ctx.episode, riskMode].join("|");
+        const activeKeywords = normalizeKeywordList(ctx.customKeywords || []);
+        const currentEp = ctx.manualEpisode !== null && ctx.manualEpisode !== undefined
+          ? ctx.manualEpisode
+          : (ctx.playing || 0);
+        const pageSig = [ctx.pack_id, ctx.episode, currentEp, riskMode, activeKeywords.join("\u001f")].join("|");
 
         const pendingTargets = [];
         const uniqueChunks = new Map();
 
         for (const item of targets) {
-          const cacheKey = pageSig + "|" + item.kind + "|" + item.text;
-          if (decisionCache.has(cacheKey)) {
-            if (decisionCache.get(cacheKey)) ensureMask(item.el, item.kind);
+          const cacheKey = pageSig + "|" + item.kind + "|" + (item.epNum ?? "") + "|" + item.text;
+          if (item.kind === "episode_title" && item.epNum != null && currentEp > 0) {
+            if (item.epNum > currentEp) {
+              decisionCache.set(cacheKey, true);
+              ensureMask(item.el, item.kind, item.epNum);
+              continue;
+            }
+            // 已看过的选集（epNum <= currentEp）：仅在命中用户自定义屏蔽词时才遮罩，避免模型误拦日常词汇如“序章”。
+            const hitKw = !!matchCustomKeyword(item.text, activeKeywords);
+            decisionCache.set(cacheKey, hitKw);
+            if (hitKw) ensureMask(item.el, item.kind, item.epNum);
             else removeMask(item.el);
+            continue;
+          }
+          if (matchCustomKeyword(item.text, activeKeywords)) {
+            decisionCache.set(cacheKey, true);
+            ensureMask(item.el, item.kind, item.epNum);
+            continue;
+          }
+          if (decisionCache.has(cacheKey)) {
+            if (decisionCache.get(cacheKey)) ensureMask(item.el, item.kind, item.epNum);
+            else removeMask(item.el);
+            continue;
+          }
+          if (item.text.length <= 2) {
+            decisionCache.set(cacheKey, false);
+            removeMask(item.el);
             continue;
           }
           const chunks = splitSentences(item.text);
@@ -353,7 +511,7 @@
           );
           if (fast.decisions.some(d => d.blocked)) {
             decisionCache.set(cacheKey, true);
-            ensureMask(item.el, item.kind);
+            ensureMask(item.el, item.kind, item.epNum);
             continue;
           }
           const decided = new Set(fast.decisions.map(d => d.id));
@@ -386,12 +544,16 @@
           }
           const latestCtx = getContext();
           const latestRisk = latestCtx.pack ? (latestCtx.config?.riskMode) : latestCtx.pageRisk || latestCtx.follow?.policy || latestCtx.config?.riskMode;
-          const latestSig = [latestCtx.pack_id, latestCtx.episode, latestRisk].join("|");
+          const latestEp = latestCtx.manualEpisode !== null && latestCtx.manualEpisode !== undefined
+            ? latestCtx.manualEpisode
+            : (latestCtx.playing || 0);
+          const latestKws = normalizeKeywordList(latestCtx.customKeywords || []);
+          const latestSig = [latestCtx.pack_id, latestCtx.episode, latestEp, latestRisk, latestKws.join("\u001f")].join("|");
           if (latestSig === pageSig && latestCtx.config?.enabled && !shouldAutoPause(latestCtx)) {
             for (const target of pendingTargets) {
               const blocked = target.chunks.some(chunk => verdictMap.get(uniqueChunks.get(chunk)) === true);
               decisionCache.set(target.cacheKey, blocked);
-              if (blocked) ensureMask(target.el, target.kind);
+              if (blocked) ensureMask(target.el, target.kind, target.epNum);
               else removeMask(target.el);
             }
           }
@@ -418,10 +580,19 @@
       decisionCache.clear();
     }
 
-    return { schedule, scanNow, clearMasks, resetCache };
+    return { schedule, scanNow, clearMasks, resetCache, toggleAllRevealed, getMaskedCount: activeCount };
   }
 
-  const api = { normalizeText, splitSentences, shouldAutoPause, createController };
+  const api = {
+    normalizeText,
+    splitSentences,
+    extractEpisodeNumber,
+    normalizeKeywordList,
+    collectActiveKeywords,
+    matchCustomKeyword,
+    shouldAutoPause,
+    createController,
+  };
   root.PageShield = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

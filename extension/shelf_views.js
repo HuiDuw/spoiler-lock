@@ -2,7 +2,7 @@
 
 const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
-let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, offset = 0, selected = null, period = 7, original;
+let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, offset = 0, selected = null, period = 7, original;
 let currentDay = dateKey(new Date());
 
 function display() {
@@ -200,7 +200,7 @@ $("clearTime").onclick = async () => {
   catch (err) { notify(err.message); }
 };
 
-const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},watchMeter:false,watchNoticeFailed:false};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchMeter:false,watchNoticeFailed:false};
 function load(data) {
   try {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
@@ -209,6 +209,7 @@ function load(data) {
     if ("watchPlans" in data) plans = data.watchPlans;
     if ("watchActivity" in data) activity = data.watchActivity;
     if ("watchStatuses" in data) statuses = data.watchStatuses;
+    if ("customKeywords" in data) keywords = data.customKeywords || {global:[],works:{}};
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
     display();

@@ -43,6 +43,20 @@ def test_page_shield_sentence_splitting_and_auto_pause():
     assert.equal(P.shouldAutoPause({manualEpisode: 1, follow: finishedRow}), false);
     assert.equal(P.shouldAutoPause({manualEpisode: null, follow: watchingRow}), false);
     assert.equal(P.shouldAutoPause({manualEpisode: null, follow: null}), false);
+
+    // 集数提取与自定义屏蔽词匹配验证
+    assert.equal(P.extractEpisodeNumber('第12集 命运的抉择'), 12);
+    assert.equal(P.extractEpisodeNumber('EP4 真凶现身'), 4);
+    assert.equal(P.extractEpisodeNumber('P7 下集预告'), 7);
+    assert.equal(P.extractEpisodeNumber('PV 宣传片'), null);
+
+    const activeKws = P.collectActiveKeywords({
+      global: ['剧透狗', '  剧透狗  ', '结局杀'],
+      works: {'pack:steins_gate': ['牧濑红莉栖死了', '牧濑红莉栖死了'], 'pack:other': ['无关词']},
+    }, 'title:某番', 'steins_gate');
+    assert.deepEqual(activeKws, ['剧透狗', '结局杀', '牧濑红莉栖死了']);
+    assert.equal(P.matchCustomKeyword('其实 牧濑红莉栖死了 太刀了', activeKws), '牧濑红莉栖死了');
+    assert.equal(P.matchCustomKeyword('这集作画真稳', activeKws), null);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -68,6 +82,11 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
           <div class="comment-list">
             <div class="reply-item"><span class="reply-content" id="light-safe">这集分镜绝了，BGM 好听！</span></div>
             <div class="reply-item"><span class="reply-content" id="light-long-spoiler">作画真的非常精细，氛围也拉满。顺便一提后面主角在第10集会死而且反转超虐。太震撼了。</span></div>
+          </div>
+          <div class="ep-list">
+            <a class="ep-item" id="ep-link-1" href="/bangumi/play/ep101"><span class="ep-title" id="ep-title-1">第1集 序章的开始</span></a>
+            <a class="ep-item" id="ep-link-2" href="/bangumi/play/ep102"><span class="ep-title" id="ep-title-2">第2集 日常与邂逅</span></a>
+            <a class="ep-item" id="ep-link-3" href="/bangumi/play/ep103"><span class="ep-title" id="ep-title-3">第3集 会长的秘密崩溃与背叛</span></a>
           </div>
           <div class="reco_list">
             <div class="video-page-card-small">
@@ -158,7 +177,33 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
         popup.click("#btnSave")
         pw.expect(page.locator("#reco-spoiler")).to_have_attribute("data-sl-shield", "hidden")
 
-        # 5. 验证将本剧全部看完后自动解除所有评论与推荐遮罩
+        # 4.5 验证未解锁选集标题遮罩（当前第2集：第1/2集放行，第3集隐藏）、自定义屏蔽词与快捷键
+        pw.expect(page.locator("#ep-title-1")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#ep-title-2")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#ep-title-3")).to_have_attribute("data-sl-shield", "hidden")
+
+        # 隐藏态下点击选集只显影而不跳页
+        page.click("#ep-title-3")
+        pw.expect(page.locator("#ep-title-3")).to_have_attribute("data-sl-shield", "revealed")
+        assert page.url.endswith("/video/BV888")
+
+        # Alt+Shift+S 快捷键打开护盾抽屉，添加自定义屏蔽词拦截此前放行的 #light-safe
+        page.keyboard.press("Alt+Shift+S")
+        pw.expect(page.locator("#sl-drawer")).to_be_visible()
+        page.click("#sl-keywords-box summary")
+        page.fill("#sl-kw-input", "BGM 好听")
+        page.click("#sl-kw-add")
+        pw.expect(page.locator("#light-safe")).to_have_attribute("data-sl-shield", "hidden")
+
+        # Alt+Shift+M 一键临时显影与重新隐藏
+        page.keyboard.press("Alt+Shift+S")
+        pw.expect(page.locator("#sl-drawer")).to_be_hidden()
+        page.keyboard.press("Alt+Shift+M")
+        pw.expect(page.locator("#light-safe")).to_have_attribute("data-sl-shield", "revealed")
+        page.keyboard.press("Alt+Shift+M")
+        pw.expect(page.locator("#light-safe")).to_have_attribute("data-sl-shield", "hidden")
+
+        # 5. 验证将本剧全部看完后自动解除所有评论与推荐及选集遮罩
         worker.evaluate("""async () => {
           await chrome.storage.local.set({
             watchList: [{
@@ -172,5 +217,77 @@ def test_bilibili_comments_shadow_dom_and_recommendations_shield(tmp_path):
         }""")
         pw.expect(page.locator("#light-long-spoiler")).not_to_have_attribute("data-sl-shield", "hidden")
         pw.expect(page.locator("#reco-spoiler")).not_to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#ep-title-3")).not_to_have_attribute("data-sl-shield", "hidden")
         assert page.evaluate("window.__mRichRoot.querySelector('#contents').getAttribute('data-sl-shield')") is None
         assert not errors
+
+
+def test_custom_keyword_also_filters_seg_so_danmaku(tmp_path):
+    """验证自定义屏蔽词同时生效于 B 站 seg.so Protobuf 弹幕流。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    codec_path = (extension / "protobuf_codec.js").as_posix()
+    raw_seg = subprocess.check_output(
+        [
+            "node", "-e",
+            f"const c = require({json.dumps(codec_path)});"
+            "const b = c.buildTestSegReply(["
+            "{id:1, progressMs:2000, content:'作画好稳呀'},"
+            "{id:2, progressMs:4000, content:'偷偷说一句大反派其实是路人甲'}"
+            "]);"
+            "process.stdout.write(Buffer.from(b).toString('base64'));",
+        ],
+        cwd=PROJECT_ROOT,
+        text=True,
+    )
+    import base64
+    seg_bytes = base64.b64decode(raw_seg)
+
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7500)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        worker.evaluate("""async () => {
+          await chrome.storage.local.set({
+            customKeywords: { global: ['路人甲'], works: {} },
+          });
+        }""")
+        page = ctx.new_page()
+
+        def handle(route):
+            url = route.request.url
+            if "/x/v2/dm/web/seg.so" in url:
+                route.fulfill(body=seg_bytes, content_type="application/octet-stream")
+            elif "/video/" in url:
+                route.fulfill(body="<title>自定义词验证番 第1集_哔哩哔哩</title><body><video></video></body>", content_type="text/html; charset=utf-8")
+            else:
+                route.abort()
+
+        page.route("https://**/*", handle)
+        page.goto("https://www.bilibili.com/video/BV777")
+        page.wait_for_function("""async () => {
+          const r = await fetch('https://api.bilibili.com/x/v2/dm/web/seg.so?type=1&oid=1&segment_index=1');
+          window.__segBuf = await r.arrayBuffer();
+          return true;
+        }""")
+        buf_b64 = page.evaluate("""() => {
+          const u = new Uint8Array(window.__segBuf);
+          let s = '';
+          for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+          return btoa(s);
+        }""")
+        decoded_texts = subprocess.check_output(
+            [
+                "node", "-e",
+                f"const c = require({json.dumps(codec_path)});"
+                f"const buf = Buffer.from({json.dumps(buf_b64)}, 'base64');"
+                "const d = c.decodeSegReply(new Uint8Array(buf).buffer);"
+                "console.log(JSON.stringify(d.elems.map(e => e.content)));",
+            ],
+            cwd=PROJECT_ROOT,
+            text=True,
+        ).strip()
+        items = json.loads(decoded_texts)
+        assert items == ["作画好稳呀"]

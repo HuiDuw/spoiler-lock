@@ -52,6 +52,21 @@
 #sl-overlay-root #sl-shelf {background:transparent;margin-left:auto;color:var(--sl-mint)}
 #sl-watch-note:not(:empty) {margin-bottom:8px;color:var(--sl-mint);font-size:12px}
 #sl-page-shield {color:var(--sl-muted);font-size:12px;margin:-4px 0 8px}
+#sl-keywords-box {margin-top:10px;border-top:1px solid var(--sl-line);padding-top:8px}
+#sl-keywords-box summary {cursor:pointer;color:var(--sl-muted);font-size:12px;user-select:none}
+.sl-kw-form {display:flex;gap:6px;margin:8px 0 6px}
+.sl-kw-form select {min-width:86px;max-width:102px;font-size:12px;padding:4px 6px}
+.sl-kw-form input {min-width:0;flex:1;font-size:12px;padding:4px 8px}
+#sl-kw-list {display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+#sl-kw-list small {color:var(--sl-muted);font-size:11px}
+.sl-kw-tag {
+  display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;
+  border:1px solid var(--sl-line);background:#0a201f;color:var(--sl-mint);font-size:11px;
+}
+#sl-overlay-root .sl-kw-tag button {
+  border:none;background:transparent;color:var(--sl-muted);padding:0 2px;min-height:auto;line-height:1;font-size:13px;
+}
+#sl-overlay-root .sl-kw-tag button:hover {color:#fff}
 [data-sl-shield="hidden"] {filter:blur(7px)!important;opacity:.45!important;user-select:none!important;transition:filter .15s ease,opacity .15s ease}
 .sl-mask-pill {
   display:inline-flex;align-items:center;gap:4px;margin:0 6px 4px 0;padding:2px 8px;

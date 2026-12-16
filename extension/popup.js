@@ -41,7 +41,8 @@ const controls = {
   apiBase:"inpApiBase", strict:"timeoutPolicy", offlineFallback:"offlineFallback",
   protection:"protection", riskMode:"riskMode", useContext:"useContext",
   useHistory:"useHistory", collectCorrections:"collectCorrections",
-  shieldComments:"shieldComments", shieldRecommendations:"shieldRecommendations"
+  shieldComments:"shieldComments", shieldRecommendations:"shieldRecommendations",
+  shieldEpisodeTitles:"shieldEpisodeTitles"
 };
 const prefs = new PreferenceDraft(PREFERENCE_DEFAULTS, renderPreferences);
 const renderActions = bindPreferenceActions(prefs, el("btnSave"));
@@ -71,6 +72,7 @@ function renderPreferences(status, keys = []) {
   el("useHistory").disabled = el("useContext").disabled || !prefs.value("useContext");
   el("shieldComments").disabled = prefs.busy || !prefs.value("enabled");
   el("shieldRecommendations").disabled = prefs.busy || !prefs.value("enabled");
+  el("shieldEpisodeTitles").disabled = prefs.busy || !prefs.value("enabled");
   syncVisibility(prefs.value("runMode"));
   renderActions();
   const messages = {

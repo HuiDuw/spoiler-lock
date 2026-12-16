@@ -79,8 +79,8 @@ async function saveWatchList(sender, action) {
     const {watchList} = await chrome.storage.local.get({watchList:[]});
     if (["join","track","edit","restore"].includes(type)) {
       if (type === "restore") {
-        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses} = await chrome.storage.local.get({
-          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{}
+        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,customKeywords} = await chrome.storage.local.get({
+          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}}
         });
         const now = Date.now();
         const bundle = WatchShelf.parseBundle(action.text,now);
@@ -93,8 +93,12 @@ async function saveWatchList(sender, action) {
         const nextSources = {...watchSources};
         const nextUpdates = {...watchUpdates};
         const nextStatuses = {...watchStatuses};
+        const nextKeywords = {
+          global: [...(customKeywords?.global || [])],
+          works: {...(customKeywords?.works || {})},
+        };
         const nextActivity = WatchPlanner.recent(watchActivity,new Date(now));
-        let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0, addedStatuses = 0;
+        let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0, addedStatuses = 0, addedKeywords = 0;
 
         for (const k of addedKeys) {
           if (Object.hasOwn(bundle.plans,k)) {
@@ -113,6 +117,19 @@ async function saveWatchList(sender, action) {
             nextStatuses[k] = bundle.statuses[k];
             addedStatuses++;
           }
+          if (bundle.keywords?.works && Object.hasOwn(bundle.keywords.works,k) && !Object.hasOwn(nextKeywords.works,k)) {
+            nextKeywords.works[k] = [...bundle.keywords.works[k]];
+            addedKeywords += bundle.keywords.works[k].length;
+          }
+        }
+        const seenGlobal = new Set(nextKeywords.global.map(w => w.toLowerCase()));
+        for (const w of bundle.keywords?.global || []) {
+          const low = w.toLowerCase();
+          if (!seenGlobal.has(low) && nextKeywords.global.length < 80) {
+            seenGlobal.add(low);
+            nextKeywords.global.push(w);
+            addedKeywords++;
+          }
         }
         for (const [dateKey,values] of Object.entries(bundle.activity)) {
           let dayAdded = false;
@@ -128,9 +145,10 @@ async function saveWatchList(sender, action) {
         if (addedSources) patch.watchSources = nextSources;
         if (addedUpdates) patch.watchUpdates = nextUpdates;
         if (addedStatuses) patch.watchStatuses = nextStatuses;
+        if (addedKeywords) patch.customKeywords = nextKeywords;
         if (addedActivityDays) patch.watchActivity = WatchPlanner.recent(nextActivity,new Date(now));
 
-        if (addedRows.length) {
+        if (addedRows.length || addedKeywords) {
           await chrome.storage.local.set(patch);
           await reconcileWatch();
           await WatchSync.schedule();
@@ -138,7 +156,7 @@ async function saveWatchList(sender, action) {
         return {
           ok:true,
           added:addedRows.length,
-          details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays,statuses:addedStatuses}
+          details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays,statuses:addedStatuses,keywords:addedKeywords}
         };
       }
       const next = WatchShelf.update(watchList,action);
@@ -242,11 +260,17 @@ async function saveWatchList(sender, action) {
           throw Error("绑定已变化，请重新打开");
         delete watchSources[key];
         if (type === "remove") {
+          const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
           patch.watchList = WatchShelf.update(watchList,action);
           delete watchPlans[key];
           if (Object.hasOwn(watchStatuses,key)) {
             delete watchStatuses[key];
             patch.watchStatuses = watchStatuses;
+          }
+          if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
+            const nextWorks = {...customKeywords.works};
+            delete nextWorks[key];
+            patch.customKeywords = {global: customKeywords.global || [], works: nextWorks};
           }
           patch.watchPlans = watchPlans;
           patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);

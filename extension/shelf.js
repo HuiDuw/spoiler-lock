@@ -123,7 +123,7 @@
     check([format,extendedFormat].includes(data?.format) && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
     return validate(data.rows).map(row => ({...row, active:false}));
   }
-  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses"]);
+  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords"]);
   const planAllowedKeys = new Set(["days", "time", "notify", "lead", "since", "sent"]);
   const updateAllowedKeys = new Set(["confirmed", "skipped", "added", "baseline"]);
   const baselineAllowedKeys = new Set(["day", "ep", "sort", "eid"]);
@@ -157,6 +157,35 @@
       check(eid >= 0);
       return {day: v.day, ep, sort, eid};
     });
+  }
+  function cleanKeywords(raw, allowWorkKeys = null) {
+    if (raw === undefined || raw === null) return {global: [], works: {}};
+    check(plainObject(raw), "追番记录格式无效");
+    allowedKeys(raw, new Set(["global", "works"]), "追番记录格式无效");
+    const normList = arr => {
+      if (arr === undefined) return [];
+      check(Array.isArray(arr) && arr.length <= 80, "追番记录格式无效");
+      const out = [], seen = new Set();
+      for (const s of arr) {
+        check(typeof s === "string", "追番记录格式无效");
+        const clean = s.normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/gu, "").replace(/\s+/gu, " ").trim();
+        check(clean.length >= 1 && clean.length <= 40 && !/[\p{Cc}\p{Cf}]/u.test(clean), "追番记录格式无效");
+        const k = clean.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); out.push(clean); }
+      }
+      return out;
+    };
+    const global = normList(raw.global);
+    const works = {};
+    if (raw.works !== undefined) {
+      check(plainObject(raw.works), "追番记录格式无效");
+      for (const [k, list] of Object.entries(raw.works)) {
+        if (allowWorkKeys && !allowWorkKeys.has(k)) continue;
+        const cleaned = normList(list);
+        if (cleaned.length) works[k] = cleaned;
+      }
+    }
+    return {global, works};
   }
   function backupBundle(state) {
     const rows = validate(state?.rows || []);
@@ -205,12 +234,21 @@
     for (const [k, st] of Object.entries(state?.statuses || {})) {
       if (keys.has(k) && validStatuses.has(st)) cleanStatuses[k] = st;
     }
+    let exportedKeywords = {global: [], works: {}};
+    if (state?.keywords) {
+      try {
+        exportedKeywords = cleanKeywords(state.keywords, keys);
+      } catch {
+        exportedKeywords = {global: [], works: {}};
+      }
+    }
+    const hasKeywords = exportedKeywords.global.length || Object.keys(exportedKeywords.works).length;
     if (!Object.keys(cleanPlans).length && !Object.keys(cleanSources).length &&
         !Object.keys(cleanUpdates).length && !Object.keys(cleanActivity).length &&
-        !Object.keys(cleanStatuses).length) {
+        !Object.keys(cleanStatuses).length && !hasKeywords) {
       return backup(rows);
     }
-    return {
+    const out = {
       format: bundleFormat,
       rows,
       plans: cleanPlans,
@@ -219,6 +257,8 @@
       activity: cleanActivity,
       statuses: cleanStatuses,
     };
+    if (hasKeywords) out.keywords = exportedKeywords;
+    return out;
   }
   function parseBundle(text, now = Date.now()) {
     check(typeof text === "string" && new TextEncoder().encode(text).length <= maxBundleBytes, "文件过大");
@@ -232,6 +272,7 @@
         updates: {},
         activity: {},
         statuses: {},
+        keywords: {global: [], works: {}},
       };
     }
     check(data?.format === bundleFormat, "请选择追番中心导出的 JSON");
@@ -326,6 +367,8 @@
       }
     }
 
+    const parsedKeywords = cleanKeywords(data.keywords, new Set(rowMap.keys()));
+
     return {
       format: bundleFormat,
       rows,
@@ -334,6 +377,7 @@
       updates: cleanUpdates,
       activity: cleanActivity,
       statuses: cleanStatuses,
+      keywords: parsedKeywords,
     };
   }
   function update(rows, action) {

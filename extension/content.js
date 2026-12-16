@@ -30,10 +30,11 @@
     for (const job of jobs.values()) job.items = job.capture = null;
   }
 
-  const defaults = { dock: "right", compact: false, enabled: true, strict: true, offlineFallback: false, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone", shieldComments: true, shieldRecommendations: true };
+  const defaults = { dock: "right", compact: false, enabled: true, strict: true, offlineFallback: false, riskMode: "protect", useContext: true, useHistory: false, collectCorrections: false, protection: "auto", runMode: "standalone", shieldComments: true, shieldRecommendations: true, shieldEpisodeTitles: true };
   let config = { ...defaults };
   let packs = {};
   let bundled = {}, localRegistry, catalog = [], storage = {};
+  let customKeywords = { global: [], works: {} };
   let manualEpisode = null;
   let selectedPack = "";
   let lastPage = "";
@@ -45,11 +46,18 @@
   let warning = "";
   let generation = 0;
   const $ = id => document.getElementById("sl-" + id);
+  function activeKeywords(ctx = context()) {
+    if (typeof PageShield === "undefined" || !PageShield.collectActiveKeywords) return [];
+    return PageShield.collectActiveKeywords(customKeywords, ctx.work?.key, ctx.pack_id);
+  }
   const pageShield = typeof SpoilerLockPageShield === "undefined"
     ? (typeof PageShield !== "undefined" ? PageShield.createController({
         engine,
         getPacks: () => packs,
-        getContext: () => ({ ...context(), manualEpisode, config, pageRisk }),
+        getContext: () => {
+          const ctx = context();
+          return { ...ctx, manualEpisode, config, pageRisk, customKeywords: activeKeywords(ctx) };
+        },
         filterChunks: payload => send("FILTER_DANMAKU", payload),
         onCountChange: n => {
           pageHiddenCount = n;
@@ -60,7 +68,8 @@
   function renderPageShieldLine(ctx = context()) {
     const line = $("page-shield");
     if (!line) return;
-    if (!config.enabled || (!config.shieldComments && !config.shieldRecommendations)) {
+    const anyPageShield = config.shieldComments || config.shieldRecommendations || config.shieldEpisodeTitles !== false;
+    if (!config.enabled || !anyPageShield) {
       line.hidden = true;
       return;
     }
@@ -69,11 +78,11 @@
       line.textContent = "已看完本剧 · 评论与推荐防护已自动暂停";
       return;
     }
-    line.textContent = "页面已遮罩 " + pageHiddenCount + " 条评论/推荐";
+    line.textContent = "页面已遮罩 " + pageHiddenCount + " 条剧透内容";
   }
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
-    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchMeter"]),
+    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchMeter","customKeywords"]),
     fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
       .then(r => r.json()).catch(() => ({})),
@@ -82,6 +91,7 @@
     trial = stored.trial;
     watchList = stored.watchList || [];
     watchMeter = stored.watchMeter;
+    customKeywords = stored.customKeywords || { global: [], works: {} };
     storage = {...stored,...storage};
     localRegistry = registry;
     catalog = SpoilerHub.latest(registry,storage.hubCatalog).packs;
@@ -170,6 +180,62 @@
     if ($("query")) $("query").value = "";
   }
 
+  function renderKeywords(ctx = context()) {
+    const box = $("keywords-box");
+    if (!box) return;
+    const workKey = ctx.work?.key || (ctx.pack_id && ctx.pack_id !== "generic" ? "pack:" + ctx.pack_id : "");
+    const scopeEl = $("kw-scope");
+    if (scopeEl && scopeEl.options[0]) {
+      scopeEl.options[0].disabled = !workKey;
+      if (!workKey && scopeEl.value === "work") scopeEl.value = "global";
+    }
+    const norm = list => (typeof PageShield !== "undefined" && PageShield.normalizeKeywordList
+      ? PageShield.normalizeKeywordList(list) : (Array.isArray(list) ? list : []));
+    const globalList = norm(customKeywords?.global);
+    const workList = workKey ? norm(customKeywords?.works?.[workKey]) : [];
+    const activeTotal = activeKeywords(ctx).length;
+    if ($("kw-count")) $("kw-count").textContent = String(activeTotal);
+    const listEl = $("kw-list");
+    if (!listEl) return;
+    const items = [
+      ...workList.map(word => ({ word, scope: "work", key: workKey })),
+      ...globalList.map(word => ({ word, scope: "global", key: "" })),
+    ];
+    listEl.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement("small");
+      empty.textContent = "添加后将同时拦截弹幕、评论、推荐与未解锁选集标题。";
+      listEl.appendChild(empty);
+      return;
+    }
+    for (const item of items) {
+      const tag = document.createElement("span");
+      tag.className = "sl-kw-tag";
+      tag.textContent = (item.scope === "global" ? "[全局] " : "[本番] ") + item.word;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.textContent = "×";
+      del.setAttribute("aria-label", "删除屏蔽词 " + item.word);
+      del.onclick = async () => {
+        const next = {
+          global: [...(customKeywords?.global || [])],
+          works: { ...(customKeywords?.works || {}) },
+        };
+        if (item.scope === "global") {
+          next.global = next.global.filter(w => w.toLowerCase() !== item.word.toLowerCase());
+        } else if (item.key && next.works[item.key]) {
+          next.works[item.key] = next.works[item.key].filter(w => w.toLowerCase() !== item.word.toLowerCase());
+          if (!next.works[item.key].length) delete next.works[item.key];
+        }
+        customKeywords = next;
+        await chrome.storage.local.set({ customKeywords: next });
+        pageShield?.resetCache();
+        refresh();
+      };
+      tag.appendChild(del);
+      listEl.appendChild(tag);
+    }
+  }
   function refresh(ctx = context()) {
     if (!$("fab")) return;
     const root = $("overlay-root");
@@ -195,6 +261,7 @@
     const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
     $("resume").hidden = !saved?.at;
     if (saved?.at) $("resume").textContent = "跳到 " + WatchShelf.clock(saved.at);
+    renderKeywords(ctx);
     if ($("risk").options[0].text !== globalLabel) $("risk").options[0].text = globalLabel;
     if ($("risk").value !== pageRisk) $("risk").value = pageRisk;
     $("mode").textContent = !config.enabled ? "护盾已关闭" : ctx.pack
@@ -233,6 +300,11 @@
     if (changes.watchList) {
       watchList = changes.watchList.newValue || [];
       if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;
+      refresh();
+    }
+    if (changes.customKeywords) {
+      customKeywords = changes.customKeywords.newValue || { global: [], works: {} };
+      pageShield?.resetCache();
       refresh();
     }
     // Feedback, trial counters and visual preferences must not invalidate in-flight filtering.
@@ -358,12 +430,32 @@
       reply(requestId, { blockedIds, safeIds, done: !pending.size });
     }
 
-    // Finish cheap decisions across the entire segment before the first model call.
-    const fast = engine.filterBatchStandalone(
-      pack_id, episode, genericTimed && config.useHistory ? items : unique, packs, true,
-      position_ms, true, riskMode, config.useContext, config.useHistory
-    );
-    publish(fast.decisions);
+    // 优先应用自定义屏蔽词（全局 + 当前作品），命中即在两端一致拦截，跳过后续模型。
+    const kws = activeKeywords(ctx);
+    if (kws.length && typeof PageShield !== "undefined" && PageShield.matchCustomKeyword) {
+      const customBlocked = [];
+      for (const item of unique) {
+        if (PageShield.matchCustomKeyword(item.text, kws)) {
+          customBlocked.push({ id: item.id, blocked: true });
+        }
+      }
+      if (customBlocked.length) publish(customBlocked);
+    }
+
+    // Finish cheap decisions across the entire remaining segment before the first model call.
+    const remainingFastInput = genericTimed && config.useHistory
+      ? items.filter(item => {
+          const grp = byId.get(item.id);
+          return grp && pending.has(grp.item.id);
+        })
+      : [...pending.values()];
+    if (remainingFastInput.length) {
+      const fast = engine.filterBatchStandalone(
+        pack_id, episode, remainingFastInput, packs, true,
+        position_ms, true, riskMode, config.useContext, config.useHistory
+      );
+      publish(fast.decisions);
+    }
     const remaining = [...pending.values()];
     for (let i = 0; i < remaining.length; i += 96) {
       const result = await send("FILTER_DANMAKU", {
@@ -555,6 +647,18 @@
           <button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>
         <div id="sl-qa"><div class="sl-line"><input id="sl-query" aria-label="剧情问题" placeholder="询问已看完的剧情" maxlength="500">
           <button id="sl-ask">提问</button><button id="sl-recap" type="button">前情提要</button></div><div id="sl-answer" role="status"></div></div>
+        <details id="sl-keywords-box">
+          <summary>自定义防剧透词 (<span id="sl-kw-count">0</span>)</summary>
+          <div class="sl-kw-form">
+            <select id="sl-kw-scope" aria-label="屏蔽词范围">
+              <option value="work">仅当前作品</option>
+              <option value="global">全局生效</option>
+            </select>
+            <input id="sl-kw-input" type="text" maxlength="40" placeholder="输入不想看到的词/角色/梗">
+            <button id="sl-kw-add" type="button">添加</button>
+          </div>
+          <div id="sl-kw-list"></div>
+        </details>
         <div id="sl-signals"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button>
           <span id="sl-feedback" role="status"></span></div>
         <button id="sl-correct" hidden>逐条纠错 · 最近 30 秒</button>
@@ -600,6 +704,45 @@
       const entry = context().suggestion;
       if (event.isTrusted && entry) chrome.runtime.sendMessage({type:"OPEN_HUB",id:entry.id});
     };
+    const kwWorkKey = (ctx = context()) => {
+      if (ctx.work?.key) return ctx.work.key;
+      if (ctx.pack_id && ctx.pack_id !== "generic") return "pack:" + ctx.pack_id;
+      return "";
+    };
+    async function addCustomKeyword() {
+      const input = $("kw-input");
+      if (!input) return;
+      const clean = (typeof PageShield !== "undefined" ? PageShield.normalizeText(input.value) : input.value.trim())
+        .replace(/[\p{Cc}\p{Cf}]/gu, "");
+      if (!clean || clean.length > 40) return;
+      const ctx = context();
+      const workKey = kwWorkKey(ctx);
+      const scope = $("kw-scope")?.value === "work" && workKey ? "work" : "global";
+      const norm = list => PageShield.normalizeKeywordList(list);
+      const next = {
+        global: norm(customKeywords?.global),
+        works: { ...(customKeywords?.works || {}) },
+      };
+      if (scope === "work") {
+        next.works[workKey] = norm([...(next.works[workKey] || []), clean]);
+      } else {
+        next.global = norm([...next.global, clean]);
+      }
+      input.value = "";
+      customKeywords = next;
+      await chrome.storage.local.set({ customKeywords: next });
+      pageShield?.resetCache();
+      refresh();
+    }
+    if ($("kw-add")) $("kw-add").onclick = () => addCustomKeyword().catch(() => {});
+    if ($("kw-input")) {
+      $("kw-input").addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+          event.preventDefault();
+          addCustomKeyword().catch(() => {});
+        }
+      });
+    }
     function expand(open) {
       $("drawer").hidden = !open;
       $("fab").setAttribute("aria-expanded", String(open));
@@ -608,6 +751,33 @@
     }
     $("fab").onclick = () => expand($("drawer").hidden);
     $("close").onclick = () => expand(false);
+    // 播放页全局快捷键：Alt+Shift+S 开关护盾抽屉；Alt+Shift+M 切换当前页面遮罩显影。
+    document.addEventListener("keydown", event => {
+      if (!event.altKey || !event.shiftKey || event.isComposing || event.keyCode === 229) return;
+      const target = event.target;
+      const inDrawer = target instanceof Node && root.contains(target);
+      if (target instanceof HTMLElement && !inDrawer &&
+          (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) {
+        return;
+      }
+      if (inDrawer && target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(target.tagName)) {
+        return;
+      }
+      if (event.code === "KeyS") {
+        event.preventDefault();
+        expand($("drawer").hidden);
+      } else if (event.code === "KeyM") {
+        event.preventDefault();
+        const res = pageShield?.toggleAllRevealed?.();
+        if ($("watch-note")) {
+          $("watch-note").textContent = !res || !res.count
+            ? "当前页面暂无遮罩内容。"
+            : res.revealed
+              ? `已临时显影 ${res.count} 条遮罩，再按 Alt+Shift+M 恢复。`
+              : `已重新隐藏 ${res.count} 条遮罩。`;
+        }
+      }
+    }, true);
     // Keep drawer interactions out of the player's bubbling shortcut handlers.
     // Native selection, text editing, scrolling and browser shortcuts still work.
     for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel"]) {

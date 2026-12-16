@@ -16,6 +16,7 @@ const PREFERENCE_DEFAULTS = {
   collectCorrections: false,
   shieldComments: true,
   shieldRecommendations: true,
+  shieldEpisodeTitles: true,
 };
 
 // Popup and guide share the same origin. Serialize their read/check/write cycle,
@@ -117,6 +118,7 @@ function bindPreferenceActions(draft, saveButton) {
       ? "全局策略（最新为" + RISK_MODE_NAMES[draft.saved.riskMode] + "）"
       : key === "shieldComments" ? "评论区护盾"
       : key === "shieldRecommendations" ? "推荐标题护盾"
+      : key === "shieldEpisodeTitles" ? "选集标题护盾"
       : "本地服务地址");
     el("prefMessage").textContent = "其他页面已更改" + fields.join("和") + "。请核对后再保存。";
   };

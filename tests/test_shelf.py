@@ -250,6 +250,10 @@ def test_full_v3_backup_unit_and_validation():
       activity: {
         [today]: {'ss:73': 65000, 'orphan:1': 999},
       },
+      keywords: {
+        global: ['剧透狗', '  剧透狗 '],
+        works: {'ss:73': ['真凶是司机'], 'orphan:1': ['跳过']},
+      },
     });
     assert.equal(v3.format, 'spoilerlock-watchlist-v3');
     assert.equal(v3.plans['ss:73'].notify, false);
@@ -257,6 +261,9 @@ def test_full_v3_backup_unit_and_validation():
     assert.ok(!('orphan:1' in v3.plans));
     assert.ok(!('auto' in v3.updates['ss:73']));
     assert.ok(!JSON.stringify(v3).includes('secret'));
+    assert.deepEqual(v3.keywords.global, ['剧透狗']);
+    assert.deepEqual(v3.keywords.works['ss:73'], ['真凶是司机']);
+    assert.ok(!('orphan:1' in v3.keywords.works));
 
     const parsed = S.parseBundle(JSON.stringify(v3), now);
     assert.equal(parsed.format, 'spoilerlock-watchlist-v3');

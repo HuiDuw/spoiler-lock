@@ -167,8 +167,8 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集进度、追番状态、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
-  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses});
+  if (!confirm("备份含作品名、分集进度、追番状态、自定义屏蔽词、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
+  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords});
   const blob = new Blob([JSON.stringify(bundle)],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
@@ -186,7 +186,8 @@ $("file").onchange = async () => {
     const bundle = WatchShelf.parseBundle(text);
     const hasExtras = Object.keys(bundle.plans).length || Object.keys(bundle.sources).length ||
       Object.keys(bundle.updates).length || Object.keys(bundle.activity).length ||
-      Object.keys(bundle.statuses || {}).length;
+      Object.keys(bundle.statuses || {}).length ||
+      (bundle.keywords?.global?.length || Object.keys(bundle.keywords?.works || {}).length);
     const extraHint = hasExtras
       ? "将同步恢复新导入作品的排期、关联资料、正片核对与近 30 天时长；桌面提醒、自动刷新与自动记录默认关闭。"
       : "新导入的作品默认暂停记录。";
