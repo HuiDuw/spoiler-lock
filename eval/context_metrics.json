@@ -300,11 +300,11 @@
       "protect": {
         "off": {
           "python": {
-            "tp": 10,
-            "fp": 45,
-            "fn": 2,
-            "tn": 47,
-            "f1": 0.2985
+            "tp": 11,
+            "fp": 44,
+            "fn": 1,
+            "tn": 48,
+            "f1": 0.3284
           },
           "extension": {
             "tp": 11,
@@ -313,15 +313,15 @@
             "tn": 48,
             "f1": 0.3284
           },
-          "differences": 2
+          "differences": 0
         },
         "text": {
           "python": {
-            "tp": 10,
-            "fp": 45,
-            "fn": 2,
-            "tn": 47,
-            "f1": 0.2985
+            "tp": 11,
+            "fp": 44,
+            "fn": 1,
+            "tn": 48,
+            "f1": 0.3284
           },
           "extension": {
             "tp": 11,
@@ -330,15 +330,15 @@
             "tn": 48,
             "f1": 0.3284
           },
-          "differences": 2
+          "differences": 0
         },
         "episode": {
           "python": {
-            "tp": 10,
-            "fp": 45,
-            "fn": 2,
-            "tn": 47,
-            "f1": 0.2985
+            "tp": 11,
+            "fp": 44,
+            "fn": 1,
+            "tn": 48,
+            "f1": 0.3284
           },
           "extension": {
             "tp": 11,
@@ -347,15 +347,15 @@
             "tn": 48,
             "f1": 0.3284
           },
-          "differences": 2
+          "differences": 0
         },
         "context": {
           "python": {
-            "tp": 11,
-            "fp": 45,
-            "fn": 1,
-            "tn": 47,
-            "f1": 0.3235
+            "tp": 12,
+            "fp": 44,
+            "fn": 0,
+            "tn": 48,
+            "f1": 0.3529
           },
           "extension": {
             "tp": 12,
@@ -364,17 +364,17 @@
             "tn": 48,
             "f1": 0.3529
           },
-          "differences": 2
+          "differences": 0
         }
       },
       "balanced": {
         "off": {
           "python": {
-            "tp": 9,
-            "fp": 23,
-            "fn": 3,
-            "tn": 69,
-            "f1": 0.4091
+            "tp": 10,
+            "fp": 22,
+            "fn": 2,
+            "tn": 70,
+            "f1": 0.4545
           },
           "extension": {
             "tp": 10,
@@ -383,15 +383,15 @@
             "tn": 70,
             "f1": 0.4545
           },
-          "differences": 2
+          "differences": 0
         },
         "text": {
           "python": {
-            "tp": 9,
-            "fp": 23,
-            "fn": 3,
-            "tn": 69,
-            "f1": 0.4091
+            "tp": 10,
+            "fp": 22,
+            "fn": 2,
+            "tn": 70,
+            "f1": 0.4545
           },
           "extension": {
             "tp": 10,
@@ -400,15 +400,15 @@
             "tn": 70,
             "f1": 0.4545
           },
-          "differences": 2
+          "differences": 0
         },
         "episode": {
           "python": {
-            "tp": 9,
-            "fp": 23,
-            "fn": 3,
-            "tn": 69,
-            "f1": 0.4091
+            "tp": 10,
+            "fp": 22,
+            "fn": 2,
+            "tn": 70,
+            "f1": 0.4545
           },
           "extension": {
             "tp": 10,
@@ -417,15 +417,15 @@
             "tn": 70,
             "f1": 0.4545
           },
-          "differences": 2
+          "differences": 0
         },
         "context": {
           "python": {
-            "tp": 10,
-            "fp": 23,
-            "fn": 2,
-            "tn": 69,
-            "f1": 0.4444
+            "tp": 11,
+            "fp": 22,
+            "fn": 1,
+            "tn": 70,
+            "f1": 0.4889
           },
           "extension": {
             "tp": 11,
@@ -434,7 +434,7 @@
             "tn": 70,
             "f1": 0.4889
           },
-          "differences": 2
+          "differences": 0
         }
       }
     }
@@ -443,11 +443,11 @@
     "protect": {
       "off": {
         "python": {
-          "tp": 51,
-          "fp": 127,
-          "fn": 22,
-          "tn": 125,
-          "f1": 0.4064
+          "tp": 52,
+          "fp": 126,
+          "fn": 21,
+          "tn": 126,
+          "f1": 0.4143
         },
         "extension": {
           "tp": 52,
@@ -456,15 +456,15 @@
           "tn": 126,
           "f1": 0.4143
         },
-        "differences": 2
+        "differences": 0
       },
       "text": {
         "python": {
-          "tp": 52,
-          "fp": 128,
-          "fn": 21,
-          "tn": 124,
-          "f1": 0.4111
+          "tp": 53,
+          "fp": 127,
+          "fn": 20,
+          "tn": 125,
+          "f1": 0.419
         },
         "extension": {
           "tp": 53,
@@ -473,15 +473,15 @@
           "tn": 125,
           "f1": 0.419
         },
-        "differences": 2
+        "differences": 0
       },
       "episode": {
         "python": {
-          "tp": 57,
-          "fp": 130,
-          "fn": 16,
-          "tn": 122,
-          "f1": 0.4385
+          "tp": 58,
+          "fp": 129,
+          "fn": 15,
+          "tn": 123,
+          "f1": 0.4462
         },
         "extension": {
           "tp": 58,
@@ -490,15 +490,15 @@
           "tn": 123,
           "f1": 0.4462
         },
-        "differences": 2
+        "differences": 0
       },
       "context": {
         "python": {
-          "tp": 55,
-          "fp": 131,
-          "fn": 18,
-          "tn": 121,
-          "f1": 0.4247
+          "tp": 56,
+          "fp": 130,
+          "fn": 17,
+          "tn": 122,
+          "f1": 0.4324
         },
         "extension": {
           "tp": 56,
@@ -507,17 +507,17 @@
           "tn": 122,
           "f1": 0.4324
         },
-        "differences": 2
+        "differences": 0
       }
     },
     "balanced": {
       "off": {
         "python": {
-          "tp": 47,
-          "fp": 73,
-          "fn": 26,
-          "tn": 179,
-          "f1": 0.487
+          "tp": 48,
+          "fp": 72,
+          "fn": 25,
+          "tn": 180,
+          "f1": 0.4974
         },
         "extension": {
           "tp": 48,
@@ -526,15 +526,15 @@
           "tn": 180,
           "f1": 0.4974
         },
-        "differences": 2
+        "differences": 0
       },
       "text": {
         "python": {
-          "tp": 48,
-          "fp": 69,
-          "fn": 25,
-          "tn": 183,
-          "f1": 0.5053
+          "tp": 49,
+          "fp": 68,
+          "fn": 24,
+          "tn": 184,
+          "f1": 0.5158
         },
         "extension": {
           "tp": 49,
@@ -543,15 +543,15 @@
           "tn": 184,
           "f1": 0.5158
         },
-        "differences": 2
+        "differences": 0
       },
       "episode": {
         "python": {
-          "tp": 55,
-          "fp": 70,
-          "fn": 18,
-          "tn": 182,
-          "f1": 0.5556
+          "tp": 56,
+          "fp": 69,
+          "fn": 17,
+          "tn": 183,
+          "f1": 0.5657
         },
         "extension": {
           "tp": 56,
@@ -560,15 +560,15 @@
           "tn": 183,
           "f1": 0.5657
         },
-        "differences": 2
+        "differences": 0
       },
       "context": {
         "python": {
-          "tp": 53,
-          "fp": 71,
-          "fn": 20,
-          "tn": 181,
-          "f1": 0.5381
+          "tp": 54,
+          "fp": 70,
+          "fn": 19,
+          "tn": 182,
+          "f1": 0.5482
         },
         "extension": {
           "tp": 54,
@@ -577,7 +577,7 @@
           "tn": 182,
           "f1": 0.5482
         },
-        "differences": 2
+        "differences": 0
       }
     }
   }

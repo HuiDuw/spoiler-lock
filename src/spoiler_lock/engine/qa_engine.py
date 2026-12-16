@@ -17,6 +17,8 @@ from spoiler_lock.schemas import (
     MaskingTrace,
     QARequest,
     QAResponse,
+    RecapRequest,
+    RecapResponse,
     RetrievedFactItem,
 )
 from spoiler_lock.store.temporal_store import TemporalStore
@@ -255,3 +257,147 @@ class AntiSpoilerQAEngine:
             lines.extend(f"- [EP{f.revealed_at_ep:02d}] {f.summary}" for f in facts[:2])
         lines.append(f"更高集数的隐藏身份或未来事件截至第 {episode} 集尚未揭晓。")
         return "\n".join(lines)
+
+    async def recap(self, req: RecapRequest) -> RecapResponse:
+        """生成严格受当前播放进度约束的无剧透前情提要（Recap）。"""
+        start = time.perf_counter()
+        meta = self.store.get_pack_meta(req.pack_id)
+        safe_to = max(1, min(req.to_ep, meta.total_episodes))
+        safe_from = max(1, min(req.from_ep, safe_to))
+
+        key_facts = self.store.get_facts_in_range(req.pack_id, safe_from, safe_to, req.position_ms)
+        snap = self.store.get_graph_snapshot(req.pack_id, safe_to, req.position_ms)
+        active_characters = snap.nodes
+        open_fs = (
+            [fs for fs in snap.foreshadowings if fs.status == "open"]
+            if req.include_open_foreshadowings
+            else []
+        )
+
+        # 离线结构化前情提要（作为基准与护栏兜底）
+        range_label = f"第 {safe_to} 集" if safe_from == safe_to else f"第 {safe_from}～{safe_to} 集"
+        if req.position_ms is not None:
+            range_label += f"（截至本集 {req.position_ms / 1000:.1f} 秒）"
+        offline_lines = [f"《{meta.title}》{range_label}无剧透前情提要："]
+        if active_characters:
+            offline_lines.append("【当前已登场角色】")
+            for ch in active_characters[:6]:
+                offline_lines.append(f"- {ch.name}" + (f"：{ch.summary}" if ch.summary else ""))
+        if key_facts:
+            offline_lines.append("【核心已发生剧情】")
+            for f in key_facts[-8:]:
+                offline_lines.append(f"- [EP{f.revealed_at_ep:02d}] {f.summary}")
+        else:
+            offline_lines.append("【核心已发生剧情】\n- 当前选定区间内暂无已解锁事实记录。")
+        if open_fs:
+            offline_lines.append("【当前待解伏笔（未揭晓真相已锁定）】")
+            for fs in open_fs[:4]:
+                offline_lines.append(f"- {fs.title}：{fs.planted_desc}")
+        safe_offline = "\n".join(offline_lines)
+
+        candidate_summary = safe_offline
+        mode, _base, key, _mdl = self.llm._resolve_runtime(req.runtime_llm)
+        use_remote = mode == "openai" and (
+            key.strip() or "127.0.0.1" in _base or "localhost" in _base
+        )
+        if use_remote:
+            masker = EntityMasker(nodes=active_characters, show_titles=self.store.get_pack_titles(req.pack_id))
+            masked_facts = "\n".join(
+                f"- [EP{f.revealed_at_ep:02d}] {masker.mask(f.summary)}" for f in key_facts[-10:]
+            ) or "- 暂无"
+            masked_fs = "\n".join(
+                f"- {masker.mask(fs.title)}：{masker.mask(fs.planted_desc)}" for fs in open_fs[:4]
+            ) or "- 暂无"
+            sys_prompt = (
+                f"你是一个严禁剧透的动漫伴看助手，请严格基于提供的第 1～{safe_to} 集已解锁事实撰写一段简明连贯的前情提要。"
+                "严禁补充任何外部记忆、未来身份或未回收伏笔答案，并原样保留所有 [CHAR_XX] 占位符。"
+            )
+            usr_prompt = f"作品：第 {safe_from}～{safe_to} 集\n已解锁事件：\n{masked_facts}\n待解伏笔：\n{masked_fs}"
+            raw = await self.llm.generate(
+                system_prompt=sys_prompt,
+                user_prompt=usr_prompt,
+                episode=safe_to,
+                facts=key_facts[-6:],
+                masked_query="前情提要",
+                entity_summary_lines=[masker.mask(f"{c.name}：{c.summary}") for c in active_characters[:4] if c.summary],
+                runtime_llm=req.runtime_llm,
+            )
+            candidate_summary = masker.unmask(raw)
+            final_summary, report = self.guardrail.audit(
+                answer=candidate_summary,
+                pack_id=req.pack_id,
+                episode=safe_to,
+                store=self.store,
+                position_ms=req.position_ms,
+                safe_fallback_text=safe_offline,
+            )
+        else:
+            # 离线摘要直接由已时间切片并经入库净化的 Fact/Node/Foreshadowing 组装：
+            # 检查单条是否命中跨实体共现等高危启发式；仅过滤超纲条款而非整段报失败。
+            final_summary, pre_report = self.guardrail.audit(
+                answer=safe_offline,
+                pack_id=req.pack_id,
+                episode=safe_to,
+                store=self.store,
+                position_ms=req.position_ms,
+                safe_fallback_text=safe_offline,
+            )
+            if not pre_report.passed and key_facts:
+                filtered_facts = [
+                    f for f in key_facts[-8:]
+                    if self.guardrail.audit(
+                        answer=f.summary,
+                        pack_id=req.pack_id,
+                        episode=safe_to,
+                        store=self.store,
+                        position_ms=req.position_ms,
+                    )[1].passed
+                ]
+                rebuilt = [f"《{meta.title}》{range_label}无剧透前情提要："]
+                if active_characters:
+                    rebuilt.append("【当前已登场角色】")
+                    for ch in active_characters[:6]:
+                        line = f"- {ch.name}" + (f"：{ch.summary}" if ch.summary else "")
+                        if self.guardrail.audit(answer=line, pack_id=req.pack_id, episode=safe_to, store=self.store, position_ms=req.position_ms)[1].passed:
+                            rebuilt.append(line)
+                rebuilt.append("【核心已发生剧情】")
+                for f in filtered_facts:
+                    tentative = "\n".join([*rebuilt, f"- [EP{f.revealed_at_ep:02d}] {f.summary}"])
+                    if self.guardrail.audit(answer=tentative, pack_id=req.pack_id, episode=safe_to, store=self.store, position_ms=req.position_ms)[1].passed:
+                        rebuilt.append(f"- [EP{f.revealed_at_ep:02d}] {f.summary}")
+                if open_fs:
+                    rebuilt.append("【当前待解伏笔（未揭晓真相已锁定）】")
+                    for fs in open_fs[:4]:
+                        fline = f"- {fs.title}：{fs.planted_desc}"
+                        tentative = "\n".join([*rebuilt, fline])
+                        if self.guardrail.audit(answer=tentative, pack_id=req.pack_id, episode=safe_to, store=self.store, position_ms=req.position_ms)[1].passed:
+                            rebuilt.append(fline)
+                final_summary, report = self.guardrail.audit(
+                    answer="\n".join(rebuilt),
+                    pack_id=req.pack_id,
+                    episode=safe_to,
+                    store=self.store,
+                    position_ms=req.position_ms,
+                    safe_fallback_text="\n".join(rebuilt),
+                )
+            else:
+                report = pre_report
+        if not report.passed:
+            report = report.model_copy(
+                update={"violations": ["检测到未解锁的剧情信息"], "original_leaked_preview": None}
+            )
+
+        elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        return RecapResponse(
+            pack_id=req.pack_id,
+            title=meta.title,
+            from_ep=safe_from,
+            to_ep=safe_to,
+            position_ms=req.position_ms,
+            summary=final_summary,
+            key_facts=key_facts,
+            active_characters=active_characters,
+            open_foreshadowings=open_fs,
+            guardrail_report=report,
+            latency_ms=elapsed_ms,
+        )

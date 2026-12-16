@@ -2,6 +2,12 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.15.0] - 2026-12-16
+- **双端同源 INT8 零分歧对齐**：将浏览器端同源 `textcnn_int8.bin` 与 `textcnn_meta.json` 打包进 Python 核心包并实现矩阵向量化前向推理（单条 ~`0.40 ms`），彻底消除 `hacks` 子集 FP32 ONNX 与 INT8 之间的 2 处边界判定分歧（全量 704 条跨端 `0` 分歧，Python 端 `hacks` F1 从 `0.450` 升至 `0.500`，`timed` F1 升至 `0.6054`）。
+- **Hybrid RRF 检索底座升级**：新增 `OpenAICompatibleEmbedder` 与 SQLite `fact_embeddings` 持久向量缓存（支持维度不匹配及远端异常时无缝回退本地 128 维语义向量）。
+- **无剧透前情提要（Recap）全栈闭环**：新增 `TemporalStore.get_facts_in_range()`、`AntiSpoilerQAEngine.recap()`（含逐条 Guardrail 兜底清理）、`POST /api/recap`、`spoiler-lock recap` CLI、以及扩展侧 `recapStandalone` 与播放页护盾一键「前情提要」按钮。
+- **多番剧 LLM 对抗评测基准**：新增 24 题跨《命运石之门》《魔法少女小圆》《Re:0》的对抗题集（`eval/multi_anime_qa_cases.json`）与三组对照脚本（`eval/llm_adversarial_bench.py`），实测裸奔大模型泄露 19/24 题，SpoilerLock Full 保持 0 泄露与 100% 实体盲化覆盖。
+
 ## [0.14.0] - 2026-12-16
 - 新增 **B 站评论区、楼中楼与右侧相关推荐标题防剧透护盾**（`extension/page_shield.js`）：支持 B 站新版 Web Component Shadow DOM（`bili-comments` / `bili-rich-text`）与传统 Light DOM，对长评论自动分句并用现有离线模型分级检测；命中剧透时施加模糊遮罩与不泄密药丸按钮（点击显影 / 再点隐藏），隐藏态推荐卡片阻止误跳转；弹窗支持独立开关且在全剧「已看完」后自动解除页面遮罩。
 - 新增 **追番五态管理闭环**（在看 / 待看 / 已看完 / 搁置 / 弃番）：在追番中心新增「搁置」「弃番」筛选与管理编辑选项，搁置/弃番作品自动暂停记录、日历提醒与后台自动刷新，并同步纳入 `v3` 本地备份。

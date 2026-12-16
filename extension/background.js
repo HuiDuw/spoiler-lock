@@ -273,6 +273,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } catch (err) {
         sendResponse({ ok: false, error: String(err) });
       }
+      return;
+    }
+
+    if (message.type === "GET_RECAP") {
+      const packId = message.payload.pack_id || "generic";
+      await loadStorage;
+
+      if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
+        try {
+          await ensureStandaloneLoaded();
+          const data = standaloneEngine.recapStandalone(
+            packId,
+            message.payload.from_ep || 1,
+            message.payload.to_ep || 1,
+            packsBundle,
+            message.payload.position_ms ?? null
+          );
+          sendResponse({ ok: true, data });
+        } catch (err) {
+          sendResponse({ ok: false, error: String(err) });
+        }
+        return;
+      }
+
+      try {
+        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/recap`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pack_id: packId,
+            from_ep: message.payload.from_ep || 1,
+            to_ep: message.payload.to_ep || 1,
+            position_ms: message.payload.position_ms ?? null,
+          }),
+        });
+        const data = await r.json();
+        sendResponse({ ok: r.ok, data });
+      } catch (err) {
+        sendResponse({ ok: false, error: String(err) });
+      }
     }
   })().catch(err => sendResponse({ ok: false, error: String(err) }));
   return true;

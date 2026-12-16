@@ -425,6 +425,58 @@
       lines.push(`以上内容严格锁定在第 ${safeEp} 集内，后续剧情已屏蔽。`);
       return { answer: lines.join("\n"), mode: "standalone" };
     }
+
+    recapStandalone(packId, fromEp, toEp, packsBundle, positionMs = null) {
+      const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
+      if (!pack || !toEp) {
+        return { summary: "需要匹配知识包并确认已看完的集数才能生成前情提要。", mode: "standalone" };
+      }
+      const safeTo = Math.max(1, Math.min(toEp, pack.total_episodes));
+      const safeFrom = Math.max(1, Math.min(fromEp || 1, safeTo));
+      const unlocked = item => visible(item, safeTo, positionMs);
+
+      const characters = (pack.entities || []).filter(unlocked).slice(0, 6);
+      const facts = (pack.facts || [])
+        .filter(f => f.revealed_at_ep >= safeFrom && unlocked(f))
+        .slice(-8);
+      const openFs = (pack.foreshadowings || [])
+        .filter(fs => visible({ revealed_at_ep: fs.planted_ep, revealed_at_ms: fs.planted_ms }, safeTo, positionMs))
+        .filter(fs => !visible({ revealed_at_ep: fs.resolved_ep, revealed_at_ms: fs.resolved_ms }, safeTo, positionMs))
+        .slice(0, 4);
+
+      const rangeLabel = safeFrom === safeTo ? `第 ${safeTo} 集` : `第 ${safeFrom}～${safeTo} 集`;
+      const lines = [`《${pack.title}》${rangeLabel}无剧透前情提要（离线）：`];
+      if (positionMs != null) lines.push(`截至本集 ${(positionMs / 1000).toFixed(1)} 秒`);
+      if (characters.length) {
+        lines.push("【已登场角色】");
+        for (const ch of characters) {
+          const profiles = (ch.profiles || []).filter(unlocked).sort((a, b) =>
+            a.revealed_at_ep - b.revealed_at_ep || (a.revealed_at_ms ?? Infinity) - (b.revealed_at_ms ?? Infinity));
+          const latest = profiles[profiles.length - 1];
+          lines.push(`- ${ch.name}` + (latest ? `：${latest.summary}` : ""));
+        }
+      }
+      if (facts.length) {
+        lines.push("【核心已发生剧情】");
+        for (const f of facts) {
+          lines.push(`- [EP${String(f.revealed_at_ep).padStart(2, "0")}] ${f.summary}`);
+        }
+      } else {
+        lines.push("【核心已发生剧情】\n- 当前选定区间内暂无已解锁事实记录。");
+      }
+      if (openFs.length) {
+        lines.push("【待解伏笔（真相已锁定）】");
+        for (const fs of openFs) lines.push(`- ${fs.title}：${fs.planted_desc}`);
+      }
+      return {
+        pack_id: packId,
+        from_ep: safeFrom,
+        to_ep: safeTo,
+        position_ms: positionMs,
+        summary: lines.join("\n"),
+        mode: "standalone",
+      };
+    }
   }
 
   const api = { StandaloneEngine };

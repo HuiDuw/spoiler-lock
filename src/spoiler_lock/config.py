@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     model: str = "deepseek-chat"
     request_timeout: float = 30.0
 
+    embedding_mode: Literal["local", "openai"] = "local"
+    embedding_api_base: str = ""
+    embedding_api_key: str = ""
+    embedding_model: str = "BAAI/bge-m3"
+
     db_path: str = str(PROJECT_ROOT / "data" / "spoiler_lock.db")
     packs_dir: str = str(PROJECT_ROOT / "data" / "packs")
 

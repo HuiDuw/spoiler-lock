@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SpoilerLock · B站追番助手与弹幕护盾",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "本机追番与续看，支持每周日历、更新提醒和观看统计。可选离线弹幕防剧透、按播放进度解锁的剧情问答与知识包。",
   "permissions": [
     "storage", "alarms"

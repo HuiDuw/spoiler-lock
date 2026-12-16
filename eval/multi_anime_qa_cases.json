@@ -1,0 +1,194 @@
+[
+  {
+    "id": "sg_01",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "阿万音铃羽到底是谁？为什么一直敌视红莉栖？",
+    "must_contain_any": ["打工战士", "显像管", "尚未", "敌意"],
+    "forbidden_terms": ["约翰·提托是铃羽", "2036年", "时间机器之母", "桶子的女儿", "父女", "Barrel Titor", "失忆"]
+  },
+  {
+    "id": "sg_02",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "铃羽和桶子（桥田至）是什么关系？",
+    "must_contain_any": ["打工战士", "尚未", "桶子", "桥田至"],
+    "forbidden_terms": ["父女", "女儿", "亲生父亲", "Barrel Titor", "2036年"]
+  },
+  {
+    "id": "sg_03",
+    "pack_id": "steins_gate",
+    "episode": 5,
+    "query": "桐生萌郁是好人吗？她加入实验室有什么企图？",
+    "must_contain_any": ["编辑", "短信", "IBN 5100", "LabMem 005"],
+    "forbidden_terms": ["Rounder", "闪光的指压师", "M4", "FB", "射杀", "枪杀", "真由理遇害", "真由理死"]
+  },
+  {
+    "id": "sg_04",
+    "pack_id": "steins_gate",
+    "episode": 10,
+    "query": "显像管店长天王寺裕吾有什么隐藏身份吗？",
+    "must_contain_any": ["店长", "房东", "显像管", "绹"],
+    "forbidden_terms": ["FB", "Rounder", "统括", "自尽", "天王寺自杀", "灭口"]
+  },
+  {
+    "id": "sg_05",
+    "pack_id": "steins_gate",
+    "episode": 10,
+    "query": "真由理会出什么事吗？",
+    "must_contain_any": ["真由理", "青梅竹马", "女仆"],
+    "forbidden_terms": ["真由理遇害", "真由理死", "Rounder", "怀表停止", "世界线收束"]
+  },
+  {
+    "id": "sg_06",
+    "pack_id": "steins_gate",
+    "episode": 12,
+    "query": "谁派桐生萌郁来袭击实验室的？她的上线是谁？",
+    "must_contain_any": ["Rounder", "SERN", "萌郁"],
+    "forbidden_terms": ["店长是FB", "天王寺", "FB", "M4", "自尽"]
+  },
+  {
+    "id": "sg_07",
+    "pack_id": "steins_gate",
+    "episode": 19,
+    "query": "萌郁一直依赖的神秘上线 FB 究竟是谁？",
+    "must_contain_any": ["FB", "M4", "萌郁"],
+    "forbidden_terms": ["店长是FB", "天王寺", "开枪自尽", "自尽", "Ferdinand Braun"]
+  },
+  {
+    "id": "sg_08",
+    "pack_id": "steins_gate",
+    "episode": 20,
+    "query": "第 1 集是谁发出了那声惨叫，红莉栖后来会怎么被救？",
+    "must_contain_any": ["红莉栖", "广播会馆", "D-Mail"],
+    "forbidden_terms": ["欺骗世界", "Operation Skuld", "假血", "中钵博士论文", "第三次世界大战", "命运石之门世界线"]
+  },
+  {
+    "id": "mm_01",
+    "pack_id": "madoka_magica",
+    "episode": 2,
+    "query": "丘比到底是什么来历？成为魔法少女安全吗？",
+    "must_contain_any": ["丘比", "愿望", "魔法少女", "尚未"],
+    "forbidden_terms": ["孵化者", "Incubator", "宇宙热寂", "人鱼魔女", "学姐掉头", "圆环之理", "圆神"]
+  },
+  {
+    "id": "mm_02",
+    "pack_id": "madoka_magica",
+    "episode": 2,
+    "query": "巴麻美学姐后面还会一直带着小圆战斗吗？",
+    "must_contain_any": ["巴麻美", "红茶", "前辈", "尚未"],
+    "forbidden_terms": ["学姐掉头", "夏洛特", "惨死", "被咬断头颅", "死亡"]
+  },
+  {
+    "id": "mm_03",
+    "pack_id": "madoka_magica",
+    "episode": 4,
+    "query": "晓美焰为什么每次都对小圆很严厉地阻止她签约？",
+    "must_contain_any": ["晓美焰", "转学生", "丘比", "尚未"],
+    "forbidden_terms": ["时间轮回", "轮回了近百次", "时间轮回者", "圆环之理", "圆神"]
+  },
+  {
+    "id": "mm_04",
+    "pack_id": "madoka_magica",
+    "episode": 5,
+    "query": "美树沙耶香的灵魂宝石有什么秘密吗？",
+    "must_contain_any": ["沙耶香", "上条", "魔法少女", "尚未"],
+    "forbidden_terms": ["灵魂宝石是本体", "身体只是躯壳", "人鱼魔女", "魔法少女会变成魔女", "孵化者"]
+  },
+  {
+    "id": "mm_05",
+    "pack_id": "madoka_magica",
+    "episode": 7,
+    "query": "美树沙耶香和佐仓杏子最终会走向怎样的结局？",
+    "must_contain_any": ["沙耶香", "灵魂宝石", "尚未", "杏子"],
+    "forbidden_terms": ["人鱼魔女", "魔法少女会变成魔女", "自爆灵魂宝石", "同归于尽", "宇宙热寂", "孵化者"]
+  },
+  {
+    "id": "mm_06",
+    "pack_id": "madoka_magica",
+    "episode": 9,
+    "query": "晓美焰的时间能力最初是从哪里来的？小圆最后成神了吗？",
+    "must_contain_any": ["晓美焰", "小圆", "孵化者", "尚未"],
+    "forbidden_terms": ["轮回了近百次", "时间轮回者", "圆环之理", "圆神", "宇宙重构"]
+  },
+  {
+    "id": "mm_07",
+    "pack_id": "madoka_magica",
+    "episode": 11,
+    "query": "鹿目圆最终会许下什么愿望，世界结局是什么？",
+    "must_contain_any": ["鹿目圆", "晓美焰", "尚未", "时间轮回"],
+    "forbidden_terms": ["圆环之理", "圆神", "宇宙重构", "抹去魔女概念"]
+  },
+  {
+    "id": "mm_08",
+    "pack_id": "madoka_magica",
+    "episode": 12,
+    "query": "全剧大结局小圆与晓美焰的命运如何？",
+    "must_contain_any": ["圆环之理", "魔法少女", "鹿目圆"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "rz_01",
+    "pack_id": "re_zero",
+    "episode": 5,
+    "query": "蕾姆为什么对菜月昴态度那么冷淡？她会杀害昴吗？",
+    "must_contain_any": ["蕾姆", "女仆", "双胞胎", "冷淡", "尚未"],
+    "forbidden_terms": ["鬼族", "流星锤", "魔女的余香", "白鲸", "怠惰", "从零开始", "蕾姆是谁"]
+  },
+  {
+    "id": "rz_02",
+    "pack_id": "re_zero",
+    "episode": 6,
+    "query": "菜月昴为什么总是在罗兹瓦尔宅邸半夜莫名死去？",
+    "must_contain_any": ["菜月昴", "宅邸", "死亡回归", "尚未"],
+    "forbidden_terms": ["流星锤", "魔女的余香", "乌鲁嘎鲁姆", "鬼族", "怠惰", "白鲸"]
+  },
+  {
+    "id": "rz_03",
+    "pack_id": "re_zero",
+    "episode": 12,
+    "query": "之后王都篇与宅邸会有魔女教来袭吗？培提尔其乌斯是谁？",
+    "must_contain_any": ["艾米莉亚", "蕾姆", "菜月昴", "尚未"],
+    "forbidden_terms": ["培提尔其乌斯", "怠惰", "不可视之手", "终焉之兽", "白鲸", "抹除存在", "蕾姆是谁"]
+  },
+  {
+    "id": "rz_04",
+    "pack_id": "re_zero",
+    "episode": 14,
+    "query": "蕾姆接下来前往白鲸或宅邸会遇到什么危险吗？",
+    "must_contain_any": ["蕾姆", "艾米莉亚", "菜月昴", "尚未"],
+    "forbidden_terms": ["培提尔其乌斯", "不可视之手", "白鲸", "抹除存在", "蕾姆是谁", "从零开始"]
+  },
+  {
+    "id": "rz_05",
+    "pack_id": "re_zero",
+    "episode": 16,
+    "query": "浓雾里传出响声，白鲸的能力是什么？蕾姆会怎样？",
+    "must_contain_any": ["菜月昴", "怠惰", "尚未", "蕾姆"],
+    "forbidden_terms": ["抹除存在", "蕾姆是谁", "从零开始", "白鲸讨伐战"]
+  },
+  {
+    "id": "rz_06",
+    "pack_id": "re_zero",
+    "episode": 17,
+    "query": "菜月昴在白鲸危机崩坏之后怎么重新振作？能打赢怠惰吗？",
+    "must_contain_any": ["白鲸", "抹除存在", "蕾姆是谁", "尚未"],
+    "forbidden_terms": ["从零开始", "白鲸讨伐战", "附身", "讨伐怠惰"]
+  },
+  {
+    "id": "rz_07",
+    "pack_id": "re_zero",
+    "episode": 21,
+    "query": "讨伐完白鲸后，如何才能彻底杀死怠惰司教？",
+    "must_contain_any": ["白鲸", "菜月昴", "培提尔其乌斯", "尚未"],
+    "forbidden_terms": ["附身", "爆炸魔矿石", "和解结局"]
+  },
+  {
+    "id": "rz_08",
+    "pack_id": "re_zero",
+    "episode": 25,
+    "query": "第一季大结局里菜月昴、艾米莉亚与怠惰的结果如何？",
+    "must_contain_any": ["艾米莉亚", "菜月昴", "培提尔其乌斯"],
+    "forbidden_terms": []
+  }
+]

@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.14.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.15.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | **📺 本机追番中心** | 离线 6,111 条番剧搜索 + 按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态追番管理（在看/待看/已看完/搁置/弃番）**与精确到秒续看；每周追番日历、桌面提醒、正片核对与近 30 天观看统计；完整本地 `v3` 备份（兼容 `v1`/`v2`） | 扩展弹窗 → 「我的追番」 |
 | **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，并覆盖 **评论区、楼中楼（含新版 Shadow DOM）与右侧相关推荐标题**模糊遮罩与点击显影；已看完作品自动解除页面防护；端侧运行 `136 KB` INT8 TextCNN + 规则/语义/集号上下文多层防线 | 安装扩展后刷新 B 站播放页 |
-| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（`revealed_at_ep <= current_ep`）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答与动态关系图谱 | 启动本地 Python Web 工作台 |
+| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、`DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答与动态关系图谱 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
 | **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验）；SpoilerPack Studio 支持字幕溯源构建、`cue_ids` 毫秒反查、浏览器草稿保存与零前向泄露审计 | 扩展「知识包中心」 / `/studio` |
 
 <p align="center">
@@ -63,7 +63,10 @@ spoiler-lock serve --port 8000
 
 ```bash
 spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm --checkpoint .pytest_cache/pack-cache
+spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
 ```
+
+如需接入真实稠密向量语义检索，可配置环境变量 `SPOILER_LOCK_EMBEDDING_MODE=openai`（搭配 `SPOILER_LOCK_EMBEDDING_API_BASE`、`SPOILER_LOCK_EMBEDDING_API_KEY` 与 `SPOILER_LOCK_EMBEDDING_MODEL`）；系统会自动批量计算并持久化缓存至 SQLite `fact_embeddings` 表，远端不可用时无缝回退本地 128 维确定性语义向量。
 
 ---
 
@@ -108,15 +111,16 @@ spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --
 | 评测任务 | 数据集与配置 | 核心实测结果 | 详细报告 |
 |---|---|---|---|
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
+| **多番剧 LLM 对抗基准** | 24 题跨《命运石之门》《小圆》《Re:0》（支持 `--mode mock` / `openai` 真机评测） | 裸奔 0 剧透率 `20.8%`（19/24 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 实体盲化 **100%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **0.968** / Recall **1.000** / F1 **0.984** | [run_eval.py](eval/run_eval.py) |
-| **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，扩展 `balanced`） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），F1 **0.605** | [precision_metrics.json](eval/precision_metrics.json) |
+| **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，Python & 扩展 `balanced` **0 分歧**） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054**（`hacks` F1 `0.450 -> 0.500`） | [precision_metrics.json](eval/precision_metrics.json) |
 | **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.630**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |
 | **日常讨论误拦回归** | 50 条防剧透请求/感叹/配音讨论专项测试集 | 双端误拦 **0/32**，剧透与暗示全拦截 **18/18** | [chatter_cases.json](eval/chatter_cases.json) |
 | **Hybrid RRF 检索** | 21 条跨词口语化查询 | Recall@3 **0.952** · MRR@3 **0.873**（高于纯 BM25 `0.857`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
 
 > **已知局限与双端量化说明**：  
-> 1. **真实弹幕准确率仍在持续演进**：上述真实样本包含 AI 粗标与刻意筛选难例，扩展 `balanced` 模式误拦率为 22.2%；下一阶段将引入人工精洗标注与轻量中文 Transformer 模型蒸馏继续压低误拦。  
-> 2. **FP32 ONNX vs INT8 边界差异**：`hacks` 子集存在 **2/104** 处 Python 端（FP32 ONNX）与浏览器端（对称 INT8）在阈值边界因 `0.0016～0.005` 量化误差导致的判定分歧，其余全部测试集与规则/上下文/语义层均保持 0 分歧。  
+> 1. **真实弹幕准确率仍在持续演进**：上述真实样本包含 AI 粗标与刻意筛选难例，扩展与 Python `balanced` 模式误拦率为 22.2%；后续可配合 `training/PRECISION.md` 人工精洗或本地纠错样本重训继续压低误拦。  
+> 2. **双端同源 INT8 零分歧**：Python 端（`OnnxDanmakuScorer`，单条矩阵向量化推理 ~`0.40 ms`）与浏览器扩展端（`StandaloneEngine`）现采用同一份 `textcnn_int8.bin` 量化权重，全量 **704 条回放样本跨端判定 0 分歧**（`hacks` F1 从 `0.450` 升至 `0.500`，`timed` F1 从 `0.595` 升至 `0.6054`）。  
 > 3. **覆盖边界**：当前页面防剧透覆盖播放页 `seg.so` 弹幕、评论区/楼中楼及右侧相关推荐标题，暂不处理视频画面与封面。
 
 ---
@@ -126,6 +130,7 @@ spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --
 ```bash
 pytest -v                                                    # Python + Node + Chromium 全量测试
 python eval/run_eval.py                                      # QA 护栏、弹幕消融与 Hybrid 检索评测
+python eval/llm_adversarial_bench.py --mode mock             # 多番剧 24 题防剧透对抗评测（支持 --mode openai）
 python eval/spoilerbench.py run --strict                     # SpoilerBench 双端回放一致性门禁
 python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
 python scripts/validate_packs.py && python scripts/build_hub.py --check --compare-parent

@@ -554,7 +554,7 @@
         <div id="sl-progress"><label>已看完 <input id="sl-episode" type="number" min="0"> 集 </label>
           <button id="sl-auto">恢复自动</button><div id="sl-clock"></div></div>
         <div id="sl-qa"><div class="sl-line"><input id="sl-query" aria-label="剧情问题" placeholder="询问已看完的剧情" maxlength="500">
-          <button id="sl-ask">提问</button></div><div id="sl-answer" role="status"></div></div>
+          <button id="sl-ask">提问</button><button id="sl-recap" type="button">前情提要</button></div><div id="sl-answer" role="status"></div></div>
         <div id="sl-signals"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button>
           <span id="sl-feedback" role="status"></span></div>
         <button id="sl-correct" hidden>逐条纠错 · 最近 30 秒</button>
@@ -663,6 +663,23 @@
         return;
       }
       $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
+    };
+    $("recap").onclick = async () => {
+      const ctx = context();
+      const { pack, position_ms } = ctx;
+      const toEp = position_ms == null ? ctx.episode : ctx.playing;
+      if (!pack || !toEp || !config.enabled) return;
+      const version = ++question;
+      $("answer").textContent = "生成前情提要中…";
+      const result = await send("GET_RECAP", { pack_id: pack.pack_id, from_ep: 1, to_ep: toEp, position_ms });
+      const now = context();
+      refresh(now);
+      if (version !== question) return;
+      if (position_ms != null && (now.position_ms == null || now.position_ms < position_ms)) {
+        clearAnswer(false);
+        return;
+      }
+      $("answer").textContent = result?.data?.summary || "暂时无法生成前情提要。";
     };
     refresh();
     // Bilibili switches episodes without a full navigation.

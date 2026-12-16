@@ -29,14 +29,16 @@ _LABEL_MAP: dict[int, Literal["SAFE", "MILD_HINT", "HARD_SPOILER"]] = {
     1: "MILD_HINT",
     2: "HARD_SPOILER",
 }
+_PKG_INT8_BIN = Path(__file__).resolve().parent / "textcnn_int8.bin"
+_PKG_INT8_META = Path(__file__).resolve().parent / "textcnn_meta.json"
 
 
 class OnnxDanmakuScorer(L2ModelScorer):
-    """结合「进度时间切片词表 + TextCNN ONNX 推理」的混合 L2 评分器。
+    """结合「进度时间切片词表 + 同源 INT8 / ONNX TextCNN 推理」的混合 L2 评分器。
 
     - 首先检查当前进度之后的未来高危词条与跨身份共现（保证随集数动态翻转 100% 精确）；
-    - 然后使用 ONNX Runtime 对隐晦剧透、黑话暗示及未见泛化句式执行毫秒级神经网络推理；
-    - 支持关闭进度感知模式的纯模型消融对照（`enable_temporal_guard=False`）。
+    - 默认加载与浏览器扩展同源的 INT8 反量化权重执行前向推理，消除 FP32/INT8 跨端边界分歧；
+    - 当显式指定自定义 `model_path` 或 INT8 资产不可用时，回退至 `onnxruntime` 推理。
     """
 
     def __init__(
@@ -44,7 +46,10 @@ class OnnxDanmakuScorer(L2ModelScorer):
         model_path: str | Path | None = None,
         vocab_path: str | Path | None = None,
         enable_temporal_guard: bool = True,
+        int8_bin_path: str | Path | None = None,
+        int8_meta_path: str | Path | None = None,
     ) -> None:
+        custom_onnx = model_path is not None or vocab_path is not None
         self.model_path = Path(model_path or (PROJECT_ROOT / "models" / "danmaku_classifier.onnx"))
         self.vocab_path = Path(vocab_path or (PROJECT_ROOT / "models" / "vocab.json"))
         self.enable_temporal_guard = enable_temporal_guard
@@ -52,10 +57,29 @@ class OnnxDanmakuScorer(L2ModelScorer):
 
         self.available = False
         self._session = None
+        self._int8_weights: dict[str, np.ndarray] | None = None
         self._vocab: dict[str, int] = {}
         self._max_len = 64
 
-        if ort is not None and self.model_path.exists() and self.vocab_path.exists():
+        bin_path = Path(int8_bin_path) if int8_bin_path else _PKG_INT8_BIN
+        meta_path = Path(int8_meta_path) if int8_meta_path else _PKG_INT8_META
+
+        if not custom_onnx and bin_path.exists() and meta_path.exists():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            self._max_len = int(meta.get("max_len", 64))
+            self._vocab = {str(k): int(v) for k, v in meta["vocab"].items()}
+            raw_int8 = np.frombuffer(bin_path.read_bytes(), dtype=np.int8)
+            weights: dict[str, np.ndarray] = {}
+            for name, info in meta["tensors"].items():
+                off = int(info["offset"])
+                length = int(info["length"])
+                scale = float(info["scale"])
+                shape = tuple(int(s) for s in info["shape"])
+                arr = raw_int8[off : off + length].astype(np.float64) * scale
+                weights[name] = arr.reshape(shape)
+            self._int8_weights = weights
+            self.available = True
+        elif ort is not None and self.model_path.exists() and self.vocab_path.exists():
             vocab_payload = json.loads(self.vocab_path.read_text(encoding="utf-8"))
             self._max_len = int(vocab_payload.get("max_len", 64))
             self._vocab = {str(k): int(v) for k, v in vocab_payload["vocab"].items()}
@@ -71,6 +95,27 @@ class OnnxDanmakuScorer(L2ModelScorer):
             arr[0, i] = self._vocab.get(ch, 1)  # 1 = <UNK>
         return arr
 
+    def _forward_int8(self, text: str) -> np.ndarray:
+        """与浏览器 `StandaloneEngine.predict()` 严格一致的反量化 TextCNN 前向计算。"""
+        assert self._int8_weights is not None
+        # 与 JS 一致：仅遍历实际字符有效窗口 + 至多 1 个纯 padding 窗口，并用向量化矩阵乘加速
+        ids = self._encode(text)[0]
+        emb_table = self._int8_weights["embedding.weight"]  # (vocab, dim)
+        length = min(len(text), self._max_len)
+        pooled_parts: list[np.ndarray] = []
+        for idx in range(3):
+            w = self._int8_weights[f"convs.{idx}.weight"]  # (channels, dim, k)
+            b = self._int8_weights[f"convs.{idx}.bias"]    # (channels,)
+            k = w.shape[2]
+            eff_len = min(self._max_len, length + k)
+            emb = emb_table[ids[:eff_len]]  # (eff_len, dim)
+            windows = np.lib.stride_tricks.sliding_window_view(emb, k, axis=0)  # (win, dim, k)
+            conv_out = np.einsum("wdk,cdk->wc", windows, w) + b
+            best = np.maximum(0.0, conv_out.max(axis=0))
+            pooled_parts.append(best)
+        feat = np.concatenate(pooled_parts)
+        return self._int8_weights["fc.weight"] @ feat + self._int8_weights["fc.bias"]
+
     @staticmethod
     def _softmax(logits: np.ndarray) -> np.ndarray:
         shifted = logits - np.max(logits)
@@ -84,7 +129,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
         future_terms: list[SpoilerTerm],
         pack_id: str = "generic",
     ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
-        if not self.available or self._session is None:
+        if not self.available or (self._session is None and self._int8_weights is None):
             return self._fallback.score(text, episode, future_terms, pack_id)
 
         cleaned = text.strip()
@@ -118,9 +163,12 @@ class OnnxDanmakuScorer(L2ModelScorer):
             if _CURRENT_REACTION_SAFE_RE.match(cleaned) and not _RISK_POINTER_RE.search(cleaned):
                 return ("SAFE", 0.93, "当前剧情常规情绪弹幕", [])
 
-        # 2. ONNX TextCNN 神经网络前向推理
-        input_ids = self._encode(cleaned)
-        logits = self._session.run(["logits"], {"input_ids": input_ids})[0][0]
+        # 2. 同源 INT8 / ONNX TextCNN 神经网络前向推理
+        if self._int8_weights is not None:
+            logits = self._forward_int8(cleaned)
+        else:
+            input_ids = self._encode(cleaned)
+            logits = self._session.run(["logits"], {"input_ids": input_ids})[0][0]
         probs = self._softmax(logits)
         pred_cls = int(np.argmax(probs))
         conf = float(probs[pred_cls])

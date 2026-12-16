@@ -60,8 +60,9 @@ def export_model_bundle() -> tuple[Path, Path]:
         bin_chunks.append(raw_bytes)
         offset += len(raw_bytes)
 
+    bin_bytes = b"".join(bin_chunks)
     bin_path = ASSETS_DIR / "textcnn_int8.bin"
-    bin_path.write_bytes(b"".join(bin_chunks))
+    bin_path.write_bytes(bin_bytes)
 
     vocab_payload = json.loads(VOCAB_PATH.read_text(encoding="utf-8"))
     meta_payload = {
@@ -71,8 +72,15 @@ def export_model_bundle() -> tuple[Path, Path]:
         "vocab": vocab_payload["vocab"],
         "tensors": tensors_meta,
     }
+    meta_text = json.dumps(meta_payload, ensure_ascii=False)
     meta_path = ASSETS_DIR / "textcnn_meta.json"
-    meta_path.write_text(json.dumps(meta_payload, ensure_ascii=False), encoding="utf-8")
+    meta_path.write_text(meta_text, encoding="utf-8")
+
+    # 同步一份至 Python 包内，保证 Python 与扩展使用同源 INT8 权重实现 0 分歧
+    pkg_dir = ROOT / "src" / "spoiler_lock" / "danmaku"
+    if pkg_dir.exists():
+        (pkg_dir / "textcnn_int8.bin").write_bytes(bin_bytes)
+        (pkg_dir / "textcnn_meta.json").write_text(meta_text, encoding="utf-8")
     return bin_path, meta_path
 
 

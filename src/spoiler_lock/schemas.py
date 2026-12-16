@@ -316,6 +316,39 @@ class ArenaResponse(BaseModel):
     protected: QAResponse
 
 
+class RecapRequest(BaseModel):
+    """严格进度锁死的无剧透前情提要请求。"""
+
+    pack_id: str = "steins_gate"
+    from_ep: int = Field(default=1, ge=1)
+    to_ep: int = Field(..., ge=1)
+    position_ms: Millis | None = None
+    include_open_foreshadowings: bool = True
+    runtime_llm: Optional[RuntimeLLMConfig] = None
+
+    @model_validator(mode="after")
+    def validate_range(self):
+        if self.from_ep > self.to_ep:
+            raise ValueError("起始集数不能大于结束集数")
+        return self
+
+
+class RecapResponse(BaseModel):
+    """经过第三层护栏审计的无剧透前情提要响应。"""
+
+    pack_id: str
+    title: str
+    from_ep: int
+    to_ep: int
+    position_ms: Millis | None = None
+    summary: str
+    key_facts: list[RetrievedFactItem]
+    active_characters: list[GraphNodeView]
+    open_foreshadowings: list[ForeshadowingView]
+    guardrail_report: GuardrailReport
+    latency_ms: float
+
+
 class DanmakuItem(BaseModel):
     """单条待检测弹幕输入。"""
 

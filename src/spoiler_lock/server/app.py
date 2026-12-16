@@ -23,8 +23,11 @@ from spoiler_lock.schemas import (
     PackSummary,
     QARequest,
     QAResponse,
+    RecapRequest,
+    RecapResponse,
 )
 from spoiler_lock.server.studio import BuildJobs, router as studio_router
+from spoiler_lock.store.hybrid_retriever import build_embedder
 from spoiler_lock.store.temporal_store import TemporalStore
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -33,7 +36,7 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 def create_app(settings: Settings | None = None) -> FastAPI:
     """构建并初始化 FastAPI 应用实例，方便测试注入自定义配置。"""
     cfg = settings or get_settings()
-    store = TemporalStore(cfg.db_path)
+    store = TemporalStore(cfg.db_path, embedder=build_embedder(cfg))
     store.ingest_from_dir(cfg.packs_dir)
     qa_engine = AntiSpoilerQAEngine(store=store, settings=cfg)
     danmaku_shield = DanmakuShield(store=store, settings=cfg)
@@ -109,6 +112,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def compare_arena(req: ArenaRequest) -> ArenaResponse:
         try:
             return await qa_engine.compare_arena(req)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/recap", response_model=RecapResponse)
+    async def build_recap(req: RecapRequest) -> RecapResponse:
+        try:
+            return await qa_engine.recap(req)
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 

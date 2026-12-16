@@ -90,18 +90,18 @@
     "hacks": {
       "python": {
         "before": {
-          "tp": 9,
-          "fp": 23,
-          "fn": 3,
-          "tn": 69,
-          "f1": 0.4091
+          "tp": 10,
+          "fp": 22,
+          "fn": 2,
+          "tn": 70,
+          "f1": 0.4545
         },
         "after": {
-          "tp": 9,
-          "fp": 19,
-          "fn": 3,
-          "tn": 73,
-          "f1": 0.45
+          "tp": 10,
+          "fp": 18,
+          "fn": 2,
+          "tn": 74,
+          "f1": 0.5
         },
         "lost": 0,
         "new_false_positives": 0
@@ -124,25 +124,25 @@
         "lost": 0,
         "new_false_positives": 0
       },
-      "before_differences": 2,
-      "after_differences": 2,
+      "before_differences": 0,
+      "after_differences": 0,
       "new_differences": 0
     },
     "timed": {
       "python": {
         "before": {
-          "tp": 55,
-          "fp": 70,
-          "fn": 18,
-          "tn": 182,
-          "f1": 0.5556
+          "tp": 56,
+          "fp": 69,
+          "fn": 17,
+          "tn": 183,
+          "f1": 0.5657
         },
         "after": {
-          "tp": 55,
-          "fp": 57,
-          "fn": 18,
-          "tn": 195,
-          "f1": 0.5946
+          "tp": 56,
+          "fp": 56,
+          "fn": 17,
+          "tn": 196,
+          "f1": 0.6054
         },
         "lost": 0,
         "new_false_positives": 0
@@ -165,8 +165,8 @@
         "lost": 0,
         "new_false_positives": 0
       },
-      "before_differences": 2,
-      "after_differences": 2,
+      "before_differences": 0,
+      "after_differences": 0,
       "new_differences": 0
     },
     "dev": {
@@ -295,17 +295,17 @@
     "generic_fixtures": {
       "python": {
         "before": {
-          "tp": 36,
+          "tp": 54,
           "fp": 0,
           "fn": 0,
-          "tn": 32,
+          "tn": 64,
           "f1": 1.0
         },
         "after": {
-          "tp": 36,
+          "tp": 54,
           "fp": 0,
           "fn": 0,
-          "tn": 32,
+          "tn": 64,
           "f1": 1.0
         },
         "lost": 0,
@@ -313,17 +313,17 @@
       },
       "extension": {
         "before": {
-          "tp": 36,
+          "tp": 54,
           "fp": 0,
           "fn": 0,
-          "tn": 32,
+          "tn": 64,
           "f1": 1.0
         },
         "after": {
-          "tp": 36,
+          "tp": 54,
           "fp": 0,
           "fn": 0,
-          "tn": 32,
+          "tn": 64,
           "f1": 1.0
         },
         "lost": 0,

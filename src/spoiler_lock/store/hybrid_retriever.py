@@ -6,8 +6,9 @@ import hashlib
 import math
 import re
 from collections import Counter
-from typing import Iterable
+from typing import Callable, Iterable
 
+import httpx
 import numpy as np
 
 # 跨词语义概念锚点词典：把口语化描述映射到剧情核心概念，解决纯字面 BM25 跨词召回盲区
@@ -36,6 +37,7 @@ class LocalSemanticEmbedder:
 
     def __init__(self, dim: int = 128) -> None:
         self.dim = dim
+        self.model_key = f"local_hash_{dim}"
 
     def _expand_concepts(self, text: str) -> list[str]:
         lowered = text.lower()
@@ -71,6 +73,91 @@ class LocalSemanticEmbedder:
         if norm > 1e-9:
             vec /= norm
         return vec
+
+    def embed_batch(self, texts: list[str]) -> list[np.ndarray]:
+        return [self.embed(t) for t in texts]
+
+
+class OpenAICompatibleEmbedder:
+    """OpenAI `/embeddings` 兼容的真实稠密向量编码器，失败时安全降级本地语义向量。"""
+
+    def __init__(
+        self,
+        api_base: str,
+        api_key: str,
+        model: str,
+        timeout: float = 15.0,
+        fallback: LocalSemanticEmbedder | None = None,
+        client_factory: Callable[[], httpx.Client] | None = None,
+    ) -> None:
+        self.api_base = (api_base or "").rstrip("/")
+        self.api_key = api_key or ""
+        self.model = model
+        self.timeout = timeout
+        self.fallback = fallback or LocalSemanticEmbedder()
+        self._client_factory = client_factory
+        self.model_key = f"openai:{model}"
+        self.using_fallback = False
+
+    def _post_embeddings(self, texts: list[str]) -> list[np.ndarray]:
+        if not self.api_base or (
+            not self.api_key.strip()
+            and "127.0.0.1" not in self.api_base
+            and "localhost" not in self.api_base
+        ):
+            raise ValueError("Embedding API 未配置")
+
+        url = f"{self.api_base}/embeddings"
+        headers = {
+            "Authorization": f"Bearer {self.api_key or 'ollama'}",
+            "Content-Type": "application/json",
+        }
+        payload = {"model": self.model, "input": texts}
+        client = (
+            self._client_factory()
+            if self._client_factory is not None
+            else httpx.Client(timeout=self.timeout)
+        )
+        with client:
+            resp = client.post(url, headers=headers, json=payload)
+            resp.raise_for_status()
+            body = resp.json()
+
+        items = sorted(body["data"], key=lambda x: x["index"])
+        if len(items) != len(texts):
+            raise ValueError("Embedding 返回数量不匹配")
+        vectors: list[np.ndarray] = []
+        for item in items:
+            vec = np.asarray(item["embedding"], dtype=np.float32)
+            norm = float(np.linalg.norm(vec))
+            if norm > 1e-9:
+                vec = vec / norm
+            vectors.append(vec)
+        return vectors
+
+    def embed(self, text: str) -> np.ndarray:
+        return self.embed_batch([text])[0]
+
+    def embed_batch(self, texts: list[str]) -> list[np.ndarray]:
+        if not texts:
+            return []
+        try:
+            vecs = self._post_embeddings(texts)
+            self.using_fallback = False
+            return vecs
+        except Exception:
+            self.using_fallback = True
+            return self.fallback.embed_batch(texts)
+
+
+def build_embedder(settings=None):
+    """根据配置构建本地或兼容 OpenAI `/embeddings` 的语义编码器。"""
+    if settings is not None and getattr(settings, "embedding_mode", "local") == "openai":
+        base = getattr(settings, "embedding_api_base", "") or getattr(settings, "api_base", "")
+        key = getattr(settings, "embedding_api_key", "") or getattr(settings, "api_key", "")
+        model = getattr(settings, "embedding_model", "") or "BAAI/bge-m3"
+        return OpenAICompatibleEmbedder(api_base=base, api_key=key, model=model)
+    return LocalSemanticEmbedder()
 
 
 def reciprocal_rank_fusion(

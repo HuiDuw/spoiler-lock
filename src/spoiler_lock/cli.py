@@ -14,7 +14,7 @@ from rich.table import Table
 from spoiler_lock.builder.pack_builder import PackBuilder
 from spoiler_lock.config import get_settings
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
-from spoiler_lock.schemas import QARequest
+from spoiler_lock.schemas import QARequest, RecapRequest
 from spoiler_lock.store.temporal_store import TemporalStore
 
 app = typer.Typer(
@@ -69,6 +69,30 @@ def ask(
     pos_tag = f" ({at_sec:.1f}s)" if at_sec is not None else ""
     title = f"SpoilerLock · {pack} · 锁定进度 EP{resp.episode:02d}{pos_tag} · 耗时 {resp.latency_ms}ms"
     console.print(Panel(resp.answer, title=title, border_style="yellow" if resp.guardrail_report.passed else "red"))
+
+
+@app.command("recap")
+def recap(
+    pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
+    from_ep: int = typer.Option(1, "--from-ep", min=1, help="起始集数"),
+    to_ep: int = typer.Option(..., "--to-ep", min=1, help="已看完集数（指定 --at-sec 时表示正在观看的集数）"),
+    at_sec: float | None = typer.Option(None, "--at-sec", min=0.0, help="当前集播放秒数（秒级解锁）"),
+) -> None:
+    """生成严格按集数和秒数锁死的无剧透前情提要（Recap）。"""
+    settings = get_settings()
+    store = _load_store()
+    engine = AntiSpoilerQAEngine(store=store, settings=settings)
+    position_ms = round(at_sec * 1000) if at_sec is not None else None
+    resp = asyncio.run(
+        engine.recap(RecapRequest(pack_id=pack, from_ep=from_ep, to_ep=to_ep, position_ms=position_ms))
+    )
+    console.print(
+        Panel(
+            resp.summary,
+            title=f"SpoilerLock Recap · 《{resp.title}》 EP{resp.from_ep:02d}~EP{resp.to_ep:02d}",
+            border_style="green",
+        )
+    )
 
     if not resp.guardrail_report.passed:
         console.print("[red]第三层护栏已阻断违规输出，触发细节：[/red]")

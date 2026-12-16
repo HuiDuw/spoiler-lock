@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -62,10 +63,11 @@ class TemporalStore:
     确保未来集数数据无法进入推理上下文。
     """
 
-    def __init__(self, db_path: str | Path) -> None:
+    def __init__(self, db_path: str | Path, embedder=None) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._embedder = LocalSemanticEmbedder()
+        self._local_embedder = LocalSemanticEmbedder()
+        self._embedder = embedder or self._local_embedder
         self._init_schema()
 
     @contextmanager
@@ -170,6 +172,17 @@ class TemporalStore:
                 CREATE INDEX IF NOT EXISTS idx_facts_ep ON facts(pack_id, revealed_at_ep);
                 CREATE INDEX IF NOT EXISTS idx_edges_ep ON edges(pack_id, valid_from_ep, valid_to_ep);
                 CREATE INDEX IF NOT EXISTS idx_lexicon_ep ON spoiler_lexicon(pack_id, revealed_at_ep);
+
+                CREATE TABLE IF NOT EXISTS fact_embeddings (
+                    pack_id TEXT NOT NULL,
+                    fact_id TEXT NOT NULL,
+                    model_key TEXT NOT NULL,
+                    dim INTEGER NOT NULL,
+                    text_sha256 TEXT NOT NULL,
+                    vec_blob BLOB NOT NULL,
+                    PRIMARY KEY (pack_id, fact_id, model_key),
+                    FOREIGN KEY (pack_id) REFERENCES packs(pack_id) ON DELETE CASCADE
+                );
                 """
             )
 
@@ -504,6 +517,13 @@ class TemporalStore:
         q_tokens = _extract_cjk_ngrams(query)
         q_counter = Counter(q_tokens)
         q_vec = self._embedder.embed(query) if mode == "hybrid" else None
+        used_dense_remote = (
+            q_vec is not None
+            and getattr(self._embedder, "model_key", "local_hash_128") != "local_hash_128"
+            and not getattr(self._embedder, "using_fallback", False)
+        )
+        active_embedder = self._local_embedder if (q_vec is not None and getattr(self._embedder, "using_fallback", False)) else self._embedder
+        model_key = getattr(active_embedder, "model_key", "local_hash_128")
 
         docs: list[tuple[sqlite3.Row, list[str], list[str], list[str], str]] = []
         df: Counter[str] = Counter()
@@ -515,6 +535,52 @@ class TemporalStore:
             for tok in set(doc_tokens):
                 df[tok] += 1
             docs.append((row, entity_ids, tags, doc_tokens, full_text))
+
+        doc_vecs: dict[str, np.ndarray] = {}
+        if q_vec is not None and docs:
+            hashes = {
+                row["fact_id"]: hashlib.sha256(full_text.encode("utf-8")).hexdigest()
+                for row, *_rest, full_text in docs
+            }
+            with self._connect() as conn:
+                cached_rows = conn.execute(
+                    "SELECT fact_id, dim, text_sha256, vec_blob FROM fact_embeddings WHERE pack_id = ? AND model_key = ?",
+                    (pack_id, model_key),
+                ).fetchall()
+                cached_map = {r["fact_id"]: r for r in cached_rows}
+                missing: list[tuple[str, str]] = []
+                for row, *_rest, full_text in docs:
+                    fid = row["fact_id"]
+                    c = cached_map.get(fid)
+                    if c and c["text_sha256"] == hashes[fid] and c["dim"] == q_vec.shape[0]:
+                        doc_vecs[fid] = np.frombuffer(c["vec_blob"], dtype=np.float32)
+                    else:
+                        missing.append((fid, full_text))
+
+                if missing:
+                    missing_texts = [t for _, t in missing]
+                    computed = (
+                        active_embedder.embed_batch(missing_texts)
+                        if hasattr(active_embedder, "embed_batch")
+                        else [active_embedder.embed(t) for t in missing_texts]
+                    )
+                    if getattr(active_embedder, "using_fallback", False):
+                        used_dense_remote = False
+                        q_vec = self._local_embedder.embed(query)
+                        doc_vecs.clear()
+                        model_key = self._local_embedder.model_key
+                        computed = self._local_embedder.embed_batch([t for _, _, _, _, t in docs])
+                        missing = [(r["fact_id"], t) for r, *_rest, t in docs]
+                    for (fid, full_text), d_vec in zip(missing, computed, strict=True):
+                        arr = np.asarray(d_vec, dtype=np.float32)
+                        doc_vecs[fid] = arr
+                        conn.execute(
+                            """
+                            INSERT OR REPLACE INTO fact_embeddings (pack_id, fact_id, model_key, dim, text_sha256, vec_blob)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                            """,
+                            (pack_id, fid, model_key, int(arr.shape[0]), hashes[fid], arr.tobytes()),
+                        )
 
         num_docs = len(docs)
         avg_len = sum(len(d[3]) for d in docs) / max(1, num_docs)
@@ -544,9 +610,8 @@ class TemporalStore:
             sparse_map[fid] = bm25 + entity_bonus + recency_bonus
             meta_by_id[fid] = (row, overlap_entities)
 
-            if q_vec is not None:
-                d_vec = self._embedder.embed(full_text)
-                dense_map[fid] = float(np.dot(q_vec, d_vec))
+            if q_vec is not None and fid in doc_vecs and doc_vecs[fid].shape == q_vec.shape:
+                dense_map[fid] = float(np.dot(q_vec, doc_vecs[fid]))
             else:
                 dense_map[fid] = 0.0
 
@@ -597,11 +662,47 @@ class TemporalStore:
                 evidence=json.loads(meta_by_id[fid][0]["evidence_json"] or "null"),
                 score=round(rrf_scores[fid], 6),
                 matched_entities=meta_by_id[fid][1],
-                retrieval_mode="hybrid_rrf",
+                retrieval_mode="hybrid_rrf_dense" if used_dense_remote else "hybrid_rrf",
                 sparse_score=round(sparse_map[fid], 4),
                 dense_score=round(dense_map[fid], 4),
             )
             for fid in ordered_ids[:top_k]
+        ]
+
+    def get_facts_in_range(
+        self,
+        pack_id: str,
+        from_ep: int,
+        to_ep: int,
+        position_ms: int | None = None,
+    ) -> list[RetrievedFactItem]:
+        """按严格集数/毫秒区间获取已解锁事实，供无剧透前情提要（Recap）使用。"""
+        meta = self.get_pack_meta(pack_id)
+        safe_to = max(1, min(to_ep, meta.total_episodes))
+        safe_from = max(1, min(from_ep, safe_to))
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM facts
+                WHERE pack_id = ?
+                  AND revealed_at_ep >= ?
+                  AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
+                ORDER BY revealed_at_ep ASC, COALESCE(revealed_at_ms, 2147483648) ASC, fact_id ASC
+                """,
+                (pack_id, safe_from, *moment(safe_to, position_ms)),
+            ).fetchall()
+        return [
+            RetrievedFactItem(
+                id=row["fact_id"],
+                revealed_at_ep=row["revealed_at_ep"],
+                summary=row["summary"],
+                revealed_at_ms=row["revealed_at_ms"],
+                evidence=json.loads(row["evidence_json"] or "null"),
+                score=1.0,
+                matched_entities=json.loads(row["entity_ids_json"]),
+                retrieval_mode="recap_slice",
+            )
+            for row in rows
         ]
 
     def get_timed_scenes(self, pack_id: str, episode: int) -> list[tuple[int, str, list[str]]]:
