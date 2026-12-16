@@ -17,7 +17,7 @@ h1,h2,p{margin:0}
 h1{font-size:34px;letter-spacing:-1px;margin-bottom:4px}
 h2{font-size:18px;line-height:1.4;overflow-wrap:anywhere}
 p,small,details{color:var(--sub)}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;justify-content:center;border-radius:9px;padding:9px 16px;background:var(--ink);border:1px solid transparent;color:white;font-weight:600;white-space:nowrap;font-size:14px;gap:8px}
 button:hover:not(:disabled){background:var(--green);color:white}
 button:disabled{opacity:.5;cursor:progress}
@@ -31,7 +31,9 @@ button:disabled{opacity:.5;cursor:progress}
 nav{gap:4px}
 nav button,.secondary{color:var(--sub);background:transparent}
 nav button[aria-pressed=true]{background:white;color:var(--ink);border-color:var(--line);box-shadow:0 2px 3px #15382b08}
+.toolbar-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 input{width:280px;background:white;border:1px solid #cddbd3;border-radius:9px;padding:10px 15px;font-size:14px}
+select{background:white;border:1px solid #cddbd3;border-radius:9px;padding:10px 12px;font-size:14px;max-width:100%}
 #list{display:grid;gap:12px;margin:18px 0 30px}
 .entry{background:white;border:1px solid var(--line);border-radius:15px;padding:18px 22px;gap:20px;box-shadow:0 4px 10px #16302703}
 .entry.recommended{border-color:var(--green);box-shadow:0 0 0 2px #17665219}
@@ -59,7 +61,7 @@ aside p{margin-top:5px}
 @media(max-width:760px){
   .heading{margin:24px 0}.heading h1{font-size:28px}
   .sync{flex-direction:row;align-items:center;flex-wrap:wrap}
-  input{width:100%}nav button{padding:8px 10px}.entry{flex-wrap:wrap;gap:14px;padding:16px}
+  input,select{width:100%}.toolbar-tools{width:100%}nav button{padding:8px 10px}.entry{flex-wrap:wrap;gap:14px;padding:16px}
   .cover{width:48px;height:64px}.actions{width:100%;max-width:none;justify-content:flex-start}
   .actions small{text-align:left}.info{font-size:12px}.info span+span{border:none;padding:0}
 }

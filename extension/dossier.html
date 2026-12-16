@@ -33,9 +33,14 @@
       <div class="slider-wrap">
         <div class="slider-head">
           <span>当前已看进度：<strong id="epLabel">EP01 / 24</strong> <small id="msLabel"></small></span>
+          <div class="ep-stepper">
+            <button type="button" id="prevEpBtn" class="mini-btn" aria-label="上一集">◀ 上一集</button>
+            <button type="button" id="nextEpBtn" class="mini-btn" aria-label="下一集">下一集 ▶</button>
+          </div>
           <small id="lockBadge" class="lock-pill">进度安全锁定</small>
         </div>
         <input id="epSlider" type="range" min="1" max="24" value="1" aria-label="调整已看集数">
+        <div id="deltaSummary" class="delta-bar" role="status"></div>
       </div>
       <div class="stats-row">
         <span>角色 <b id="nodeCount">0</b></span>

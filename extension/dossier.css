@@ -172,6 +172,27 @@ input[type="range"] { width: 100%; accent-color: var(--mint); cursor: pointer; }
   cursor: pointer;
 }
 .mini-btn:hover { border-color: var(--mint); background: #19443d; }
+.mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ep-stepper { display: flex; align-items: center; gap: 6px; }
+.delta-bar {
+  font-size: 12px;
+  color: var(--mint);
+  background: #0d2b26;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+.item.is-new { border-left: 3px solid var(--mint); background: #163b36; }
+.item-tags { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.new-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(162, 242, 210, 0.16);
+  color: var(--mint);
+  border: 1px solid rgba(162, 242, 210, 0.45);
+  font-weight: 600;
+}
 @media (max-width: 900px) {
   .toolbar { grid-template-columns: 1fr; }
   .grid { grid-template-columns: 1fr; }

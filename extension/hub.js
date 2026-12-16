@@ -9,7 +9,7 @@ const el = (tag, value, cls) => {
 const hub = SpoilerHub;
 const storage = chrome.storage.local;
 const keys = ["hubCatalog","hubPacks","customPacks","hubChecked","watchList","watchSources"];
-let local, registry, saved, filter = "all", busy = false;
+let local, registry, saved, filter = "all", sortOrder = "default", busy = false;
 const focusId = () => location.hash.slice(1);
 const message = (value, error = false) => {
   $("status").hidden = !value;
@@ -49,7 +49,14 @@ function rows() {
     const source = sourceFor(p.id,saved);
     const update = !source.custom && source.active && hub.compare(p.version,source.active.version)>0;
     return {p,...source,update};
-  }).sort((a,b) => Number(b.p.id===focusId())-Number(a.p.id===focusId()));
+  }).sort((a, b) => {
+    const focusDiff = Number(b.p.id === focusId()) - Number(a.p.id === focusId());
+    if (focusDiff) return focusDiff;
+    if (sortOrder === "episodes_desc") return (b.p.episodes - a.p.episodes) || a.p.title.localeCompare(b.p.title, "zh-CN");
+    if (sortOrder === "episodes_asc") return (a.p.episodes - b.p.episodes) || a.p.title.localeCompare(b.p.title, "zh-CN");
+    if (sortOrder === "title") return a.p.title.localeCompare(b.p.title, "zh-CN");
+    return 0;
+  });
 }
 
 function render() {
@@ -229,6 +236,7 @@ async function init() {
   await reload();
   $("refresh").onclick = () => run(checkUpdates);
   $("query").oninput = render;
+  if ($("sortOrder")) $("sortOrder").onchange = () => { sortOrder = $("sortOrder").value; render(); };
   for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => { filter=tab.dataset.filter; render(); };
   chrome.storage.onChanged.addListener((changes,area) => {
     if (area==="local" && keys.some(k => changes[k]) && !busy) reload();

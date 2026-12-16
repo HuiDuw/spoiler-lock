@@ -102,6 +102,11 @@
       <label><input type="checkbox" id="probeEnd"> 看完整集</label>
       <label><input type="checkbox" id="probeSemantic" checked> 启用离线语义识别</label>
       <output id="outcome" aria-live="polite"></output>
+      <div class="row">
+        <button type="button" id="probeObfuscate">一键拆字/零宽混淆验证</button>
+        <small>自动测试中点、斜杠与零宽字符拆字变体</small>
+      </div>
+      <div id="obfuscateOutcome" role="status" hidden></div>
     </article>
     <article id="report" hidden><h2>知识包质量报告</h2><div id="metrics"></div>
       <p id="verdict"></p><p id="delta"></p><p class="hint">检查引用、角色、时间轴和已知词条。字幕覆盖率统计被事实引用的不同原文行，无法证明摘要语义正确。</p>

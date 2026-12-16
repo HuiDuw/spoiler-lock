@@ -127,6 +127,8 @@ def test_studio_to_extension(client, tmp_path, monkeypatch):
         page.fill("#probe", "潮汐潮位")
         page.fill("#probeSec", "9.499")
         playwright.expect(page.locator("#outcome")).to_contain_text("拦截")
+        page.click("#probeObfuscate")
+        playwright.expect(page.locator("#obfuscateOutcome")).to_contain_text("3/3")
         page.screenshot(path=tmp_path / "simulator.png", full_page=True)
         page.fill("#probeSec", "9.500")
         playwright.expect(page.locator("#outcome")).to_contain_text("放行")
@@ -260,6 +262,9 @@ def test_event_replay_and_legacy(client):
     for at, expected in [(16799, True), (16800, False), (None, False)]:
         res = client.post("/api/studio/simulate", json={**simulation, "position_ms": at})
         assert res.json()["blocked"] is expected
+    for obf in ("岚·舟", "岚/舟", "岚\u200b舟"):
+        res = client.post("/api/studio/simulate", json={"pack": pack, "episode": 1, "text": obf})
+        assert res.json()["blocked"] is True
     for groups in [[["x"]], [[], ["abc"]], [["  "], ["test"]]]:
         pack["events"][0]["groups"] = groups
         assert client.post("/api/studio/simulate", json=simulation).status_code == 422

@@ -47,7 +47,15 @@
         <button data-filter="optional" aria-pressed="false">可选扩展</button>
         <button data-filter="updates" aria-pressed="false">可更新</button>
       </nav>
-      <input id="query" type="search" aria-label="搜索作品或别名" placeholder="搜索作品、别名或 ID">
+      <div class="toolbar-tools">
+        <input id="query" type="search" aria-label="搜索作品或别名" placeholder="搜索作品、别名或 ID">
+        <select id="sortOrder" aria-label="排序方式">
+          <option value="default">默认排序</option>
+          <option value="episodes_desc">集数：多到少</option>
+          <option value="episodes_asc">集数：少到多</option>
+          <option value="title">按名称排序</option>
+        </select>
+      </div>
     </div>
     <section id="list" aria-label="知识包目录"></section>
     <p id="empty" hidden></p>

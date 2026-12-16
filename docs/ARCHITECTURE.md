@@ -104,7 +104,7 @@ sequenceDiagram
 在 `eval/llm_adversarial_bench.py` 跨《命运石之门》《魔法少女小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》《死亡笔记》《弹丸论破》等 **8 部高反转作品、60 题对抗诱骗基准** 中（可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
 * 无防护裸奔模型 0 剧透率仅为 **20.0%**（48/60 泄露后续关键剧情）；
 * **SpoilerLock Full 三层防护** 实现 **100.0%（60/60 0 泄露）** 与 **100% 实体盲化率**；
-* Knowledge Hub 现已扩展至 **32 部作品（Hub r9，新增《我推的孩子 第一季》《天国大魔境》《电锯人 第一季》《紫罗兰永恒花园》等）**，支持逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
+* Knowledge Hub 现已扩展至 **32 部作品（Hub r9，新增《我推的孩子 第一季》《天国大魔境》《电锯人 第一季》《紫罗兰永恒花园》等）**，支持集数/名称排序（`#sortOrder`）、逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；离线剧情档案提供逐集新解锁高亮、键盘步进与无剧透 Markdown 导出；SpoilerPack Studio 支持一键拆字/零宽混淆验证；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
 
 ---
 

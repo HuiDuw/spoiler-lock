@@ -100,6 +100,13 @@ def test_hub_in_chromium(tmp_path):
         page.fill("#query","フリーレン")
         pw.expect(page.locator("article")).to_have_count(1)
         page.fill("#query","")
+        page.select_option("#sortOrder", "episodes_desc")
+        # 当前播放页推荐的 frieren_s1 保持置顶，紧随其后应为集数最多的 monster (74集)
+        assert page.locator("#list article").nth(0).get_attribute("data-id") == "frieren_s1"
+        assert page.locator("#list article").nth(1).get_attribute("data-id") == "monster"
+        page.select_option("#sortOrder", "episodes_asc")
+        assert page.locator("#list article").nth(1).get_attribute("data-id") == "tide_letters"
+        page.select_option("#sortOrder", "default")
         card.locator(".primary").click()
         pw.expect(page.locator("#status")).to_contain_text("已校验并启用")
         pw.expect(player.locator("#sl-mode")).to_contain_text("葬送的芙莉莲")

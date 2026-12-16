@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.38.0] - 2026-12-17
+- **离线剧情档案逐集变化高亮与步进导航**：`extension/dossier.js` 新增并导出 `computeEpisodeDelta(pack, episode, positionMs)`，在 `dossier.html` / `dossier.css` 中上线 `#prevEpBtn` / `#nextEpBtn`（支持 `ArrowLeft` / `ArrowRight` 键盘步进）、本集新增解锁摘要条 `#deltaSummary` 与 `.is-new`（`本集新增` / `本集回收`）卡片高亮；同步刷新 `docs/assets/dossier_graph.png`。
+- **SpoilerPack Studio 一键拆字/零宽混淆验证**：`studio.html` / `studio/tools.js` / `studio.css` 模拟器新增 `#probeObfuscate` 按钮，自动派生中点（`·`）、斜杠（`/`）及零宽字符（`\u200b`）3 种拆字变体并并发请求 `/api/studio/simulate` 验证抗混淆能力。
+- **Knowledge Hub 排序筛选**：`extension/hub.html` / `hub.js` / `hub.css` 新增 `#sortOrder` 排序选择框（支持默认、集数多到少、集数少到多与按名称排序）。
+
 ## [0.37.0] - 2026-12-17
 - **Knowledge Hub 扩充至 32 部作品（Hub r9）**：新增《我推的孩子 第一季》（`oshinoko_s1`，11 集）、《天国大魔境》（`heavenly_delusion`，13 集）、《电锯人 第一季》（`chainsaw_man_s1`，12 集）与《紫罗兰永恒花园》（`violet_evergarden`，13 集）4 部高反转/高催泪热门知识包，`hub/catalog.json` 与 `extension/assets/registry.json` 升级至 `revision: 9`，全仓 32 部通过零前向泄露审计与双端解锁验证；同步刷新 `docs/assets/knowledge_hub.png`。
 - **抗拆字混淆回归集扩至 40 条 & 基准动态化**：`eval/obfuscation_cases.json` 新增 `约·翰·提·托·是·铃·羽`、`岚·舟`、`圆·环·之·理` 等 8 条跨作品含中点/斜杠混淆与正常对照用例，双端保持 0 误杀、0 漏检、0 分歧；`scripts/generate_benchmark_summary.py` 改为动态统计对抗作品数（8 作品）并纳入 40 题混淆回归行，刷新 `docs/BENCHMARKS.md` 与 `docs/ARCHITECTURE.md` / `docs/STORE_PUBLISHING.md`。

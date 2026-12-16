@@ -72,6 +72,14 @@ def test_dossier_snapshot_unit_zero_forward_leak():
     for (const bad of ['约翰·提托是铃羽', '闪光的指压师', 'Rounder', '桶子的女儿', 'FB', '自尽']) {
       assert.ok(!md5.includes(bad), 'Markdown 导出泄露词: ' + bad);
     }
+
+    // 逐集变化统计仅读取当前及之前集数，绝不泄露未来条目
+    const d5 = D.computeEpisodeDelta(sg, 5);
+    assert.equal(d5.episode, 5);
+    assert.ok(!JSON.stringify(d5).includes('Rounder') && !JSON.stringify(d5).includes('桶子的女儿'));
+    const d14 = D.computeEpisodeDelta(sg, 14);
+    assert.equal(d14.episode, 14);
+    assert.ok(d14.newFactIds.length >= 1 && d14.newAliases.length >= 1 && d14.resolvedFsIds.length >= 1);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -135,10 +143,18 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         pw.expect(dossier.locator("#exportPngBtn")).to_be_visible()
         dossier.click("#exportPngBtn")
 
-        # 拖动进度滑块至 EP16，验证未来关系与事实正常解锁
+        # 拖动进度滑块至 EP16，并用步进按钮切换至 EP14 验证本集高亮与摘要条
         dossier.locator("#epSlider").fill("16")
         dossier.locator("#epSlider").dispatch_event("input")
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP16")
+        dossier.click("#prevEpBtn")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP15")
+        dossier.click("#prevEpBtn")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP14")
+        pw.expect(dossier.locator("#deltaSummary")).to_contain_text("EP14 本集新解锁")
+        pw.expect(dossier.locator(".item.is-new")).not_to_have_count(0)
+        dossier.click("#nextEpBtn")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP15")
         dossier.click('.fs-filter-btn[data-fs-filter="all"]')
         assert int(dossier.locator("#factCount").inner_text()) > 0
         assert not errors

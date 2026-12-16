@@ -150,6 +150,58 @@ function simulate() {
 for (const id of ["probe","probeEp","probeSec","probeEnd","probeSemantic"]) $(id).oninput = simulate;
 $("scrub").oninput = () => { $("probeSec").value = $("scrub").valueAsNumber / 1000; simulate(); };
 
+function makeObfuscatedVariants(text) {
+  const chars = Array.from(String(text || "").trim());
+  const joinWith = sep => chars.length <= 1 ? chars.join("") : chars.map((ch, idx) =>
+    idx < chars.length - 1 && /[\u3400-\u9fff]/.test(ch) && /[\u3400-\u9fff]/.test(chars[idx + 1]) ? ch + sep : ch
+  ).join("");
+  return [
+    { name: "中点拆字(·)", text: joinWith("·") },
+    { name: "斜杠拆字(/)", text: joinWith("/") },
+    { name: "零宽字符(\\u200b)", text: joinWith("\u200b") },
+  ];
+}
+
+$("probeObfuscate").onclick = async () => {
+  const raw = $("probe").value.trim();
+  const out = $("obfuscateOutcome");
+  out.hidden = false;
+  out.className = "";
+  if (!raw) {
+    out.textContent = "请先在上方输入待测试弹幕内容。";
+    return;
+  }
+  const ep = Number($("probeEp").value), end = $("probeEnd").checked;
+  const ms = Math.round($("probeSec").valueAsNumber * 1000);
+  if (!end && (!Number.isFinite(ms) || !$("probeSec").validity.valid)) {
+    out.textContent = "请输入有效秒数。";
+    return;
+  }
+  const variants = makeObfuscatedVariants(raw);
+  out.textContent = "正在验证拆字与零宽混淆变体…";
+  try {
+    const results = await Promise.all(variants.map(async v => ({
+      ...v,
+      res: await api("simulate", {
+        pack,
+        text: v.text,
+        episode: ep,
+        enable_semantic: $("probeSemantic").checked,
+        position_ms: end ? null : ms,
+      }),
+    })));
+    const blocked = results.filter(r => r.res.blocked).length;
+    out.className = blocked === results.length ? "safe" : "blocked";
+    const summary = blocked === results.length
+      ? `抗混淆通过：${blocked}/${results.length} 拆字变体均被拦截`
+      : `注意：仅 ${blocked}/${results.length} 变体被拦截`;
+    const details = results.map(r => `${r.name}→${r.res.blocked ? "已拦截" : "放行"}`).join(" ｜ ");
+    out.textContent = `${summary}（${details}）`;
+  } catch (e) {
+    out.textContent = e.message;
+  }
+};
+
 const reveals = [["revealed_at_ep","揭晓集数","ep"],["revealed_at_ms","揭晓毫秒（留空为集末）","ms"]];
 const schema = {
   entities: [["name","名称"],["role_type","类型",["character","organization","concept"]],...reveals,

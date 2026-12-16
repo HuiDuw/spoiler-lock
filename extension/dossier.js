@@ -366,7 +366,32 @@
     return lines.join("\n") + "\n";
   }
 
-  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup, exportDossierMarkdown };
+  function computeEpisodeDelta(pack, episode, positionMs = null) {
+    const snap = buildDossierSnapshot(pack, episode, positionMs);
+    const ep = snap.episode;
+    if (!pack || !ep) {
+      return { episode: 0, newNodeIds: [], newAliases: [], newEdgeIds: [], newFactIds: [], resolvedFsIds: [] };
+    }
+    const newNodeIds = snap.nodes.filter(n => n.revealed_at_ep === ep).map(n => n.id);
+    const newAliases = [];
+    for (const node of snap.nodes) {
+      const rawEnt = (pack.entities || []).find(e => e.id === node.id);
+      if (!rawEnt) continue;
+      for (const al of rawEnt.aliases || []) {
+        if (al.revealed_at_ep === ep && isVisible(al, ep, positionMs)) {
+          newAliases.push({ nodeId: node.id, name: node.name, alias: al.alias });
+        }
+      }
+    }
+    const newEdgeIds = snap.edges.filter(e => e.valid_from_ep === ep).map(e => e.id);
+    const newFactIds = snap.facts.filter(f => f.revealed_at_ep === ep).map(f => f.id);
+    const resolvedFsIds = snap.foreshadowings
+      .filter(fs => fs.status === "resolved" && fs.resolved_ep === ep)
+      .map(fs => fs.id);
+    return { episode: ep, newNodeIds, newAliases, newEdgeIds, newFactIds, resolvedFsIds };
+  }
+
+  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup, exportDossierMarkdown, computeEpisodeDelta };
   root.SpoilerDossier = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -517,7 +542,9 @@
     detail.append(head, aliases, summary);
   }
 
-  function renderLists(baseSnap, viewSnap) {
+  function renderLists(baseSnap, viewSnap, delta = null) {
+    const newFactSet = new Set(delta?.newFactIds || []);
+    const resolvedFsSet = new Set(delta?.resolvedFsIds || []);
     const factsEl = $("factsList");
     factsEl.replaceChildren();
     $("factsHint").textContent = viewSnap.facts.length
@@ -534,19 +561,29 @@
       factsEl.appendChild(empty);
     } else {
       for (const f of viewSnap.facts) {
+        const isNew = newFactSet.has(f.id);
         const card = document.createElement("div");
-        card.className = "item";
+        card.className = isNew ? "item is-new" : "item";
         const head = document.createElement("div");
         head.className = "item-head";
+        const left = document.createElement("span");
+        left.className = "item-tags";
         const epTag = document.createElement("span");
         epTag.className = "ep-tag";
         epTag.textContent = `EP${String(f.revealed_at_ep).padStart(2, "0")}` +
           (f.revealed_at_ms != null ? ` · ${(f.revealed_at_ms / 1000).toFixed(1)}s` : "");
+        left.appendChild(epTag);
+        if (isNew) {
+          const badge = document.createElement("span");
+          badge.className = "new-badge";
+          badge.textContent = "本集新增";
+          left.appendChild(badge);
+        }
         const tags = document.createElement("small");
         tags.textContent = (f.tags || []).slice(0, 3).join(" · ");
         const body = document.createElement("div");
         body.textContent = f.summary;
-        head.append(epTag, tags);
+        head.append(left, tags);
         card.append(head, body);
         factsEl.appendChild(card);
       }
@@ -564,22 +601,32 @@
       return;
     }
     for (const fs of viewSnap.foreshadowings) {
+      const isResolvedNow = resolvedFsSet.has(fs.id);
       const card = document.createElement("div");
-      card.className = "item";
+      card.className = isResolvedNow ? "item is-new" : "item";
       const head = document.createElement("div");
       head.className = "item-head";
       const title = document.createElement("strong");
       title.textContent = fs.title;
+      const right = document.createElement("span");
+      right.className = "item-tags";
+      if (isResolvedNow) {
+        const newBadge = document.createElement("span");
+        newBadge.className = "new-badge";
+        newBadge.textContent = "本集回收";
+        right.appendChild(newBadge);
+      }
       const badge = document.createElement("span");
       badge.className = fs.status === "resolved" ? "fs-resolved" : "fs-open";
       badge.textContent = fs.status === "resolved"
         ? `EP${fs.resolved_ep} 已回收`
         : `EP${fs.planted_ep} 埋设 · 真相已锁定`;
+      right.appendChild(badge);
       const body = document.createElement("div");
       body.textContent = fs.status === "resolved" && fs.resolved_desc
         ? `${fs.planted_desc} → 揭晓：${fs.resolved_desc}`
         : fs.planted_desc;
-      head.append(title, badge);
+      head.append(title, right);
       card.append(head, body);
       fsEl.appendChild(card);
     }
@@ -588,14 +635,30 @@
   function renderCurrent() {
     const pack = packs[currentPackId];
     if (!pack) return;
+    const totalEps = pack.total_episodes || 1;
     const slider = $("epSlider");
-    slider.max = String(pack.total_episodes || 1);
-    currentEp = Math.max(1, Math.min(currentEp, pack.total_episodes || 1));
+    slider.max = String(totalEps);
+    currentEp = Math.max(1, Math.min(currentEp, totalEps));
     slider.value = String(currentEp);
+    if ($("prevEpBtn")) $("prevEpBtn").disabled = currentEp <= 1;
+    if ($("nextEpBtn")) $("nextEpBtn").disabled = currentEp >= totalEps;
     $("epLabel").textContent = `EP${String(currentEp).padStart(2, "0")} / ${pack.total_episodes}`;
     $("msLabel").textContent = currentMs != null ? `· ${(currentMs / 1000).toFixed(1)} 秒进度锁死` : "";
     const lockPrefix = isSyncedFromWatch ? "已同步追番 · " : "进度安全锁定 · ";
     $("lockBadge").textContent = `${lockPrefix}《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
+
+    const delta = computeEpisodeDelta(pack, currentEp, currentMs);
+    if ($("deltaSummary")) {
+      const parts = [];
+      if (delta.newNodeIds.length) parts.push(`${delta.newNodeIds.length} 名新角色`);
+      if (delta.newAliases.length) parts.push(`${delta.newAliases.length} 个新别名`);
+      if (delta.newEdgeIds.length) parts.push(`${delta.newEdgeIds.length} 条新关系`);
+      if (delta.newFactIds.length) parts.push(`${delta.newFactIds.length} 条新事实`);
+      if (delta.resolvedFsIds.length) parts.push(`${delta.resolvedFsIds.length} 条伏笔回收`);
+      $("deltaSummary").textContent = parts.length
+        ? `EP${String(currentEp).padStart(2, "0")} 本集新解锁：${parts.join(" · ")}`
+        : `EP${String(currentEp).padStart(2, "0")} 本集无新解锁节点，展示此前累计安全档案`;
+    }
 
     const baseSnap = buildDossierSnapshot(pack, currentEp, currentMs);
     if (selectedNodeId && !baseSnap.nodes.some(n => n.id === selectedNodeId)) selectedNodeId = null;
@@ -613,7 +676,7 @@
 
     renderGraph(viewSnap);
     renderDetail(baseSnap, viewSnap);
-    renderLists(baseSnap, viewSnap);
+    renderLists(baseSnap, viewSnap, delta);
   }
 
   async function init() {
@@ -669,6 +732,24 @@
       currentMs = null;
       renderCurrent();
     };
+    const stepEpisode = deltaEp => {
+      const pack = packs[currentPackId];
+      if (!pack) return;
+      const next = Math.max(1, Math.min(pack.total_episodes || 1, currentEp + deltaEp));
+      if (next === currentEp) return;
+      currentEp = next;
+      isSyncedFromWatch = false;
+      currentMs = null;
+      renderCurrent();
+    };
+    if ($("prevEpBtn")) $("prevEpBtn").onclick = () => stepEpisode(-1);
+    if ($("nextEpBtn")) $("nextEpBtn").onclick = () => stepEpisode(1);
+    document.addEventListener("keydown", e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowLeft") stepEpisode(-1);
+      else if (e.key === "ArrowRight") stepEpisode(1);
+    });
     $("dossierSearch").oninput = () => {
       searchQuery = $("dossierSearch").value || "";
       renderCurrent();
