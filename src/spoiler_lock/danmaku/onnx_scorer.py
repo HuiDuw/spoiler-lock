@@ -15,6 +15,7 @@ from spoiler_lock.danmaku.shield import (
     L2ModelScorer,
     _CURRENT_REACTION_SAFE_RE,
     _RISK_POINTER_RE,
+    normalize_danmaku_text,
 )
 from spoiler_lock.schemas import SpoilerTerm
 
@@ -132,7 +133,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
         if not self.available or (self._session is None and self._int8_weights is None):
             return self._fallback.score(text, episode, future_terms, pack_id)
 
-        cleaned = text.strip()
+        cleaned = normalize_danmaku_text(text)
         lowered = cleaned.lower()
 
         if self.enable_temporal_guard:
@@ -140,15 +141,16 @@ class OnnxDanmakuScorer(L2ModelScorer):
             matched_future: list[str] = []
             max_ep = episode
             for ft in future_terms:
-                term = ft.term.strip()
-                if not term:
+                raw_term = ft.term.strip()
+                norm_term = normalize_danmaku_text(raw_term)
+                if not norm_term:
                     continue
-                if re.fullmatch(r"[A-Za-z0-9_]+", term):
-                    hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
+                if re.fullmatch(r"[A-Za-z0-9_]+", norm_term):
+                    hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(norm_term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
                 else:
-                    hit = term.lower() in lowered
+                    hit = norm_term.lower() in lowered
                 if hit:
-                    matched_future.append(term)
+                    matched_future.append(raw_term)
                     max_ep = max(max_ep, ft.revealed_at_ep)
 
             if matched_future:

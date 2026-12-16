@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.35.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.36.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -57,7 +57,7 @@ pip install -e ".[dev]"
 pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
-spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 24 部知识包
+spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 28 部知识包
 spoiler-lock serve --port 8000 --include-hub
 ```
 
@@ -67,6 +67,8 @@ spoiler-lock serve --port 8000 --include-hub
 spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm --checkpoint .pytest_cache/pack-cache
 spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
 spoiler-lock doctor                       # 一键自检全部知识包零泄露、Hub 目录与 INT8 推理性能
+spoiler-lock adversarial --mode mock      # 60 题跨 8 作品 LLM 对抗评测基准
+spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包体积指标
 ```
 
 如需接入真实稠密向量语义检索，可配置环境变量 `SPOILER_LOCK_EMBEDDING_MODE=openai`（搭配 `SPOILER_LOCK_EMBEDDING_API_BASE`、`SPOILER_LOCK_EMBEDDING_API_KEY` 与 `SPOILER_LOCK_EMBEDDING_MODEL`）；系统会自动批量计算并持久化缓存至 SQLite `fact_embeddings` 表，远端不可用时无缝回退本地 128 维确定性语义向量。

@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.36.0] - 2026-12-17
+- **双端含中点/拆字词条同源归一化修复**：在 `src/spoiler_lock/danmaku/shield.py`（`HeuristicProgressScorer`、`match_event`、`DanmakuShield`）、`src/spoiler_lock/danmaku/onnx_scorer.py`、`src/spoiler_lock/engine/guardrail.py` 与 `extension/textcnn_runtime.js` 中，对 `future_terms` 与 `events` 词条匹配前同步应用 `normalize_danmaku_text` / `normalizeDanmakuText`，根除类似「卢修斯·阿尔托里乌斯·卡斯图斯」「约翰·提托是铃羽」等自带中点词条在折叠输入文本后漏匹配的盲区。
+- **CLI 新增开发者评测与基准命令**：`src/spoiler_lock/cli.py` 新增 `spoiler-lock adversarial`（支持 `--mode` / `--cases` 直接运行 60 题对抗评测）与 `spoiler-lock benchmark`（支持 `--json` / `--fast` / `--write-doc` 展示全仓基准汇总表）。
+- **纠错中心升级**：`extension/corrections.html` / `corrections.js` 顶栏补齐追番中心/知识包中心/使用指南三大导航，并新增 `#copyStats`「复制脱敏统计」一键生成不含任何弹幕原文的计数摘要；同步对齐 `docs/ARCHITECTURE.md` 全仓实测指标至 60 题跨 8 作品与 28 部 Hub r8。
+
 ## [0.35.0] - 2026-12-17
 - **追番日历标准 `.ics` (iCalendar) 一键导出**：`extension/planner.js` 新增并导出 `exportIcs(rows, plans, statuses, now)`，按 RFC 5545 生成周循环排期与可选 `VALARM` 提前提醒（自动跳过已完结及搁置/弃番作品，处理跨零点与文本转义）；`extension/shelf.html` 与 `shelf_views.js` 日历页新增「导出日历 .ics」，支持直接导入系统/苹果/Google/Outlook 日历。
 - **追番中心自定义屏蔽词集中管理弹窗**：`extension/shelf.html` / `shelf_page.js` / `shelf.css` 新增「屏蔽词管理」工具按钮及 `#keywordsDialog` 弹窗，支持逗号/顿号/换行批量添加全局屏蔽词，集中展示和删除作品专属词并通过 `navigator.locks` 与播放页 `seg.so` 及评论/推荐护盾实时同步。

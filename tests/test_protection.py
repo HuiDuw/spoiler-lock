@@ -177,3 +177,97 @@ def test_guardrail_blocks_obfuscated_leaks(tmp_path: Path):
     safe, rep_ok = guard.audit("截至 EP05，冈伦与红莉栖正在调试电话微波炉（暂定）。", "steins_gate", 5, store)
     assert rep_ok.passed and "截至 EP05" in safe
 
+
+def test_middle_dot_terms_parity_and_unlock(tmp_path: Path):
+    import asyncio
+    from spoiler_lock.danmaku.shield import DanmakuShield
+    from spoiler_lock.engine.guardrail import SpoilerGuardrail
+    from spoiler_lock.schemas import DanmakuFilterRequest, DanmakuItem
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    store = TemporalStore(tmp_path / "dot.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data/packs")
+    store.ingest_from_dir(PROJECT_ROOT / "hub/packs")
+    shield = DanmakuShield(store=store)
+    guard = SpoilerGuardrail()
+
+    vinland_samples = [
+        "卢修斯·阿尔托里乌斯·卡斯图斯",
+        "卢修斯阿尔托里乌斯卡斯图斯",
+        "卢 修 斯·阿 尔 托 里 乌 斯·卡 斯 图 斯",
+    ]
+    res_vin_ep1 = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="vinland_saga_s1",
+                episode=1,
+                items=[DanmakuItem(id=f"v{i}", text=t) for i, t in enumerate(vinland_samples)],
+            )
+        )
+    )
+    assert all(d.blocked and d.label == "HARD_SPOILER" for d in res_vin_ep1.decisions)
+
+    res_vin_ep24 = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="vinland_saga_s1",
+                episode=24,
+                items=[DanmakuItem(id=f"v{i}", text=t) for i, t in enumerate(vinland_samples)],
+            )
+        )
+    )
+    assert all(not d.blocked for d in res_vin_ep24.decisions)
+
+    sg_samples = ["约翰·提托是铃羽", "约翰提托是铃羽"]
+    res_sg_ep3 = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="steins_gate",
+                episode=3,
+                items=[DanmakuItem(id=f"s{i}", text=t) for i, t in enumerate(sg_samples)],
+            )
+        )
+    )
+    assert all(d.blocked and d.label == "HARD_SPOILER" for d in res_sg_ep3.decisions)
+
+    _, rep_vin_1 = guard.audit("其实他的真名是卢修斯阿尔托里乌斯卡斯图斯。", "vinland_saga_s1", 1, store)
+    _, rep_vin_24 = guard.audit("剧中提及阿谢拉特名号卢修斯·阿尔托里乌斯·卡斯图斯。", "vinland_saga_s1", 24, store)
+    assert not rep_vin_1.passed and rep_vin_24.passed
+
+    _, rep_sg_3 = guard.audit("早就知道约翰提托是铃羽了。", "steins_gate", 3, store)
+    _, rep_sg_14 = guard.audit("EP14 中确认约翰·提托是铃羽。", "steins_gate", 14, store)
+    assert not rep_sg_3.passed and rep_sg_14.passed
+
+    # 校验浏览器端 StandaloneEngine 与 Python 端在带中点/去中点词条上严格同源
+    js_script = """
+      const fs = require('node:fs');
+      const assert = require('node:assert/strict');
+      const { StandaloneEngine } = require('./extension/textcnn_runtime');
+      const bundle = {};
+      for (const rel of ['./data/packs/steins_gate.json', './hub/packs/vinland_saga_s1.json']) {
+        const p = JSON.parse(fs.readFileSync(rel, 'utf8'));
+        bundle[p.pack_id] = p;
+      }
+      const engine = new StandaloneEngine();
+      const bin = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+      const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+      engine.loadModel(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), meta);
+
+      const vinItems = [
+        { id: 'v0', text: '卢修斯·阿尔托里乌斯·卡斯图斯' },
+        { id: 'v1', text: '卢修斯阿尔托里乌斯卡斯图斯' },
+        { id: 'v2', text: '卢 修 斯·阿 尔 托 里 乌 斯·卡 斯 图 斯' },
+      ];
+      const vinEp1 = engine.filterBatchStandalone('vinland_saga_s1', 1, vinItems, bundle);
+      assert.equal(vinEp1.decisions.every(d => d.blocked && d.label === 'HARD_SPOILER'), true);
+      const vinEp24 = engine.filterBatchStandalone('vinland_saga_s1', 24, vinItems, bundle);
+      assert.equal(vinEp24.decisions.every(d => !d.blocked), true);
+
+      const sgItems = [{ id: 's0', text: '约翰·提托是铃羽' }, { id: 's1', text: '约翰提托是铃羽' }];
+      const sgEp3 = engine.filterBatchStandalone('steins_gate', 3, sgItems, bundle);
+      assert.equal(sgEp3.decisions.every(d => d.blocked && d.label === 'HARD_SPOILER'), true);
+      const sgEp14 = engine.filterBatchStandalone('steins_gate', 14, sgItems, bundle);
+      assert.equal(sgEp14.decisions.every(d => !d.blocked), true);
+    """
+    subprocess.run(["node", "-e", js_script], cwd=PROJECT_ROOT, check=True)
+

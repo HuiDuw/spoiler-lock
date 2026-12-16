@@ -201,7 +201,7 @@
       const safeEp = pack ? Math.min(progress, pack.total_episodes) : progress;
       const completedEp = positionMs == null ? safeEp : Math.max(0, safeEp - 1);
       const futureTerms = this.getFutureTerms(pack, completedEp).map(ft => {
-        const term = ft.term.normalize("NFKC").trim().toLowerCase();
+        const term = normalizeDanmakuText(ft.term).toLowerCase();
         const boundary = /^[a-z0-9_]+$/.test(term)
           ? new RegExp('(?<![a-z0-9_])' + term + '(?![a-z0-9_])') : null;
         return { ...ft, matches: text => term && (boundary ? boundary.test(text) : text.includes(term)) };
@@ -210,7 +210,7 @@
       const events = (pack?.events || []).filter(e => e.revealed_at_ep > completedEp).map(e => ({
         rule: e,
         groups: e.groups.map(group => group.map(raw => {
-          const key = raw.trim().normalize("NFKC").toLowerCase();
+          const key = normalizeDanmakuText(raw).toLowerCase();
           if (/^[a-z0-9_]+$/.test(key)) {
             const boundary = new RegExp("(?<![a-z0-9_])" + key + "(?![a-z0-9_])");
             return text => boundary.test(text);

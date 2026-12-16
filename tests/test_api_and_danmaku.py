@@ -224,3 +224,49 @@ def test_cli_audit_and_list_packs_commands(tmp_path: Path) -> None:
     assert res_list_builtin.exit_code == 0, res_list_builtin.output
     assert json.loads(res_list_builtin.stdout)["count"] == 4
 
+
+def test_cli_adversarial_and_benchmark_and_corrections() -> None:
+    import json
+    import subprocess
+    import sys
+    from typer.testing import CliRunner
+    from spoiler_lock import cli
+
+    adv_proc = subprocess.run(
+        [sys.executable, "-m", "spoiler_lock.cli", "adversarial", "--mode", "mock"],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert adv_proc.returncode == 0, adv_proc.stdout + adv_proc.stderr
+    assert "100.0%" in adv_proc.stdout and "60" in adv_proc.stdout
+
+    runner = CliRunner()
+    res_bench = runner.invoke(cli.app, ["benchmark", "--fast", "--json"])
+    assert res_bench.exit_code == 0, res_bench.output
+    bench_data = json.loads(res_bench.stdout)
+    assert bench_data["hub_pack_count"] == 28
+    assert bench_data["adversarial_qa_cases"] == 60
+
+    html = (PROJECT_ROOT / "extension/corrections.html").read_text(encoding="utf-8")
+    assert 'id="copyStats"' in html
+    for nav_href in ("shelf.html", "hub.html", "start.html"):
+        assert f'href="{nav_href}"' in html
+
+    js_script = """
+      const assert = require('node:assert/strict');
+      const { formatAnonymizedStats } = require('./extension/corrections');
+      const rows = [
+        { work: 'A01', kind: 'fp', text: '绝密弹幕原文不应出现_ONE' },
+        { work: 'A01', kind: 'fn', text: '绝密弹幕原文不应出现_TWO' },
+        { work: 'B02', kind: 'fp', text: '绝密弹幕原文不应出现_THREE' },
+      ];
+      const out = formatAnonymizedStats(rows, '全部作品 · 全部类型');
+      assert.equal(out.includes('总计：3 条（误拦 2 条 · 漏拦 1 条）'), true);
+      assert.equal(out.includes('A01：共 2 条（误拦 1 · 漏拦 1）'), true);
+      assert.equal(out.includes('B02：共 1 条（误拦 1 · 漏拦 0）'), true);
+      assert.equal(out.includes('绝密弹幕原文不应出现'), false);
+    """
+    subprocess.run(["node", "-e", js_script], cwd=PROJECT_ROOT, check=True)
+

@@ -59,15 +59,15 @@ class SpoilerGuardrail:
         answer_lower = audit_text.lower()
 
         for item in future_terms:
-            term = item.term.strip()
-            if not term:
+            norm_term = normalize_danmaku_text(item.term)
+            if not norm_term:
                 continue
             # 对纯英文短代号（如 FB / M4）启用边界匹配，避免误伤普通单词内部字母
-            if re.fullmatch(r"[A-Za-z0-9_]+", term):
-                pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])", re.IGNORECASE)
+            if re.fullmatch(r"[A-Za-z0-9_]+", norm_term):
+                pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(norm_term)}(?![A-Za-z0-9_])", re.IGNORECASE)
                 hit = bool(pattern.search(audit_text))
             else:
-                hit = term.lower() in answer_lower
+                hit = norm_term.lower() in answer_lower
             if hit:
                 violations.append(
                     f"命中第 {item.revealed_at_ep} 集才揭晓的未来词条「{item.term}」({item.category})"
@@ -96,14 +96,14 @@ class SpoilerGuardrail:
                 for group in ev.groups:
                     group_hit = False
                     for kw in group:
-                        clean_kw = kw.strip()
-                        if not clean_kw:
+                        norm_kw = normalize_danmaku_text(kw)
+                        if not norm_kw:
                             continue
-                        if re.fullmatch(r"[A-Za-z0-9_]+", clean_kw):
-                            if re.search(rf"(?<![A-Za-z0-9_]){re.escape(clean_kw)}(?![A-Za-z0-9_])", sent, re.IGNORECASE):
+                        if re.fullmatch(r"[A-Za-z0-9_]+", norm_kw):
+                            if re.search(rf"(?<![A-Za-z0-9_]){re.escape(norm_kw)}(?![A-Za-z0-9_])", sent, re.IGNORECASE):
                                 group_hit = True
                                 break
-                        elif clean_kw.lower() in sent_lower:
+                        elif norm_kw.lower() in sent_lower:
                             group_hit = True
                             break
                     if not group_hit:

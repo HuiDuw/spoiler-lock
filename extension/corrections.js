@@ -1,8 +1,42 @@
 "use strict";
+const label = kind => kind === "fp" ? "误拦" : "漏拦";
+
+function formatAnonymizedStats(rows, title = "全部作品 · 全部类型") {
+  const groups = new Map();
+  let fpTotal = 0;
+  let fnTotal = 0;
+  for (const row of rows || []) {
+    const work = String(row?.work || "未命名");
+    const current = groups.get(work) || {fp:0, fn:0};
+    if (row?.kind === "fp") {
+      current.fp++;
+      fpTotal++;
+    } else {
+      current.fn++;
+      fnTotal++;
+    }
+    groups.set(work, current);
+  }
+  const lines = [
+    "SpoilerLock 纠错脱敏统计",
+    `筛选范围：${title}`,
+    `总计：${(rows || []).length} 条（误拦 ${fpTotal} 条 · 漏拦 ${fnTotal} 条）`,
+  ];
+  for (const work of Array.from(groups.keys()).sort()) {
+    const {fp, fn} = groups.get(work);
+    lines.push(`- ${work}：共 ${fp + fn} 条（误拦 ${fp} · 漏拦 ${fn}）`);
+  }
+  return lines.join("\n");
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { formatAnonymizedStats };
+}
+
+if (typeof document !== "undefined") {
 const $ = id => document.getElementById(id);
 const tab = Number(new URLSearchParams(location.search).get("tab"));
 const statusText = text => { $("status").textContent = text; };
-const label = kind => kind === "fp" ? "误拦" : "漏拦";
 const time = ms => Math.floor(ms / 60000) + ":" + ((ms % 60000) / 1000).toFixed(3).padStart(6, "0");
 const read = async () => (await chrome.storage.local.get({corrections:[]})).corrections;
 const key = row => JSON.stringify([row.work, row.episode, row.position_ms, row.text]);
@@ -84,7 +118,7 @@ function renderSelection() {
   const rows = selection(savedRows, filter);
   const size = rows.length;
   $("resetFilters").disabled = !filter.work && !filter.kind;
-  $("clear").disabled = $("export").disabled = !size;
+  $("clear").disabled = $("export").disabled = $("copyStats").disabled = !size;
   $("summary").textContent = !savedRows.length ? "暂无已保存的记录。" :
     size ? `当前显示 ${size} 条，共 ${savedRows.length} 条` : "没有符合筛选条件的记录。";
   $("export").textContent = `导出 ${size} 条原文为 JSON`;
@@ -220,6 +254,17 @@ $("export").onclick = async () => {
     savedStatus("导出失败，请重试。");
   }
 };
+$("copyStats").onclick = async () => {
+  const filter = scope();
+  const rows = selection(savedRows, filter);
+  if (!rows.length) return;
+  try {
+    await navigator.clipboard.writeText(formatAnonymizedStats(rows, filter.title));
+    savedStatus(`已复制 ${rows.length} 条记录的脱敏统计（不含任何弹幕原文）。`);
+  } catch {
+    savedStatus("复制失败，请检查剪贴板权限。");
+  }
+};
 $("clear").onclick = () => {
   const filter = scope();
   removeRows(selection(savedRows, filter), filter.title, filter);
@@ -237,4 +282,5 @@ read().then(renderSaved).catch(() => savedStatus("读取失败，请重新打开
 if (tab > 0) {
   $("review").hidden = false;
   refresh();
+}
 }

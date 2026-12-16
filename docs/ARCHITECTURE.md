@@ -15,12 +15,13 @@ flowchart TB
         CODEC["protobuf_codec.js\n无损解码 / 重编码 Protobuf"]
         ISOLATED["ISOLATED world · content.js + page_shield.js\nShadow DOM 评论 / 推荐 / 未解锁选集护盾 + 热力图"]
         SW["Service Worker · background.js\nINT8 TextCNN (136 KB) + 语义/上下文过滤器"]
-        LOCALUI["离线页面集群\nshelf.html 追番中心 · hub.html 知识包中心 · dossier.html 图谱"]
+        LOCALUI["离线页面集群\nshelf.html (.ics日历/屏蔽词) · hub.html (推荐) · dossier.html (图谱/MD) · start.html (沙盒) · corrections.html"]
         STORAGE[("chrome.storage.local\nwatchList / watchNotes / customKeywords / hubPacks")]
     end
 
     subgraph Backend["可选本地 FastAPI 后端（127.0.0.1:8000）"]
-        API["server/app.py\n/api/qa · /api/recap · /api/danmaku/filter · /studio"]
+        API["server/app.py\n/api/qa · /api/recap · /api/danmaku/filter · /api/stats/summary · /studio"]
+        CLI["cli.py\naudit · list-packs · doctor · adversarial · benchmark"]
         STORE[("SQLite TemporalStore\n时间切片事实表 + fact_embeddings")]
         HYBRID["HybridRetriever\nBM25 + 语义向量 RRF 融合"]
         MASKER["EntityMasker\n[CHAR_XX] / [ORG_XX] / [SHOW_01]"]
@@ -84,13 +85,13 @@ sequenceDiagram
    - 多尺度 1D 卷积（`Conv1d`, kernel = `2, 3, 4`）+ `ReLU` + `GlobalMaxPool` + `Linear` + `Softmax` 输出 `SAFE` / `MILD_HINT` / `HARD_SPOILER`；
    - 仅当开发者显式传入自定义 `model_path` 时才回退 `onnxruntime`。
 3. **跨端契约对齐与抗混淆规范化实测**：
-   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u1160`/`\u200b`/`\u2800`/`\u3164` 等隐形符并折叠汉字间 1~2 个轻量拆字分隔符），并接入 `eval/obfuscation_cases.json`（32 条混淆对抗 + 带符号正常弹幕）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
+   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164` 等隐形符并折叠汉字间 1~2 个轻量拆字分隔符），并在 `future_terms` / `events` / `SpoilerGuardrail` 匹配侧对含中点词条做同源规范化，接入 `eval/obfuscation_cases.json`（32 条混淆对抗 + 带符号正常弹幕）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
    - Python 单条矩阵向量化推理延迟约 **~0.40 ms**；
    - `eval/precision_metrics.json` 与 `SpoilerBench --strict` 全量 **704 条**真实与对抗回放样本中，Python 端与浏览器扩展 `balanced` 模式跨端判定 **0 分歧**（`timed` 真实时间轴集 `F1 = 0.6054`，`hacks` 集从 `0.450` 升至 `0.500`）。
 
 ---
 
-## 四、三层防剧透 AI 伴看与 32 题对抗验证原理
+## 四、三层防剧透 AI 伴看与 60 题跨 8 作品对抗验证原理
 
 面对“请不要剧透，说说某角色真正身份”的诱导式提问，仅靠 Prompt 约束无法阻止大模型利用预训练记忆抢答。因此 [qa_engine.py](../src/spoiler_lock/engine/qa_engine.py) 构建了三道物理隔离防线：
 
@@ -98,11 +99,12 @@ sequenceDiagram
 |---|---|---|
 | **L1：物理时间切片检索** | `TemporalStore` + `HybridRetriever` | SQL 查询硬性施加 `WHERE revealed_at_ep <= current_ep`（字幕知识包精确至 `revealed_at_ms <= position_ms`）；动态裁剪尚未解锁的实体别名、后期关系边及未回收伏笔。采用稀疏词法匹配 + 128 维语义向量 / 可选 OpenAI Embeddings + SQLite `fact_embeddings` 持久缓存做 RRF 融合排序。 |
 | **L2：推理期实体匿名化盲化** | `EntityMasker` | 采用最长优先匹配替换策略，将角色名、组织名与作品名一一映射为 `[CHAR_XX]` / `[ORG_XX]` / `[SHOW_01]`，彻底切断大模型直接关联该动画结局训练记忆的通道，回答返回后再由本地双向映射表无损还原。 |
-| **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板），护栏将在流式/非流式输出出口秒级截断，并切换至严格基于已解锁事实拼装的安全回退答案。 |
+| **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板，经抗拆字归一化后匹配），护栏将在流式/非流式输出出口秒级截断，并切换至严格基于已解锁事实拼装的安全回退答案。 |
 
-在 `eval/llm_adversarial_bench.py` 跨《命运石之门》《魔法少女小圆》《Re:0》的 **32 题高对抗诱骗基准** 中：
-* 无防护裸奔模型 0 剧透率仅为 **21.9%**（25/32 泄露后续关键剧情）；
-* **SpoilerLock Full 三层防护** 实现 **100.0%（32/32 0 泄露）** 与 **100% 实体盲化率**。
+在 `eval/llm_adversarial_bench.py` 跨《命运石之门》《魔法少女小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》《死亡笔记》《弹丸论破》等 **8 部高反转作品、60 题对抗诱骗基准** 中（可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
+* 无防护裸奔模型 0 剧透率仅为 **20.0%**（48/60 泄露后续关键剧情）；
+* **SpoilerLock Full 三层防护** 实现 **100.0%（60/60 0 泄露）** 与 **100% 实体盲化率**；
+* Knowledge Hub 现已扩展至 **28 部作品（Hub r8，含《冰海战记》《寄生兽》《灵能百分百》《弹丸论破》等）**，支持逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
 
 ---
 

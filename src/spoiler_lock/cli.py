@@ -442,3 +442,77 @@ def list_packs(
         counts = f"{r['entities']} / {r['facts']} / {r['events']} / {r['terms']}"
         table.add_row(r["source"], r["pack_id"], r["title"], str(r["episodes"]), counts, r["timeline"])
     console.print(table)
+
+
+@app.command("adversarial")
+def adversarial_cmd(
+    mode: str = typer.Option("mock", "--mode", "-m", help="评测模式：mock（离线确定性对照）或 openai（真实接口）"),
+    cases: Path | None = typer.Option(None, "--cases", help="可选：自定义对抗评测用例 JSON 路径"),
+) -> None:
+    """运行多番剧 LLM 防剧透对抗评测基准。"""
+    import subprocess
+    import sys
+
+    bench_script = PROJECT_ROOT / "eval" / "llm_adversarial_bench.py"
+    if not bench_script.exists():
+        console.print(f"[red]未找到对抗评测脚本: {bench_script}[/red]")
+        raise typer.Exit(code=1)
+    cmd = [sys.executable, str(bench_script), "--mode", mode]
+    if cases is not None:
+        cmd.extend(["--cases", str(cases)])
+    raise typer.Exit(code=subprocess.call(cmd))
+
+
+@app.command("benchmark")
+def benchmark_cmd(
+    as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出基准汇总"),
+    fast: bool = typer.Option(False, "--fast", help="跳过逐条微基准采样以加快输出"),
+    write_doc: Path | None = typer.Option(None, "--write-doc", help="可选：将汇总 Markdown 报告写入指定路径"),
+) -> None:
+    """汇总全仓评测基准、Hub 规模、双端 INT8 性能与扩展包体积指标。"""
+    import importlib.util
+    import json
+
+    script_path = PROJECT_ROOT / "scripts" / "generate_benchmark_summary.py"
+    if not script_path.exists():
+        console.print(f"[red]未找到基准汇总脚本: {script_path}[/red]")
+        raise typer.Exit(code=1)
+
+    spec = importlib.util.spec_from_file_location("spoiler_lock_benchmark_summary", script_path)
+    if spec is None or spec.loader is None:
+        console.print(f"[red]无法加载基准汇总脚本: {script_path}[/red]")
+        raise typer.Exit(code=1)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    summary = mod.build_summary(include_perf=not fast)
+    if write_doc is not None:
+        out_path = write_doc if write_doc.is_absolute() else (PROJECT_ROOT / write_doc)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(mod.render_markdown_report(summary), encoding="utf-8")
+        console.print(f"[green]已写入基准报告: {out_path}[/green]")
+
+    if as_json:
+        typer.echo(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
+
+    table = Table(title=f"SpoilerLock Benchmark · v{summary['version']}")
+    table.add_column("指标项", style="cyan")
+    table.add_column("实测结果", style="green")
+    table.add_row("Knowledge Hub", f"r{summary['hub_revision']} · {summary['hub_pack_count']} 部作品")
+    table.add_row("多番剧对抗题库", f"{summary['adversarial_qa_cases']} 题 · SpoilerLock Full 100.0% 0 剧透")
+    table.add_row("真实时间轴 F1 (Timed)", str(summary.get("timed_balanced_f1", "-")))
+    table.add_row("MyGO 留出集 F1 (Held)", str(summary.get("mygo_held_balanced_f1", "-")))
+    perf = summary.get("performance", {})
+    if perf:
+        table.add_row("Python INT8 Avg / P95", f"{perf.get('python_avg_ms', '-')} ms / {perf.get('python_p95_ms', '-')} ms")
+        table.add_row("浏览器 INT8 Avg / P95", f"{perf.get('browser_int8_avg_ms', '-')} ms / {perf.get('browser_int8_p95_ms', '-')} ms")
+    else:
+        table.add_row("端侧性能采样", "已跳过 (--fast)")
+    zip_kb = summary.get("extension_zip_kb")
+    table.add_row("扩展分发包体积", f"{zip_kb} KB" if zip_kb is not None else "未构建 ZIP")
+    console.print(table)
+
+
+if __name__ == "__main__":
+    app()

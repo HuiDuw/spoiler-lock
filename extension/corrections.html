@@ -10,6 +10,7 @@
   main {padding:32px 0 56px}
   h1 {font-size:30px;letter-spacing:-1px}
   .guide h2 {font-size:20px;margin:0}
+  .nav {display:flex;flex-wrap:wrap;gap:14px;align-items:center}
   .row {flex-wrap:wrap}
   .guide header .row {flex-wrap:nowrap}
   section {margin-top:18px}
@@ -52,7 +53,11 @@
 <body class="guide">
 <header class="bar"><div class="wrap row">
   <div class="brand"><img src="mark.svg" width="32" height="32" alt="">SpoilerLock</div>
-  <a href="start.html">使用指南 ↗</a>
+  <nav class="nav">
+    <a href="shelf.html">我的追番 ↗</a>
+    <a href="hub.html">知识包中心 ↗</a>
+    <a href="start.html">使用指南 ↗</a>
+  </nav>
 </div></header>
 <main class="wrap">
 <h1>逐条纠错</h1>
@@ -87,6 +92,7 @@
   <div id="saved"></div>
   <div class="row">
     <button id="export" class="cta" disabled>导出含原文的 JSON</button>
+    <button id="copyStats" disabled>复制脱敏统计</button>
     <button id="clear" disabled>删除记录</button>
   </div>
   <div id="savedStatus" role="status"></div>

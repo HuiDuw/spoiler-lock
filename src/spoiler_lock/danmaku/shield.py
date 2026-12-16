@@ -157,22 +157,23 @@ class HeuristicProgressScorer(L2ModelScorer):
         future_terms: list[SpoilerTerm],
         pack_id: str = "generic",
     ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str, list[str]]:
-        cleaned = text.strip()
+        cleaned = normalize_danmaku_text(text)
         lowered = cleaned.lower()
 
         # 1. 检测当前集数之后才揭晓的实体/设定/剧透词（进度强绑定）
         matched_future: list[str] = []
         max_revealed_ep = episode
         for ft in future_terms:
-            term = ft.term.strip()
-            if not term:
+            raw_term = ft.term.strip()
+            norm_term = normalize_danmaku_text(raw_term)
+            if not norm_term:
                 continue
-            if re.fullmatch(r"[A-Za-z0-9_]+", term):
-                hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
+            if re.fullmatch(r"[A-Za-z0-9_]+", norm_term):
+                hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(norm_term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
             else:
-                hit = term.lower() in lowered
+                hit = norm_term.lower() in lowered
             if hit:
-                matched_future.append(term)
+                matched_future.append(raw_term)
                 max_revealed_ep = max(max_revealed_ep, ft.revealed_at_ep)
 
         if matched_future:
@@ -225,7 +226,7 @@ def match_event(events: list[PlotEvent], text: str, episode: int, at: int | None
     compact = re.sub(r"\s+", "", normalized)
 
     def hit(word):
-        word = unicodedata.normalize("NFKC", word).lower()
+        word = normalize_danmaku_text(word).lower()
         if re.fullmatch(r"[a-z0-9_]+", word):
             return re.search(rf"(?<![a-z0-9_]){word}(?![a-z0-9_])", normalized)
         key = re.sub(r"\s+", "", word)
@@ -328,7 +329,7 @@ class DanmakuShield:
             hit = semantic.check(text, at) if semantic else None
             # Preserve the scorer's hard future-term decision even for a semantic hint.
             lowered = text.lower()
-            if hit and not any(t.term.strip().lower() in lowered for t in future_terms):
+            if hit and not any((nt := normalize_danmaku_text(t.term)) and nt.lower() in lowered for t in future_terms):
                 label, reason, score = hit
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -349,7 +350,8 @@ class DanmakuShield:
 
             # --- L1：极速规则快通 ---
             fast = self._is_l1_fast_pass(text) and not any(
-                term.term.casefold() in text.casefold() for term in future_terms
+                (nt := normalize_danmaku_text(term.term)) and nt.casefold() in text.casefold()
+                for term in future_terms
             )
             verdict = review(text, False) if fast and use_risk and len(text) >= 4 else None
             if fast and not verdict:
