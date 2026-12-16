@@ -46,6 +46,8 @@ spoiler-lock build-pack \
     python scripts/build_hub.py
     python scripts/build_hub.py --check
     python scripts/validate_packs.py
+    spoiler-lock audit hub/packs/<pack_id>.json
+    spoiler-lock list-packs
     pytest -q
 
 提交源数据、hub/catalog.json、生成的 extension/assets/registry.json 和有变动的离线样本。提交 PR 时注明集序依据、时间轴版本和测试结果，剧透内容折叠标记。CI 会运行 Python 与扩展校验器，并与父提交比较版本。合并到 main 后，用户点击「检查更新」即可发现条目，GitHub 缓存可能短暂延迟。修订已发布的错误包时递增版本并重新发布，旧版本不会覆盖已安装的新包。

@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.31.0] - 2026-12-17
+- **CLI 贡献者与运维工具链扩展**：`src/spoiler_lock/cli.py` 新增 `spoiler-lock audit <文件或目录>`（支持 Schema 校验、零前向泄露审计、`pack_id` 唯一性检测与 `--json` 输出）以及 `spoiler-lock list-packs`（支持 `--include-hub`/`--builtin-only`、`--json` 与时间轴粒度汇总）。
+- **本地工作台实时规模栏与多番筛选**：`src/spoiler_lock/server/static/index.html` 顶栏接入 `GET /api/stats/summary` 展示实时版本/番剧/角色/事实/词条及 INT8 状态（`#engineStatusBar`），新增番剧快速筛选框 `#packFilterInput`，并为未预设快捷按钮的 Hub 知识包自动生成多段里程碑与通用防剧透示例提问；同步刷新 `docs/assets/dashboard_preview.png` 与 `CONTRIBUTING.md`。
+
 ## [0.30.0] - 2026-12-17
 - **双引擎同源抗拆字混淆标准化**：在 `src/spoiler_lock/danmaku/shield.py` 与 `extension/textcnn_runtime.js` 同步实现逐字符等价的 `normalize_danmaku_text` / `normalizeDanmakuText`，自动剥离 `\u00ad`、`\u115f`、`\u1160`（`NFKC(\u3164)`）、`\u200b-\u200f`、`\u2060-\u206f`、`\u2800` 等隐形填充符，并安全折叠汉字间 `·` / `.` / `/` / `_` / `*` / `—` 等拆字分隔符；同步扩展 `generic_rule`（「全员团灭」「全员领便当」「大结局……团灭」「提前上香」「全员发刀」等）。
 - **页面护盾与 AI 护栏全链路防绕过**：`extension/page_shield.js` 新增 `deobfuscateCjk`，保护 B 站评论/楼中楼/推荐标题/自定义屏蔽词不被插点或零宽字符绕过；`src/spoiler_lock/engine/guardrail.py` 在词表与事件共现审计前引入 `normalize_danmaku_text`。

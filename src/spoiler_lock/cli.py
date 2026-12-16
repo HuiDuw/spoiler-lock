@@ -308,3 +308,137 @@ def doctor(
         console.print(table)
     if not ok:
         raise typer.Exit(code=1)
+
+
+@app.command("audit")
+def audit(
+    target: Path = typer.Argument(..., help="待审计的知识包 JSON 文件或目录"),
+    as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出审计报告"),
+) -> None:
+    """对本地知识包文件或目录执行 Schema 与零前向泄露审计。"""
+    import json
+
+    if target.is_file():
+        files = [target]
+    elif target.is_dir():
+        files = sorted(target.glob("*.json"))
+    else:
+        typer.echo(f"目标路径不存在: {target}", err=True)
+        raise typer.Exit(code=1)
+
+    if not files:
+        typer.echo(f"未在目标目录找到 *.json 知识包: {target}", err=True)
+        raise typer.Exit(code=1)
+
+    auditor = AntiSpoilerPackAuditor()
+    seen_ids: dict[str, str] = {}
+    results: list[dict] = []
+
+    for fp in files:
+        try:
+            pack = SpoilerPack.model_validate(json.loads(fp.read_text(encoding="utf-8")))
+            _, rep = auditor.audit_and_clean(pack)
+            findings = list(rep.findings)
+            if pack.pack_id in seen_ids:
+                findings.append(f"重复 pack_id「{pack.pack_id}」(与 {seen_ids[pack.pack_id]} 冲突)")
+            else:
+                seen_ids[pack.pack_id] = fp.name
+            results.append({
+                "file": fp.name,
+                "pack_id": pack.pack_id,
+                "title": pack.title,
+                "episodes": pack.total_episodes,
+                "entities": len(pack.entities),
+                "facts": len(pack.facts),
+                "events": len(pack.events),
+                "terms": len(pack.spoiler_lexicon),
+                "findings": findings,
+                "ok": len(findings) == 0,
+            })
+        except Exception as exc:
+            results.append({
+                "file": fp.name,
+                "pack_id": "",
+                "title": "",
+                "episodes": 0,
+                "entities": 0,
+                "facts": 0,
+                "events": 0,
+                "terms": 0,
+                "findings": [str(exc)],
+                "ok": False,
+            })
+
+    ok = all(item["ok"] for item in results)
+    if as_json:
+        typer.echo(json.dumps({"ok": ok, "checked": len(results), "packs": results}, ensure_ascii=False))
+    else:
+        table = Table(title=f"SpoilerPack Audit · {len(results)} 份知识包")
+        table.add_column("文件", style="cyan")
+        table.add_column("ID", style="white")
+        table.add_column("标题")
+        table.add_column("集数/规模", style="yellow")
+        table.add_column("前向泄露", style="green" if ok else "red")
+        for item in results:
+            scale = f"{item['episodes']}集 · {item['entities']}角/{item['facts']}事实/{item['events']}事件"
+            status = "0 异常" if item["ok"] else item["findings"][0]
+            table.add_row(item["file"], item["pack_id"] or "-", item["title"] or "-", scale, status)
+        console.print(table)
+    if not ok:
+        raise typer.Exit(code=1)
+
+
+@app.command("list-packs")
+def list_packs(
+    include_hub: bool = typer.Option(True, "--include-hub/--builtin-only", help="是否包含 hub/packs 下的扩展知识包"),
+    as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出清单"),
+) -> None:
+    """列出内置与 Knowledge Hub 知识包及其时间轴支持粒度。"""
+    import json
+
+    settings = get_settings()
+    sources: list[tuple[str, Path]] = [("builtin", Path(settings.packs_dir))]
+    if include_hub:
+        sources.append(("hub", PROJECT_ROOT / "hub" / "packs"))
+
+    rows: list[dict] = []
+    for source_name, directory in sources:
+        if not directory.exists():
+            continue
+        for fp in sorted(directory.glob("*.json")):
+            pack = SpoilerPack.model_validate(json.loads(fp.read_text(encoding="utf-8")))
+            timed_facts = sum(1 for f in pack.facts if f.revealed_at_ms is not None)
+            if pack.facts and timed_facts == len(pack.facts):
+                timeline = "全毫秒"
+            elif timed_facts > 0:
+                timeline = "部分毫秒"
+            else:
+                timeline = "按集"
+            rows.append({
+                "pack_id": pack.pack_id,
+                "title": pack.title,
+                "source": source_name,
+                "episodes": pack.total_episodes,
+                "entities": len(pack.entities),
+                "facts": len(pack.facts),
+                "events": len(pack.events),
+                "terms": len(pack.spoiler_lexicon),
+                "timed_facts": timed_facts,
+                "timeline": timeline,
+            })
+
+    if as_json:
+        typer.echo(json.dumps({"count": len(rows), "packs": rows}, ensure_ascii=False))
+        return
+
+    table = Table(title=f"SpoilerLock 知识包清单（共 {len(rows)} 部）")
+    table.add_column("来源", style="cyan")
+    table.add_column("pack_id", style="white")
+    table.add_column("作品名称")
+    table.add_column("集数", justify="right")
+    table.add_column("实体/事实/事件/词条", style="yellow")
+    table.add_column("粒度", style="green")
+    for r in rows:
+        counts = f"{r['entities']} / {r['facts']} / {r['events']} / {r['terms']}"
+        table.add_row(r["source"], r["pack_id"], r["title"], str(r["episodes"]), counts, r["timeline"])
+    console.print(table)

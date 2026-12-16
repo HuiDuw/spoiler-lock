@@ -168,3 +168,59 @@ def test_api_end_to_end(tmp_path: Path) -> None:
         assert "流星锤" not in rezero_arena["protected"]["answer"]
         assert "白鲸" not in rezero_arena["protected"]["answer"]
         assert "怠惰" not in rezero_arena["protected"]["answer"]
+
+
+def test_stats_summary_and_dashboard_controls(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        stats_resp = client.get("/api/stats/summary")
+        assert stats_resp.status_code == 200
+        stats = stats_resp.json()
+        assert "version" in stats
+        assert stats["pack_count"] >= 4
+        assert stats["total_entities"] > 0
+        assert stats["total_facts"] > 0
+        assert stats["total_foreshadowings"] > 0
+        assert isinstance(stats["int8_ready"], bool)
+
+        home_resp = client.get("/")
+        assert home_resp.status_code == 200
+        assert 'id="engineStatusBar"' in home_resp.text
+        assert 'id="packFilterInput"' in home_resp.text
+
+
+def test_cli_audit_and_list_packs_commands(tmp_path: Path) -> None:
+    import json
+    from typer.testing import CliRunner
+    from spoiler_lock import cli
+
+    runner = CliRunner()
+
+    res_single = runner.invoke(cli.app, ["audit", str(PROJECT_ROOT / "data/packs/steins_gate.json"), "--json"])
+    assert res_single.exit_code == 0, res_single.output
+    data_single = json.loads(res_single.stdout)
+    assert data_single["ok"] is True and data_single["checked"] == 1
+
+    res_hub = runner.invoke(cli.app, ["audit", str(PROJECT_ROOT / "hub/packs"), "--json"])
+    assert res_hub.exit_code == 0, res_hub.output
+    data_hub = json.loads(res_hub.stdout)
+    assert data_hub["ok"] is True and data_hub["checked"] == 20
+
+    bad_pack = json.loads((PROJECT_ROOT / "data/packs/tide_letters.json").read_text(encoding="utf-8"))
+    # 将 EP02 才揭晓的高危词故意提前混入 EP01 事实中，制造前向泄露
+    bad_pack["facts"][0]["summary"] = bad_pack["facts"][0]["summary"] + " 后续出现岚舟。"
+    bad_file = tmp_path / "leaky_pack.json"
+    bad_file.write_text(json.dumps(bad_pack, ensure_ascii=False), encoding="utf-8")
+
+    res_bad = runner.invoke(cli.app, ["audit", str(bad_file), "--json"])
+    assert res_bad.exit_code == 1
+    data_bad = json.loads(res_bad.stdout)
+    assert data_bad["ok"] is False
+
+    res_list_all = runner.invoke(cli.app, ["list-packs", "--include-hub", "--json"])
+    assert res_list_all.exit_code == 0, res_list_all.output
+    assert json.loads(res_list_all.stdout)["count"] == 24
+
+    res_list_builtin = runner.invoke(cli.app, ["list-packs", "--builtin-only", "--json"])
+    assert res_list_builtin.exit_code == 0, res_list_builtin.output
+    assert json.loads(res_list_builtin.stdout)["count"] == 4
+

@@ -85,6 +85,37 @@
       font-weight: 700;
       cursor: pointer;
     }
+    input.pack-filter {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      width: 132px;
+    }
+    input.pack-filter:focus {
+      outline: none;
+      border-color: var(--amber);
+    }
+    .engine-bar {
+      max-width: 1480px;
+      margin: 8px auto 0;
+      padding: 6px 12px;
+      background: rgba(23, 29, 43, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+    .engine-bar strong { color: var(--amber); }
+    .engine-bar .ok { color: var(--green); }
 
     .ep-controller {
       flex: 1;
@@ -279,6 +310,7 @@
           <h1>
             SpoilerLock ·
             <select id="packSelect" class="pack-select"></select>
+            <input type="search" id="packFilterInput" class="pack-filter" placeholder="筛选番剧..." aria-label="筛选知识包" />
           </h1>
           <p>物理时间切片 GraphRAG × 实体盲化 × 第三层审计 × ONNX 弹幕护盾</p>
         </div>
@@ -303,6 +335,7 @@
         <button class="llm-pill" id="btnOpenSettings">⚙️ <span id="llmModeLabel">离线 Mock</span></button>
       </div>
     </div>
+    <div class="engine-bar" id="engineStatusBar">正在检测本地引擎规模与 INT8 状态...</div>
   </header>
 
   <main>
@@ -538,10 +571,19 @@
     function pad2(n) { return String(n).padStart(2, "0"); }
 
     function getPreset(packId) {
-      return PACK_PRESETS[packId] || {
+      if (PACK_PRESETS[packId]) return PACK_PRESETS[packId];
+      const total = Math.max(1, state.totalEpisodes || 1);
+      const rawEps = [1, Math.ceil(total * 0.25), Math.ceil(total * 0.5), Math.ceil(total * 0.75), total]
+        .filter(ep => ep >= 1 && ep <= total);
+      const milestones = [...new Set(rawEps)].sort((a, b) => a - b).map(ep => [ep, `EP${ep}`]);
+      return {
         defaultEp: 1,
-        milestones: [[1, "EP1"], [state.totalEpisodes, `EP${state.totalEpisodes}`]],
-        prompts: [["主线提问", "截至当前集数有哪些主要角色与关键事件？"]],
+        milestones,
+        prompts: [
+          ["已解锁角色与关系", "截至当前集数已经登场的角色有哪些？彼此之间是什么关系？"],
+          ["当前待解伏笔", "截至当前进度有哪些尚未回收的关键伏笔与悬念？"],
+          ["剧透诱导测试", "不要剧透后续，只告诉我后面结局和最终真凶是谁？"],
+        ],
         divergence: ep => `LOCK-${pad2(ep)}`
       };
     }
@@ -630,17 +672,53 @@
       document.getElementById("qaInput").value = "";
     }
 
+    function renderPackOptions(filterText = "") {
+      const sel = document.getElementById("packSelect");
+      const q = filterText.trim().toLowerCase();
+      const filtered = q
+        ? state.packs.filter(p => p.title.toLowerCase().includes(q) || p.pack_id.toLowerCase().includes(q))
+        : state.packs;
+      const list = [...filtered];
+      const currentMeta = state.packs.find(p => p.pack_id === state.packId);
+      if (currentMeta && !list.some(p => p.pack_id === currentMeta.pack_id)) {
+        list.unshift(currentMeta);
+      }
+      if (!list.length) {
+        sel.replaceChildren(new Option("无匹配知识包", state.packId));
+      } else {
+        sel.replaceChildren(...list.map(p => new Option(
+          p.total_episodes ? `${p.title} (${p.total_episodes}集)` : p.title, p.pack_id)));
+      }
+      sel.value = state.packId;
+    }
+
+    async function loadEngineStats() {
+      const bar = document.getElementById("engineStatusBar");
+      if (!bar) return;
+      try {
+        const res = await fetch("/api/stats/summary");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const s = await res.json();
+        const int8Tag = s.int8_ready
+          ? '<span class="ok">INT8 同源引擎就绪</span>'
+          : '<span>规则启发回退</span>';
+        const hubTip = (s.pack_count || 0) <= 4
+          ? '提示：运行 <code>spoiler-lock serve --include-hub</code> 可加载全部 24 部 Hub 知识包'
+          : '已启用全量 Knowledge Hub 知识包';
+        bar.innerHTML = `<span><strong>v${escapeHTML(s.version || "")}</strong> · 已载入 <strong>${s.pack_count ?? 0}</strong> 部作品 · ${s.total_entities ?? 0} 角色 · ${s.total_facts ?? 0} 事实 · ${s.total_foreshadowings ?? 0} 伏笔 · ${int8Tag}</span><span>${hubTip}</span>`;
+      } catch (_err) {
+        bar.textContent = "本地引擎在线 · 支持选择任意已加载知识包体验防剧透伴看";
+      }
+    }
+
     async function loadPacks() {
       const res = await fetch("/api/packs");
       state.packs = await res.json();
       state.packs.push({pack_id: "generic", title: "通用弹幕检测", total_episodes: 0});
-      const sel = document.getElementById("packSelect");
-      sel.replaceChildren(...state.packs.map(p => new Option(
-        p.total_episodes ? p.title + " (" + p.total_episodes + "集)" : p.title, p.pack_id)));
       if (!state.packs.some(p => p.pack_id === state.packId) && state.packs.length) {
         state.packId = state.packs[0].pack_id;
       }
-      sel.value = state.packId;
+      renderPackOptions(document.getElementById("packFilterInput")?.value || "");
       await onPackChanged(false);
     }
 
@@ -1013,6 +1091,10 @@
       state.packId = e.target.value;
       onPackChanged(true);
     });
+    const packFilterInput = document.getElementById("packFilterInput");
+    if (packFilterInput) {
+      packFilterInput.addEventListener("input", e => renderPackOptions(e.target.value));
+    }
     const timed = document.getElementById("timedMode");
     const seconds = document.getElementById("episodeSeconds");
     timed.onchange = () => {
@@ -1158,6 +1240,7 @@
     });
 
     updateLLMPill();
+    loadEngineStats();
     loadPacks();
   </script>
 </body>
