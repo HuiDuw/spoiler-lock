@@ -19,7 +19,7 @@
 <body>
 <header class="bar"><div class="wrap row">
   <a class="brand" href="shelf.html"><img src="mark.svg" width="34" height="34" alt="">SpoilerLock</a>
-  <nav><a href="start.html">使用指南</a><a href="hub.html">知识包中心 ↗</a></nav>
+  <nav><a href="start.html">使用指南</a><a href="dossier.html">剧情档案 ↗</a><a href="hub.html">知识包中心 ↗</a></nav>
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
@@ -31,6 +31,7 @@
     <button class="cta" id="discover">＋ 搜番追番</button>
     <button id="batchImport">批量加番</button>
     <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
+    <button id="exportMarkdown" disabled>导出手账 MD</button>
     <button id="export" disabled>导出备份</button>
   </div></div>
   <section id="hero">
@@ -211,6 +212,8 @@
   <textarea id="batchInput" rows="6" placeholder="例如：&#10;命运石之门&#10;《葬送的芙莉莲》 12/28&#10;孤独摇滚 第5集"></textarea>
   <div class="row" style="margin:10px 0">
     <button type="button" id="previewBatch">离线匹配预览</button>
+    <input type="file" id="externalFileInput" accept=".xml,.csv,.tsv,.txt" hidden>
+    <button type="button" id="importExternalFile">从文件导入 MAL XML / CSV</button>
     <small id="batchStatus"></small>
   </div>
   <div id="batchMatches"></div>

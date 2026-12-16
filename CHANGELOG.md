@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.27.0] - 2026-12-17
+- **跨平台片单离线导入（MyAnimeList XML & CSV/TSV）**：`extension/catalog.js` 新增并导出 `parseMalXml`（支持 CDATA 剥离、XML 实体解码、五态映射、评分、短评与上限 50 条截断）与 `parseCsvWatchlist`（兼容 UTF-8 BOM、带引号逗号短评及中英文表头）；「批量加番」弹窗新增「从文件导入 MAL XML / CSV」一键离线匹配本地 6,111 条索引，并在 `watch_worker.js` 中安全同步保留导入的 `watchStatuses` 与 `watchNotes`。
+- **Markdown 追番手账一键导出 & 中心联动**：`extension/catalog.js` 新增 `exportWatchlistMarkdown`，在「我的追番」顶部工具栏新增「导出手账 MD」，按五态分组输出带进度、评分与短评的结构化手账文档（不含 Cookie 或简介），顶部导航同步新增「剧情档案 ↗」快捷入口。
+
 ## [0.26.0] - 2026-12-17
 - **全仓 20 部知识包 0 泄露强制门禁**：`scripts/validate_packs.py` 扩展同时扫描 `data/packs`（4 部内置）与 `hub/packs`（16 部 Hub），校验 `pack_id` 唯一性、实体引用完整性及 `AntiSpoilerPackAuditor` 零前向泄露（20/20 通过）。
 - **播放页交互式剧透热力时间轴**：`extension/content.js` 将 `#sl-heatmap` 升级为可点击时间按钮，高亮当前播放分钟游标（`.current`），点击任意分钟柱可定位播放器附近位置并展示匿名区间拦截计数 `#sl-hm-detail`（不保存原文）。

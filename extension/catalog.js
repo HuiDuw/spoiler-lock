@@ -135,5 +135,242 @@
     }
     return results;
   }
-  root.AnimeCatalog = {source,index,search,online,details,suggestion,parseBatchLines,origin};
+
+  const MAX_IMPORT_BYTES = 2_000_000;
+  const decodeXml = s => String(s || "")
+    .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/u, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, "\"")
+    .replace(/&#39;|&apos;/g, "'");
+  const cleanNote = s => String(s || "").normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 200);
+  const normScore = v => {
+    const n = Math.round(Number(v));
+    return Number.isInteger(n) && n >= 1 && n <= 10 ? n : 0;
+  };
+  const mapImportStatus = raw => {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s) return "";
+    if (s === "watching" || s === "在看" || s === "current") return "watching";
+    if (s === "completed" || s === "done" || s === "已看完" || s === "看完") return "done";
+    if (s === "on-hold" || s === "on_hold" || s === "hold" || s === "paused" || s === "搁置") return "hold";
+    if (s === "dropped" || s === "drop" || s === "弃番" || s === "抛弃") return "dropped";
+    if (s === "plan to watch" || s === "plan" || s === "planned" || s === "pending" || s === "想看" || s === "待看") return "pending";
+    return "";
+  };
+
+  /**
+   * 纯离线解析 MyAnimeList 导出的 XML 片单，并匹配本地番剧索引（默认最多 50 条）。
+   */
+  function parseMalXml(xmlText, indexEntries, limit = 50) {
+    if (typeof xmlText !== "string" || !Array.isArray(indexEntries)) {
+      return { entries: [], totalParsed: 0, truncated: false };
+    }
+    if (new TextEncoder().encode(xmlText).length > MAX_IMPORT_BYTES) {
+      throw Error("导入文件过大（上限 2 MB）");
+    }
+    const maxItems = Math.max(1, Math.min(Number(limit) || 50, 200));
+    const blocks = [...xmlText.matchAll(/<anime\b[^>]*>([\s\S]*?)<\/anime>/giu)];
+    const tagVal = (block, tag) => {
+      const m = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "iu").exec(block);
+      return m ? clean(decodeXml(m[1])) : "";
+    };
+    const entries = [];
+    for (const m of blocks.slice(0, maxItems)) {
+      const block = m[1];
+      const rawTitle = tagVal(block, "series_title");
+      if (!rawTitle) continue;
+      const watchedRaw = Number(tagVal(block, "my_watched_episodes"));
+      const totalRaw = Number(tagVal(block, "series_episodes"));
+      const watchedEp = Number.isFinite(watchedRaw) && watchedRaw > 0 ? Math.min(9999, Math.round(watchedRaw)) : 0;
+      const totalHint = Number.isFinite(totalRaw) && totalRaw > 0 ? Math.min(9999, Math.round(totalRaw)) : 0;
+      const score = normScore(tagVal(block, "my_score"));
+      const status = mapImportStatus(tagVal(block, "my_status"));
+      const note = cleanNote(tagVal(block, "my_comments"));
+      const hits = search(indexEntries, rawTitle);
+      entries.push({
+        line: rawTitle,
+        rawTitle,
+        matched: hits[0] || null,
+        watchedEp,
+        totalHint,
+        score,
+        status,
+        note,
+      });
+    }
+    return { entries, totalParsed: blocks.length, truncated: blocks.length > maxItems };
+  }
+
+  function parseDelimitedRows(text) {
+    const cleanText = String(text || "").replace(/^\ufeff/u, "");
+    const firstLine = cleanText.split(/\r?\n/u, 1)[0] || "";
+    const sep = (firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length ? "\t" : ",";
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let inQuote = false;
+    for (let i = 0; i < cleanText.length; i++) {
+      const ch = cleanText[i];
+      if (inQuote) {
+        if (ch === "\"" && cleanText[i + 1] === "\"") {
+          cell += "\"";
+          i++;
+        } else if (ch === "\"") {
+          inQuote = false;
+        } else {
+          cell += ch;
+        }
+      } else if (ch === "\"") {
+        inQuote = true;
+      } else if (ch === sep) {
+        row.push(cell);
+        cell = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && cleanText[i + 1] === "\n") i++;
+        row.push(cell);
+        if (row.some(c => c.trim())) rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    row.push(cell);
+    if (row.some(c => c.trim())) rows.push(row);
+    return rows;
+  }
+
+  /**
+   * 纯离线解析 CSV/TSV 追番表格（兼容 UTF-8 BOM、带引号逗号短评及中英文表头）。
+   */
+  function parseCsvWatchlist(csvText, indexEntries, limit = 50) {
+    if (typeof csvText !== "string" || !Array.isArray(indexEntries)) {
+      return { entries: [], totalParsed: 0, truncated: false };
+    }
+    if (new TextEncoder().encode(csvText).length > MAX_IMPORT_BYTES) {
+      throw Error("导入文件过大（上限 2 MB）");
+    }
+    const rawRows = parseDelimitedRows(csvText);
+    if (!rawRows.length) return { entries: [], totalParsed: 0, truncated: false };
+    const headers = rawRows[0].map(h => clean(h).toLowerCase());
+    const findCol = re => headers.findIndex(h => re.test(h));
+    let titleCol = findCol(/^(?:标题|番名|作品|name|title|series_title|anime)$/u);
+    let epCol = findCol(/^(?:进度|已看|集数|ep|episode|watched|progress)$/u);
+    let totalCol = findCol(/^(?:总集数|total|episodes)$/u);
+    let scoreCol = findCol(/^(?:评分|打分|score|rating)$/u);
+    let statusCol = findCol(/^(?:状态|status)$/u);
+    let noteCol = findCol(/^(?:短评|笔记|备注|评价|note|comment|comments)$/u);
+
+    const hasHeader = titleCol >= 0 || epCol >= 0 || scoreCol >= 0 || statusCol >= 0 || noteCol >= 0;
+    const dataRows = hasHeader ? rawRows.slice(1) : rawRows;
+    if (!hasHeader) {
+      titleCol = 0;
+      epCol = 1;
+      scoreCol = 2;
+      statusCol = 3;
+      noteCol = 4;
+    } else if (titleCol < 0) {
+      titleCol = 0;
+    }
+
+    const maxItems = Math.max(1, Math.min(Number(limit) || 50, 200));
+    const entries = [];
+    for (const r of dataRows.slice(0, maxItems)) {
+      const rawTitle = clean(r[titleCol] || "").replace(/^《(.+)》$/u, "$1").trim();
+      if (!rawTitle) continue;
+      let watchedEp = 0;
+      let totalHint = totalCol >= 0 ? Math.min(9999, Math.max(0, Math.round(Number(r[totalCol]) || 0))) : 0;
+      const epRaw = epCol >= 0 ? String(r[epCol] || "").trim() : "";
+      const ratio = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(epRaw);
+      if (ratio) {
+        watchedEp = Math.min(9999, Number(ratio[1]) || 0);
+        if (!totalHint) totalHint = Math.min(9999, Number(ratio[2]) || 0);
+      } else if (epRaw) {
+        const n = Math.round(Number(epRaw.replace(/[^\d]/g, "")));
+        if (Number.isInteger(n) && n > 0) watchedEp = Math.min(9999, n);
+      }
+      const score = scoreCol >= 0 ? normScore(r[scoreCol]) : 0;
+      const status = statusCol >= 0 ? mapImportStatus(r[statusCol]) : "";
+      const note = noteCol >= 0 ? cleanNote(r[noteCol]) : "";
+      const hits = search(indexEntries, rawTitle);
+      entries.push({
+        line: rawTitle,
+        rawTitle,
+        matched: hits[0] || null,
+        watchedEp,
+        totalHint,
+        score,
+        status,
+        note,
+      });
+    }
+    return { entries, totalParsed: dataRows.length, truncated: dataRows.length > maxItems };
+  }
+
+  /**
+   * 将本机追番记录、五态状态、评分与短评导出为干净的 Markdown 追番手账。
+   */
+  function exportWatchlistMarkdown(rows, statuses = {}, notes = {}, now = new Date()) {
+    const safeRows = Array.isArray(rows) ? rows : [];
+    const safeStatuses = statuses && typeof statuses === "object" ? statuses : {};
+    const safeNotes = notes && typeof notes === "object" ? notes : {};
+    const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, "0"), d = String(now.getDate()).padStart(2, "0");
+
+    const groups = { watching: [], done: [], pending: [], hold: [], dropped: [] };
+    let scoredCount = 0, scoreSum = 0;
+    for (const row of safeRows) {
+      if (!row || !row.key) continue;
+      const st = safeStatuses[row.key];
+      const eps = Array.isArray(row.episodes) ? row.episodes : [];
+      const doneEps = eps.filter(e => e.done).length;
+      const pending = /^bgm:[1-9]\d{0,8}$/.test(row.key);
+      const finished = row.total > 0 && row.total === doneEps;
+      const noteEntry = safeNotes[row.key];
+      if (noteEntry?.score) {
+        scoredCount++;
+        scoreSum += noteEntry.score;
+      }
+      const item = { row, doneEps, noteEntry };
+      if (st === "hold" || st === "dropped") groups[st].push(item);
+      else if (pending) groups.pending.push(item);
+      else if (finished) groups.done.push(item);
+      else groups.watching.push(item);
+    }
+
+    const avgText = scoredCount ? (scoreSum / scoredCount).toFixed(1) : "暂无";
+    const out = [
+      "# SpoilerLock 个人追番手账",
+      "",
+      `> **导出日期**：${y}-${m}-${d} · **总追番**：${safeRows.length} 部 · **已看完**：${groups.done.length} 部 · **平均评分**：${avgText}`,
+      "",
+    ];
+    const sections = [
+      ["watching", "在看"],
+      ["done", "已看完"],
+      ["pending", "待看"],
+      ["hold", "搁置"],
+      ["dropped", "弃番"],
+    ];
+    for (const [key, label] of sections) {
+      const list = groups[key];
+      if (!list.length) continue;
+      out.push(`## ${label}（${list.length} 部）`, "");
+      for (const { row, doneEps, noteEntry } of list) {
+        const progress = row.total ? `${doneEps} / ${row.total} 集` : `已看完 ${doneEps} 集`;
+        const scorePart = noteEntry?.score ? ` · ★ ${noteEntry.score}/10` : "";
+        out.push(`- **《${row.title}》** — 进度：${progress}${scorePart}`);
+        if (noteEntry?.note) out.push(`  > ${cleanNote(noteEntry.note)}`);
+      }
+      out.push("");
+    }
+    if (!safeRows.length) out.push("暂无追番记录。", "");
+    return out.join("\n");
+  }
+
+  root.AnimeCatalog = {
+    source, index, search, online, details, suggestion, parseBatchLines,
+    parseMalXml, parseCsvWatchlist, exportWatchlistMarkdown, origin,
+  };
 })(globalThis);

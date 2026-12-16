@@ -67,6 +67,7 @@ function render() {
   $("empty").hidden = !!rows.length;
   $("manage").hidden = !first;
   $("export").disabled = !rows.length;
+  if ($("exportMarkdown")) $("exportMarkdown").disabled = !rows.length;
   if (first) {
     const ep = episode(first);
     $("kicker").textContent = "最近观看　/　" + (first.active ? "本机记录" : "记录已暂停");
@@ -184,9 +185,7 @@ $("tabs").onclick = event => {
 $("search").oninput = render;
 if ($("sortBy")) $("sortBy").onchange = render;
 let batchCandidates = [];
-async function previewBatchImport() {
-  if (typeof catalogReady !== "undefined") await catalogReady;
-  const parsed = AnimeCatalog.parseBatchLines($("batchInput").value, typeof index !== "undefined" ? index : []);
+function renderBatchEntries(parsed, summaryPrefix = "") {
   batchCandidates = parsed;
   const container = $("batchMatches");
   container.replaceChildren();
@@ -206,14 +205,30 @@ async function previewBatchImport() {
       ? `《${entry.matched.title}》 (${entry.matched.eps || entry.totalHint || "?"}集)`
       : `未匹配：${entry.line}`;
     row.append(chk, document.createTextNode(labelText));
-    if (already) row.append(node("small", "已在片单"));
-    else if (entry.matched) row.append(node("small", "Bangumi #" + entry.matched.id));
+    const extras = [];
+    if (entry.score) extras.push("★" + entry.score);
+    if (entry.status) extras.push(statusNames[entry.status] || entry.status);
+    if (already) extras.push("已在片单");
+    else if (entry.matched) extras.push("Bangumi #" + entry.matched.id);
+    if (extras.length) row.append(node("small", extras.join(" · ")));
     container.append(row);
   }
   $("batchStatus").textContent = parsed.length
-    ? `共 ${parsed.length} 行，可新增 ${matchedCount} 部`
-    : "请先粘贴至少一行作品名。";
+    ? `${summaryPrefix}共 ${parsed.length} 条，可新增 ${matchedCount} 部`
+    : "未解析到有效作品记录。";
   $("confirmBatch").disabled = matchedCount === 0;
+}
+async function previewBatchImport() {
+  if (typeof catalogReady !== "undefined") await catalogReady;
+  const text = $("batchInput").value;
+  if (!text.trim()) {
+    $("batchMatches").replaceChildren();
+    $("batchStatus").textContent = "请先粘贴至少一行作品名。";
+    $("confirmBatch").disabled = true;
+    return;
+  }
+  const parsed = AnimeCatalog.parseBatchLines(text, typeof index !== "undefined" ? index : []);
+  renderBatchEntries(parsed);
 }
 if ($("batchImport")) {
   $("batchImport").onclick = () => {
@@ -225,6 +240,28 @@ if ($("batchImport")) {
   };
   $("closeBatch").onclick = $("cancelBatch").onclick = () => $("batchDialog").close();
   $("previewBatch").onclick = () => previewBatchImport().catch(() => {});
+  if ($("importExternalFile") && $("externalFileInput")) {
+    $("importExternalFile").onclick = () => $("externalFileInput").click();
+    $("externalFileInput").onchange = async () => {
+      const file = $("externalFileInput").files[0];
+      if (!file) return;
+      try {
+        if (typeof catalogReady !== "undefined") await catalogReady;
+        const text = await file.text();
+        const idx = typeof index !== "undefined" ? index : [];
+        const isXml = /\.xml$/i.test(file.name) || text.trimStart().startsWith("<");
+        const parsed = isXml
+          ? AnimeCatalog.parseMalXml(text, idx, 50)
+          : AnimeCatalog.parseCsvWatchlist(text, idx, 50);
+        const prefix = (isXml ? "MAL XML" : "CSV/TSV") + (parsed.truncated ? `（已截取前 50/${parsed.totalParsed} 条）` : " ") ;
+        renderBatchEntries(parsed.entries, prefix);
+      } catch (err) {
+        $("batchStatus").textContent = err.message || "文件解析失败";
+      } finally {
+        $("externalFileInput").value = "";
+      }
+    };
+  }
   $("batchMatches").onchange = () => {
     const checked = $("batchMatches").querySelectorAll("input:checked").length;
     $("confirmBatch").disabled = checked === 0;
@@ -233,7 +270,13 @@ if ($("batchImport")) {
     const picked = [...$("batchMatches").querySelectorAll("input:checked")]
       .map(el => batchCandidates[Number(el.dataset.idx)])
       .filter(c => c?.matched)
-      .map(c => ({ source: c.matched, totalHint: c.totalHint }));
+      .map(c => ({
+        source: c.matched,
+        totalHint: c.totalHint,
+        status: c.status || "",
+        score: c.score || 0,
+        note: c.note || "",
+      }));
     if (!picked.length) return;
     $("confirmBatch").disabled = true;
     try {
@@ -245,6 +288,21 @@ if ($("batchImport")) {
     } finally {
       $("confirmBatch").disabled = false;
     }
+  };
+}
+if ($("exportMarkdown")) {
+  $("exportMarkdown").onclick = () => {
+    if (!rows.length) return;
+    const md = AnimeCatalog.exportWatchlistMarkdown(rows, statuses, notes, new Date());
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const a = node("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `spoilerlock-notes-${WatchPlanner.dateKey(new Date())}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    notify("已导出本机追番手账 Markdown 文件。");
   };
 }
 $("export").onclick = () => {

@@ -69,6 +69,55 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     assert.equal(summary.avgScore, 10);
     assert.equal(summary.topWatched[0].title, '命运石之门');
     assert.equal(summary.topRated[0].note, '神作！');
+
+    // 4. MAL XML 离线解析（含 CDATA、XML 实体、五态映射与 50 条截断）
+    const malXml = `<?xml version="1.0" encoding="UTF-8"?>
+    <myanimelist>
+      <anime>
+        <series_title><![CDATA[Steins;Gate & Future]]></series_title>
+        <series_episodes>24</series_episodes>
+        <my_watched_episodes>12</my_watched_episodes>
+        <my_score>10</my_score>
+        <my_status>On-Hold</my_status>
+        <my_comments>神作 &amp; 烧脑</my_comments>
+      </anime>
+      <anime>
+        <series_title>孤独摇滚！</series_title>
+        <series_episodes>12</series_episodes>
+        <my_watched_episodes>12</my_watched_episodes>
+        <my_score>9</my_score>
+        <my_status>Completed</my_status>
+      </anime>
+    </myanimelist>`;
+    const malParsed = AnimeCatalog.parseMalXml(malXml.replace('Steins;Gate & Future', '命运石之门'), index, 1);
+    assert.equal(malParsed.totalParsed, 2);
+    assert.equal(malParsed.truncated, true);
+    assert.equal(malParsed.entries.length, 1);
+    assert.equal(malParsed.entries[0].matched.id, 10380);
+    assert.equal(malParsed.entries[0].status, 'hold');
+    assert.equal(malParsed.entries[0].score, 10);
+    assert.equal(malParsed.entries[0].note, '神作 & 烧脑');
+
+    // 5. CSV 离线解析（BOM + 带引号逗号短评 + 中英文表头）
+    const csvText = '\ufeff标题,进度,评分,状态,短评\n"孤独摇滚！",8/12,9,在看,"音乐燃, 作画太强了"\n"命运石之门",24,10,已看完,神作';
+    const csvParsed = AnimeCatalog.parseCsvWatchlist(csvText, index);
+    assert.equal(csvParsed.entries.length, 2);
+    assert.equal(csvParsed.entries[0].matched.id, 328609);
+    assert.equal(csvParsed.entries[0].watchedEp, 8);
+    assert.equal(csvParsed.entries[0].totalHint, 12);
+    assert.equal(csvParsed.entries[0].note, '音乐燃, 作画太强了');
+    assert.equal(csvParsed.entries[1].matched.id, 10380);
+    assert.equal(csvParsed.entries[1].status, 'done');
+
+    // 6. Markdown 追番手账导出
+    const md = AnimeCatalog.exportWatchlistMarkdown([rowA, rowB], {}, {
+      'pack:steins_gate': {score: 10, note: '半夜看到第12集破防', updatedAt: 1700000000},
+    }, now);
+    assert.ok(md.includes('# SpoilerLock 个人追番手账'));
+    assert.ok(md.includes('## 在看（1 部）'));
+    assert.ok(md.includes('## 待看（1 部）'));
+    assert.ok(md.includes('★ 10/10'));
+    assert.ok(md.includes('半夜看到第12集破防'));
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -128,13 +177,40 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
         first_title_by_score = shelf.locator("#cards article h2").first.inner_text()
         assert "命运石之门" in first_title_by_score
 
-        # 3. 批量文本离线加番
+        # 3. 批量文本 + MAL XML / CSV 文件离线加番（携带评分短评状态）
         shelf.click("#batchImport")
         shelf.fill("#batchInput", "《孤独摇滚》 8/12\n葬送的芙莉莲")
         shelf.click("#previewBatch")
         pw.expect(shelf.locator("#batchStatus")).to_contain_text("可新增 2 部")
         shelf.click("#confirmBatch")
         pw.expect(shelf.locator("#notice")).to_contain_text("新增 2 部待看")
+
+        # 测试从 MAL XML 文件导入并保留评分/短评
+        mal_file = tmp_path / "mal.xml"
+        mal_file.write_text(
+            "<myanimelist><anime><series_title>奇巧计程车</series_title>"
+            "<series_episodes>13</series_episodes><my_score>9</my_score>"
+            "<my_status>On-Hold</my_status><my_comments>叙事神作</my_comments></anime></myanimelist>",
+            encoding="utf-8",
+        )
+        shelf.click("#batchImport")
+        shelf.set_input_files("#externalFileInput", str(mal_file))
+        pw.expect(shelf.locator("#batchStatus")).to_contain_text("MAL XML")
+        pw.expect(shelf.locator("#batchMatches")).to_contain_text("★9")
+        shelf.click("#confirmBatch")
+        pw.expect(shelf.locator("#notice")).to_contain_text("新增 1 部待看")
+        pw.expect(shelf.locator("article", has_text="奇巧计程车")).to_contain_text("★ 9/10")
+
+        # 测试导出 Markdown 追番手账下载触发
+        with shelf.expect_download() as dl_md:
+            shelf.click("#exportMarkdown")
+        assert dl_md.value.suggested_filename.endswith(".md")
+        md_path = tmp_path / "exported.md"
+        dl_md.value.save_as(str(md_path))
+        md_content = md_path.read_text(encoding="utf-8")
+        assert "SpoilerLock 个人追番手账" in md_content
+        assert "命运石之门" in md_content
+        assert "奇巧计程车" in md_content
 
         # 4. 切换到观看统计并导出 PNG 战报卡（通过 Intercept a.click 验证完整 PNG 生成）
         shelf.goto(base + "/shelf.html#stats")

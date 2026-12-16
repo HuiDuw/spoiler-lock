@@ -80,10 +80,15 @@ async function saveWatchList(sender, action) {
     if (type === "batchAdd") {
       if (!fromCenter) return {ok:false};
       const items = Array.isArray(action.items) ? action.items : [];
-      const {watchSources,watchNotes} = await chrome.storage.local.get({watchSources:{},watchNotes:{}});
+      const {watchSources,watchNotes,watchStatuses} = await chrome.storage.local.get({watchSources:{},watchNotes:{},watchStatuses:{}});
       const existing = new Set(watchList.map(r => r.key));
       const additions = [];
       const nextSources = {...watchSources};
+      const nextNotes = {...watchNotes};
+      const nextStatuses = {...watchStatuses};
+      const nowMs = Date.now();
+      let notesChanged = false;
+      let statusesChanged = false;
       let added = 0, skipped = 0;
       for (const raw of items.slice(0, 50)) {
         try {
@@ -104,6 +109,18 @@ async function saveWatchList(sender, action) {
             episodes: [],
           });
           nextSources[pendingKey] = item;
+          if (raw?.status === "hold" || raw?.status === "dropped") {
+            nextStatuses[pendingKey] = raw.status;
+            statusesChanged = true;
+          }
+          const score = Number.isInteger(raw?.score) && raw.score >= 1 && raw.score <= 10 ? raw.score : 0;
+          const note = typeof raw?.note === "string"
+            ? raw.note.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 200)
+            : "";
+          if (score > 0 || note) {
+            nextNotes[pendingKey] = { score, note, updatedAt: nowMs };
+            notesChanged = true;
+          }
           added++;
         } catch {
           skipped++;
@@ -111,7 +128,10 @@ async function saveWatchList(sender, action) {
       }
       if (added) {
         const nextList = WatchShelf.validate([...watchList, ...additions]);
-        await chrome.storage.local.set({watchList: nextList, watchSources: nextSources});
+        const patch = {watchList: nextList, watchSources: nextSources};
+        if (notesChanged) patch.watchNotes = nextNotes;
+        if (statusesChanged) patch.watchStatuses = nextStatuses;
+        await chrome.storage.local.set(patch);
         await reconcileWatch();
         await WatchSync.schedule();
       }
