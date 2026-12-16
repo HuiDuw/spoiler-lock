@@ -3,13 +3,36 @@
   "use strict";
   const format = "spoilerlock-watchlist-v1";
   const extendedFormat = "spoilerlock-watchlist-v2";
+  const bundleFormat = "spoilerlock-watchlist-v3";
   const maxEpisode = 9999;
   const maxBytes = 2_000_000;
+  const maxBundleBytes = 4_000_000;
   const modes = ["", "protect", "balanced", "off"];
   const check = (ok, message = "追番记录格式无效") => { if (!ok) throw Error(message); };
   const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   const validName = s => typeof s === "string" && s.trim() === s && s.length > 0 &&
     s.length <= 120 && !/[\p{Cc}\p{Cf}]/u.test(s);
+  const plainObject = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+  const allowedKeys = (obj, allow, message = "追番记录格式无效") => {
+    check(plainObject(obj), message);
+    for (const k of Object.keys(obj)) check(allow.has(k), message);
+  };
+  const catalogHelper = () => {
+    if (root.AnimeCatalog) return root.AnimeCatalog;
+    if (typeof require === "function") {
+      require("./catalog");
+      return root.AnimeCatalog;
+    }
+    return null;
+  };
+  const plannerHelper = () => {
+    if (root.WatchPlanner) return root.WatchPlanner;
+    if (typeof require === "function") {
+      require("./planner");
+      return root.WatchPlanner;
+    }
+    return null;
+  };
   function pathFor(url) {
     const {origin, pathname, searchParams} = new URL(url);
     if (origin !== "https://www.bilibili.com") return null;
@@ -99,6 +122,202 @@
     check([format,extendedFormat].includes(data?.format) && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
     return validate(data.rows).map(row => ({...row, active:false}));
   }
+  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity"]);
+  const planAllowedKeys = new Set(["days", "time", "notify", "lead", "since", "sent"]);
+  const updateAllowedKeys = new Set(["confirmed", "skipped", "added", "baseline"]);
+  const baselineAllowedKeys = new Set(["day", "ep", "sort", "eid"]);
+  const validDayKey = s => {
+    if (typeof s !== "string" || !/^(19\d\d|20\d\d)-\d\d-\d\d$/.test(s)) return false;
+    const d = new Date(s + "T00:00:00Z");
+    return Number.isFinite(+d) && d.toISOString().slice(0, 10) === s;
+  };
+  function cleanNumbers(raw, max) {
+    if (raw === undefined) return [];
+    check(Array.isArray(raw) && raw.length <= maxEpisode);
+    const out = [];
+    const seen = new Set();
+    for (const n of raw) {
+      check(integer(n, 1, max) && !seen.has(n));
+      seen.add(n);
+      out.push(n);
+    }
+    return out.sort((a, b) => a - b);
+  }
+  function cleanBaseline(raw) {
+    if (raw === undefined) return [];
+    check(Array.isArray(raw) && raw.length <= 100);
+    return raw.map(v => {
+      allowedKeys(v, baselineAllowedKeys);
+      check(validDayKey(v.day) && !v.day.startsWith("2099"));
+      const ep = integer(v.ep, 0, maxEpisode) ? v.ep : 0;
+      const sort = integer(v.sort, 0, maxEpisode) ? v.sort : 0;
+      check(ep > 0 || sort > 0);
+      const eid = v.eid === undefined ? 0 : (integer(v.eid, 0, 1e9 - 1) ? v.eid : -1);
+      check(eid >= 0);
+      return {day: v.day, ep, sort, eid};
+    });
+  }
+  function backupBundle(state) {
+    const rows = validate(state?.rows || []);
+    const keys = new Set(rows.map(r => r.key));
+    const catalog = catalogHelper();
+    const cleanPlans = {};
+    for (const [k, p] of Object.entries(state?.plans || {})) {
+      if (!keys.has(k) || !plainObject(p)) continue;
+      if (!Array.isArray(p.days) || !p.days.length || p.days.length > 7 ||
+          new Set(p.days).size !== p.days.length || !p.days.every(d => integer(d, 0, 6)) ||
+          typeof p.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ||
+          ![0, 10, 30].includes(p.lead)) continue;
+      cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead};
+    }
+    const cleanSources = {};
+    for (const [k, s] of Object.entries(state?.sources || {})) {
+      if (!keys.has(k) || !plainObject(s) || !catalog?.source) continue;
+      try {
+        cleanSources[k] = catalog.source(s);
+      } catch {
+        // Skip invalid local source entries during export.
+      }
+    }
+    const cleanUpdates = {};
+    for (const [k, u] of Object.entries(state?.updates || {})) {
+      if (!keys.has(k) || !plainObject(u)) continue;
+      const entry = {};
+      if (Array.isArray(u.confirmed) && u.confirmed.length) entry.confirmed = [...u.confirmed];
+      if (Array.isArray(u.skipped) && u.skipped.length) entry.skipped = [...u.skipped];
+      if (Array.isArray(u.added) && u.added.length) entry.added = [...u.added];
+      if (Array.isArray(u.baseline) && u.baseline.length) entry.baseline = u.baseline.map(v => ({
+        day: v.day, ep: v.ep || 0, sort: v.sort || 0, eid: v.eid || 0
+      }));
+      if (Object.keys(entry).length) cleanUpdates[k] = entry;
+    }
+    const cleanActivity = {};
+    for (const [dateKey, values] of Object.entries(state?.activity || {})) {
+      if (!validDayKey(dateKey) || !plainObject(values)) continue;
+      const copy = {};
+      for (const [k, ms] of Object.entries(values)) {
+        if (keys.has(k) && integer(ms, 1, 86400000)) copy[k] = ms;
+      }
+      if (Object.keys(copy).length) cleanActivity[dateKey] = copy;
+    }
+    if (!Object.keys(cleanPlans).length && !Object.keys(cleanSources).length &&
+        !Object.keys(cleanUpdates).length && !Object.keys(cleanActivity).length) {
+      return backup(rows);
+    }
+    return {
+      format: bundleFormat,
+      rows,
+      plans: cleanPlans,
+      sources: cleanSources,
+      updates: cleanUpdates,
+      activity: cleanActivity,
+    };
+  }
+  function parseBundle(text, now = Date.now()) {
+    check(typeof text === "string" && new TextEncoder().encode(text).length <= maxBundleBytes, "文件过大");
+    const data = JSON.parse(text);
+    if ([format, extendedFormat].includes(data?.format)) {
+      return {
+        format: data.format,
+        rows: parse(text),
+        plans: {},
+        sources: {},
+        updates: {},
+        activity: {},
+      };
+    }
+    check(data?.format === bundleFormat, "请选择追番中心导出的 JSON");
+    allowedKeys(data, bundleKeys, "请选择追番中心导出的 JSON");
+    const rows = validate(data.rows).map(row => ({...row, active: false}));
+    const rowMap = new Map(rows.map(r => [r.key, r]));
+    const planner = plannerHelper();
+    const catalog = catalogHelper();
+
+    const cleanPlans = {};
+    if (data.plans !== undefined) {
+      check(plainObject(data.plans));
+      for (const [k, p] of Object.entries(data.plans)) {
+        check(rowMap.has(k));
+        allowedKeys(p, planAllowedKeys);
+        check(typeof p.notify === "boolean");
+        if (planner?.plan) {
+          cleanPlans[k] = planner.plan({...p, notify: false}, now);
+        } else {
+          check(Array.isArray(p.days) && p.days.length && p.days.length <= 7 &&
+            new Set(p.days).size === p.days.length && p.days.every(d => integer(d, 0, 6)) &&
+            typeof p.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) &&
+            [0, 10, 30].includes(p.lead));
+          cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead, since: now, sent: 0};
+        }
+      }
+    }
+
+    const cleanSources = {};
+    if (data.sources !== undefined) {
+      check(plainObject(data.sources));
+      check(Boolean(catalog?.source));
+      for (const [k, s] of Object.entries(data.sources)) {
+        const row = rowMap.get(k);
+        check(row);
+        check(plainObject(s));
+        const cleaned = catalog.source(s);
+        if (pending(row)) check(cleaned.id === Number(k.slice(4)));
+        cleanSources[k] = cleaned;
+      }
+    }
+
+    const cleanUpdates = {};
+    if (data.updates !== undefined) {
+      check(plainObject(data.updates));
+      for (const [k, u] of Object.entries(data.updates)) {
+        const row = rowMap.get(k);
+        check(row);
+        allowedKeys(u, updateAllowedKeys);
+        const maxEp = row.total || maxEpisode;
+        const confirmed = cleanNumbers(u.confirmed, maxEp);
+        const skipped = cleanNumbers(u.skipped, maxEp);
+        const added = cleanNumbers(u.added, maxEp);
+        if (pending(row)) check(!confirmed.length && !skipped.length && !added.length);
+        const known = new Set([...confirmed, ...row.episodes.map(e => e.number)]);
+        check(skipped.every(n => known.has(n)));
+        const confSet = new Set(confirmed);
+        check(added.every(n => confSet.has(n)));
+        const baseline = cleanBaseline(u.baseline);
+        const entry = {};
+        if (confirmed.length) entry.confirmed = confirmed;
+        if (skipped.length) entry.skipped = skipped;
+        if (added.length) entry.added = added;
+        if (baseline.length) entry.baseline = baseline;
+        if (Object.keys(entry).length) cleanUpdates[k] = entry;
+      }
+    }
+
+    let cleanActivity = {};
+    if (data.activity !== undefined) {
+      check(plainObject(data.activity));
+      for (const [dateKey, values] of Object.entries(data.activity)) {
+        check(validDayKey(dateKey) && plainObject(values));
+        const copy = {};
+        for (const [k, ms] of Object.entries(values)) {
+          check(rowMap.has(k) && integer(ms, 1, 86400000));
+          copy[k] = ms;
+        }
+        if (Object.keys(copy).length) cleanActivity[dateKey] = copy;
+      }
+      if (planner?.recent) {
+        cleanActivity = planner.recent(cleanActivity, new Date(now));
+      }
+    }
+
+    return {
+      format: bundleFormat,
+      rows,
+      plans: cleanPlans,
+      sources: cleanSources,
+      updates: cleanUpdates,
+      activity: cleanActivity,
+    };
+  }
   function update(rows, action) {
     if (action.type === "restore") {
       const incoming = parse(action.text);
@@ -151,7 +370,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,validate,format,maxBytes};
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,parseBundle,validate,format,bundleFormat,maxBytes,maxBundleBytes};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

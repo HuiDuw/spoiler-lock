@@ -205,3 +205,183 @@ def test_long_watch_numbering_is_separate_from_unlocks():
     assert.equal(identify('ep987',withEpisode).key,w.key);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_full_v3_backup_unit_and_validation():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const S = require('./extension/shelf');
+    require('./extension/planner');
+    require('./extension/catalog');
+    const P = WatchPlanner;
+    const now = new Date('2026-12-16T12:00:00Z').getTime();
+    const today = P.dateKey(new Date(now));
+    const oldDay = P.dateKey(P.day(new Date(now), -45));
+    const futureDay = P.dateKey(P.day(new Date(now), 2));
+    const rowA = {
+      key: 'ss:73', title: '午夜车站', total: 12, policy: 'balanced', active: true, latest: 4,
+      episodes: [{number: 4, path: '/bangumi/play/ss73', at: 120, peak: 150, done: false}]
+    };
+    const rowPending = {key: 'bgm:712000', title: '海边电台', total: 24, policy: '', active: false, latest: 0, episodes: []};
+
+    // Pure rows without extras still emit v1/v2 for compatibility.
+    assert.equal(S.backupBundle({rows: [{...rowA, key: 'title:午夜车站', policy: ''}]}).format, 'spoilerlock-watchlist-v1');
+    assert.equal(S.backupBundle({rows: [rowA]}).format, 'spoilerlock-watchlist-v2');
+
+    // v1/v2 inputs remain accepted by parseBundle.
+    const fromV1 = S.parseBundle(JSON.stringify(S.backup([{...rowA, key: 'title:午夜车站'}])), now);
+    assert.equal(fromV1.format, 'spoilerlock-watchlist-v1');
+    assert.deepEqual(fromV1.plans, {});
+    assert.equal(fromV1.rows[0].active, false);
+
+    // Full v3 bundle strips permissions/transient fields and extra source secrets.
+    const v3 = S.backupBundle({
+      rows: [rowA, rowPending],
+      plans: {
+        'ss:73': {days: [1, 4], time: '21:30', notify: true, lead: 10, since: 111, sent: 222},
+        'orphan:1': {days: [1], time: '20:00', notify: true, lead: 0},
+      },
+      sources: {
+        'ss:73': {id: 735, title: '午夜车站', summary: 'secret', dates: [{day: '2026-12-18', ep: 5, sort: 5, eid: 505, name: 'secret ep'}]},
+      },
+      updates: {
+        'ss:73': {confirmed: [1, 2, 4], skipped: [2], added: [4], baseline: [{day: '2026-12-18', ep: 5, sort: 5, eid: 505}], auto: true, alerts: true, last: 999, error: 'err'},
+      },
+      activity: {
+        [today]: {'ss:73': 65000, 'orphan:1': 999},
+      },
+    });
+    assert.equal(v3.format, 'spoilerlock-watchlist-v3');
+    assert.equal(v3.plans['ss:73'].notify, false);
+    assert.equal(v3.plans['ss:73'].since, undefined);
+    assert.ok(!('orphan:1' in v3.plans));
+    assert.ok(!('auto' in v3.updates['ss:73']));
+    assert.ok(!JSON.stringify(v3).includes('secret'));
+
+    const parsed = S.parseBundle(JSON.stringify(v3), now);
+    assert.equal(parsed.format, 'spoilerlock-watchlist-v3');
+    assert.equal(parsed.rows[0].active, false);
+    assert.equal(parsed.plans['ss:73'].notify, false);
+    assert.equal(parsed.plans['ss:73'].since, now);
+    assert.equal(parsed.sources['ss:73'].id, 735);
+    assert.deepEqual(parsed.updates['ss:73'].confirmed, [1, 2, 4]);
+    assert.equal(parsed.activity[today]['ss:73'], 65000);
+
+    // Out-of-range dates (>30d or future) are pruned on parseBundle.
+    const withOldAndFuture = structuredClone(v3);
+    withOldAndFuture.activity[oldDay] = {'ss:73': 5000};
+    withOldAndFuture.activity[futureDay] = {'ss:73': 5000};
+    const pruned = S.parseBundle(JSON.stringify(withOldAndFuture), now);
+    assert.equal(pruned.activity[oldDay], undefined);
+    assert.equal(pruned.activity[futureDay], undefined);
+
+    // Strict validation failures.
+    for (const mutate of [
+      d => { d.extraTop = 1; },
+      d => { d.plans['orphan:key'] = {days: [1], time: '20:00', notify: false, lead: 0}; },
+      d => { d.plans['ss:73'].time = '25:99'; },
+      d => { d.sources['bgm:712000'] = {id: 999, title: 'wrong'}; },
+      d => { d.updates['ss:73'].confirmed = [13]; },
+      d => { d.updates['ss:73'].skipped = [9]; },
+      d => { d.updates['ss:73'].auto = true; },
+      d => { d.updates['bgm:712000'] = {confirmed: [1]}; },
+      d => { d.activity[today]['orphan:key'] = 1000; },
+    ]) {
+      const bad = structuredClone(v3);
+      mutate(bad);
+      assert.throws(() => S.parseBundle(JSON.stringify(bad), now));
+    }
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_full_v3_backup_roundtrip_and_no_overwrite(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+        page.goto(base + "/shelf.html")
+
+        today = page.evaluate("WatchPlanner.dateKey(new Date())")
+        seed = {
+            "watchList": [
+                {
+                    "key": "ss:73", "title": "午夜车站", "total": 12, "policy": "balanced", "active": True, "latest": 4,
+                    "episodes": [{"number": 4, "path": "/bangumi/play/ss73", "at": 120, "peak": 150, "done": False}],
+                },
+                {
+                    "key": "title:现有番剧", "title": "现有番剧", "total": 10, "policy": "protect", "active": True, "latest": 2,
+                    "episodes": [{"number": 2, "path": "/video/BV999", "at": 45, "peak": 80, "done": False}],
+                },
+            ],
+            "watchPlans": {
+                "ss:73": {"days": [1, 4], "time": "21:30", "notify": True, "lead": 10, "since": 1000, "sent": 2000},
+                "title:现有番剧": {"days": [2], "time": "20:00", "notify": False, "lead": 0, "since": 1000, "sent": 0},
+            },
+            "watchSources": {
+                "ss:73": {"id": 735, "title": "午夜车站", "original": "Midnight", "start": "2026-10-01", "media": 0,
+                          "eps": 12, "weekly": "", "end": "", "checked": today, "undated": [],
+                          "dates": [{"day": today, "ep": 5, "sort": 5, "eid": 505}]},
+            },
+            "watchUpdates": {
+                "ss:73": {"confirmed": [1, 2, 4], "skipped": [2], "added": [4],
+                          "baseline": [{"day": today, "ep": 5, "sort": 5, "eid": 505}],
+                          "auto": True, "alerts": True, "last": 123456, "error": "err"},
+            },
+            "watchActivity": {
+                today: {"ss:73": 180000, "title:现有番剧": 60000},
+            },
+        }
+        worker.evaluate("d => chrome.storage.local.set(d)", seed)
+        page.reload()
+        pw.expect(page.locator("#headline")).to_have_text("午夜车站")
+
+        with page.expect_download() as downloaded:
+            page.click("#export")
+        exported = json.loads(downloaded.value.path().read_bytes())
+        assert exported["format"] == "spoilerlock-watchlist-v3"
+        assert exported["plans"]["ss:73"]["notify"] is False
+        assert "auto" not in exported["updates"]["ss:73"]
+        assert exported["activity"][today]["ss:73"] == 180000
+
+        # Delete ss:73 while mutating existing title:现有番剧 locally to confirm no-overwrite.
+        worker.evaluate("""async ([today]) => {
+            const d = await chrome.storage.local.get(null);
+            await chrome.storage.local.set({
+              watchList: d.watchList.filter(r => r.key !== 'ss:73'),
+              watchPlans: {'title:现有番剧': {days: [5], time: '22:15', notify: false, lead: 30, since: 1000, sent: 0}},
+              watchSources: {},
+              watchUpdates: {},
+              watchActivity: {[today]: {'title:现有番剧': 120000}},
+            });
+        }""", [today])
+        pw.expect(page.locator("#headline")).to_have_text("现有番剧")
+
+        page.set_input_files("#file", downloaded.value.path())
+        pw.expect(page.locator("#notice")).to_contain_text("已导入 1 部作品，跳过 1 部")
+
+        after = worker.evaluate("chrome.storage.local.get(null)")
+        restored_row = next(r for r in after["watchList"] if r["key"] == "ss:73")
+        assert restored_row["active"] is False
+        assert restored_row["episodes"][0]["at"] == 120
+        assert after["watchPlans"]["ss:73"]["time"] == "21:30"
+        assert after["watchPlans"]["ss:73"]["notify"] is False
+        # Existing work must keep its newer local plan and activity.
+        assert after["watchPlans"]["title:现有番剧"]["time"] == "22:15"
+        assert after["watchSources"]["ss:73"]["id"] == 735
+        assert after["watchUpdates"]["ss:73"]["confirmed"] == [1, 2, 4]
+        assert after["watchUpdates"]["ss:73"]["skipped"] == [2]
+        assert not after["watchUpdates"]["ss:73"].get("auto")
+        assert not after["watchUpdates"]["ss:73"].get("alerts")
+        assert after["watchActivity"][today]["ss:73"] == 180000
+        assert after["watchActivity"][today]["title:现有番剧"] == 120000
+        assert not errors

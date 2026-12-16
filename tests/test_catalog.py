@@ -111,8 +111,10 @@ def test_shelf_lookup_and_binding(tmp_path):
         with page.expect_download() as downloaded:
             page.click("#export")
         backup = json.loads(downloaded.value.path().read_bytes())
-        assert backup["format"] == "spoilerlock-watchlist-v2"
+        assert backup["format"] == "spoilerlock-watchlist-v3"
         assert backup["rows"] == data["watchList"]
+        assert backup["sources"]["bgm:712000"]["id"] == 712000
+        assert "秘密剧情" not in json.dumps(backup, ensure_ascii=False)
         page.click('a[href="#calendar"]')
         pw.expect(page.locator(".slot")).to_contain_text("全天")
         page.click(".slot button")

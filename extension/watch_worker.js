@@ -77,6 +77,63 @@ async function saveWatchList(sender, action) {
     const {type,key} = action;
     const {watchList} = await chrome.storage.local.get({watchList:[]});
     if (["join","track","edit","restore"].includes(type)) {
+      if (type === "restore") {
+        const {watchPlans,watchSources,watchUpdates,watchActivity} = await chrome.storage.local.get({
+          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{}
+        });
+        const now = Date.now();
+        const bundle = WatchShelf.parseBundle(action.text,now);
+        const existing = new Set(watchList.map(r => r.key));
+        const addedRows = bundle.rows.filter(r => !existing.has(r.key));
+        const nextList = WatchShelf.validate([...watchList,...addedRows]);
+        const addedKeys = new Set(addedRows.map(r => r.key));
+        const patch = {watchList:nextList};
+        const nextPlans = {...watchPlans};
+        const nextSources = {...watchSources};
+        const nextUpdates = {...watchUpdates};
+        const nextActivity = WatchPlanner.recent(watchActivity,new Date(now));
+        let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0;
+
+        for (const k of addedKeys) {
+          if (Object.hasOwn(bundle.plans,k)) {
+            nextPlans[k] = bundle.plans[k];
+            addedPlans++;
+          }
+          if (Object.hasOwn(bundle.sources,k)) {
+            nextSources[k] = bundle.sources[k];
+            addedSources++;
+          }
+          if (Object.hasOwn(bundle.updates,k)) {
+            nextUpdates[k] = bundle.updates[k];
+            addedUpdates++;
+          }
+        }
+        for (const [dateKey,values] of Object.entries(bundle.activity)) {
+          let dayAdded = false;
+          for (const [k,ms] of Object.entries(values)) {
+            if (!addedKeys.has(k)) continue;
+            nextActivity[dateKey] ||= {};
+            nextActivity[dateKey][k] = ms;
+            dayAdded = true;
+          }
+          if (dayAdded) addedActivityDays++;
+        }
+        if (addedPlans) patch.watchPlans = nextPlans;
+        if (addedSources) patch.watchSources = nextSources;
+        if (addedUpdates) patch.watchUpdates = nextUpdates;
+        if (addedActivityDays) patch.watchActivity = WatchPlanner.recent(nextActivity,new Date(now));
+
+        if (addedRows.length) {
+          await chrome.storage.local.set(patch);
+          await reconcileWatch();
+          await WatchSync.schedule();
+        }
+        return {
+          ok:true,
+          added:addedRows.length,
+          details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays}
+        };
+      }
       const next = WatchShelf.update(watchList,action);
       if (next !== watchList) {
         if (type === "edit" && action.total) {

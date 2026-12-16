@@ -159,8 +159,9 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集播放进度、偏好和续看路径，不含关联资料、正片核对、刷新设置、排期和观看时长，仅供个人使用。继续导出？")) return;
-  const blob = new Blob([JSON.stringify(WatchShelf.backup(rows))],{type:"application/json"});
+  if (!confirm("备份含作品名、分集进度、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
+  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity});
+  const blob = new Blob([JSON.stringify(bundle)],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
   a.download = "spoilerlock-watchlist.private.json";
@@ -172,12 +173,17 @@ $("file").onchange = async () => {
   const file = $("file").files[0];
   if (!file) return;
   try {
-    if (file.size > WatchShelf.maxBytes + 100) throw Error("文件过大");
+    if (file.size > WatchShelf.maxBundleBytes + 1024) throw Error("文件过大");
     const text = await file.text();
-    const incoming = WatchShelf.parse(text);
-    if (!confirm(`读取到 ${incoming.length} 部作品。将跳过已有作品，新导入的作品默认暂停记录。继续？`)) return;
+    const bundle = WatchShelf.parseBundle(text);
+    const hasExtras = Object.keys(bundle.plans).length || Object.keys(bundle.sources).length ||
+      Object.keys(bundle.updates).length || Object.keys(bundle.activity).length;
+    const extraHint = hasExtras
+      ? "将同步恢复新导入作品的排期、关联资料、正片核对与近 30 天时长；桌面提醒、自动刷新与自动记录默认关闭。"
+      : "新导入的作品默认暂停记录。";
+    if (!confirm(`读取到 ${bundle.rows.length} 部作品。将跳过已有作品，${extraHint}继续？`)) return;
     const {added} = await commit({type:"restore",text});
-    notify(`已导入 ${added} 部作品，跳过 ${incoming.length-added} 部。可在管理进度中开启自动记录。`);
+    notify(`已导入 ${added} 部作品，跳过 ${bundle.rows.length-added} 部。可在管理进度中开启自动记录。`);
   } catch (err) { notify("导入失败，请检查备份文件。" + (err instanceof SyntaxError ? "" : err.message)); }
   finally { $("file").value = ""; }
 };
