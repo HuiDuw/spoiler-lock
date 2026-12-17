@@ -658,3 +658,118 @@ def test_v040_four_hub_packs_match_and_protect(tmp_path):
         assert res_early.decisions[0].blocked is True, f"{pid} EP{ep_early} should block {text}"
         assert res_done.decisions[0].blocked is False, f"{pid} EP{ep_done} should unlock {text}"
 
+
+def test_hub_download_content_length_and_worker_safety(tmp_path):
+    """验证 Hub 下载对 chunked/异常 Content-Length 的处理、弃番过滤与 Service Worker 安全边界。"""
+    # 1. Node 端验证 hub_core.download() 对 chunked（无 Content-Length）与非法/超限头的处理
+    script = r"""
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const payload = new TextEncoder().encode('{"ok":true}');
+    const entry = { id: 'frieren_s1', builtin: false, bytes: 2048 };
+
+    function makeResponse(bytes, headersObj) {
+      let readDone = false;
+      return {
+        ok: true,
+        status: 200,
+        url: '',
+        headers: { get: k => headersObj[k] ?? headersObj[k.toLowerCase()] ?? null },
+        body: {
+          getReader() {
+            return {
+              async read() {
+                if (readDone) return { done: true };
+                readDone = true;
+                return { done: false, value: bytes };
+              },
+              async cancel() {},
+            };
+          },
+        },
+      };
+    }
+
+    (async () => {
+      // 无 Content-Length（chunked 传输）应放行并由字节流累积长度严格校验
+      globalThis.fetch = async () => makeResponse(payload, {});
+      const data = await hub.fetchPack(entry);
+      assert.equal(data.byteLength, payload.byteLength);
+
+      // 声明超过 limit 的 Content-Length 或非数字头应立即拒绝
+      globalThis.fetch = async () => makeResponse(payload, { 'Content-Length': '9999999' });
+      await assert.rejects(() => hub.fetchPack(entry), /大小上限/);
+      globalThis.fetch = async () => makeResponse(payload, { 'Content-Length': 'abc' });
+      await assert.rejects(() => hub.fetchPack(entry), /大小上限/);
+      console.log('HUB_DOWNLOAD_CHECK_OK');
+    })();
+    """
+    proc = subprocess.run(
+        ["node", "-e", script],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert "HUB_DOWNLOAD_CHECK_OK" in proc.stdout
+
+    # 2. Chromium 端验证 hub.html 过滤已弃番推荐横幅 + Service Worker URL 校验/Badge 封顶/Feedback 体积限制
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "hub_worker_safety"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        # 预设追番作品为 dropped：#watchMatches 不应展示
+        worker.evaluate("""() => chrome.storage.local.set({
+          watchList: [{
+            key: 'title:葬送的芙莉莲', title: '葬送的芙莉莲', total: 28, policy: '', active: false, latest: 2,
+            episodes: [{ number: 2, path: '/bangumi/play/ep1', at: 10, peak: 10, done: false }],
+          }],
+          watchStatuses: { 'title:葬送的芙莉莲': 'dropped' },
+        })""")
+        page.goto(base + "/hub.html")
+        pw.expect(page.locator("#watchMatches")).to_be_hidden()
+
+        # 恢复为在追状态：#watchMatches 应立即展示《葬送的芙莉莲》
+        worker.evaluate("""() => chrome.storage.local.set({ watchStatuses: {} })""")
+        pw.expect(page.locator("#watchMatches")).to_be_visible()
+        pw.expect(page.locator("#watchMatchText")).to_contain_text("葬送的芙莉莲")
+
+        # 测试 Service Worker 非法 apiBase 拦截、SET_BADGE 999+ 上限及 LOCAL_FEEDBACK 体积限制
+        worker.evaluate("""() => chrome.storage.local.set({
+          runMode: 'local_backend',
+          apiBase: 'javascript:alert(1)',
+        })""")
+        health_res = page.evaluate("() => chrome.runtime.sendMessage({ type: 'HEALTH_CHECK' })")
+        assert health_res["ok"] is False and "无效" in health_res["error"]
+
+        qa_res = page.evaluate("""() => chrome.runtime.sendMessage({
+          type: 'ASK_QA',
+          payload: { pack_id: 'steins_gate', episode: 3, query: '谁是凶真' },
+        })""")
+        assert qa_res["ok"] is False and "无效" in qa_res["error"]
+
+        badge_res = page.evaluate("() => chrome.runtime.sendMessage({ type: 'SET_BADGE', payload: { count: 1500 } })")
+        assert badge_res["ok"] is True
+        badge_text = page.evaluate("""async () => {
+          const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+          return await chrome.action.getBadgeText({ tabId: tabs[0].id });
+        }""")
+        assert badge_text == "999+"
+
+        bad_fb = page.evaluate("""() => chrome.runtime.sendMessage({
+          type: 'LOCAL_FEEDBACK',
+          payload: { junk: 'x'.repeat(5000) },
+        })""")
+        assert bad_fb["ok"] is False
+        assert not errors
+
+

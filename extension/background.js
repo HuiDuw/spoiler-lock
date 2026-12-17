@@ -37,7 +37,7 @@ let bundled = {}, localRegistry;
 let storage = {};
 const loadStorage = chrome.storage.local.get(["customPacks","hubPacks"]).then(data => {
   storage = {...data,...storage};
-});
+}).catch(() => {});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !(changes.customPacks || changes.hubPacks)) return;
   for (const key of ["customPacks","hubPacks"]) if (changes[key]) storage[key] = changes[key].newValue || {};
@@ -73,6 +73,31 @@ async function ensureStandaloneLoaded() {
 
 async function getConfig() {
   return chrome.storage.local.get(PREFERENCE_DEFAULTS);
+}
+
+/**
+ * 校验并规范化本地后端 API 基址，仅允许 http/https 协议。
+ */
+function safeApiBase(raw) {
+  try {
+    const parsed = new URL(String(raw || ""));
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.href.replace(/\/$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 安全读取 JSON 响应，避免非 JSON 错误页面直接抛出解析异常。
+ */
+async function readJsonSafe(resp) {
+  const text = await resp.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { detail: text.slice(0, 200) || `HTTP ${resp.status}` };
+  }
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -121,9 +146,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
     if (message.type === "LOCAL_FEEDBACK" && sender.tab) {
+      const payload = message.payload;
+      let serialized = "";
+      if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+        try {
+          serialized = JSON.stringify(payload);
+        } catch {
+          serialized = "";
+        }
+      }
+      if (!serialized || serialized.length > 4096) {
+        sendResponse({ ok: false, error: "invalid payload" });
+        return;
+      }
       feedbackQueue = feedbackQueue.catch(() => {}).then(async () => {
         const {feedback} = await chrome.storage.local.get({feedback: []});
-        await chrome.storage.local.set({feedback: [...feedback.slice(-499), message.payload]});
+        await chrome.storage.local.set({feedback: [...feedback.slice(-499), payload]});
       });
       await feedbackQueue;
       sendResponse({ok:true});
@@ -131,8 +169,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === "SET_BADGE" && sender.tab?.id) {
       const tabId = sender.tab.id;
-      const count = message.payload.count;
-      await chrome.action.setBadgeText({ tabId, text: count ? String(count) : "" });
+      const rawCount = message.payload?.count;
+      const n = Number.isInteger(rawCount) && rawCount > 0 ? rawCount : 0;
+      const text = n ? (n > 999 ? "999+" : String(n)) : "";
+      await chrome.action.setBadgeText({ tabId, text });
       sendResponse({ ok: true });
       return;
     }
@@ -161,9 +201,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         return;
       }
+      const apiBase = safeApiBase(cfg.apiBase);
+      if (!apiBase) {
+        sendResponse({ ok: false, error: "无效的本地服务地址", offlineFallback: cfg.offlineFallback });
+        return;
+      }
       try {
-        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/health`, {signal: AbortSignal.timeout(3500)});
-        const data = await r.json();
+        const r = await fetch(`${apiBase}/health`, {signal: AbortSignal.timeout(3500)});
+        const data = await readJsonSafe(r);
         sendResponse({ ok: r.ok, data, offlineFallback: cfg.offlineFallback });
       } catch (err) {
         sendResponse({ ok: false, error: String(err), offlineFallback: cfg.offlineFallback });
@@ -203,7 +248,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const confirmed = new Map();
       if (timeout > 0 && !(backup && offlineOnly)) {
         try {
-          const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/danmaku/filter`, {
+          const apiBase = safeApiBase(cfg.apiBase);
+          if (!apiBase) throw new Error("无效的本地服务地址");
+          const r = await fetch(`${apiBase}/api/danmaku/filter`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             signal: AbortSignal.timeout(timeout),
@@ -213,7 +260,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             }),
           });
           if (!r.ok) throw new Error("HTTP " + r.status);
-          const {decisions} = await r.json();
+          const {decisions} = await readJsonSafe(r);
           if (!Array.isArray(decisions)) throw new Error("Invalid backend response");
           // Never infer "safe" from a missing flag or an ambiguous duplicate.
           for (const row of decisions) {
@@ -264,10 +311,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      const apiBase = safeApiBase(cfg.apiBase);
+      if (!apiBase) {
+        sendResponse({ ok: false, error: "无效的本地服务地址" });
+        return;
+      }
       try {
-        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/qa`, {
+        const r = await fetch(`${apiBase}/api/qa`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             pack_id: packId,
             episode: message.payload.episode,
@@ -276,7 +329,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             enable_masking: true,
           }),
         });
-        const data = await r.json();
+        const data = await readJsonSafe(r);
         sendResponse({ ok: r.ok, data });
       } catch (err) {
         sendResponse({ ok: false, error: String(err) });
@@ -305,10 +358,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      const apiBase = safeApiBase(cfg.apiBase);
+      if (!apiBase) {
+        sendResponse({ ok: false, error: "无效的本地服务地址" });
+        return;
+      }
       try {
-        const r = await fetch(`${cfg.apiBase.replace(/\/$/, "")}/api/recap`, {
+        const r = await fetch(`${apiBase}/api/recap`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             pack_id: packId,
             from_ep: message.payload.from_ep || 1,
@@ -316,7 +375,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             position_ms: message.payload.position_ms ?? null,
           }),
         });
-        const data = await r.json();
+        const data = await readJsonSafe(r);
         sendResponse({ ok: r.ok, data });
       } catch (err) {
         sendResponse({ ok: false, error: String(err) });

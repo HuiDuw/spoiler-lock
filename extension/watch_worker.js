@@ -139,8 +139,8 @@ async function saveWatchList(sender, action) {
     }
     if (["join","track","edit","restore"].includes(type)) {
       if (type === "restore") {
-        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,customKeywords,watchNotes} = await chrome.storage.local.get({
-          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{}
+        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,watchNotes} = await chrome.storage.local.get({
+          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},watchNotes:{}
         });
         const now = Date.now();
         const bundle = WatchShelf.parseBundle(action.text,now);
@@ -154,10 +154,6 @@ async function saveWatchList(sender, action) {
         const nextUpdates = {...watchUpdates};
         const nextStatuses = {...watchStatuses};
         const nextNotes = {...watchNotes};
-        const nextKeywords = {
-          global: [...(customKeywords?.global || [])],
-          works: {...(customKeywords?.works || {})},
-        };
         const nextActivity = WatchPlanner.recent(watchActivity,new Date(now));
         let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0, addedStatuses = 0, addedKeywords = 0, addedNotes = 0;
 
@@ -182,19 +178,6 @@ async function saveWatchList(sender, action) {
             nextNotes[k] = bundle.notes[k];
             addedNotes++;
           }
-          if (bundle.keywords?.works && Object.hasOwn(bundle.keywords.works,k) && !Object.hasOwn(nextKeywords.works,k)) {
-            nextKeywords.works[k] = [...bundle.keywords.works[k]];
-            addedKeywords += bundle.keywords.works[k].length;
-          }
-        }
-        const seenGlobal = new Set(nextKeywords.global.map(w => w.toLowerCase()));
-        for (const w of bundle.keywords?.global || []) {
-          const low = w.toLowerCase();
-          if (!seenGlobal.has(low) && nextKeywords.global.length < 80) {
-            seenGlobal.add(low);
-            nextKeywords.global.push(w);
-            addedKeywords++;
-          }
         }
         for (const [dateKey,values] of Object.entries(bundle.activity)) {
           let dayAdded = false;
@@ -211,10 +194,41 @@ async function saveWatchList(sender, action) {
         if (addedUpdates) patch.watchUpdates = nextUpdates;
         if (addedStatuses) patch.watchStatuses = nextStatuses;
         if (addedNotes) patch.watchNotes = nextNotes;
-        if (addedKeywords) patch.customKeywords = nextKeywords;
         if (addedActivityDays) patch.watchActivity = WatchPlanner.recent(nextActivity,new Date(now));
 
-        if (addedRows.length || addedKeywords) {
+        const hasKeywordBundle = !!(
+          bundle.keywords?.global?.length ||
+          (bundle.keywords?.works && [...addedKeys].some(k => Object.hasOwn(bundle.keywords.works, k)))
+        );
+        if (hasKeywordBundle) {
+          await navigator.locks.request("spoilerlock-keywords", async () => {
+            const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
+            const nextKeywords = {
+              global: [...(customKeywords?.global || [])],
+              works: {...(customKeywords?.works || {})},
+            };
+            for (const k of addedKeys) {
+              if (bundle.keywords?.works && Object.hasOwn(bundle.keywords.works,k) && !Object.hasOwn(nextKeywords.works,k)) {
+                nextKeywords.works[k] = [...bundle.keywords.works[k]];
+                addedKeywords += bundle.keywords.works[k].length;
+              }
+            }
+            const seenGlobal = new Set(nextKeywords.global.map(w => w.toLowerCase()));
+            for (const w of bundle.keywords?.global || []) {
+              const low = w.toLowerCase();
+              if (!seenGlobal.has(low) && nextKeywords.global.length < 80) {
+                seenGlobal.add(low);
+                nextKeywords.global.push(w);
+                addedKeywords++;
+              }
+            }
+            if (addedKeywords) {
+              await chrome.storage.local.set({customKeywords: nextKeywords});
+            }
+          });
+        }
+
+        if (addedRows.length) {
           await chrome.storage.local.set(patch);
           await reconcileWatch();
           await WatchSync.schedule();

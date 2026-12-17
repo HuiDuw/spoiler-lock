@@ -81,7 +81,11 @@
       referrerPolicy:"no-referrer", signal:AbortSignal.timeout(15000)});
     check(res.ok && res.body, "GitHub 下载失败（" + res.status + "）");
     check(!res.url || res.url === base + path, "非指定仓库响应");
-    check(Number(res.headers.get("Content-Length")) <= limit, "文件超过大小上限");
+    const rawLength = res.headers.get("Content-Length");
+    if (rawLength !== null && rawLength.trim() !== "") {
+      const contentLength = Number(rawLength);
+      check(Number.isFinite(contentLength) && contentLength >= 0 && contentLength <= limit, "文件超过大小上限");
+    }
     const reader = res.body.getReader(), chunks = [];
     let total = 0;
     for (;;) {

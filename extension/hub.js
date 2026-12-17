@@ -8,7 +8,7 @@ const el = (tag, value, cls) => {
 };
 const hub = SpoilerHub;
 const storage = chrome.storage.local;
-const keys = ["hubCatalog","hubPacks","customPacks","hubChecked","watchList","watchSources"];
+const keys = ["hubCatalog","hubPacks","customPacks","hubChecked","watchList","watchSources","watchStatuses"];
 let local, registry, saved, filter = "all", sortOrder = "default", busy = false;
 const focusId = () => location.hash.slice(1);
 const message = (value, error = false) => {
@@ -63,7 +63,9 @@ function render() {
   const data = rows();
   const matchedList = hub.matchWatchList(saved.watchList || [], registry.packs, saved.watchSources || {});
   const matchedMap = new Map(matchedList.map(m => [m.entry.id, m]));
-  const missingMatched = matchedList.filter(m => !sourceFor(m.entry.id, saved).active && !sourceFor(m.entry.id, saved).custom);
+  const missingMatched = matchedList.filter(
+    m => saved.watchStatuses?.[m.rowKey] !== "dropped" && !sourceFor(m.entry.id, saved).active && !sourceFor(m.entry.id, saved).custom
+  );
   const updatable = data.filter(r => r.update).map(r => r.p);
 
   const watchBanner = $("watchMatches");
@@ -187,7 +189,14 @@ function isSeed(p) {
   return p.id===hub.seed && local.packs.some(item => item.id===p.id && item.sha256===p.sha256);
 }
 async function applyPack(p) {
-  const data = isSeed(p) ? await (await fetch("assets/hub_seed.json")).arrayBuffer() : await hub.fetchPack(p);
+  let data;
+  if (isSeed(p)) {
+    const seedResp = await fetch("assets/hub_seed.json");
+    if (!seedResp.ok) throw Error("离线种子包读取失败");
+    data = await seedResp.arrayBuffer();
+  } else {
+    data = await hub.fetchPack(p);
+  }
   const pack = await hub.verify(p,data,validatePack);
   await locked(async (state,current) => {
     const latest = current.packs.find(x => x.id===p.id);

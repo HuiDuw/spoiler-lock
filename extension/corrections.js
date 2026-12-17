@@ -246,7 +246,9 @@ $("export").onclick = async () => {
       const body = JSON.stringify({format:"spoilerlock-corrections-v1", rows}, null, 2);
       link.href = URL.createObjectURL(new Blob([body], {type:"application/json"}));
       link.download = "spoilerlock-corrections.private.json";
+      document.body.appendChild(link);
       link.click();
+      link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
       savedStatus(`已请求导出 ${rows.length} 条记录。`);
     });
