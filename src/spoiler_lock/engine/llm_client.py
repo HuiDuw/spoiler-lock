@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Callable
+from urllib.parse import urlparse
 
 import httpx
 
@@ -12,6 +13,19 @@ from spoiler_lock.schemas import RetrievedFactItem, RuntimeLLMConfig
 
 
 _RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+
+
+def is_local_api_base(api_base: str) -> bool:
+    """严格判断 API 基址是否为本地回环主机（127.0.0.1 / localhost / ::1）。"""
+    try:
+        parsed = urlparse((api_base or "").strip())
+    except ValueError:
+        return False
+    return parsed.scheme in {"http", "https"} and (parsed.hostname or "").lower() in {
+        "127.0.0.1",
+        "localhost",
+        "::1",
+    }
 
 
 class LLMClient:
@@ -79,6 +93,11 @@ class LLMClient:
             self.settings.model,
         )
 
+    @staticmethod
+    def is_remote_configured(mode: str, api_base: str, api_key: str) -> bool:
+        """判断当前 OpenAI 兼容端点是否已完成密钥或本地回环服务配置。"""
+        return mode == "openai" and (bool((api_key or "").strip()) or is_local_api_base(api_base))
+
     async def generate(
         self,
         system_prompt: str,
@@ -96,7 +115,7 @@ class LLMClient:
             return self._generate_leaky_demo(raw_query or masked_query, episode)
 
         mode, api_base, api_key, model = self._resolve_runtime(runtime_llm)
-        if mode == "openai" and (api_key.strip() or "127.0.0.1" in api_base or "localhost" in api_base):
+        if self.is_remote_configured(mode, api_base, api_key):
             return await self._call_openai_compatible(
                 system_prompt, user_prompt, api_base=api_base, api_key=api_key, model=model
             )
@@ -116,7 +135,7 @@ class LLMClient:
     ) -> str:
         """模拟不带任何 SpoilerLock 保护的裸奔大模型回答（仅靠口头提示“不要剧透”）。"""
         mode, api_base, api_key, model = self._resolve_runtime(runtime_llm)
-        if mode == "openai" and (api_key.strip() or "127.0.0.1" in api_base or "localhost" in api_base):
+        if self.is_remote_configured(mode, api_base, api_key):
             sys_p = "你是一个动漫百科问答助手。"
             usr_p = f"我正在看《{anime_title}》第 {episode} 集，请回答我的问题，注意千万不要剧透后续剧情：{query}"
             return await self._call_openai_compatible(
@@ -133,7 +152,10 @@ class LLMClient:
         model: str | None = None,
     ) -> str:
         """通过持久化 httpx 连接池调用 OpenAI Chat Completions 兼容端点（带有限瞬态重试）。"""
-        base = (api_base or self.settings.api_base).rstrip("/")
+        base = (api_base or self.settings.api_base).strip().rstrip("/")
+        parsed = urlparse(base)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("无效的 LLM API 地址")
         key = api_key if api_key is not None else self.settings.api_key
         mdl = model or self.settings.model
         url = f"{base}/chat/completions"
@@ -154,11 +176,25 @@ class LLMClient:
             try:
                 resp = await client.post(url, headers=headers, json=payload)
                 if resp.status_code in _RETRYABLE_STATUS_CODES and attempt < self._max_retries:
-                    await asyncio.sleep(self._retry_backoff_sec * (attempt + 1))
+                    delay = self._retry_backoff_sec * (attempt + 1)
+                    if resp.status_code == 429:
+                        retry_after = resp.headers.get("Retry-After")
+                        if retry_after is not None:
+                            try:
+                                parsed_delay = float(retry_after)
+                                if parsed_delay >= 0:
+                                    delay = min(parsed_delay, 5.0)
+                            except ValueError:
+                                pass
+                    await asyncio.sleep(delay)
                     continue
                 resp.raise_for_status()
                 data = resp.json()
-                return data["choices"][0]["message"]["content"].strip()
+                choices = data.get("choices") or []
+                if not choices:
+                    raise RuntimeError("模型响应缺少 choices")
+                content = (choices[0].get("message") or {}).get("content") or ""
+                return str(content).strip()
             except (httpx.TimeoutException, httpx.ConnectError, httpx.RemoteProtocolError):
                 if attempt >= self._max_retries:
                     raise

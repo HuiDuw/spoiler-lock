@@ -437,9 +437,7 @@ class AntiSpoilerQAEngine:
         )
 
         mode, _base, key, _mdl = self.llm._resolve_runtime(req.runtime_llm)
-        use_remote = mode == "openai" and (
-            key.strip() or "127.0.0.1" in _base or "localhost" in _base
-        )
+        use_remote = self.llm.is_remote_configured(mode, _base, key)
         if use_remote:
             masker = EntityMasker(nodes=active_characters, show_titles=[meta.title, *meta.aliases])
             masked_facts = "\n".join(

@@ -415,3 +415,70 @@ def test_workbench_html_concurrency_and_recap_guards() -> None:
     assert "encodeURIComponent(state.packId)" in html
 
 
+def test_schema_bounds_llm_local_host_and_zip_hygiene(tmp_path: Path) -> None:
+    """验证 Schema DoS/协议校验、LLM 本地主机判断、429/null 容错以及跨平台 ZIP 净化。"""
+    import asyncio
+    import zipfile
+    import httpx
+    import pytest
+    from pydantic import ValidationError
+
+    from spoiler_lock.engine.llm_client import LLMClient, is_local_api_base
+    from spoiler_lock.schemas import DanmakuFilterRequest, DanmakuItem, RuntimeLLMConfig
+    from scripts.build_extension_zip import build_zip
+
+    # 1. Schema 协议与长度边界
+    with pytest.raises(ValidationError):
+        RuntimeLLMConfig(api_base="file:///etc/passwd")
+    with pytest.raises(ValidationError):
+        DanmakuItem(text="a" * 2001)
+    with pytest.raises(ValidationError):
+        DanmakuFilterRequest(items=[DanmakuItem(text="x") for _ in range(5001)])
+
+    # 2. 严格本地回环主机校验
+    assert is_local_api_base("https://localhost.attacker.example/v1") is False
+    assert is_local_api_base("http://127.0.0.1:11434/v1") is True
+    assert is_local_api_base("http://localhost:8000/v1") is True
+    assert LLMClient.is_remote_configured("openai", "https://localhost.attacker.example/v1", "") is False
+
+    # 3. 429 Retry-After 与 content: null 安全容错
+    attempts = 0
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"}, json={"error": "rate limit"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": None}}]})
+
+    async def _run_llm() -> str:
+        client = LLMClient(
+            Settings(llm_mode="openai", api_base="https://api.example.invalid/v1", api_key="k", model="m"),
+            max_retries=1,
+            retry_backoff_sec=0.05,
+            client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+        try:
+            return await client._call_openai_compatible("sys", "usr")
+        finally:
+            await client.aclose()
+
+    assert asyncio.run(_run_llm()) == ""
+    assert attempts == 2
+
+    # 4. 扩展 ZIP 跨平台路径与杂项过滤
+    dummy_ext = tmp_path / "dummy_ext"
+    (dummy_ext / "sub").mkdir(parents=True)
+    (dummy_ext / "__pycache__").mkdir()
+    (dummy_ext / ".DS_Store").write_bytes(b"junk")
+    (dummy_ext / "__pycache__" / "mod.pyc").write_bytes(b"pyc")
+    (dummy_ext / "sub" / "demo.bak").write_text("bak", encoding="utf-8")
+    (dummy_ext / "sub" / "ok.js").write_text("console.log(1);", encoding="utf-8")
+
+    out_zip = build_zip(tmp_path / "clean.zip", ext_dir=dummy_ext)
+    with zipfile.ZipFile(out_zip) as zf:
+        names = zf.namelist()
+        assert names == ["sub/ok.js"]
+
+
+

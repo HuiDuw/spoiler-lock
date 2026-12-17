@@ -1,8 +1,9 @@
 """SpoilerLock 全链路 Pydantic 数据模型定义。"""
 
 from typing import Annotated, Literal, Optional
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 
 Millis = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
@@ -263,6 +264,17 @@ class RuntimeLLMConfig(BaseModel):
     api_key: str = ""
     model: str = "deepseek-chat"
 
+    @field_validator("api_base")
+    @classmethod
+    def validate_api_base(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if not cleaned:
+            return ""
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("api_base 必须为有效的 http/https 地址")
+        return cleaned
+
 
 class QARequest(BaseModel):
     """防剧透伴看问答请求。"""
@@ -353,7 +365,7 @@ class DanmakuItem(BaseModel):
     """单条待检测弹幕输入。"""
 
     id: str = ""
-    text: str = Field(..., min_length=1)
+    text: str = Field(..., min_length=1, max_length=2000)
     video_time_sec: Optional[float] = Field(None, ge=0, le=2147483, allow_inf_nan=False)
 
 
@@ -376,7 +388,7 @@ class DanmakuFilterRequest(BaseModel):
     position_ms: Millis | None = None
     pack_id: str = "generic"
     episode: int = Field(default=0, ge=0, description="已看完集数，0 表示未确认进度")
-    items: list[DanmakuItem] = Field(..., min_length=1)
+    items: list[DanmakuItem] = Field(..., min_length=1, max_length=5000)
     use_llm_l3: bool = False
     use_context: bool = True
     use_history: bool = Field(False, description="实验性使用同批次前 12 秒弹幕，需开启上下文复核")

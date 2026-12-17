@@ -362,7 +362,7 @@
     if (document.activeElement !== $("episode")) $("episode").value = ctx.episode;
     $("episode").max = ctx.pack?.total_episodes || 999;
     $("auto").disabled = manualEpisode === null;
-    const hasTimeline = ctx.position_ms != null && ctx.pack.facts.some(f =>
+    const hasTimeline = ctx.position_ms != null && (ctx.pack?.facts || []).some(f =>
       f.revealed_at_ep === ctx.playing && f.revealed_at_ms != null);
     $("clock").textContent = hasTimeline ? "本集按播放进度解锁 · " + Math.floor(ctx.position_ms / 1000) + " 秒" : "";
     $("correct").hidden = !config.enabled || !config.collectCorrections || !!ctx.pack;
@@ -809,7 +809,7 @@
     };
     $("hub").onclick = event => {
       const entry = context().suggestion;
-      if (event.isTrusted && entry) chrome.runtime.sendMessage({type:"OPEN_HUB",id:entry.id});
+      if (event.isTrusted && entry) chrome.runtime.sendMessage({type:"OPEN_HUB",id:entry.id}).catch(() => {});
     };
     const kwWorkKey = (ctx = context()) => {
       if (ctx.work?.key) return ctx.work.key;
@@ -936,7 +936,7 @@
           pack_id: ctx.pack.pack_id,
           ep,
           ms: ctx.position_ms ?? undefined,
-        });
+        }).catch(() => {});
       };
     }
     if ($("qa-chips")) {
@@ -963,6 +963,10 @@
         clearAnswer(false);
         return;
       }
+      if (!result?.ok && result?.error?.includes("无效")) {
+        $("answer").textContent = "本地服务地址配置无效，请在扩展弹窗检查设置。";
+        return;
+      }
       $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
     };
     $("recap").onclick = async () => {
@@ -978,6 +982,10 @@
       if (version !== question) return;
       if (position_ms != null && (now.position_ms == null || now.position_ms < position_ms)) {
         clearAnswer(false);
+        return;
+      }
+      if (!result?.ok && result?.error?.includes("无效")) {
+        $("answer").textContent = "本地服务地址配置无效，请在扩展弹窗检查设置。";
         return;
       }
       $("answer").textContent = result?.data?.summary || "暂时无法生成前情提要。";
