@@ -44,6 +44,32 @@ def test_build_and_export(client):
     lambda p: p["facts"][0]["evidence"].update(end_ms=2000),
     lambda p: p["facts"][0]["evidence"].update(cue_ids=[7, 8]),
     lambda p: p["facts"][0]["evidence"].update(source="EP02.txt"),
+    lambda p: p["entities"][-1]["aliases"].append({"alias": "早熟别名", "revealed_at_ep": 1, "revealed_at_ms": 0}),
+    lambda p: p["edges"].append({
+        "id": "early_edge",
+        "source": p["entities"][0]["id"],
+        "target": p["entities"][-1]["id"],
+        "relation": "未登场连边",
+        "valid_from_ep": 1,
+        "valid_from_ms": 0,
+        "evidence": "test",
+    }),
+    lambda p: p["events"].extend([
+        {
+            "id": "dup_ev",
+            "revealed_at_ep": 1,
+            "revealed_at_ms": 2250,
+            "groups": [["潮水"]],
+            "evidence": dict(p["facts"][0]["evidence"]),
+        },
+        {
+            "id": "dup_ev",
+            "revealed_at_ep": 1,
+            "revealed_at_ms": 2250,
+            "groups": [["潮水"]],
+            "evidence": dict(p["facts"][0]["evidence"]),
+        },
+    ]),
 ])
 def test_export_rechecks_edits(client, change):
     pack = client.post("/api/studio/build", json=DATA).json()["pack"]

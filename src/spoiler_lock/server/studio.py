@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from spoiler_lock.builder.pack_builder import (
-    AntiSpoilerPackAuditor, PackBuilder, _compute_span, parse_sources, valid_pack_id,
+    AntiSpoilerPackAuditor, PackBuilder, _compute_span, parse_sources, valid_pack_id, validate_pack_invariants,
 )
 from spoiler_lock.schemas import (
     DanmakuFilterRequest, DanmakuItem, EpisodeFact, Millis, SpoilerPack, SpoilerTerm, moment,
@@ -159,6 +159,9 @@ def _check_structure(pack: SpoilerPack):
                 f"{fact.id} 关联角色不存在或尚未登场")
         require(fact.evidence and point >= moment(fact.revealed_at_ep, fact.evidence.end_ms),
                 f"{fact.id} 解锁早于字幕结束，纯文本只能在集末解锁")
+    invariant_errors = validate_pack_invariants(pack)
+    if invariant_errors:
+        raise HTTPException(422, invariant_errors[0])
 
 
 @router.post("/api/studio/export")

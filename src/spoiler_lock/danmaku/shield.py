@@ -32,7 +32,7 @@ from spoiler_lock.store.temporal_store import TemporalStore
 
 # L1 极速放行规则：纯笑声/口癖/情绪叹词/打卡（不含任何未来指针）
 _L1_SAFE_EXACT_OR_SHORT = re.compile(
-    r"^(?:[哈呵嘿嘿哇呜啊哦喔嗯草]+|awsl|233+|666+|888+|nb|tql|yyds|打卡|签到|来了|前排|op好听|ed好听|嘟嘟噜[！!~]*|一切都是命运石之门的选择[！!]*|el psy kongroo[！!]*|神作|名场面|泪目|高能|核能|前方高能|好可爱|真可爱|太帅了|笑死我了|笑死|好燃|这集好燃|致郁|治愈|完结撒花)$",
+    r"^(?:[哈呵嘿嘿哇呜啊哦喔嗯草]+|awsl|233+|666+|888+|nb|tql|yyds|打卡|签到|来了|前排|op好听|ed好听|嘟嘟噜[！!~]*|一切都是命运石之门的选择[！!]*|el psy kongroo[！!]*|神作|名场面|泪目|高能|核能|前方高能|好可爱|真可爱|太帅了|笑死我了|笑死|好燃|这集好燃|致郁|治愈|完结撒花|v?\d+(?:\.\d+)+%?)$",
     re.IGNORECASE,
 )
 
@@ -82,16 +82,20 @@ _L2_IMPLICIT_PATTERNS: list[tuple[str, re.Pattern[str], float, Literal["MILD_HIN
 ]
 
 
-_INVISIBLE_CHARS_RE = re.compile(r"[\u00ad\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff]")
-_CJK_OBFUSCATION_RE = re.compile(r"(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,2}(?=[\u3400-\u9fff])")
+_INVISIBLE_CHARS_RE = re.compile(
+    r"[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff]"
+)
+_CJK_OBFUSCATION_RE = re.compile(r"(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,3}(?=[\u3400-\u9fff])")
+_ASCII_OBFUSCATION_RE = re.compile(r"(?<=[A-Za-z])(?:[·•‧・_*~|/+]{1,2}|\.(?=[A-Za-z]))(?=[A-Za-z0-9])")
 _ASCII_TERM_RE = re.compile(r"[A-Za-z0-9_]+")
 
 
 def normalize_danmaku_text(raw: str) -> str:
-    """对弹幕与检测文本做 NFKC 规范化、隐形字符清理及汉字间拆字混淆折叠。"""
+    """对弹幕与检测文本做 NFKC 规范化、隐形字符清理以及中英文拆字混淆折叠。"""
     text = unicodedata.normalize("NFKC", raw or "")
     text = _INVISIBLE_CHARS_RE.sub("", text).strip()
-    return _CJK_OBFUSCATION_RE.sub("", text)
+    text = _CJK_OBFUSCATION_RE.sub("", text)
+    return _ASCII_OBFUSCATION_RE.sub("", text)
 
 
 @lru_cache(maxsize=4096)

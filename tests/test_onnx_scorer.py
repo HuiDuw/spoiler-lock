@@ -1,11 +1,12 @@
 """ONNX 弹幕分类器加载、隐晦剧透泛化与跨集动态翻转单元测试。"""
 
+import json
 from pathlib import Path
 
 from spoiler_lock.config import PROJECT_ROOT
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.danmaku.shield import DanmakuShield
-from spoiler_lock.schemas import DanmakuFilterRequest, DanmakuItem
+from spoiler_lock.schemas import DanmakuFilterRequest, DanmakuItem, SpoilerTerm
 from spoiler_lock.store.temporal_store import TemporalStore
 
 
@@ -129,3 +130,85 @@ def test_danmaku_shield_l3_cache_bounded_lru_and_shared_matcher(tmp_path: Path) 
     assert resp_custom.decisions[0].blocked is False
     assert resp_custom.decisions[0].stage == "L1_FAST_PASS"
     assert resp_custom.decisions[1].blocked is True
+
+
+def test_cross_engine_ascii_and_invisible_obfuscation() -> None:
+    """验证 Python 与扩展反混淆对 ASCII 拆字、3 连分隔符和变体选择符的 100% 等价处理。"""
+    import subprocess
+    from spoiler_lock.danmaku.shield import normalize_danmaku_text
+
+    cases = {
+        "F·B": "FB",
+        "F.B": "FB",
+        "Ｆ·Ｂ": "FB",
+        "M*4": "M4",
+        "R·o·u·n·d·e·r": "Rounder",
+        "真···由···理": "真由理",
+        "真\ufe0f由\ufe0f理": "真由理",
+        "学\u034f姐\u034f掉\u034f头": "学姐掉头",
+        "1.048596": "1.048596",
+        "Mr. Braun": "Mr. Braun",
+        "v1.0.48": "v1.0.48",
+    }
+    for raw, expected in cases.items():
+        assert normalize_danmaku_text(raw) == expected
+
+    # Node 端文本规范化结果与 Python 完全一致
+    js_script = f"""
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const code = fs.readFileSync('extension/textcnn_runtime.js', 'utf-8');
+    const context = {{ globalThis: {{}} }};
+    context.globalThis = context;
+    context.SpoilerContext = require('./extension/context');
+    context.SpoilerSemantic = require('./extension/semantic');
+    vm.runInNewContext(code, context);
+    const fnMatch = code.match(/function normalizeDanmakuText\\(raw\\)\\s*\\{{[\\s\\S]*?\\n  \\}}/);
+    const normalizeFn = vm.runInNewContext('(' + fnMatch[0] + ')');
+    const pairs = {json.dumps(cases, ensure_ascii=False)};
+    for (const [raw, expected] of Object.entries(pairs)) {{
+      if (normalizeFn(raw) !== expected) {{
+        throw new Error(`Mismatch for ${{raw}}: got ${{normalizeFn(raw)}} vs ${{expected}}`);
+      }}
+    }}
+    """
+    subprocess.run(["node", "-e", js_script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_onnx_scorer_lru_prediction_cache_and_episode_isolation(monkeypatch) -> None:
+    """验证 OnnxDanmakuScorer 有界 LRU 预测缓存命中、容量驱逐及跨集时间切片隔离。"""
+    scorer = OnnxDanmakuScorer(pred_cache_size=2)
+    assert scorer.available
+
+    call_count = 0
+    orig_forward = scorer._forward_int8
+
+    def counted_forward(text: str):
+        nonlocal call_count
+        call_count += 1
+        return orig_forward(text)
+
+    monkeypatch.setattr(scorer, "_forward_int8", counted_forward)
+
+    # 1. 相同文本二次评分命中模型缓存，forward 只调用一次；不同大小写复用同一键
+    lbl1, conf1, _, _ = scorer.score("今天天气真不错呀啊", 1, [], "generic")
+    lbl2, conf2, _, _ = scorer.score("今天天气真不错呀啊", 2, [], "generic")
+    assert (lbl1, conf1) == (lbl2, conf2)
+    assert call_count == 1
+
+    # 2. 容量为 2 的 LRU 驱逐：再插入 2 条不同文本会驱逐最早一条
+    scorer.score("第一条全新短句测试", 1, [], "generic")
+    scorer.score("第二条全新短句测试", 1, [], "generic")
+    assert call_count == 3
+    assert len(scorer._pred_cache) == 2
+
+    scorer.score("今天天气真不错呀啊", 1, [], "generic")
+    assert call_count == 4
+
+    # 3. 不同 episode 下的未来词动态翻转不被缓存污染
+    future = [SpoilerTerm(term="神秘黑手代号", revealed_at_ep=5, category="plot")]
+    blocked_ep2 = scorer.score("神秘黑手代号真可怕", 2, future, "steins_gate")
+    assert blocked_ep2[0] == "HARD_SPOILER"
+    allowed_ep6 = scorer.score("神秘黑手代号真可怕", 6, [], "steins_gate")
+    assert allowed_ep6[0] != "HARD_SPOILER" or "未来剧透词" not in allowed_ep6[2]
+

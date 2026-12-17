@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import json
 import re
 from pathlib import Path
@@ -50,12 +51,15 @@ class OnnxDanmakuScorer(L2ModelScorer):
         enable_temporal_guard: bool = True,
         int8_bin_path: str | Path | None = None,
         int8_meta_path: str | Path | None = None,
+        pred_cache_size: int = 2048,
     ) -> None:
         custom_onnx = model_path is not None or vocab_path is not None
         self.model_path = Path(model_path or (PROJECT_ROOT / "models" / "danmaku_classifier.onnx"))
         self.vocab_path = Path(vocab_path or (PROJECT_ROOT / "models" / "vocab.json"))
         self.enable_temporal_guard = enable_temporal_guard
         self._fallback = HeuristicProgressScorer()
+        self._pred_cache_size = max(0, int(pred_cache_size))
+        self._pred_cache: OrderedDict[str, tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float]] = OrderedDict()
 
         self.available = False
         self._session = None
@@ -124,6 +128,33 @@ class OnnxDanmakuScorer(L2ModelScorer):
         exp = np.exp(shifted)
         return exp / np.sum(exp)
 
+    def _predict_model(
+        self, cleaned: str
+    ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float]:
+        """执行带界 LRU 缓存的 TextCNN 模型推理，对齐 JS 端预测缓存并保证时间切片独立重算。"""
+        cache_key = cleaned.lower()[: self._max_len * 2]
+        if self._pred_cache_size > 0 and cache_key in self._pred_cache:
+            self._pred_cache.move_to_end(cache_key)
+            return self._pred_cache[cache_key]
+
+        if self._int8_weights is not None:
+            logits = self._forward_int8(cleaned)
+        else:
+            assert self._session is not None
+            input_ids = self._encode(cleaned)
+            logits = self._session.run(["logits"], {"input_ids": input_ids})[0][0]
+        probs = self._softmax(logits)
+        pred_cls = int(np.argmax(probs))
+        conf = float(probs[pred_cls])
+        result = (_LABEL_MAP[pred_cls], conf)
+
+        if self._pred_cache_size > 0:
+            self._pred_cache[cache_key] = result
+            self._pred_cache.move_to_end(cache_key)
+            if len(self._pred_cache) > self._pred_cache_size:
+                self._pred_cache.popitem(last=False)
+        return result
+
     def score(
         self,
         text: str,
@@ -153,16 +184,8 @@ class OnnxDanmakuScorer(L2ModelScorer):
             if _CURRENT_REACTION_SAFE_RE.match(cleaned) and not _RISK_POINTER_RE.search(cleaned):
                 return ("SAFE", 0.93, "当前剧情常规情绪弹幕", [])
 
-        # 2. 同源 INT8 / ONNX TextCNN 神经网络前向推理
-        if self._int8_weights is not None:
-            logits = self._forward_int8(cleaned)
-        else:
-            input_ids = self._encode(cleaned)
-            logits = self._session.run(["logits"], {"input_ids": input_ids})[0][0]
-        probs = self._softmax(logits)
-        pred_cls = int(np.argmax(probs))
-        conf = float(probs[pred_cls])
-        label = _LABEL_MAP[pred_cls]
+        # 2. 同源 INT8 / ONNX TextCNN 神经网络前向推理（复用有界 LRU 预测缓存）
+        label, conf = self._predict_model(cleaned)
 
         # 当已跨过全剧高危期且处于安全时间切片时，避免把已揭晓剧情误杀为“未来剧透”
         # 但“二周目/珍惜现在/后面很刀”等元剧透与通用隐晦剧透仍由模型正常拦截
