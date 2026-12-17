@@ -89,7 +89,7 @@ const WatchSync = (() => {
       const item = data.watchSources[key];
       if (!row || !item || item.id !== id) throw Error("关联已变更，请重新选择");
       if (automatic && (!data.watchUpdates[key]?.auto || WatchShelf.stats(row).finished ||
-          data.watchUpdates[key].next > Date.now())) return;
+          Boolean(data.watchStatuses?.[key]) || data.watchUpdates[key].next > Date.now())) return;
       if (active.has(key)) throw Error("这部作品正在刷新");
       if (data.watchRetryAt > Date.now()) throw Error("请求受限，请稍后再试");
       if (!await allowed()) throw Error("请先允许访问 Bangumi");
@@ -111,7 +111,7 @@ const WatchSync = (() => {
         const state = watchUpdates[key] ||= {};
         const row = data.watchList.find(r => r.key === key);
         if (!row || watchSources[key]?.id !== id || (task.signal.aborted && task.signal.reason !== "timeout") ||
-            (automatic && (!state.auto || WatchShelf.stats(row).finished)) || !await allowed())
+            (automatic && (!state.auto || WatchShelf.stats(row).finished || Boolean(data.watchStatuses?.[key]))) || !await allowed())
           return {ok:false,error:"查询已取消"};
         const patch = {watchUpdates};
         if (failure) {

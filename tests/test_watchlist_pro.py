@@ -98,6 +98,17 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     assert.equal(malParsed.entries[0].score, 10);
     assert.equal(malParsed.entries[0].note, '神作 & 烧脑');
 
+    // 4b. MAL XML 单次安全实体解码：支持 &#039; 并防止 &amp;lt; 被二次还原
+    const malXmlEntities = `<?xml version="1.0" encoding="UTF-8"?>
+    <myanimelist>
+      <anime>
+        <series_title>命运石之门</series_title>
+        <my_comments>Komi Can&#039;t Communicate &amp;lt;script&amp;gt;</my_comments>
+      </anime>
+    </myanimelist>`;
+    const malEntParsed = AnimeCatalog.parseMalXml(malXmlEntities, index, 5);
+    assert.equal(malEntParsed.entries[0].note, "Komi Can't Communicate &lt;script&gt;");
+
     // 5. CSV 离线解析（BOM + 带引号逗号短评 + 中英文表头）
     const csvText = '\ufeff标题,进度,评分,状态,短评\n"孤独摇滚！",8/12,9,在看,"音乐燃, 作画太强了"\n"命运石之门",24,10,已看完,神作';
     const csvParsed = AnimeCatalog.parseCsvWatchlist(csvText, index);

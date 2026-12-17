@@ -137,13 +137,15 @@
   }
 
   const MAX_IMPORT_BYTES = 2_000_000;
+  const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
   const decodeXml = s => String(s || "")
     .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/u, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, "\"")
-    .replace(/&#39;|&apos;/g, "'");
+    .replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/giu, (full, ent) => {
+      const lower = ent.toLowerCase();
+      if (Object.hasOwn(XML_ENTITIES, lower)) return XML_ENTITIES[lower];
+      const code = lower.startsWith("#x") ? parseInt(lower.slice(2), 16) : parseInt(lower.slice(1), 10);
+      return Number.isInteger(code) && code >= 0x20 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
+    });
   const cleanNote = s => String(s || "").normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 200);
   const normScore = v => {
     const n = Math.round(Number(v));

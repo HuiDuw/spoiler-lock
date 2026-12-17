@@ -269,22 +269,33 @@ def doctor(
     pack_dirs = [PROJECT_ROOT / "data" / "packs", PROJECT_ROOT / "hub" / "packs"]
     checked_packs = []
     pack_errors = []
+    seen_ids: dict[str, str] = {}
     for d in pack_dirs:
         if not d.exists():
             continue
         for p in sorted(d.glob("*.json")):
             try:
                 pack = SpoilerPack.model_validate(json.loads(p.read_text(encoding="utf-8")))
+                if pack.pack_id in seen_ids:
+                    pack_errors.append(f"{p.name}: 重复 pack_id「{pack.pack_id}」(与 {seen_ids[pack.pack_id]} 冲突)")
+                else:
+                    seen_ids[pack.pack_id] = p.name
+                inv_errors = validate_pack_invariants(pack, p.name)
                 _, rep = auditor.audit_and_clean(pack)
-                if rep.findings:
-                    pack_errors.append(f"{p.name}: {rep.findings[0]}")
-                checked_packs.append({"id": pack.pack_id, "episodes": pack.total_episodes, "findings": len(rep.findings)})
+                findings = [*inv_errors, *rep.findings]
+                if findings:
+                    pack_errors.extend(findings if inv_errors else [f"{p.name}: {rep.findings[0]}"])
+                checked_packs.append({"id": pack.pack_id, "episodes": pack.total_episodes, "findings": len(findings)})
             except Exception as exc:
                 pack_errors.append(f"{p.name}: {exc}")
 
     registry_path = PROJECT_ROOT / "extension" / "assets" / "registry.json"
     hub_catalog_path = PROJECT_ROOT / "hub" / "catalog.json"
     registry_ok = registry_path.exists() and hub_catalog_path.exists()
+    extension_assets_ok = all(
+        (PROJECT_ROOT / "extension" / "assets" / name).is_file()
+        for name in ("textcnn_int8.bin", "packs_bundle.json")
+    )
     hub_count = 0
     hub_rev = 0
     if registry_ok:
@@ -302,7 +313,7 @@ def doctor(
     avg_ms = round((time.perf_counter() - t0) * 1000 / len(samples), 3)
     int8_ready = bool(scorer.available and (scorer._session is not None or scorer._int8_weights is not None))
 
-    ok = not pack_errors and registry_ok and int8_ready
+    ok = not pack_errors and registry_ok and int8_ready and extension_assets_ok
     report = {
         "version": __version__,
         "ok": ok,
@@ -311,6 +322,7 @@ def doctor(
         "hub_revision": hub_rev,
         "hub_packs": hub_count,
         "registry_synced": registry_ok,
+        "extension_assets_ok": extension_assets_ok,
         "int8_ready": int8_ready,
         "int8_avg_ms": avg_ms,
     }
@@ -322,6 +334,7 @@ def doctor(
         table.add_column("状态", style="green" if ok else "red")
         table.add_row("知识包审计", f"{len(checked_packs)} 部通过，{len(pack_errors)} 处异常")
         table.add_row("Hub 目录一致性", f"r{hub_rev} · {hub_count} 部（{'同步' if registry_ok else '不同步'}）")
+        table.add_row("扩展离线资产", "齐全" if extension_assets_ok else "缺失")
         table.add_row("同源 INT8 推理", f"{'就绪' if int8_ready else '未就绪'} · 平均 {avg_ms} ms/条")
         console.print(table)
     if not ok:

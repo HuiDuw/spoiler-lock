@@ -127,7 +127,9 @@ function issues(f) {
   const at = point(f), text = [f.summary,...f.tags].join("\n").toLowerCase();
   for (const [term,unlock] of terms) {
     if (unlock <= at || !text.includes(term)) continue;
-    if (/^[a-z0-9_]+$/.test(term) && !new RegExp("(?<![a-z0-9_])" + term + "(?![a-z0-9_])").test(text)) continue;
+    const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pat = (/^[a-z0-9_]/.test(term) ? "(?<![a-z0-9_])" : "") + esc + (/[a-z0-9_]$/.test(term) ? "(?![a-z0-9_])" : "");
+    if (!new RegExp(pat).test(text)) continue;
     errors.push("提前出现「" + term + "」");
   }
   for (const e of pack.entities) if (f.entity_ids.includes(e.id) && point(e) > at)
@@ -319,6 +321,12 @@ $("restart").onclick = () => {
   dirty = false; notice(); $("review").hidden = $("restart").hidden = true; $("setup").hidden = false;
 };
 window.addEventListener("beforeunload",e => { if (dirty || busy) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("review").hidden && !$("approve").disabled) {
+    e.preventDefault();
+    $("approve").click();
+  }
+});
 
 // A snapshot per project. The old "current" key remains readable.
 function draftStore(action, data, key = $("projects").value) {

@@ -170,3 +170,66 @@ def test_confirm_update_queue_and_popup(tmp_path):
         pw.expect(popup.locator("#updatesHint")).to_be_hidden()
         assert worker.evaluate("chrome.storage.local.get('watchUpdates')")["watchUpdates"] == {}
         assert not errors
+
+
+def test_worker_skips_and_cancels_refresh_for_dropped_or_hold() -> None:
+    script = r"""
+    const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
+    require('./extension/updates'); require('./extension/shelf'); require('./extension/planner');
+    const event = () => ({addListener(fn){this.fire = fn;}});
+    const key = 'title:dropped_demo', id = 918, title = '测试番';
+    const row = {key, title, total: 12, episodes: [{number: 1, done: false}]};
+    const data = {
+      watchList: [row],
+      watchSources: {[key]: {id, title, checked: '2026-12-10', dates: [{ep: 1, sort: 1, day: '2026-12-18'}]}},
+      watchUpdates: {[key]: {auto: true, alerts: true, next: 0}},
+      watchStatuses: {[key]: 'dropped'},
+    };
+    let alarm = null, posted = 0, calls = 0, resolveInflight;
+    const chrome = {
+      runtime: {onStartup: event(), getURL: x => x},
+      permissions: {contains: () => true, onRemoved: event()},
+      alarms: {get: () => alarm, create: (name, {when}) => alarm = {name, scheduledTime: when}, clear: () => alarm = null, onAlarm: event()},
+      storage: {local: {get: d => structuredClone({...d, ...data}), set: p => Object.assign(data, structuredClone(p))}},
+      notifications: {create: () => { posted++; }},
+    };
+    let queue = Promise.resolve();
+    const watchLock = fn => { const next = queue.then(fn); queue = next.catch(() => {}); return next; };
+    const mock = {
+      origin: 'https://api.bgm.tv',
+      details: async (item, today) => {
+        calls++;
+        await new Promise(r => { resolveInflight = r; });
+        return {...item, checked: today, dates: [{ep: 1, sort: 1, day: '2026-12-25'}]};
+      },
+    };
+    const scope = vm.createContext({console, chrome, watchLock, WatchPlanner, WatchShelf, WatchUpdates, AnimeCatalog: mock,
+      canNotify: () => true, AbortController, setTimeout, clearTimeout});
+    const sync = vm.runInContext(fs.readFileSync('extension/updates_worker.js', 'utf8') + '\nWatchSync', scope);
+
+    (async () => {
+      await queue;
+      // 1. 已弃番作品触发 alarm 时不得调度也不得发网络请求
+      chrome.alarms.onAlarm.fire({name: 'watch-subjects'});
+      await new Promise(r => setTimeout(r, 20));
+      await queue;
+      assert.equal(calls, 0);
+
+      // 2. 设为在追后自动刷新中途被标为搁置（hold）：返回时不得落盘也不得发通知
+      delete data.watchStatuses[key];
+      await sync.schedule();
+      data.watchUpdates[key].next = 0;
+      chrome.alarms.onAlarm.fire({name: 'watch-subjects'});
+      await new Promise(r => setTimeout(r, 20));
+      assert.equal(calls, 1);
+      data.watchStatuses[key] = 'hold';
+      resolveInflight();
+      await new Promise(r => setTimeout(r, 20));
+      await queue;
+      assert.equal(posted, 0);
+      assert.equal(data.watchSources[key].dates[0].day, '2026-12-18');
+      console.log('UPDATES_STATUS_GUARD_OK');
+    })().catch(e => { console.error(e); process.exitCode = 1; });
+    """
+    proc = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    assert "UPDATES_STATUS_GUARD_OK" in proc.stdout

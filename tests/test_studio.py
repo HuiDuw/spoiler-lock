@@ -159,8 +159,11 @@ def test_studio_to_extension(client, tmp_path, monkeypatch):
         page.click("#resume")
         page.wait_for_selector("#summary")
         assert "1 / 4" in page.inner_text("#count")
-        for _ in range(3):
-            page.click("#approve")
+        for idx in range(3):
+            if idx == 0:
+                page.press("#summary", "Control+Enter")
+            else:
+                page.click("#approve")
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         with page.expect_download() as download:
