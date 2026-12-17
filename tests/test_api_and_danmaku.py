@@ -381,3 +381,37 @@ def test_cli_ask_graph_recap_auto_loads_hub_pack(tmp_path: Path, monkeypatch) ->
     assert "我推的孩子" in res_recap.stdout
     assert "神木光" not in res_recap.stdout
 
+
+def test_workbench_html_concurrency_and_recap_guards() -> None:
+    html = (PROJECT_ROOT / "src" / "spoiler_lock" / "server" / "static" / "index.html").read_text(encoding="utf-8")
+
+    # 1. 文案与通用模式 Tab 禁用
+    assert "24 部 Hub" not in html
+    assert "36 部知识包" in html
+    assert 'document.getElementById("rightTabRecap").disabled = generic;' in html
+
+    # 2. 集数切换取消在途请求并清理前情提要与状态横幅，避免高集回拖低集残留剧透
+    assert "abortActiveRequests();" in html
+    for dom_id in ("recapGuardBanner", "recapAnswerBox", "recapMetaBox"):
+        assert f'"{dom_id}"' in html
+
+    # 3. 三类异步请求均使用 AbortController、请求序号与 state.revision 守卫
+    for symbol in (
+        "activeQaController",
+        "activeArenaController",
+        "activeRecapController",
+        "qaReqSeq",
+        "arenaReqSeq",
+        "recapReqSeq",
+        "divergenceTimer",
+    ):
+        assert symbol in html
+    assert "revision !== state.revision || reqId !== recapReqSeq" in html
+    assert "revision !== state.revision || reqId !== qaReqSeq" in html
+    assert "revision !== state.revision || reqId !== arenaReqSeq" in html
+
+    # 4. 快捷按钮 XSS 转义与样本接口 URL 编码
+    assert 'data-q="${escapeHTML(q)}">${escapeHTML(lbl)}' in html
+    assert "encodeURIComponent(state.packId)" in html
+
+

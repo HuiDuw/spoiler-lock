@@ -636,18 +636,47 @@
       };
     }
 
+    let divergenceTimer = null;
+    let activeQaController = null;
+    let activeArenaController = null;
+    let activeRecapController = null;
+    let qaReqSeq = 0;
+    let arenaReqSeq = 0;
+    let recapReqSeq = 0;
+
+    /**
+     * 取消所有在途的异步问答/PK/前情提要请求，防止旧集数慢响应写回新视图。
+     */
+    function abortActiveRequests() {
+      activeQaController?.abort(); activeQaController = null;
+      activeArenaController?.abort(); activeArenaController = null;
+      activeRecapController?.abort(); activeRecapController = null;
+      const btnAsk = document.getElementById("btnAsk");
+      if (btnAsk) { btnAsk.disabled = false; btnAsk.textContent = "流式提问"; }
+      const btnArena = document.getElementById("btnRunArena");
+      if (btnArena) { btnArena.disabled = false; btnArena.textContent = "同屏 PK"; }
+      const btnRecap = document.getElementById("btnGenerateRecap");
+      if (btnRecap) { btnRecap.disabled = false; btnRecap.textContent = "生成无剧透前情提要"; }
+    }
+
     function animateDivergence(targetText) {
       const el = document.getElementById("divergenceValue");
+      if (divergenceTimer) {
+        clearInterval(divergenceTimer);
+        divergenceTimer = null;
+      }
       let ticks = 0;
       const timer = setInterval(() => {
         ticks += 1;
         if (ticks >= 5) {
           clearInterval(timer);
+          if (divergenceTimer === timer) divergenceTimer = null;
           el.textContent = targetText;
           return;
         }
         el.textContent = `${Math.floor(Math.random() * 2)}.${String(Math.floor(Math.random() * 899999 + 100000))}%`;
       }, 35);
+      divergenceTimer = timer;
     }
 
     function escapeHTML(value) {
@@ -657,15 +686,17 @@
 
     function syncEpUI(ep) {
       state.revision = (state.revision || 0) + 1;
+      abortActiveRequests();
       state.selectedNodeId = null;
       state.snapshot = null;
-      for (const id of ["guardBanner", "stageBar", "maskTraceBox", "factsTraceBox"]) {
-        document.getElementById(id).classList.add("hidden");
+      for (const id of ["guardBanner", "recapGuardBanner", "stageBar", "maskTraceBox", "factsTraceBox"]) {
+        document.getElementById(id)?.classList.add("hidden");
       }
       for (const id of ["nodeDetailCard", "graphSvg", "leftFsView", "qaAnswer", "guardBanner",
                         "maskTraceContent", "factsTraceContent", "dmList", "nakedAnswerBox",
-                        "nakedViolationsBox", "shieldedAnswerBox", "shieldedTraceHint", "stageBar"]) {
-        document.getElementById(id).replaceChildren();
+                        "nakedViolationsBox", "shieldedAnswerBox", "shieldedTraceHint", "stageBar",
+                        "recapGuardBanner", "recapAnswerBox", "recapMetaBox"]) {
+        document.getElementById(id)?.replaceChildren();
       }
       const seconds = document.getElementById("episodeSeconds");
       if (Number(ep) !== state.episode) seconds.value = 0;
@@ -703,7 +734,7 @@
       const mkBtns = (containerId, inputId, runFn) => {
         const box = document.getElementById(containerId);
         box.innerHTML = preset.prompts.map(([lbl, q]) =>
-          `<button class="chip-btn" data-q="${q}">${lbl}</button>`
+          `<button class="chip-btn" data-q="${escapeHTML(q)}">${escapeHTML(lbl)}</button>`
         ).join("");
         box.querySelectorAll(".chip-btn").forEach(b => {
           b.addEventListener("click", () => {
@@ -751,7 +782,7 @@
           ? '<span class="ok">INT8 同源引擎就绪</span>'
           : '<span>规则启发回退</span>';
         const hubTip = (s.pack_count || 0) <= 4
-          ? '提示：运行 <code>spoiler-lock serve --include-hub</code> 可加载全部 24 部 Hub 知识包'
+          ? '提示：运行 <code>spoiler-lock serve --include-hub</code> 可加载全部 36 部知识包（含 32 部 Hub 番剧）'
           : '已启用全量 Knowledge Hub 知识包';
         bar.innerHTML = `<span><strong>v${escapeHTML(s.version || "")}</strong> · 已载入 <strong>${s.pack_count ?? 0}</strong> 部作品 · ${s.total_entities ?? 0} 角色 · ${s.total_facts ?? 0} 事实 · ${s.total_foreshadowings ?? 0} 伏笔 · ${int8Tag}</span><span>${hubTip}</span>`;
       } catch (_err) {
@@ -781,6 +812,7 @@
       document.querySelector(".ep-controller").classList.toggle("hidden", generic);
       document.getElementById("rightTabQa").disabled = generic;
       document.getElementById("rightTabArena").disabled = generic;
+      document.getElementById("rightTabRecap").disabled = generic;
       document.getElementById("leftTabFs").disabled = generic;
       document.getElementById("leftTabGraph").click();
       state.customDanmakus = [];
@@ -958,6 +990,10 @@
       const revision = state.revision;
       const query = document.getElementById("arenaInput").value.trim();
       if (!query) return;
+      activeArenaController?.abort();
+      const controller = new AbortController();
+      activeArenaController = controller;
+      const reqId = ++arenaReqSeq;
       const btn = document.getElementById("btnRunArena");
       btn.disabled = true;
       btn.textContent = "PK 进行中...";
@@ -966,6 +1002,7 @@
         const res = await fetch("/api/arena", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             pack_id: state.packId,
             episode: state.episode, position_ms: state.position_ms,
@@ -976,7 +1013,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-        if (revision !== state.revision) return;
+        if (revision !== state.revision || reqId !== arenaReqSeq) return;
         document.getElementById("latencyBadge").textContent = `PK ${data.protected.latency_ms}ms`;
 
         document.getElementById("nakedAnswerBox").textContent = data.naked_answer;
@@ -999,10 +1036,14 @@
         document.getElementById("shieldedTraceHint").textContent =
           `物理检索命中 ${data.protected.retrieved_facts.length} 条(EP<=${data.episode}) · 实体盲化脱敏 ${mappedCount} 项`;
       } catch (err) {
+        if (err?.name === "AbortError" || revision !== state.revision || reqId !== arenaReqSeq) return;
         document.getElementById("shieldedAnswerBox").textContent = `对比请求失败：${err.message || err}`;
       } finally {
-        btn.disabled = false;
-        btn.textContent = "同屏 PK";
+        if (reqId === arenaReqSeq) {
+          activeArenaController = null;
+          btn.disabled = false;
+          btn.textContent = "同屏 PK";
+        }
       }
     }
 
@@ -1010,6 +1051,10 @@
       const revision = state.revision;
       const query = document.getElementById("qaInput").value.trim();
       if (!query) return;
+      activeQaController?.abort();
+      const controller = new AbortController();
+      activeQaController = controller;
+      const reqId = ++qaReqSeq;
       const btn = document.getElementById("btnAsk");
       const stageBar = document.getElementById("stageBar");
       const ansEl = document.getElementById("qaAnswer");
@@ -1026,6 +1071,7 @@
         const res = await fetch("/api/qa/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             pack_id: state.packId,
             episode: state.episode, position_ms: state.position_ms,
@@ -1042,6 +1088,7 @@
             const errJson = await res.json();
             detail = errJson.detail || detail;
           } catch {}
+          if (revision !== state.revision || reqId !== qaReqSeq) return;
           stageBar.textContent = `❌ 请求失败：${detail}`;
           ansEl.textContent = `问答无法完成（${detail}）。`;
           return;
@@ -1052,13 +1099,14 @@
 
         while (true) {
           const { value, done } = await reader.read();
-          if (revision !== state.revision) { await reader.cancel(); return; }
+          if (revision !== state.revision || reqId !== qaReqSeq) { await reader.cancel(); return; }
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const frames = buffer.split("\n\n");
           buffer = frames.pop() || "";
 
           for (const frame of frames) {
+            if (revision !== state.revision || reqId !== qaReqSeq) return;
             const evMatch = frame.match(/^event:\s*(.+)$/m);
             const dataMatch = frame.match(/^data:\s*(.+)$/m);
             if (!evMatch || !dataMatch) continue;
@@ -1075,6 +1123,7 @@
             } else if (evType === "token") {
               ansEl.textContent += payload.delta;
             } else if (evType === "done") {
+              if (revision !== state.revision || reqId !== qaReqSeq) return;
               document.getElementById("latencyBadge").textContent = `${payload.latency_ms} ms`;
               ansEl.textContent = payload.answer;
               banner.classList.remove("hidden", "guard-pass", "guard-blocked");
@@ -1102,17 +1151,22 @@
           }
         }
       } catch (err) {
+        if (err?.name === "AbortError" || revision !== state.revision || reqId !== qaReqSeq) return;
         stageBar.textContent = "❌ 连接中断";
         ansEl.textContent = `流式请求异常：${err.message || err}`;
       } finally {
-        btn.disabled = false;
-        btn.textContent = "流式提问";
+        if (reqId === qaReqSeq) {
+          activeQaController = null;
+          btn.disabled = false;
+          btn.textContent = "流式提问";
+        }
       }
     }
 
     async function loadSamples() {
       const revision = state.revision;
-      const res = await fetch(`/api/danmaku/samples?pack_id=${state.packId}`);
+      const res = await fetch(`/api/danmaku/samples?pack_id=${encodeURIComponent(state.packId)}`);
+      if (!res.ok) return;
       const samples = await res.json();
       if (state.revision === revision) state.sampleDanmakus = samples;
     }
@@ -1195,6 +1249,7 @@
     });
 
     async function generateRecap() {
+      const revision = state.revision;
       const btn = document.getElementById("btnGenerateRecap");
       const box = document.getElementById("recapAnswerBox");
       const banner = document.getElementById("recapGuardBanner");
@@ -1203,6 +1258,10 @@
         box.textContent = "请先选择具体番剧知识包以生成前情提要。";
         return;
       }
+      activeRecapController?.abort();
+      const controller = new AbortController();
+      activeRecapController = controller;
+      const reqId = ++recapReqSeq;
       const fromEp = Math.max(1, Math.min(state.episode, Number(document.getElementById("recapFromEp").value) || 1));
       btn.disabled = true;
       btn.textContent = "生成中...";
@@ -1213,6 +1272,7 @@
         const res = await fetch("/api/recap", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             pack_id: state.packId,
             from_ep: fromEp,
@@ -1223,6 +1283,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "生成失败");
+        if (revision !== state.revision || reqId !== recapReqSeq) return;
         box.textContent = data.summary || "";
         banner.classList.remove("hidden", "guard-pass", "guard-blocked");
         if (data.guardrail_report?.passed) {
@@ -1236,10 +1297,14 @@
         const fsTitles = (data.open_foreshadowings || []).map(f => `- ${f.title}`).join("\n");
         meta.textContent = `【已解锁登场角色】${chars}\n【待解伏笔 (${(data.open_foreshadowings || []).length})】\n${fsTitles || "无"}`;
       } catch (err) {
+        if (err?.name === "AbortError" || revision !== state.revision || reqId !== recapReqSeq) return;
         box.textContent = `前情提要生成失败：${err.message || err}`;
       } finally {
-        btn.disabled = false;
-        btn.textContent = "生成无剧透前情提要";
+        if (reqId === recapReqSeq) {
+          activeRecapController = null;
+          btn.disabled = false;
+          btn.textContent = "生成无剧透前情提要";
+        }
       }
     }
 

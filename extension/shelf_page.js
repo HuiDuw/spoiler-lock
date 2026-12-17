@@ -63,7 +63,7 @@ function card(row) {
   return article;
 }
 function render() {
-  const first = rows.find(r => !WatchShelf.pending(r));
+  const first = rows.find(r => !WatchShelf.pending(r) && !statuses[r.key]) || rows.find(r => !WatchShelf.pending(r));
   $("empty").hidden = !!rows.length;
   $("manage").hidden = !first;
   $("export").disabled = !rows.length;
@@ -312,7 +312,9 @@ $("export").onclick = () => {
   const a = node("a");
   a.href = URL.createObjectURL(blob);
   a.download = "spoilerlock-watchlist.private.json";
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href),10000);
 };
 $("import").onclick = () => $("file").click();

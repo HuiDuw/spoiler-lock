@@ -109,14 +109,21 @@ function loadPlan() {
   $("planError").textContent = "";
 }
 function openPlan(row) {
-  $("work").replaceChildren(...rows.map(r => new Option(r.title+(stats(r).finished ? "（已看完，排期暂停）" : ""),r.key)));
+  const statusNote = r => stats(r).finished
+    ? "（已看完，排期暂停）"
+    : statuses[r.key] === "hold"
+      ? "（已搁置，排期暂停）"
+      : statuses[r.key] === "dropped"
+        ? "（已弃番，排期暂停）"
+        : "";
+  $("work").replaceChildren(...rows.map(r => new Option(r.title + statusNote(r), r.key)));
   $("work").value = row.key;
   loadPlan();
   $("schedule").showModal();
 }
 $("work").onchange = loadPlan;
 $("remind").onchange = () => { $("leadBox").hidden = !$("remind").checked; };
-$("addPlan").onclick = () => openPlan(rows.find(r => !plans[r.key] && !stats(r).finished) || rows[0]);
+$("addPlan").onclick = () => openPlan(rows.find(r => !plans[r.key] && !stats(r).finished && !statuses[r.key]) || rows.find(r => !statuses[r.key]) || rows[0]);
 $("cancelPlan").onclick = () => $("schedule").close();
 async function submitPlan(remove) {
   const key = $("work").value, before = original;
@@ -241,7 +248,9 @@ if ($("exportCard")) {
     const a = node("a");
     a.href = dataUrl;
     a.download = "spoilerlock-watch-card.png";
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     notify("已生成近 " + period + " 天高清追番战报卡（1080×1350 PNG）。");
   };
 }
@@ -284,4 +293,5 @@ function refreshDate() {
   else if (!$("calendarView").hidden) drawWeek();
 }
 window.addEventListener("focus",refreshDate);
-setInterval(refreshDate,60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDate(); });
+setInterval(() => { if (!document.hidden) refreshDate(); }, 60000);

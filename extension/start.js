@@ -166,13 +166,15 @@ $("export").onclick = () => {
   const file = new Blob([JSON.stringify(trial.report(state), null, 2)], {type:"application/json"});
   link.href = URL.createObjectURL(file);
   link.download = "spoilerlock-trial.json";
+  document.body.appendChild(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 };
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.trial) refresh();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-setInterval(render, 60000);
+setInterval(() => { if (!document.hidden) render(); }, 60000);
 load().catch(() => { $("current").textContent = "读取设置失败，请重新打开本页。"; });
 refresh();

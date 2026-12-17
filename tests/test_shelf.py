@@ -554,3 +554,46 @@ def test_popup_excludes_hold_and_dropped_from_next_plan_and_resume(tmp_path) -> 
         pw.expect(page.locator("#lastShow")).to_be_hidden()
         pw.expect(page.locator("#nextPlan")).to_contain_text("设置追番日历和更新提醒")
         assert not errors
+
+
+def test_shelf_hero_and_planner_skip_hold_and_dropped(tmp_path) -> None:
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "shelf_status_profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        # 预设两部追番：顺序靠前的为已弃番作品，顺序靠后的为正常在追作品
+        worker.evaluate("""() => chrome.storage.local.set({
+          watchList: [
+            {
+              key: 'title:弃番作品A', title: '弃番作品A', total: 12, policy: '', active: false, latest: 2,
+              episodes: [{ number: 2, path: '/video/BV11', at: 45, peak: 45, done: false }],
+            },
+            {
+              key: 'title:在追作品B', title: '在追作品B', total: 12, policy: '', active: true, latest: 4,
+              episodes: [{ number: 4, path: '/video/BV22', at: 120, peak: 120, done: false }],
+            },
+          ],
+          watchStatuses: { 'title:弃番作品A': 'dropped' },
+        })""")
+
+        page.goto(base + "/shelf.html")
+        pw.expect(page.locator("#headline")).to_have_text("在追作品B")
+
+        # 切换到日历页并打开排期弹窗，默认应选中未弃番的「在追作品B」且弃番条目带有暂停标注
+        page.click('a[href="#calendar"]')
+        page.click("#addPlan")
+        pw.expect(page.locator("#schedule")).to_be_visible()
+        assert page.locator("#work").input_value() == "title:在追作品B"
+        dropped_option = page.locator('#work option[value="title:弃番作品A"]').inner_text()
+        assert "已弃番，排期暂停" in dropped_option
+        assert not errors
+
