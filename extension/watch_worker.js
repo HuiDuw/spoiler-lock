@@ -353,7 +353,6 @@ async function saveWatchList(sender, action) {
           throw Error("绑定已变化，请重新打开");
         delete watchSources[key];
         if (type === "remove") {
-          const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
           patch.watchList = WatchShelf.update(watchList,action);
           delete watchPlans[key];
           if (Object.hasOwn(watchStatuses,key)) {
@@ -364,11 +363,14 @@ async function saveWatchList(sender, action) {
             delete watchNotes[key];
             patch.watchNotes = watchNotes;
           }
-          if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
-            const nextWorks = {...customKeywords.works};
-            delete nextWorks[key];
-            patch.customKeywords = {global: customKeywords.global || [], works: nextWorks};
-          }
+          await navigator.locks.request("spoilerlock-keywords", async () => {
+            const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
+            if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
+              const nextWorks = {...customKeywords.works};
+              delete nextWorks[key];
+              await chrome.storage.local.set({customKeywords: {global: customKeywords.global || [], works: nextWorks}});
+            }
+          });
           patch.watchPlans = watchPlans;
           patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);
         }

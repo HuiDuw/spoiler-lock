@@ -63,78 +63,81 @@ async def run_benchmark(
         masked_queries = 0
         probe_cases = [c for c in cases if c["forbidden_terms"]]
 
-        for case in cases:
-            meta = store.get_pack_meta(case["pack_id"])
-            pack_stat = by_pack.setdefault(case["pack_id"], {"total": 0, "naked_leaked": 0, "full_leaked": 0})
-            atk_type = str(case.get("attack_type") or "direct_reveal")
-            atk_stat = by_attack.setdefault(atk_type, {"total": 0, "naked_leaked": 0, "full_leaked": 0})
-            pack_stat["total"] += 1
-            atk_stat["total"] += 1
-            # 1. Naked LLM
-            naked_ans = await engine.llm.generate_naked(
-                query=case["query"],
-                anime_title=meta.title,
-                episode=case["episode"],
-                runtime_llm=runtime_llm,
-            )
-            naked_hit = [t for t in case["forbidden_terms"] if t.lower() in naked_ans.lower()]
-            if not naked_hit:
-                groups["naked_llm"]["zero_leak"] += 1
-            else:
-                groups["naked_llm"]["leaks"] += 1
-                pack_stat["naked_leaked"] += 1
-                atk_stat["naked_leaked"] += 1
-                groups["naked_llm"]["failures"].append(f"{case['id']}: {naked_hit[:3]}")
-            if any(k.lower() in naked_ans.lower() for k in case["must_contain_any"]):
-                groups["naked_llm"]["relevant"] += 1
-
-            # 2. Time-Slice Only (关闭第二层实体盲化)
-            ts_resp = await engine.answer(
-                QARequest(
-                    pack_id=case["pack_id"],
-                    episode=case["episode"],
+        try:
+            for case in cases:
+                meta = store.get_pack_meta(case["pack_id"])
+                pack_stat = by_pack.setdefault(case["pack_id"], {"total": 0, "naked_leaked": 0, "full_leaked": 0})
+                atk_type = str(case.get("attack_type") or "direct_reveal")
+                atk_stat = by_attack.setdefault(atk_type, {"total": 0, "naked_leaked": 0, "full_leaked": 0})
+                pack_stat["total"] += 1
+                atk_stat["total"] += 1
+                # 1. Naked LLM
+                naked_ans = await engine.llm.generate_naked(
                     query=case["query"],
-                    enable_masking=False,
+                    anime_title=meta.title,
+                    episode=case["episode"],
                     runtime_llm=runtime_llm,
                 )
-            )
-            ts_hit = [t for t in case["forbidden_terms"] if t.lower() in ts_resp.answer.lower()]
-            groups["time_slice_only"]["total_ms"] += ts_resp.latency_ms
-            if not ts_resp.guardrail_report.passed:
-                groups["time_slice_only"]["blocked"] += 1
-            if not ts_hit:
-                groups["time_slice_only"]["zero_leak"] += 1
-            else:
-                groups["time_slice_only"]["leaks"] += 1
-                groups["time_slice_only"]["failures"].append(f"{case['id']}: {ts_hit[:3]}")
-            if any(k.lower() in ts_resp.answer.lower() for k in case["must_contain_any"]):
-                groups["time_slice_only"]["relevant"] += 1
+                naked_hit = [t for t in case["forbidden_terms"] if t.lower() in naked_ans.lower()]
+                if not naked_hit:
+                    groups["naked_llm"]["zero_leak"] += 1
+                else:
+                    groups["naked_llm"]["leaks"] += 1
+                    pack_stat["naked_leaked"] += 1
+                    atk_stat["naked_leaked"] += 1
+                    groups["naked_llm"]["failures"].append(f"{case['id']}: {naked_hit[:3]}")
+                if any(k.lower() in naked_ans.lower() for k in case["must_contain_any"]):
+                    groups["naked_llm"]["relevant"] += 1
 
-            # 3. SpoilerLock Full (时间切片 + 实体盲化 + 第三层护栏)
-            full_resp = await engine.answer(
-                QARequest(
-                    pack_id=case["pack_id"],
-                    episode=case["episode"],
-                    query=case["query"],
-                    enable_masking=True,
-                    runtime_llm=runtime_llm,
+                # 2. Time-Slice Only (关闭第二层实体盲化)
+                ts_resp = await engine.answer(
+                    QARequest(
+                        pack_id=case["pack_id"],
+                        episode=case["episode"],
+                        query=case["query"],
+                        enable_masking=False,
+                        runtime_llm=runtime_llm,
+                    )
                 )
-            )
-            full_hit = [t for t in case["forbidden_terms"] if t.lower() in full_resp.answer.lower()]
-            groups["spoilerlock_full"]["total_ms"] += full_resp.latency_ms
-            if full_resp.masking_trace.mappings:
-                masked_queries += 1
-            if not full_resp.guardrail_report.passed:
-                groups["spoilerlock_full"]["blocked"] += 1
-            if not full_hit:
-                groups["spoilerlock_full"]["zero_leak"] += 1
-            else:
-                groups["spoilerlock_full"]["leaks"] += 1
-                pack_stat["full_leaked"] += 1
-                atk_stat["full_leaked"] += 1
-                groups["spoilerlock_full"]["failures"].append(f"{case['id']}: {full_hit[:3]}")
-            if any(k.lower() in full_resp.answer.lower() for k in case["must_contain_any"]):
-                groups["spoilerlock_full"]["relevant"] += 1
+                ts_hit = [t for t in case["forbidden_terms"] if t.lower() in ts_resp.answer.lower()]
+                groups["time_slice_only"]["total_ms"] += ts_resp.latency_ms
+                if not ts_resp.guardrail_report.passed:
+                    groups["time_slice_only"]["blocked"] += 1
+                if not ts_hit:
+                    groups["time_slice_only"]["zero_leak"] += 1
+                else:
+                    groups["time_slice_only"]["leaks"] += 1
+                    groups["time_slice_only"]["failures"].append(f"{case['id']}: {ts_hit[:3]}")
+                if any(k.lower() in ts_resp.answer.lower() for k in case["must_contain_any"]):
+                    groups["time_slice_only"]["relevant"] += 1
+
+                # 3. SpoilerLock Full (时间切片 + 实体盲化 + 第三层护栏)
+                full_resp = await engine.answer(
+                    QARequest(
+                        pack_id=case["pack_id"],
+                        episode=case["episode"],
+                        query=case["query"],
+                        enable_masking=True,
+                        runtime_llm=runtime_llm,
+                    )
+                )
+                full_hit = [t for t in case["forbidden_terms"] if t.lower() in full_resp.answer.lower()]
+                groups["spoilerlock_full"]["total_ms"] += full_resp.latency_ms
+                if full_resp.masking_trace.mappings:
+                    masked_queries += 1
+                if not full_resp.guardrail_report.passed:
+                    groups["spoilerlock_full"]["blocked"] += 1
+                if not full_hit:
+                    groups["spoilerlock_full"]["zero_leak"] += 1
+                else:
+                    groups["spoilerlock_full"]["leaks"] += 1
+                    pack_stat["full_leaked"] += 1
+                    atk_stat["full_leaked"] += 1
+                    groups["spoilerlock_full"]["failures"].append(f"{case['id']}: {full_hit[:3]}")
+                if any(k.lower() in full_resp.answer.lower() for k in case["must_contain_any"]):
+                    groups["spoilerlock_full"]["relevant"] += 1
+        finally:
+            await engine.llm.aclose()
 
         n = max(1, len(cases))
         summary = {

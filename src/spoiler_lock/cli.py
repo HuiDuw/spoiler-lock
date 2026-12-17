@@ -7,6 +7,7 @@ from pathlib import Path
 
 import typer
 import uvicorn
+from pydantic import ValidationError
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -79,16 +80,26 @@ def ask(
     store = _load_store(include_hub=include_hub, pack_id=pack)
     engine = AntiSpoilerQAEngine(store=store, settings=settings)
 
-    position_ms = round(at_sec * 1000) if at_sec is not None else None
-    req = QARequest(
-        pack_id=pack,
-        episode=ep,
-        position_ms=position_ms,
-        query=query,
-        enable_masking=not no_mask,
-        simulate_leaky_llm=leaky_demo,
-    )
-    resp = asyncio.run(engine.answer(req))
+    async def _run_ask():
+        try:
+            position_ms = round(at_sec * 1000) if at_sec is not None else None
+            req = QARequest(
+                pack_id=pack,
+                episode=ep,
+                position_ms=position_ms,
+                query=query,
+                enable_masking=not no_mask,
+                simulate_leaky_llm=leaky_demo,
+            )
+            return await engine.answer(req)
+        finally:
+            await engine.llm.aclose()
+
+    try:
+        resp = asyncio.run(_run_ask())
+    except (ValueError, ValidationError) as exc:
+        typer.echo(f"参数或知识包错误：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
     pos_tag = f" ({at_sec:.1f}s)" if at_sec is not None else ""
     title = f"SpoilerLock · {pack} · 锁定进度 EP{resp.episode:02d}{pos_tag} · 耗时 {resp.latency_ms}ms"
@@ -107,10 +118,21 @@ def recap(
     settings = get_settings()
     store = _load_store(include_hub=include_hub, pack_id=pack)
     engine = AntiSpoilerQAEngine(store=store, settings=settings)
-    position_ms = round(at_sec * 1000) if at_sec is not None else None
-    resp = asyncio.run(
-        engine.recap(RecapRequest(pack_id=pack, from_ep=from_ep, to_ep=to_ep, position_ms=position_ms))
-    )
+
+    async def _run_recap():
+        try:
+            position_ms = round(at_sec * 1000) if at_sec is not None else None
+            return await engine.recap(
+                RecapRequest(pack_id=pack, from_ep=from_ep, to_ep=to_ep, position_ms=position_ms)
+            )
+        finally:
+            await engine.llm.aclose()
+
+    try:
+        resp = asyncio.run(_run_recap())
+    except (ValueError, ValidationError) as exc:
+        typer.echo(f"参数或知识包错误：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
     console.print(
         Panel(
             resp.summary,
@@ -142,7 +164,11 @@ def graph(
     """查看截至指定集数或播放秒数已解锁的角色、关系与伏笔状态。"""
     store = _load_store(include_hub=include_hub, pack_id=pack)
     position_ms = round(at_sec * 1000) if at_sec is not None else None
-    snap = store.get_graph_snapshot(pack, ep, position_ms)
+    try:
+        snap = store.get_graph_snapshot(pack, ep, position_ms)
+    except ValueError as exc:
+        typer.echo(f"参数或知识包错误：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
     pos_tag = f" ({at_sec:.1f}s)" if at_sec is not None else ""
     console.print(f"\n[bold yellow]《{snap.title}》截至 EP{snap.episode:02d}/{snap.total_episodes}{pos_tag} 知识快照[/bold yellow]")
@@ -250,7 +276,7 @@ def run_eval_cmd() -> None:
     import subprocess
     import sys
 
-    eval_script = Path(__file__).resolve().parents[2] / "eval" / "run_eval.py"
+    eval_script = PROJECT_ROOT / "eval" / "run_eval.py"
     if not eval_script.exists():
         console.print(f"[red]未找到评测脚本: {eval_script}[/red]")
         raise typer.Exit(code=1)

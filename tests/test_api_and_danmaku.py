@@ -481,4 +481,24 @@ def test_schema_bounds_llm_local_host_and_zip_hygiene(tmp_path: Path) -> None:
         assert names == ["sub/ok.js"]
 
 
+def test_cli_unknown_pack_and_invalid_recap_range_exit_cleanly(tmp_path: Path, monkeypatch) -> None:
+    """验证 CLI 遇到未知知识包或非法集数区间时优雅报错退出（无 Traceback）。"""
+    from typer.testing import CliRunner
+    from spoiler_lock import cli
+
+    monkeypatch.setenv("SPOILER_LOCK_DB_PATH", str(tmp_path / "cli_err.db"))
+    runner = CliRunner()
+
+    for args in (
+        ["ask", "--pack", "no_such_pack", "--ep", "1", "测试"],
+        ["graph", "--pack", "no_such_pack", "--ep", "1"],
+        ["recap", "--pack", "steins_gate", "--from-ep", "5", "--to-ep", "2"],
+    ):
+        res = runner.invoke(cli.app, args)
+        assert res.exit_code == 1
+        assert "Traceback" not in res.output
+        assert "参数或知识包错误" in res.output
+
+
+
 

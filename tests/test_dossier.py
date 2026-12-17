@@ -110,6 +110,30 @@ def test_dossier_snapshot_unit_zero_forward_leak():
 
     const teEnd = D.buildDossierSnapshot(timedPack, 2, null);
     assert.deepEqual(teEnd.edges.map(e => e.id), ['e_ep1', 'e_ep2_late']);
+
+    // 单字母/短英文别名聚焦与 Emoji SVG 截断防孤立代理对验证
+    const boundaryPack = {
+      pack_id: 'boundary_emoji',
+      title: '边界测试🔥',
+      total_episodes: 1,
+      entities: [
+        { id: 'ent_l', name: '神秘人🔥A🔥B🔥C', role_type: 'character', revealed_at_ep: 1, aliases: [{ alias: 'L', revealed_at_ep: 1 }], profiles: [] },
+        { id: 'ent_b', name: '搭档', role_type: 'character', revealed_at_ep: 1, aliases: [], profiles: [] },
+      ],
+      edges: [
+        { id: 'e_emoji', source: 'ent_l', target: 'ent_b', relation: '十二个字的关系加上🔥测试尾巴', valid_from_ep: 1 },
+      ],
+      facts: [
+        { id: 'f_noise', revealed_at_ep: 1, tags: [], summary: 'hello world 日常对白' },
+        { id: 'f_hit', revealed_at_ep: 1, tags: [], summary: 'L 展开了独立调查' },
+      ],
+      foreshadowings: [],
+    };
+    const bSnap = D.buildDossierSnapshot(boundaryPack, 1);
+    const bFocus = D.filterDossierSnapshot(bSnap, { focusNodeId: 'ent_l' });
+    assert.deepEqual(bFocus.facts.map(f => f.id), ['f_hit']);
+    const bSvg = D.buildExportSvgMarkup(bSnap);
+    assert.ok(!/(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF])/.test(bSvg));
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 

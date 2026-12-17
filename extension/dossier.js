@@ -153,18 +153,25 @@
 
     let facts = allFacts.slice();
     if (focusNode) {
-      const terms = [focusNode.name, ...(focusNode.aliases || [])]
+      const rawTerms = [focusNode.name, ...(focusNode.aliases || [])]
         .map(t => String(t || "").normalize("NFKC").trim().toLowerCase())
         .filter(Boolean);
       const cleanName = String(focusNode.name || "").normalize("NFKC").trim();
       if (/^[\u4e00-\u9fa5]{4,}$/.test(cleanName)) {
         const prefix = cleanName.slice(0, 2);
         const collision = allNodes.filter(n => n.id !== focusNode.id && String(n.name || "").startsWith(prefix));
-        if (!collision.length && !terms.includes(prefix)) terms.push(prefix);
+        if (!collision.length && !rawTerms.includes(prefix)) rawTerms.push(prefix);
       }
+      const termMatchers = rawTerms.map(t => {
+        if (/^[a-z0-9_]+$/.test(t)) {
+          const pat = new RegExp(`(?<![a-z0-9_])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9_])`);
+          return hay => pat.test(hay);
+        }
+        return hay => hay.includes(t);
+      });
       facts = facts.filter(f => {
         const hay = `${f.summary || ""} ${(f.tags || []).join(" ")}`.normalize("NFKC").toLowerCase();
-        return terms.some(t => hay.includes(t));
+        return termMatchers.some(fn => fn(hay));
       });
     }
     if (q) {
@@ -234,7 +241,7 @@
         }
       }
       seenMids.push({ mx, my });
-      const text = String(e.relation || "").slice(0, 14);
+      const text = Array.from(String(e.relation || "")).slice(0, 14).join("");
       let estW = 14;
       for (const ch of text) estW += /[\u0000-\u00ff]/.test(ch) ? 6.5 : 11.2;
       placedEdges.push({
@@ -304,7 +311,7 @@
       );
       out.push(
         `<text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-family="system-ui,Microsoft YaHei,sans-serif" ` +
-        `font-size="13" font-weight="bold" fill="#ffffff">${escXml(n.name.slice(0, 6))}</text>`
+        `font-size="13" font-weight="bold" fill="#ffffff">${escXml(Array.from(String(n.name || "")).slice(0, 6).join(""))}</text>`
       );
       out.push(`</g>`);
     }
