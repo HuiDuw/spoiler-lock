@@ -500,5 +500,28 @@ def test_cli_unknown_pack_and_invalid_recap_range_exit_cleanly(tmp_path: Path, m
         assert "参数或知识包错误" in res.output
 
 
+def test_create_app_lifespan_avoids_duplicate_initial_ingest(tmp_path: Path, monkeypatch) -> None:
+    """验证 create_app 初始化后首次进入 FastAPI lifespan 不重复全量扫描 packs_dir。"""
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    calls: list[str] = []
+    orig_ingest = TemporalStore.ingest_from_dir
+
+    def _counting_ingest(self, packs_dir):
+        calls.append(str(packs_dir))
+        return orig_ingest(self, packs_dir)
+
+    monkeypatch.setattr(TemporalStore, "ingest_from_dir", _counting_ingest)
+    cfg = Settings(
+        db_path=str(tmp_path / "init_once.db"),
+        packs_dir=str(PROJECT_ROOT / "data" / "packs"),
+        hub_packs_dir="",
+    )
+    with TestClient(create_app(cfg)) as client:
+        assert client.get("/health").status_code == 200
+    assert len(calls) == 1
+
+
+
 
 

@@ -13,7 +13,7 @@ function display() {
     if (active) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
   }
-  const report = WatchUpdates.summary(rows,sources,updates,dateKey(new Date()));
+  const report = WatchUpdates.summary(rows,sources,updates,dateKey(new Date()),statuses);
   $("updateDot").hidden = !report.changes && !report.added;
   if (view === "#updates") drawUpdates(report);
   else if (view === "#calendar") drawWeek();

@@ -95,15 +95,16 @@
       (future ? Date.parse(future) : Date.parse(today))-prior[2] >= 2*week;
     return {changes,batches,due,gap};
   }
-  function summary(rows,sources,states,today) {
+  function summary(rows,sources,states,today,statuses = {}) {
     const items = rows.map(row => {
       const state = states[row.key] || {}, source = sources[row.key];
-      const calendar = WatchShelf.stats(row).finished ? null : source;
-      return {row,state,source,...queue(row,state),...schedule(calendar,state,today)};
+      const paused = Boolean(statuses?.[row.key]);
+      const calendar = WatchShelf.stats(row).finished || paused ? null : source;
+      return {row,state,source,paused,...queue(row,state),...schedule(calendar,state,today)};
     });
-    const total = field => items.reduce((n,i) => n+i[field].length,0);
+    const total = field => items.reduce((n,i) => n + (i.paused ? 0 : i[field].length),0);
     return {items,changes:total("changes"),added:total("added"),unseen:total("unseen"),
-      due:total("due"),pending:rows.filter(WatchShelf.pending).length};
+      due:total("due"),pending:rows.filter(r => !statuses?.[r.key] && WatchShelf.pending(r)).length};
   }
   root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,summary};
 })(globalThis);

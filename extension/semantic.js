@@ -47,6 +47,7 @@
     for (const c of name) value = Math.imul(value ^ c.codePointAt(0), 16777619);
     return value & 32767;
   }
+  const PAD_START = bucket("^"), PAD_END = bucket("$");
 
   function cleanText(text) {
     return keyOf(text).replace(/[,，。!、:;「」“”‘’'"()【】\[\]]+/gu, "");
@@ -91,7 +92,7 @@
       if (total > model.low || data.preserve.some(word => clean.includes(word))) return null;
       let evidence = 0;
       for (const [i, x] of vector) {
-        if (i !== bucket("^") && i !== bucket("$") && weights[i] < 0) evidence += weights[i] * x;
+        if (i !== PAD_START && i !== PAD_END && weights[i] < 0) evidence += weights[i] * x;
       }
       if (evidence > -12) return null;
     }
@@ -118,7 +119,7 @@
     const vector = vectorize(text);
     if (score(text, vector) > precision.risk_ceiling) return null;
     for (const name of ctx.describe(text, 0).flags) vector.set(bucket("cue:" + name), 3);
-    if (![...vector.keys()].some(i => precisionWeights[i] < 0 && i !== bucket("^") && i !== bucket("$"))) return null;
+    if (![...vector.keys()].some(i => precisionWeights[i] < 0 && i !== PAD_START && i !== PAD_END)) return null;
     let total = precision.bias;
     for (const [index, x] of vector) total += precisionWeights[index] * x;
     if (total > precision.low) return null;

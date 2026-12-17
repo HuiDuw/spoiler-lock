@@ -233,3 +233,49 @@ def test_worker_skips_and_cancels_refresh_for_dropped_or_hold() -> None:
     """
     proc = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
     assert "UPDATES_STATUS_GUARD_OK" in proc.stdout
+
+
+def test_updates_summary_mutes_hold_and_dropped_statuses() -> None:
+    """验证 WatchUpdates.summary 会对搁置（hold）和弃番（dropped）静音更新与待看汇总，同时保留默认兼容。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    require('./extension/shelf');
+    require('./extension/updates');
+    const today = '2026-12-17';
+    const rows = [
+      {
+        key: 'ss:101', title: '活跃番剧', total: 12, policy: '', active: true, latest: 2,
+        episodes: [{ number: 1, path: '/bangumi/play/ep1', at: 10, peak: 20, done: false }],
+      },
+      {
+        key: 'ss:202', title: '已搁置番剧', total: 12, policy: '', active: true, latest: 1,
+        episodes: [{ number: 1, path: '/bangumi/play/ep2', at: 10, peak: 20, done: false }],
+      },
+      { key: 'bgm:303', title: '已弃番待看', total: 12, policy: '', active: false, latest: 0, episodes: [] },
+    ];
+    const sources = {
+      'ss:101': { checked: today, dates: [{ ep: 2, sort: 2, day: today }] },
+      'ss:202': { checked: today, dates: [{ ep: 2, sort: 2, day: today }] },
+    };
+    const states = {
+      'ss:101': { confirmed: [1, 2], added: [2], baseline: [{ ep: 2, sort: 2, day: '2026-12-16' }] },
+      'ss:202': { confirmed: [1, 2, 3], added: [2, 3], baseline: [{ ep: 2, sort: 2, day: '2026-12-16' }] },
+    };
+
+    const withStatuses = WatchUpdates.summary(rows, sources, states, today, { 'ss:202': 'hold', 'bgm:303': 'dropped' });
+    assert.equal(withStatuses.changes, 1);
+    assert.equal(withStatuses.added, 1);
+    assert.equal(withStatuses.unseen, 2);
+    assert.equal(withStatuses.due, 1);
+    assert.equal(withStatuses.pending, 0);
+    assert.equal(withStatuses.items.find(i => i.row.key === 'ss:202').paused, true);
+
+    const legacyDefault = WatchUpdates.summary(rows, sources, states, today);
+    assert.equal(legacyDefault.changes, 2);
+    assert.equal(legacyDefault.added, 3);
+    assert.equal(legacyDefault.unseen, 5);
+    assert.equal(legacyDefault.due, 2);
+    assert.equal(legacyDefault.pending, 1);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+

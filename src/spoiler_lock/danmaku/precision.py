@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 
 from spoiler_lock.danmaku.context import describe
-from spoiler_lock.danmaku.risk import DIM, bucket, features, score
+from spoiler_lock.danmaku.risk import DIM, _PADDING, bucket, features, score
 from spoiler_lock.danmaku.semantic import _key, _PUNCT
 
 MODEL = Path(__file__).with_name("precision_model.json")
@@ -49,7 +49,7 @@ def release(text):
         return None
     vector = vectorize(text)
     # Never release a fully unknown phrase from intercept and padding alone.
-    if not any(weights[i] < 0 and i not in {bucket("^"), bucket("$")} for i in vector):
+    if not any(weights[i] < 0 and i not in _PADDING for i in vector):
         return None
     total = model["bias"] + sum(weights[i] * x for i, x in vector.items())
     if total > model["low"]:

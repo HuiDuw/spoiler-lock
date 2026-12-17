@@ -102,6 +102,24 @@ class PreferenceDraft {
   }
 }
 
+const PREFERENCE_LABELS = {
+  dock: "侧边栏位置",
+  compact: "精简界面",
+  enabled: "弹幕护盾开关",
+  runMode: "运行模式",
+  apiBase: "本地服务地址",
+  strict: "严格超时策略",
+  offlineFallback: "离线降级回退",
+  protection: "默认防护策略",
+  riskMode: "全局策略",
+  useContext: "上下文时间窗",
+  useHistory: "本地历史特征",
+  collectCorrections: "逐条纠错收集",
+  shieldComments: "评论区护盾",
+  shieldRecommendations: "推荐标题护盾",
+  shieldEpisodeTitles: "选集标题护盾",
+};
+
 // Both forms use these controls. Resolving a conflict never commits the draft.
 function bindPreferenceActions(draft, saveButton) {
   const el = id => document.getElementById(id);
@@ -116,10 +134,7 @@ function bindPreferenceActions(draft, saveButton) {
     if (!conflicts.length) return;
     const fields = conflicts.map(key => key === "riskMode"
       ? "全局策略（最新为" + RISK_MODE_NAMES[draft.saved.riskMode] + "）"
-      : key === "shieldComments" ? "评论区护盾"
-      : key === "shieldRecommendations" ? "推荐标题护盾"
-      : key === "shieldEpisodeTitles" ? "选集标题护盾"
-      : "本地服务地址");
+      : (PREFERENCE_LABELS[key] || key));
     el("prefMessage").textContent = "其他页面已更改" + fields.join("和") + "。请核对后再保存。";
   };
 }

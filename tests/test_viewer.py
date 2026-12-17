@@ -477,3 +477,54 @@ def test_local_trial_summary_rejects_raw_feedback(tmp_path):
         b.write_text(json.dumps(data), encoding="utf8")
         with pytest.raises(ValueError):
             summarize([b])
+
+
+def test_preference_conflict_labels_cover_all_fields() -> None:
+    """验证偏好设置冲突文案完整覆盖所有 15 个配置键，不会把非 apiBase 字段误报为本地服务地址。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+
+    const elems = {};
+    const makeEl = id => (elems[id] ||= { id, hidden: true, disabled: false, textContent: '', onclick: null });
+    const ctx = {
+      document: { getElementById: makeEl },
+      navigator: { locks: { request: async (_n, fn) => fn() } },
+      chrome: {
+        storage: { local: { get: async d => ({ ...d }), onChanged: { addListener() {} } } },
+        runtime: { sendMessage: async () => ({ ok: true }) },
+      },
+    };
+    vm.runInNewContext(
+      fs.readFileSync('extension/preferences.js', 'utf8') +
+      '\nthis.__prefsExports = { PREFERENCE_DEFAULTS, PREFERENCE_LABELS, PreferenceDraft, bindPreferenceActions };',
+      ctx,
+    );
+    const { PREFERENCE_DEFAULTS, PREFERENCE_LABELS, PreferenceDraft, bindPreferenceActions } = ctx.__prefsExports;
+
+    // 1. 全部默认配置键均具备独立中文标签
+    for (const k of Object.keys(PREFERENCE_DEFAULTS)) {
+      assert.ok(typeof PREFERENCE_LABELS[k] === 'string' && PREFERENCE_LABELS[k].length > 0, 'missing label: ' + k);
+    }
+
+    // 2. 模拟 enabled / runMode / strict 并发冲突，验证展示真实字段名而非“本地服务地址”
+    let renderActions;
+    const draft = new PreferenceDraft(PREFERENCE_DEFAULTS, () => renderActions && renderActions());
+    renderActions = bindPreferenceActions(draft, makeEl('saveBtn'));
+    draft.busy = false;
+    draft.saved = { ...PREFERENCE_DEFAULTS, enabled: true, runMode: 'standalone', strict: true };
+    draft.pending.set('enabled', { base: false, value: true });
+    draft.pending.set('runMode', { base: 'local', value: 'hybrid' });
+    draft.pending.set('strict', { base: false, value: true });
+    renderActions();
+
+    const msg = makeEl('prefMessage').textContent;
+    assert.equal(makeEl('prefConflict').hidden, false);
+    assert.ok(msg.includes('弹幕护盾开关'), msg);
+    assert.ok(msg.includes('运行模式'), msg);
+    assert.ok(msg.includes('严格超时策略'), msg);
+    assert.ok(!msg.includes('本地服务地址'), msg);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+

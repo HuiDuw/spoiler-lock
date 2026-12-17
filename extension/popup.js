@@ -108,7 +108,7 @@ async function init() {
 
 function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates,watchStatuses = {}}) {
   const activeRows = rows.filter(r => !watchStatuses?.[r.key]);
-  const report = WatchUpdates.summary(rows,watchSources,watchUpdates,WatchPlanner.dateKey(new Date()));
+  const report = WatchUpdates.summary(rows,watchSources,watchUpdates,WatchPlanner.dateKey(new Date()),watchStatuses);
   const updates = el("updatesHint");
   updates.hidden = !rows.length;
   updates.textContent = [

@@ -40,14 +40,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     store.ingest_from_dir(cfg.packs_dir)
     if cfg.hub_packs_dir and Path(cfg.hub_packs_dir).exists():
         store.ingest_from_dir(cfg.hub_packs_dir)
+    ingested_on_init = True
     qa_engine = AntiSpoilerQAEngine(store=store, settings=cfg)
     danmaku_shield = DanmakuShield(store=store, settings=cfg)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        store.ingest_from_dir(cfg.packs_dir)
-        if cfg.hub_packs_dir and Path(cfg.hub_packs_dir).exists():
-            store.ingest_from_dir(cfg.hub_packs_dir)
+        nonlocal ingested_on_init
+        if ingested_on_init:
+            # 紧随 create_app 初始化的首次启动无需立刻重复扫描同批目录
+            ingested_on_init = False
+        else:
+            store.ingest_from_dir(cfg.packs_dir)
+            if cfg.hub_packs_dir and Path(cfg.hub_packs_dir).exists():
+                store.ingest_from_dir(cfg.hub_packs_dir)
         try:
             yield
         finally:
