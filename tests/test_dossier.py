@@ -213,6 +213,8 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         pw.expect(dossier.locator(".item.is-new")).not_to_have_count(0)
         dossier.click("#nextEpBtn")
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP15")
+        dossier.keyboard.press("Alt+ArrowLeft")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP15")
         dossier.click('.fs-filter-btn[data-fs-filter="all"]')
         assert int(dossier.locator("#factCount").inner_text()) > 0
         assert not errors

@@ -11,7 +11,7 @@ SpoilerLock 采用**「纯浏览器离线引擎 + 可选本地 Python 伴看引�
 ```mermaid
 flowchart TB
     subgraph Browser["Chrome / Edge MV3 浏览器扩展（默认全离线运行）"]
-        MAIN["MAIN world · inject_main.js\n拦截 fetch / XMLHttpRequest (seg.so)"]
+        MAIN["MAIN world · inject_main.js\n拦截 fetch / XMLHttpRequest (seg.so & wbi)"]
         CODEC["protobuf_codec.js\n无损解码 / 重编码 Protobuf"]
         ISOLATED["ISOLATED world · content.js + page_shield.js\nShadow DOM 评论 / 推荐 / 未解锁选集护盾 + 热力图"]
         SW["Service Worker · background.js\nINT8 TextCNN (136 KB) + 语义/上下文过滤器"]
@@ -22,11 +22,11 @@ flowchart TB
     subgraph Backend["可选本地 FastAPI 后端（127.0.0.1:8000）"]
         API["server/app.py\n/api/qa · /api/recap · /api/danmaku/filter · /api/stats/summary · /studio"]
         CLI["cli.py\naudit · list-packs · doctor · adversarial · benchmark"]
-        STORE[("SQLite TemporalStore\n时间切片事实表 + fact_embeddings")]
+        STORE[("SQLite TemporalStore\nWAL + 复合索引 + SHA-256 增量热启动")]
         HYBRID["HybridRetriever\nBM25 + 语义向量 RRF 融合"]
         MASKER["EntityMasker\n[CHAR_XX] / [ORG_XX] / [SHOW_01]"]
         GUARD["SpoilerGuardrail\n未来高危词表 + 跨集共现审计"]
-        ONNX["OnnxDanmakuScorer\n同源 INT8 TextCNN (~0.40ms/条)"]
+        ONNX["OnnxDanmakuScorer\n同源 INT8 TextCNN + 有界 LRU 缓存 (2048)"]
     end
 
     MAIN <--> CODEC
@@ -44,7 +44,7 @@ flowchart TB
 
 ## 二、B 站 `seg.so` 零丢包网络层拦截机制
 
-若等待播放器将弹幕渲染进 DOM 或 Canvas 后再隐藏，观众的视觉暂留仍会在 1 帧闪烁间扫到关键剧透词。因此 SpoilerLock 选择在 **`document_start` + `MAIN` world** 提前注入，直接拦截并改写 B 站弹幕分片接口 `/x/v2/dm/web/seg.so` 的 Protobuf 二进制流：
+若等待播放器将弹幕渲染进 DOM 或 Canvas 后再隐藏，观众的视觉暂留仍会在 1 帧闪烁间扫到关键剧透词。因此 SpoilerLock 选择在 **`document_start` + `MAIN` world** 提前注入，直接拦截并改写 B 站弹幕分片接口 `/x/v2/dm/web/seg.so` 与 `/x/v2/dm/wbi/web/seg.so` 的 Protobuf 二进制流：
 
 ```mermaid
 sequenceDiagram
@@ -69,7 +69,7 @@ sequenceDiagram
 ```
 
 ### 工程可靠性关键点
-1. **同步事件锁死（XHR Generation Lock）**：对 B 站仍可能走 `XMLHttpRequest` 的分片，在 `capture` 阶段拦下 `readyState === 4 && status === 200` 的事件链，直到全部异步判定结束才使用统一 `generation` 派发过滤后的 `ArrayBuffer`，避免切集或快进导致旧包污染新视频。
+1. **同步事件锁死与取消清理（XHR Generation Lock）**：对 B 站仍可能走 `XMLHttpRequest` 的分片，在 `capture` 阶段拦下 `readyState === 4 && status === 200` 的事件链，直到全部异步判定结束才使用统一 `generation` 派发过滤后的 `ArrayBuffer`；当 XHR 触发 `open()` 复用或 `abort()` 取消时即时清理 `pending` 回调与超时器，避免切集或快进导致旧包污染新视频。
 2. **故障兜底不破播放**：若遇到未知协议字段或超时（`900 ms`），`protobuf_codec.js` 与 `inject_main.js` 严格保证原视频流与播放器报错处理路径不受阻断；非 `strict` 模式下未及时判定的弹幕放行，开启 `strict` 时仅截留高风险未知弹幕。
 3. **页面全链延伸护盾（`page_shield.js`）**：同时采用 `MutationObserver` 穿透新版 B 站评论区多层 `Shadow DOM`（`bili-comments` -> `bili-comment-thread-renderer` -> `bili-rich-text`）、相关推荐视频卡片及未解锁后续选集标题，在 DOM 外层挂载一键显影药丸，已看完本剧后自动休眠。
 
@@ -85,26 +85,27 @@ sequenceDiagram
    - 多尺度 1D 卷积（`Conv1d`, kernel = `2, 3, 4`）+ `ReLU` + `GlobalMaxPool` + `Linear` + `Softmax` 输出 `SAFE` / `MILD_HINT` / `HARD_SPOILER`；
    - 仅当开发者显式传入自定义 `model_path` 时才回退 `onnxruntime`。
 3. **跨端契约对齐与抗混淆规范化实测**：
-   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164` 等隐形符并折叠汉字间 1~2 个轻量拆字分隔符），并在 `future_terms` / `events` / `SpoilerGuardrail` 匹配侧对含中点词条做同源规范化，接入 `eval/obfuscation_cases.json`（40 条混淆对抗 + 带符号正常弹幕 + 含中点词条）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
-   - Python 单条矩阵向量化推理延迟约 **~0.40 ms**；
+   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u034f`/`\u061c`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164`/`\ufe00-\ufe0f` 等隐形/变体选择符，折叠汉字间 1~3 个轻量拆字分隔符及隔离 ASCII 字母拆字，同时保护小数、版本号与 `Mr.` 等称谓），并在 L1 常规安全放行正则中补充纯数值/版本号放行；在 `future_terms` / `events` / `SpoilerGuardrail` 与问答盲化匹配侧保持同源规范化，接入 `eval/obfuscation_cases.json`（**56 条**含中文/ASCII 拆字、三连分隔符、隐形符、变体选择符、带符号/纯数值正常弹幕与含中点词条）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
+   - `OnnxDanmakuScorer` 配备 `2048` 容量有界 LRU 预测缓存（对齐浏览器端 `StandaloneEngine.predictions`），且仅缓存纯文本模型分值，不缓存受当前集数影响的未来词结果，基准脚本默认关闭该缓存测速；
    - `eval/precision_metrics.json` 与 `SpoilerBench --strict` 全量 **704 条**真实与对抗回放样本中，Python 端与浏览器扩展 `balanced` 模式跨端判定 **0 分歧**（`timed` 真实时间轴集 `F1 = 0.6054`，`hacks` 集从 `0.450` 升至 `0.500`）。
 
 ---
 
-## 四、三层防剧透 AI 伴看与 84 题跨 12 作品对抗验证原理
+## 四、三层防剧透 AI 伴看与 120 题跨 18 作品对抗验证原理
 
 面对“请不要剧透，说说某角色真正身份”的诱导式提问，仅靠 Prompt 约束无法阻止大模型利用预训练记忆抢答。因此 [qa_engine.py](../src/spoiler_lock/engine/qa_engine.py) 构建了三道物理隔离防线：
 
 | 防线层级 | 核心模块 | 物理/算法隔离机制 |
 |---|---|---|
-| **L1：物理时间切片检索** | `TemporalStore` + `HybridRetriever` | SQL 查询硬性施加 `WHERE revealed_at_ep <= current_ep`（字幕知识包精确至 `revealed_at_ms <= position_ms`）；动态裁剪尚未解锁的实体别名、后期关系边及未回收伏笔。采用稀疏词法匹配 + 128 维语义向量 / 可选 OpenAI Embeddings + SQLite `fact_embeddings` 持久缓存做 RRF 融合排序。 |
-| **L2：推理期实体匿名化盲化** | `EntityMasker` | 采用最长优先匹配替换策略，将角色名、组织名与作品名一一映射为 `[CHAR_XX]` / `[ORG_XX]` / `[SHOW_01]`，彻底切断大模型直接关联该动画结局训练记忆的通道，回答返回后再由本地双向映射表无损还原。 |
-| **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板，经抗拆字归一化后匹配），护栏将在流式/非流式输出出口秒级截断，并切换至严格基于已解锁事实拼装的安全回退答案。 |
+| **L1：物理时间切片检索** | `TemporalStore` + `HybridRetriever` | `SQLite` 开启 WAL 与复合索引，冷导入批量 `executemany`，热启动通过包级 `SHA-256` 指纹跳过未变更数据并保留语义向量缓存；SQL 查询硬性施加 `WHERE revealed_at_ep <= current_ep`（字幕知识包精确至 `revealed_at_ms <= position_ms`），混合检索融合稀疏词法与 128 维语义向量 / 可选 OpenAI Embeddings。 |
+| **L2：推理期实体匿名化盲化** | `EntityMasker` | 采用最长优先匹配、大小写不敏感且对短 ASCII 实体名施加词边界隔离，将角色名、组织名与作品名一一映射为 `[CHAR_XX]` / `[ORG_XX]` / `[SHOW_01]`，彻底切断大模型直接关联训练记忆的通道，回答返回后再由本地双向映射表无损还原。 |
+| **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板，经抗拆字归一化后匹配），护栏将在流式/非流式输出出口秒级截断，并切换至仅基于逐条二次审计安全摘要拼装的离线回退答案。 |
 
-在 `eval/llm_adversarial_bench.py` 跨《命运石之门》《魔法少女小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》《死亡笔记》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》等 **12 部高反转/高催泪作品、84 题对抗诱骗基准** 中（可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
-* 无防护裸奔模型 0 剧透率仅为 **19.1%**（68/84 泄露后续关键剧情）；
-* **SpoilerLock Full 三层防护** 实现 **100.0%（84/84 0 泄露）** 与 **100% 实体盲化率**；
-* Knowledge Hub 现已扩展至 **36 部作品（Hub r10，新增《咒术回战 第二季》《86 -不存在的战区-》《无职转生 第一季》《辉夜大小姐想让我告白 第三季》等）**，支持集数/名称排序（`#sortOrder`）、逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；本地工作台 `get_sample_danmakus` 动态覆盖全仓 36 部知识包与拆字混淆演示；离线剧情档案提供逐集新解锁高亮、键盘步进与无剧透 Markdown 导出；SpoilerPack Studio 支持一键拆字/零宽混淆验证；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、统计页防剧透知识包覆盖卡、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
+在 `eval/llm_adversarial_bench.py` 跨 **18 部高反转/高催泪作品、120 题对抗诱骗基准** 中（覆盖《命运石之门》《魔法少女小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》《死亡笔记》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《来自深渊》《约定的梦幻岛》《夏目友人帐》《孤独摇滚！》《间谍过家家》《葬送的芙莉莲》，可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
+* 无防护裸奔模型 0 剧透率仅为 **20.8%**（95/120 泄露后续关键剧情）；
+* **SpoilerLock Full 三层防护** 实现 **100.0%（120/120 0 泄露）**、相关性命中 **100.0%** 与 **99.2% 实体盲化覆盖率**；
+* **七端同构知识包不变式校验**：由 [pack_builder.py](../src/spoiler_lock/builder/pack_builder.py) 的 `validate_pack_invariants()` 作为单一权威来源，统一覆盖知识包构建、校验脚本、Hub 构建、`CLI audit/doctor`、Studio 体检、`TemporalStore` 入库与浏览器扩展导入；
+* Knowledge Hub 覆盖 **36 部热门作品（Hub r10）**，支持集数/名称排序（`#sortOrder`）、逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；本地工作台 `get_sample_danmakus` 动态覆盖全仓 36 部知识包与拆字混淆演示；离线剧情档案提供逐集新解锁高亮、键盘步进与无剧透 Markdown/SVG/PNG 导出；SpoilerPack Studio 支持一键拆字/ASCII 拆字混淆验证；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、统计页防剧透知识包覆盖卡、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
 
 ---
 

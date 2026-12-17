@@ -271,3 +271,32 @@ def test_danmaku_shield_l3_review_json_parsing_and_no_error_cache_poisoning(tmp_
     assert len(shield._l3_cache) == 1
 
 
+def test_benchmark_python_int8_bypasses_pred_cache(monkeypatch) -> None:
+    """验证基准脚本 _benchmark_python_int8 关闭预测缓存，预热与重复样本均真实执行推理。"""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "generate_benchmark_summary",
+        PROJECT_ROOT / "scripts" / "generate_benchmark_summary.py",
+    )
+    assert spec is not None and spec.loader is not None
+    bench_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench_mod)
+
+    orig_forward = OnnxDanmakuScorer._forward_int8
+    calls = 0
+
+    def _counting_forward(self, text: str):
+        nonlocal calls
+        calls += 1
+        return orig_forward(self, text)
+
+    monkeypatch.setattr(OnnxDanmakuScorer, "_forward_int8", _counting_forward)
+    sample_texts = [f"这一段剧情伏笔味道好重第{i % 4}句" for i in range(12)]
+    res = bench_mod._benchmark_python_int8(sample_texts)
+
+    assert res["python_samples"] == 12
+    assert calls == len(sample_texts[:10]) + len(sample_texts)
+
+
+

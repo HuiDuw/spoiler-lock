@@ -50,7 +50,8 @@ def _load_benchmark_texts(target_count: int = 220) -> list[str]:
 
 
 def _benchmark_python_int8(texts: list[str]) -> dict:
-    scorer = OnnxDanmakuScorer()
+    # 关闭预测缓存，确保预热与逐条测速与浏览器端 engine.predictions.clear() 严格公平对照
+    scorer = OnnxDanmakuScorer(pred_cache_size=0)
     if not scorer.available:
         return {"python_samples": 0}
     for warmup in texts[:10]:
@@ -215,7 +216,7 @@ def render_markdown_report(summary: dict) -> str:
         f"| **真实时间轴弹幕（3 作品）** | Python & 扩展 `balanced` 跨端一致性 | 跨端 **0 分歧**（704 条回放全一致），`timed` F1 **{summary['timed_balanced_f1']}** |",
         f"| **MyGO 真实留出集** | `eval/real_metrics.json` vs `precision_metrics.json` | Base F1 `{summary['mygo_held_base_f1']}` → 优化后 `{summary['mygo_held_balanced_f1']}` |",
         "| **日常讨论误拦回归** | `eval/chatter_cases.json`（50 题） | 双端误拦 **0/32**，剧透拦截 **18/18** |",
-        f"| **抗拆字混淆回归** | `eval/obfuscation_cases.json`（{summary['obfuscation_cases']} 题） | 双端 **0 误杀、0 漏检、0 分歧**（含中点/隐形符同源归一化） |",
+        f"| **抗拆字混淆回归** | `eval/obfuscation_cases.json`（{summary['obfuscation_cases']} 题） | 双端 **0 误杀、0 漏检、0 分歧**（含中文 1~3 连符、ASCII 拆字、隐形/变体符同源归一化与纯数值放行） |",
         f"| **Knowledge Hub 规模** | `hub/catalog.json` & 静态包校验 | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部**（全量 `SHA-256` 校验 + 0 前向泄露） |",
         "",
         "---",

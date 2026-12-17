@@ -772,6 +772,7 @@
       }
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "ArrowLeft") stepEpisode(-1);
       else if (e.key === "ArrowRight") stepEpisode(1);
     });
@@ -821,8 +822,9 @@
 
     if ($("exportPngBtn")) {
       $("exportPngBtn").addEventListener("click", () => {
-        if (!lastViewSnap) return;
-        const svgText = buildExportSvgMarkup(lastViewSnap, { width: 960, height: 620 });
+        const snap = lastViewSnap;
+        if (!snap) return;
+        const svgText = buildExportSvgMarkup(snap, { width: 960, height: 620 });
         const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
         const img = new Image();
         img.onload = () => {
@@ -834,7 +836,7 @@
             ctx2d.scale(2, 2);
             ctx2d.drawImage(img, 0, 0, 960, 620);
           }
-          const name = `spoilerlock-dossier-${lastViewSnap.pack_id}-ep${String(lastViewSnap.episode).padStart(2, "0")}.png`;
+          const name = `spoilerlock-dossier-${snap.pack_id}-ep${String(snap.episode).padStart(2, "0")}.png`;
           canvas.toBlob(blob => { if (blob) downloadBlob(blob, name); }, "image/png");
         };
         img.src = dataUrl;
