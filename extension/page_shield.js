@@ -138,6 +138,40 @@
     return shelf.stats(ctx.follow).finished === true;
   }
 
+  /**
+   * 构造有界 LRU 缓存，避免长页面无限增长内存。
+   */
+  function createLruCache(maxSize = 2048) {
+    const limit = Math.max(1, Number(maxSize) || 2048);
+    const store = new Map();
+    return {
+      get size() {
+        return store.size;
+      },
+      has(key) {
+        return store.has(key);
+      },
+      get(key) {
+        if (!store.has(key)) return undefined;
+        const val = store.get(key);
+        store.delete(key);
+        store.set(key, val);
+        return val;
+      },
+      set(key, value) {
+        if (store.has(key)) store.delete(key);
+        else if (store.size >= limit) {
+          const oldest = store.keys().next().value;
+          if (oldest !== undefined) store.delete(oldest);
+        }
+        store.set(key, value);
+      },
+      clear() {
+        store.clear();
+      },
+    };
+  }
+
   const LIGHT_COMMENT_SELECTORS = [
     ".reply-item .reply-content",
     ".sub-reply-item .sub-reply-content",
@@ -229,9 +263,12 @@
   `;
 
   function createController({ engine, getPacks, getContext, filterChunks, onCountChange }) {
-    const decisionCache = new Map();
-    const observedRoots = new WeakSet();
+    const decisionCache = createLruCache(2048);
+    const trackedShadowRoots = new Set();
+    const potentialHosts = new Set();
+    const rootObservers = new WeakMap();
     const maskedElements = new Set();
+    let initialDiscovered = false;
     let timer = null;
     let scanning = false;
     let rescanNeeded = false;
@@ -245,11 +282,39 @@
       shadowRoot.appendChild(style);
     }
 
+    function registerShadowRoot(sr) {
+      if (!sr) return;
+      if (!trackedShadowRoots.has(sr)) trackedShadowRoots.add(sr);
+      observeRoot(sr);
+    }
+
+    function discoverSubtree(node) {
+      if (!node) return;
+      if (node.nodeType === 1) {
+        if (node.tagName?.includes("-")) potentialHosts.add(node);
+        if (node.shadowRoot) {
+          registerShadowRoot(node.shadowRoot);
+          discoverSubtree(node.shadowRoot);
+        }
+      }
+      if (typeof document.createTreeWalker !== "function" || typeof NodeFilter === "undefined") return;
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT);
+      let el = walker.nextNode();
+      while (el) {
+        if (el.tagName?.includes("-")) potentialHosts.add(el);
+        if (el.shadowRoot) {
+          registerShadowRoot(el.shadowRoot);
+          discoverSubtree(el.shadowRoot);
+        }
+        el = walker.nextNode();
+      }
+    }
+
     function observeRoot(nodeRoot) {
-      if (!nodeRoot || observedRoots.has(nodeRoot)) return;
-      observedRoots.add(nodeRoot);
-      if (nodeRoot instanceof ShadowRoot) injectShadowStyle(nodeRoot);
+      if (!nodeRoot || rootObservers.has(nodeRoot)) return;
+      if (typeof ShadowRoot !== "undefined" && nodeRoot instanceof ShadowRoot) injectShadowStyle(nodeRoot);
       const observer = new MutationObserver(mutations => {
+        let shouldSchedule = false;
         for (const m of mutations) {
           if (m.type === "attributes" && m.attributeName?.startsWith("data-sl-")) continue;
           const added = [...m.addedNodes];
@@ -257,9 +322,12 @@
               (n.classList?.contains("sl-mask-pill") || n.hasAttribute?.("data-sl-page-style")))) {
             continue;
           }
-          schedule();
-          return;
+          for (const n of added) {
+            if (n.nodeType === 1) discoverSubtree(n);
+          }
+          shouldSchedule = true;
         }
+        if (shouldSchedule) schedule();
       });
       observer.observe(nodeRoot, {
         childList: true,
@@ -268,18 +336,35 @@
         attributes: true,
         attributeFilter: ["title"],
       });
+      rootObservers.set(nodeRoot, observer);
     }
 
-    function walkRoots(nodeRoot, results = []) {
-      results.push(nodeRoot);
-      const all = nodeRoot.querySelectorAll ? nodeRoot.querySelectorAll("*") : [];
-      for (const el of all) {
-        if (el.shadowRoot) {
-          observeRoot(el.shadowRoot);
-          walkRoots(el.shadowRoot, results);
+    function collectActiveRoots() {
+      if (!initialDiscovered) {
+        initialDiscovered = true;
+        discoverSubtree(document.documentElement || document);
+      }
+      for (const host of potentialHosts) {
+        if (!host.isConnected) {
+          potentialHosts.delete(host);
+          continue;
+        }
+        if (host.shadowRoot && !trackedShadowRoots.has(host.shadowRoot)) {
+          registerShadowRoot(host.shadowRoot);
+          discoverSubtree(host.shadowRoot);
         }
       }
-      return results;
+      const active = [document];
+      for (const sr of trackedShadowRoots) {
+        if (!sr.host || !sr.host.isConnected) {
+          rootObservers.get(sr)?.disconnect();
+          rootObservers.delete(sr);
+          trackedShadowRoots.delete(sr);
+          continue;
+        }
+        active.push(sr);
+      }
+      return active;
     }
 
     function insideCommentHost(el) {
@@ -300,7 +385,7 @@
     function collectTargets(enableComments, enableRecos, enableEpTitles) {
       const targets = [];
       const seenEl = new Set();
-      const roots = walkRoots(document);
+      const roots = collectActiveRoots();
 
       for (const r of roots) {
         if (enableComments) {
@@ -456,17 +541,22 @@
         el.parentNode?.insertBefore(pill, el);
       }
 
-      if ((kind === "recommendation" || kind === "episode_title") && !el.hasAttribute("data-sl-link-guarded")) {
-        el.setAttribute("data-sl-link-guarded", "1");
+      if (kind === "recommendation" || kind === "episode_title") {
         const guardTarget = el.closest?.("a, .ep-item, .video-pod__item, .pod-item, .list-box li") ||
           (el.tagName === "A" ? el : null);
-        if (guardTarget) {
+        if (guardTarget && !guardTarget.hasAttribute("data-sl-link-guarded")) {
+          guardTarget.setAttribute("data-sl-link-guarded", "1");
           guardTarget.addEventListener("click", event => {
-            if (el.getAttribute("data-sl-shield") !== "hidden") return;
+            const hiddenEl = guardTarget.getAttribute("data-sl-shield") === "hidden"
+              ? guardTarget
+              : guardTarget.querySelector?.('[data-sl-shield="hidden"]');
+            if (!hiddenEl) return;
             event.preventDefault();
             event.stopPropagation();
-            const currentPill = rootNode.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`);
-            if (currentPill) setRevealed(el, currentPill, true);
+            const curMaskId = hiddenEl.getAttribute("data-sl-mask-id");
+            const curRoot = hiddenEl.getRootNode?.() || rootNode;
+            const currentPill = curMaskId && curRoot?.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${curMaskId}"]`);
+            if (currentPill) setRevealed(hiddenEl, currentPill, true);
           }, true);
         }
       }
@@ -672,7 +762,24 @@
       decisionCache.clear();
     }
 
-    return { schedule, scanNow, clearMasks, resetCache, toggleAllRevealed, getMaskedCount: activeCount };
+    function getDiagnostics() {
+      return {
+        cacheSize: decisionCache.size,
+        trackedShadowRoots: trackedShadowRoots.size,
+        potentialHosts: potentialHosts.size,
+        maskedCount: activeCount(),
+      };
+    }
+
+    return {
+      schedule,
+      scanNow,
+      clearMasks,
+      resetCache,
+      toggleAllRevealed,
+      getMaskedCount: activeCount,
+      getDiagnostics,
+    };
   }
 
   const api = {
@@ -684,6 +791,7 @@
     collectActiveKeywords,
     matchCustomKeyword,
     shouldAutoPause,
+    createLruCache,
     createController,
   };
   root.PageShield = api;

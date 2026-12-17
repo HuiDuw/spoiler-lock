@@ -313,3 +313,111 @@ def test_custom_keyword_also_filters_seg_so_danmaku(tmp_path):
         page.locator("#sl-hm-bars button.sl-hm-bar").first.click()
         pw.expect(page.locator("#sl-hm-detail")).to_be_visible()
         pw.expect(page.locator("#sl-hm-detail")).to_contain_text("拦截 1 条剧透")
+
+
+def test_page_shield_lru_cache_and_guard_dedup():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const P = require('./extension/page_shield');
+
+    const cache = P.createLruCache(3);
+    cache.set('k1', true);
+    cache.set('k2', false);
+    cache.set('k3', true);
+    assert.equal(cache.size, 3);
+    // 访问 k1 刷新热序，插入 k4 时应淘汰最久未访问的 k2
+    assert.equal(cache.get('k1'), true);
+    cache.set('k4', false);
+    assert.equal(cache.size, 3);
+    assert.equal(cache.has('k2'), false);
+    assert.equal(cache.has('k1'), true);
+    assert.equal(cache.has('k3'), true);
+    assert.equal(cache.get('k4'), false);
+    cache.clear();
+    assert.equal(cache.size, 0);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_page_shield_large_dom_and_shadow_root_gc(tmp_path):
+    """验证 2500+ 节点大规模页面增量扫描、后置 attachShadow、卸载清理与链接守卫不重复绑定。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7500)
+        errors = []
+        ctx.on("page", lambda p: p.on("pageerror", lambda err: errors.append(str(err))))
+
+        html = """<!doctype html><meta charset="utf-8">
+        <title>压测番 第1集_哔哩哔哩</title>
+        <body>
+          <div id="bilibili-player"><div class="bpx-player-video-wrap"><video></video></div></div>
+          <div id="noise-container"></div>
+          <div id="shadow-mount"></div>
+          <div class="reco_list">
+            <a id="reco-link" href="/video/BV555">
+              <span class="title" id="reco-title" title="后面第10集真凶死了太惨了">后面第10集真凶死了太惨了</span>
+            </a>
+          </div>
+          <div class="comment-list"></div>
+          <script>
+            const noise = document.getElementById('noise-container');
+            const frag = document.createDocumentFragment();
+            for (let i = 0; i < 2500; i++) {
+              const span = document.createElement('span');
+              span.textContent = 'n' + i;
+              frag.appendChild(span);
+            }
+            noise.appendChild(frag);
+
+            const mount = document.getElementById('shadow-mount');
+            const comments = document.createElement('bili-comments');
+            const cRoot = comments.attachShadow({mode: 'open'});
+            const renderer = document.createElement('bili-comment-renderer');
+            const rRoot = renderer.attachShadow({mode: 'open'});
+            const rich = document.createElement('bili-rich-text');
+            // 故意先插入 DOM 再后置 attachShadow，检验潜在自定义宿主巡检
+            rRoot.appendChild(rich);
+            cRoot.appendChild(renderer);
+            mount.appendChild(comments);
+            setTimeout(() => {
+              const richRoot = rich.attachShadow({mode: 'open'});
+              richRoot.innerHTML = '<div id="contents">剧透一下：第12集黑幕是会长</div>';
+              window.__richRoot = richRoot;
+            }, 30);
+          </script>
+        </body>"""
+
+        page = ctx.new_page()
+        page.route("https://www.bilibili.com/video/**", lambda route: route.fulfill(
+            body=html, content_type="text/html; charset=utf-8"))
+        page.goto("https://www.bilibili.com/video/BV666")
+
+        pw.expect(page.locator("#reco-title")).to_have_attribute("data-sl-shield", "hidden")
+        page.wait_for_function("() => window.__richRoot && window.__richRoot.querySelector('#contents')?.getAttribute('data-sl-shield') === 'hidden'")
+
+        # 推荐卡片应只有 1 枚药丸，且点击显影后再手动隐藏后再次点击仍不误跳转
+        assert page.locator("#reco-link").get_attribute("data-sl-link-guarded") == "1"
+        assert page.locator(".reco_list .sl-mask-pill").count() == 1
+        page.click("#reco-title")
+        pw.expect(page.locator("#reco-title")).to_have_attribute("data-sl-shield", "revealed")
+        assert page.url.endswith("/video/BV666")
+        page.locator(".reco_list .sl-mask-pill").click()
+        pw.expect(page.locator("#reco-title")).to_have_attribute("data-sl-shield", "hidden")
+        page.click("#reco-title")
+        pw.expect(page.locator("#reco-title")).to_have_attribute("data-sl-shield", "revealed")
+        assert page.url.endswith("/video/BV666")
+
+        # 卸载 bili-comments 宿主并插入一条普通评论触发重扫，页面已遮罩计数应只剩推荐卡片的 1 条
+        page.evaluate("""() => {
+          document.getElementById('shadow-mount').innerHTML = '';
+          const div = document.createElement('div');
+          div.className = 'reply-item';
+          div.innerHTML = '<span class="reply-content" id="new-safe">这一幕作画真不错</span>';
+          document.querySelector('.comment-list').appendChild(div);
+        }""")
+        pw.expect(page.locator("#sl-page-shield")).to_contain_text("页面已遮罩 1 条剧透内容")
+        assert not errors
