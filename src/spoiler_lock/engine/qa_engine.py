@@ -55,7 +55,12 @@ class AntiSpoilerQAEngine:
         # 1. 物理时间切片检索（仅 ep <= safe_ep）
         facts = self.store.search_facts(req.pack_id, safe_ep, req.query, top_k=req.top_k, position_ms=req.position_ms)
         nodes = self.store.get_revealed_entities(req.pack_id, safe_ep, req.position_ms)
-        query_entity_ids = set(self.store.identify_query_entities(req.pack_id, safe_ep, req.query, req.position_ms))
+        q_lower = req.query.lower()
+        query_entity_ids = {
+            node.id
+            for node in nodes
+            if any(c.lower() in q_lower for c in (node.name, *node.aliases) if c)
+        }
 
         # 若有精准命中的实体，附带它们的当前集数档案；否则附带最相关事实涉及的实体
         target_ids = set(query_entity_ids)
@@ -69,7 +74,7 @@ class AntiSpoilerQAEngine:
         ]
 
         # 2. 实体匿名化盲化（第二层防线）
-        masker = EntityMasker(nodes=nodes, show_titles=self.store.get_pack_titles(req.pack_id))
+        masker = EntityMasker(nodes=nodes, show_titles=[meta.title, *meta.aliases])
         if req.enable_masking:
             masked_query = masker.mask(req.query)
             masked_entity_lines = [masker.mask(line) for line in entity_lines]
@@ -317,7 +322,7 @@ class AntiSpoilerQAEngine:
             key.strip() or "127.0.0.1" in _base or "localhost" in _base
         )
         if use_remote:
-            masker = EntityMasker(nodes=active_characters, show_titles=self.store.get_pack_titles(req.pack_id))
+            masker = EntityMasker(nodes=active_characters, show_titles=[meta.title, *meta.aliases])
             masked_facts = "\n".join(
                 f"- [EP{f.revealed_at_ep:02d}] {masker.mask(f.summary)}" for f in key_facts[-10:]
             ) or "- 暂无"
@@ -349,7 +354,9 @@ class AntiSpoilerQAEngine:
             )
         else:
             # 离线摘要直接由已时间切片并经入库净化的 Fact/Node/Foreshadowing 组装：
-            # 检查单条是否命中跨实体共现等高危启发式；仅过滤超纲条款而非整段报失败。
+            # 预载未来词条与事件避免逐条审计时重复查库，仅过滤超纲条款而非整段报失败。
+            future_terms = self.store.get_future_spoiler_terms(req.pack_id, safe_to, req.position_ms)
+            events = self.store.get_events(req.pack_id)
             final_summary, pre_report = self.guardrail.audit(
                 answer=safe_offline,
                 pack_id=req.pack_id,
@@ -357,6 +364,8 @@ class AntiSpoilerQAEngine:
                 store=self.store,
                 position_ms=req.position_ms,
                 safe_fallback_text=safe_offline,
+                future_terms=future_terms,
+                events=events,
             )
             if not pre_report.passed and key_facts:
                 filtered_facts = [
@@ -367,6 +376,8 @@ class AntiSpoilerQAEngine:
                         episode=safe_to,
                         store=self.store,
                         position_ms=req.position_ms,
+                        future_terms=future_terms,
+                        events=events,
                     )[1].passed
                 ]
                 rebuilt = [f"《{meta.title}》{range_label}无剧透前情提要："]
@@ -374,19 +385,43 @@ class AntiSpoilerQAEngine:
                     rebuilt.append("【当前已登场角色】")
                     for ch in active_characters[:6]:
                         line = f"- {ch.name}" + (f"：{ch.summary}" if ch.summary else "")
-                        if self.guardrail.audit(answer=line, pack_id=req.pack_id, episode=safe_to, store=self.store, position_ms=req.position_ms)[1].passed:
+                        if self.guardrail.audit(
+                            answer=line,
+                            pack_id=req.pack_id,
+                            episode=safe_to,
+                            store=self.store,
+                            position_ms=req.position_ms,
+                            future_terms=future_terms,
+                            events=events,
+                        )[1].passed:
                             rebuilt.append(line)
                 rebuilt.append("【核心已发生剧情】")
                 for f in filtered_facts:
                     tentative = "\n".join([*rebuilt, f"- [EP{f.revealed_at_ep:02d}] {f.summary}"])
-                    if self.guardrail.audit(answer=tentative, pack_id=req.pack_id, episode=safe_to, store=self.store, position_ms=req.position_ms)[1].passed:
+                    if self.guardrail.audit(
+                        answer=tentative,
+                        pack_id=req.pack_id,
+                        episode=safe_to,
+                        store=self.store,
+                        position_ms=req.position_ms,
+                        future_terms=future_terms,
+                        events=events,
+                    )[1].passed:
                         rebuilt.append(f"- [EP{f.revealed_at_ep:02d}] {f.summary}")
                 if open_fs:
                     rebuilt.append("【当前待解伏笔（未揭晓真相已锁定）】")
                     for fs in open_fs[:4]:
                         fline = f"- {fs.title}：{fs.planted_desc}"
                         tentative = "\n".join([*rebuilt, fline])
-                        if self.guardrail.audit(answer=tentative, pack_id=req.pack_id, episode=safe_to, store=self.store, position_ms=req.position_ms)[1].passed:
+                        if self.guardrail.audit(
+                            answer=tentative,
+                            pack_id=req.pack_id,
+                            episode=safe_to,
+                            store=self.store,
+                            position_ms=req.position_ms,
+                            future_terms=future_terms,
+                            events=events,
+                        )[1].passed:
                             rebuilt.append(fline)
                 final_summary, report = self.guardrail.audit(
                     answer="\n".join(rebuilt),
@@ -395,6 +430,8 @@ class AntiSpoilerQAEngine:
                     store=self.store,
                     position_ms=req.position_ms,
                     safe_fallback_text="\n".join(rebuilt),
+                    future_terms=future_terms,
+                    events=events,
                 )
             else:
                 report = pre_report

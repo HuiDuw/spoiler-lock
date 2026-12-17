@@ -34,6 +34,9 @@
 
   function writeVarint(value) {
     let v = BigInt(value);
+    if (v < 0n) {
+      throw new RangeError("Protobuf varint cannot be negative");
+    }
     const out = [];
     while (v >= 0x80n) {
       out.push(Number((v & 0x7fn) | 0x80n));
@@ -43,18 +46,33 @@
     return new Uint8Array(out);
   }
 
+  function readLengthDelimitedRange(bytes, offset) {
+    const lenRes = readVarint(bytes, offset);
+    if (lenRes.value < 0n || lenRes.value > BigInt(bytes.length - lenRes.nextOffset)) {
+      throw new Error("Protobuf length exceeds buffer bounds");
+    }
+    const start = lenRes.nextOffset;
+    const end = start + Number(lenRes.value);
+    return { start, end };
+  }
+
   function skipField(bytes, wireType, offset) {
     if (wireType === 0) {
       return readVarint(bytes, offset).nextOffset;
     }
     if (wireType === 1) {
+      if (offset + 8 > bytes.length) {
+        throw new Error("Unexpected EOF while skipping 64-bit field");
+      }
       return offset + 8;
     }
     if (wireType === 2) {
-      const lenRes = readVarint(bytes, offset);
-      return lenRes.nextOffset + Number(lenRes.value);
+      return readLengthDelimitedRange(bytes, offset).end;
     }
     if (wireType === 5) {
+      if (offset + 4 > bytes.length) {
+        throw new Error("Unexpected EOF while skipping 32-bit field");
+      }
       return offset + 4;
     }
     throw new Error(`Unsupported wireType: ${wireType}`);
@@ -74,6 +92,9 @@
       const tag = Number(tagRes.value);
       pos = tagRes.nextOffset;
       const fieldNo = tag >>> 3;
+      if (tagRes.value <= 0n || tagRes.value > 0xffffffffn || fieldNo === 0) {
+        throw new Error("Invalid protobuf tag");
+      }
       const wireType = tag & 0x07;
 
       if (wireType === 0) {
@@ -85,9 +106,7 @@
           progressMs = Number(valRes.value);
         }
       } else if (wireType === 2) {
-        const lenRes = readVarint(elemBytes, pos);
-        const start = lenRes.nextOffset;
-        const end = start + Number(lenRes.value);
+        const { start, end } = readLengthDelimitedRange(elemBytes, pos);
         if (fieldNo === 7) {
           content = textDecoder.decode(elemBytes.subarray(start, end));
         }
@@ -116,12 +135,13 @@
       const tag = Number(tagRes.value);
       pos = tagRes.nextOffset;
       const fieldNo = tag >>> 3;
+      if (tagRes.value <= 0n || tagRes.value > 0xffffffffn || fieldNo === 0) {
+        throw new Error("Invalid protobuf tag");
+      }
       const wireType = tag & 0x07;
 
       if (fieldNo === 1 && wireType === 2) {
-        const lenRes = readVarint(bytes, pos);
-        const payloadStart = lenRes.nextOffset;
-        const payloadEnd = payloadStart + Number(lenRes.value);
+        const { start: payloadStart, end: payloadEnd } = readLengthDelimitedRange(bytes, pos);
         const elemPayload = bytes.subarray(payloadStart, payloadEnd);
         const parsed = parseDanmakuElem(elemPayload);
         elems.push({

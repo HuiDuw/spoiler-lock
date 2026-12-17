@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from spoiler_lock.schemas import GuardrailReport, moment
+from spoiler_lock.schemas import GuardrailReport, PlotEvent, SpoilerTerm, moment
 from spoiler_lock.store.temporal_store import TemporalStore
 
 # 典型剧透泄漏句式（例如大模型虽然说了“截至第X集”，却顺嘴说出“尚未暴露”“后面会”）
@@ -44,6 +44,9 @@ class SpoilerGuardrail:
         store: TemporalStore,
         safe_fallback_text: str | None = None,
         position_ms: int | None = None,
+        *,
+        future_terms: list[SpoilerTerm] | None = None,
+        events: list[PlotEvent] | None = None,
     ) -> tuple[str, GuardrailReport]:
         """对生成回答执行剧透审计。
 
@@ -57,7 +60,8 @@ class SpoilerGuardrail:
             normalize_danmaku_text,
         )
 
-        future_terms = store.get_future_spoiler_terms(pack_id, episode, position_ms)
+        if future_terms is None:
+            future_terms = store.get_future_spoiler_terms(pack_id, episode, position_ms)
         violations: list[str] = []
         audit_text = normalize_danmaku_text(answer)
         answer_lower = audit_text.lower()
@@ -82,7 +86,7 @@ class SpoilerGuardrail:
         cutoff = moment(episode, position_ms)
         sentences = [s.strip() for s in re.split(r"[。！？!?\n]+", audit_text) if s.strip()] or [audit_text]
         sentence_pairs = [(s, s.lower()) for s in sentences]
-        for ev in store.get_events(pack_id):
+        for ev in (events if events is not None else store.get_events(pack_id)):
             if moment(ev.revealed_at_ep, ev.revealed_at_ms) <= cutoff or not ev.groups:
                 continue
             hit_event = False

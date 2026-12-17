@@ -103,3 +103,65 @@ def test_entity_masker_case_insensitive_and_ascii_word_boundaries(tmp_path: Path
     assert "[CHAR_02]" in masked_ascii
     restored_ascii = ascii_masker.unmask(masked_ascii)
     assert "L 怀疑关于 FB 的线索" in restored_ascii
+
+
+def test_qa_engine_avoids_redundant_store_queries_and_guardrail_preload(tmp_path: Path) -> None:
+    import asyncio
+    from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
+    from spoiler_lock.schemas import QARequest
+
+    store = TemporalStore(tmp_path / "qa_spy.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    engine = AntiSpoilerQAEngine(store=store)
+
+    calls = {"identify": 0, "titles": 0}
+
+    def fail_identify(*args, **kwargs):
+        calls["identify"] += 1
+        raise AssertionError("qa_engine.answer 不应重复调用 identify_query_entities")
+
+    def fail_titles(*args, **kwargs):
+        calls["titles"] += 1
+        raise AssertionError("qa_engine.answer 不应重复调用 get_pack_titles")
+
+    store.identify_query_entities = fail_identify  # type: ignore[method-assign]
+    store.get_pack_titles = fail_titles  # type: ignore[method-assign]
+
+    resp = asyncio.run(
+        engine.answer(
+            QARequest(
+                pack_id="steins_gate",
+                episode=5,
+                query="红莉栖是什么人？",
+                enable_masking=True,
+            )
+        )
+    )
+    assert calls["identify"] == 0 and calls["titles"] == 0
+    assert resp.guardrail_report.passed is True
+    assert "牧濑红莉栖" in resp.answer
+
+    # 验证 SpoilerGuardrail.audit 传入预载 future_terms/events 时不再重复查库
+    guard = SpoilerGuardrail()
+    pre_terms = store.get_future_spoiler_terms("steins_gate", 5)
+    pre_events = store.get_events("steins_gate")
+
+    def fail_future(*args, **kwargs):
+        raise AssertionError("显式传入 future_terms 时不应重复查库")
+
+    def fail_events(*args, **kwargs):
+        raise AssertionError("显式传入 events 时不应重复查库")
+
+    store.get_future_spoiler_terms = fail_future  # type: ignore[method-assign]
+    store.get_events = fail_events  # type: ignore[method-assign]
+
+    out, rep = guard.audit(
+        "其实后面店长会暴露自己是FB。",
+        "steins_gate",
+        episode=5,
+        store=store,
+        future_terms=pre_terms,
+        events=pre_events,
+    )
+    assert not rep.passed
+    assert "护栏已拦截" in out

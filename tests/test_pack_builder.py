@@ -188,3 +188,92 @@ def test_pack_builder_with_vtt_end_to_end(tmp_path: Path) -> None:
     store.ingest_pack(pack)
     snap1 = store.get_graph_snapshot("vtt_tide_demo", 1)
     assert {n.name for n in snap1.nodes} == {"阿澈"}
+
+
+def test_validate_pack_invariants_catches_timeline_regressions() -> None:
+    import importlib.util
+    from spoiler_lock.config import PROJECT_ROOT
+    from spoiler_lock.schemas import (
+        Entity,
+        EpisodeFact,
+        Foreshadowing,
+        SpoilerPack,
+        SpoilerTerm,
+        TemporalEdge,
+    )
+
+    spec = importlib.util.spec_from_file_location("validate_packs", PROJECT_ROOT / "scripts" / "validate_packs.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    validate_invariants = mod.validate_pack_invariants
+
+    valid_pack = SpoilerPack(
+        pack_id="inv_demo",
+        title="不变量测试",
+        total_episodes=3,
+        entities=[
+            Entity(id="a", name="甲", role_type="character", revealed_at_ep=1),
+            Entity(id="b", name="乙", role_type="character", revealed_at_ep=2),
+        ],
+        edges=[TemporalEdge(id="e1", source="a", target="b", relation="同伴", valid_from_ep=2)],
+        facts=[EpisodeFact(id="f1", revealed_at_ep=2, summary="甲与乙相遇", entity_ids=["a", "b"])],
+        spoiler_lexicon=[SpoilerTerm(term="神秘代号", revealed_at_ep=3, entity_id="b", category="identity")],
+        foreshadowings=[
+            Foreshadowing(
+                id="fs1",
+                title="信物",
+                planted_ep=1,
+                planted_desc="神秘徽章",
+                resolved_ep=3,
+                resolved_desc="属于乙",
+            )
+        ],
+    )
+    assert validate_invariants(valid_pack, "valid") == []
+
+    # 1. 事实引用尚未登场实体
+    bad_fact = valid_pack.model_copy(
+        update={"facts": [EpisodeFact(id="f_bad", revealed_at_ep=1, summary="剧透事实", entity_ids=["b"])]}
+    )
+    assert any("尚未登场" in err for err in validate_invariants(bad_fact))
+
+    # 2. 关系边早于目标实体登场
+    bad_edge = valid_pack.model_copy(
+        update={"edges": [TemporalEdge(id="e_bad", source="a", target="b", relation="宿敌", valid_from_ep=1)]}
+    )
+    assert any("早于目标实体" in err for err in validate_invariants(bad_edge))
+
+    # 3. 重复实体 ID
+    dup_ent = valid_pack.model_copy(
+        update={
+            "entities": [
+                Entity(id="a", name="甲", role_type="character", revealed_at_ep=1),
+                Entity(id="a", name="甲二号", role_type="character", revealed_at_ep=2),
+            ]
+        }
+    )
+    assert any("重复 ID" in err for err in validate_invariants(dup_ent))
+
+    # 4. 伏笔埋设晚于回收
+    bad_fs = valid_pack.model_copy(
+        update={
+            "foreshadowings": [
+                Foreshadowing(
+                    id="fs_bad",
+                    title="倒错",
+                    planted_ep=3,
+                    planted_desc="后埋",
+                    resolved_ep=2,
+                    resolved_desc="先收",
+                )
+            ]
+        }
+    )
+    assert any("埋设时刻晚于回收" in err for err in validate_invariants(bad_fs))
+
+    # 5. 词条超出总集数
+    bad_term = valid_pack.model_copy(
+        update={"spoiler_lexicon": [SpoilerTerm(term="超纲词", revealed_at_ep=5, category="plot")]}
+    )
+    assert any("超出总集数" in err for err in validate_invariants(bad_term))

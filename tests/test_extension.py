@@ -138,3 +138,61 @@ console.log('STANDALONE_QA_RECAP_OK');
         check=True,
     )
     assert "STANDALONE_QA_RECAP_OK" in proc.stdout
+
+
+def test_protobuf_codec_malformed_and_64bit_dmid_via_node() -> None:
+    node_bin = shutil.which("node")
+    assert node_bin is not None, "当前环境缺少 node"
+
+    codec_path = (EXT_DIR / "protobuf_codec.js").as_posix()
+    script = f"""
+const assert = require('node:assert/strict');
+const codec = require({json.dumps(codec_path)});
+
+// 1. 畸形/越界二进制流必须显式抛错，绝不静默截断
+const malformedSamples = [
+  Uint8Array.from([0x0a, 0x05, 0x08, 0x01]),                 // 截断的 length-delimited 帧
+  Uint8Array.from([0x0a, 0x7f, 0x08, 0x01]),                 // 声明长度越界
+  Uint8Array.from([0x15, 0x01, 0x02]),                       // 截断的 fixed32 字段
+  Uint8Array.from([0x11, 0x01, 0x02, 0x03, 0x04]),           // 截断的 fixed64 字段
+  Uint8Array.from([0x16, 0x00]),                             // 非法 wireType=6
+  Uint8Array.from([0x00, 0x01]),                             // 非法 0 号 tag
+  Uint8Array.from([0x0a, 0x02, 0x00, 0x01]),                 // 内层 DanmakuElem 非法 0 号 tag
+];
+for (const sample of malformedSamples) {{
+  assert.throws(() => codec.decodeSegReply(sample), /Unexpected EOF|exceeds buffer bounds|Unsupported wireType|Invalid protobuf tag/);
+}}
+
+// 2. 64 位大整数 dmid 与外层未知扩展字段（field 2 varint / field 3 bytes）无损保留
+const baseBuf = codec.buildTestSegReply([
+  {{ id: '1844674407370955161', progressMs: 12000, content: '保留大整数ID弹幕' }},
+  {{ id: '2002', progressMs: 25000, content: '待过滤弹幕' }},
+]);
+const extraTail = Uint8Array.from([0x10, 0x05, 0x1a, 0x02, 0xaa, 0xbb]);
+const combined = new Uint8Array(baseBuf.length + extraTail.length);
+combined.set(baseBuf, 0);
+combined.set(extraTail, baseBuf.length);
+
+const decoded = codec.decodeSegReply(combined);
+assert.equal(decoded.elems.length, 2);
+assert.equal(decoded.elems[0].id, '1844674407370955161');
+assert.equal(decoded.extraChunks.length, 2);
+
+const filtered = codec.encodeSegReply(decoded, new Set([0]));
+const redecoded = codec.decodeSegReply(filtered);
+assert.equal(redecoded.elems.length, 1);
+assert.equal(redecoded.elems[0].id, '1844674407370955161');
+assert.equal(redecoded.elems[0].content, '保留大整数ID弹幕');
+assert.equal(redecoded.extraChunks.length, 2);
+assert.deepEqual(Array.from(redecoded.extraChunks[0]), [0x10, 0x05]);
+assert.deepEqual(Array.from(redecoded.extraChunks[1]), [0x1a, 0x02, 0xaa, 0xbb]);
+console.log('PROTOBUF_HARDENED_OK');
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert "PROTOBUF_HARDENED_OK" in proc.stdout
