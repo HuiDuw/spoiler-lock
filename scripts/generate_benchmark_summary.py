@@ -232,6 +232,7 @@ def render_markdown_report(summary: dict) -> str:
         "python eval/llm_adversarial_bench.py --mode mock",
         "python eval/spoilerbench.py run --strict",
         "python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict",
+        "python eval/spoilerbench.py run eval/obfuscation_cases.json --strict",
         "python scripts/build_extension_zip.py",
         "python scripts/generate_benchmark_summary.py --write-doc docs/BENCHMARKS.md",
         "```",

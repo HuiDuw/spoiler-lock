@@ -36,6 +36,9 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\\.testclient",
+]
 
 [tool.setuptools.package-data]
 spoiler_lock = ["danmaku/semantic.json", "danmaku/context_features.json", "danmaku/context_model.json", "danmaku/precision_model.json", "danmaku/risk_model.json", "danmaku/textcnn_int8.bin", "danmaku/textcnn_meta.json", "server/static/*.html", "server/static/studio/*.css", "server/static/studio/*.js"]

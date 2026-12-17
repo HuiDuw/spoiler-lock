@@ -24,8 +24,8 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.2895 | 0.2649 | 0.5157 | 0.6942 | 3451.3 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2454 | 0.0625 | 1.1756 | 1.6389 | 4065.6 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.2631 | 0.253 | 0.4047 | 0.5616 | 3797.2 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2398 | 0.0551 | 1.1681 | 1.7021 | 4161.2 |
 
 ---
 
@@ -49,6 +49,7 @@ python eval/run_eval.py
 python eval/llm_adversarial_bench.py --mode mock
 python eval/spoilerbench.py run --strict
 python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
+python eval/spoilerbench.py run eval/obfuscation_cases.json --strict
 python scripts/build_extension_zip.py
 python scripts/generate_benchmark_summary.py --write-doc docs/BENCHMARKS.md
 ```
