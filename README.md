@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.39.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.40.0-brightgreen)
 
 在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
 
@@ -57,7 +57,7 @@ pip install -e ".[dev]"
 pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
-spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 32 部知识包
+spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 36 部知识包
 spoiler-lock serve --port 8000 --include-hub
 ```
 
@@ -135,6 +135,10 @@ spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包
 | `heavenly_delusion` | 天国大魔境 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `chainsaw_man_s1` | 电锯人 第一季 | 第 1～12 集 | Knowledge Hub 可选安装（集级 + 事件） |
 | `violet_evergarden` | 紫罗兰永恒花园 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `jujutsu_kaisen_s2` | 咒术回战 第二季 | 第 1～23 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `eighty_six_s1` | 86 -不存在的战区- | 第 1～23 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `mushoku_tensei_s1` | 无职转生 第一季 | 第 1～23 集 | Knowledge Hub 可选安装（集级 + 事件） |
+| `kaguya_sama_s3` | 辉夜大小姐想让我告白 第三季 | 第 1～13 集 | Knowledge Hub 可选安装（集级 + 事件） |
 
 ---
 

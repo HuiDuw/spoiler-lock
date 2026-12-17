@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="shelf.css">
 <script defer src="shelf.js"></script>
+<script defer src="hub_core.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="updates.js"></script>
 <script defer src="catalog.js"></script>
@@ -110,6 +111,10 @@
       <div class="row"><h2>每日观看时长（分钟）</h2><small id="range"></small></div>
       <div id="plot"></div><div class="row" id="axis"></div>
       <div id="rank"></div>
+    </section>
+    <section class="privacy" id="hubCoverage" hidden>
+      <div class="row"><h2>防剧透知识包覆盖</h2><a href="hub.html">前往知识包中心 ↗</a></div>
+      <p id="hubCoverageText" class="fine"></p>
     </section>
     <section class="privacy">
       <div class="row"><label><input type="checkbox" id="meter"> 在本机统计观看时长</label><button id="clearTime">清空时长</button></div>

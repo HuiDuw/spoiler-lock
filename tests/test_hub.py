@@ -522,8 +522,8 @@ def test_v037_four_hub_packs_match_and_protect(tmp_path):
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.revision, 9);
-    assert.equal(registry.packs.length, 32);
+    assert.ok(registry.revision >= 9);
+    assert.ok(registry.packs.length >= 32);
     assert.equal(hub.match('我推的孩子 第1集', registry.packs).id, 'oshinoko_s1');
     assert.equal(hub.match('【我推的孩子】 第6集', registry.packs).id, 'oshinoko_s1');
     assert.equal(hub.match('天国大魔境 第4集', registry.packs).id, 'heavenly_delusion');
@@ -575,6 +575,82 @@ def test_v037_four_hub_packs_match_and_protect(tmp_path):
         ("heavenly_delusion", 3, 8, "竹早春希"),
         ("chainsaw_man_s1", 3, 11, "未来恶魔"),
         ("violet_evergarden", 3, 10, "安的母亲"),
+    ]
+    for pid, ep_early, ep_done, text in cases:
+        res_early = asyncio.run(shield.filter_batch(DanmakuFilterRequest(pack_id=pid, episode=ep_early, items=[DanmakuItem(id="1", text=text)])))
+        res_done = asyncio.run(shield.filter_batch(DanmakuFilterRequest(pack_id=pid, episode=ep_done, items=[DanmakuItem(id="1", text=text)])))
+        assert res_early.decisions[0].blocked is True, f"{pid} EP{ep_early} should block {text}"
+        assert res_done.decisions[0].blocked is False, f"{pid} EP{ep_done} should unlock {text}"
+
+
+def test_v040_four_hub_packs_match_and_protect(tmp_path):
+    import asyncio
+    from spoiler_lock.danmaku.shield import DanmakuShield
+    from spoiler_lock.schemas import DanmakuFilterRequest, DanmakuItem
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    script = r"""
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    const hub = require('./extension/hub_core');
+    const validate = require('./extension/pack_validation');
+    const { StandaloneEngine } = require('./extension/textcnn_runtime');
+    const registry = hub.catalog(require('./extension/assets/registry.json'));
+
+    assert.equal(registry.revision, 10);
+    assert.equal(registry.packs.length, 36);
+    assert.equal(hub.match('咒术回战 第二季 第9集', registry.packs).id, 'jujutsu_kaisen_s2');
+    assert.equal(hub.match('86 -不存在的战区- 第22集', registry.packs).id, 'eighty_six_s1');
+    assert.equal(hub.match('无职转生 第一季 第21集', registry.packs).id, 'mushoku_tensei_s1');
+    assert.equal(hub.match('辉夜大小姐想让我告白 第三季 第12集', registry.packs).id, 'kaguya_sama_s3');
+    assert.equal(hub.match('咒术回战 第一季 第9集', registry.packs), null);
+    assert.equal(hub.match('咒术回战 第三季 第1集', registry.packs), null);
+    assert.equal(hub.match('辉夜大小姐想让我告白 第一季 第12集', registry.packs), null);
+
+    const packs = {};
+    for (const id of ['jujutsu_kaisen_s2', 'eighty_six_s1', 'mushoku_tensei_s1', 'kaguya_sama_s3']) {
+      packs[id] = validate(JSON.parse(fs.readFileSync(`./hub/packs/${id}.json`, 'utf8')));
+    }
+    const engine = new StandaloneEngine();
+    const binBuf = fs.readFileSync('./extension/assets/textcnn_int8.bin');
+    const meta = JSON.parse(fs.readFileSync('./extension/assets/textcnn_meta.json', 'utf8'));
+    engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+    // 咒术回战 S2
+    assert.equal(engine.filterBatchStandalone('jujutsu_kaisen_s2', 3, [{ id: '1', text: '狱门疆' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('jujutsu_kaisen_s2', 9, [{ id: '1', text: '狱门疆' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('jujutsu_kaisen_s2', 3, [{ id: '1', text: '脑花' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('jujutsu_kaisen_s2', 10, [{ id: '1', text: '脑花' }], packs).decisions[0].blocked, false);
+
+    // 86 -不存在的战区-
+    assert.equal(engine.filterBatchStandalone('eighty_six_s1', 2, [{ id: '1', text: '黑羊是人类大脑' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('eighty_six_s1', 3, [{ id: '1', text: '黑羊是人类大脑' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('eighty_six_s1', 3, [{ id: '1', text: '花田重逢' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('eighty_six_s1', 22, [{ id: '1', text: '花田重逢' }], packs).decisions[0].blocked, false);
+
+    // 无职转生 S1
+    assert.equal(engine.filterBatchStandalone('mushoku_tensei_s1', 3, [{ id: '1', text: '奥尔斯蒂德' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('mushoku_tensei_s1', 21, [{ id: '1', text: '奥尔斯蒂德' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('mushoku_tensei_s1', 3, [{ id: '1', text: '父子在米里斯和解' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('mushoku_tensei_s1', 17, [{ id: '1', text: '父子在米里斯和解' }], packs).decisions[0].blocked, false);
+
+    // 辉夜大小姐 S3
+    assert.equal(engine.filterBatchStandalone('kaguya_sama_s3', 3, [{ id: '1', text: '钟楼初吻' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('kaguya_sama_s3', 12, [{ id: '1', text: '钟楼初吻' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('kaguya_sama_s3', 3, [{ id: '1', text: '怪盗亚森是白银' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('kaguya_sama_s3', 12, [{ id: '1', text: '怪盗亚森是白银' }], packs).decisions[0].blocked, false);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+    store = TemporalStore(tmp_path / "v040_hub.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data/packs")
+    store.ingest_from_dir(PROJECT_ROOT / "hub/packs")
+    shield = DanmakuShield(store=store)
+    cases = [
+        ("jujutsu_kaisen_s2", 3, 9, "狱门疆"),
+        ("eighty_six_s1", 3, 22, "花田重逢"),
+        ("mushoku_tensei_s1", 3, 21, "奥尔斯蒂德"),
+        ("kaguya_sama_s3", 3, 12, "钟楼初吻"),
     ]
     for pid, ep_early, ep_done, text in cases:
         res_early = asyncio.run(shield.filter_batch(DanmakuFilterRequest(pack_id=pid, episode=ep_early, items=[DanmakuItem(id="1", text=text)])))

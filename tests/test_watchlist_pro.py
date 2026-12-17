@@ -212,8 +212,10 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
         assert "命运石之门" in md_content
         assert "奇巧计程车" in md_content
 
-        # 4. 切换到观看统计并导出 PNG 战报卡（通过 Intercept a.click 验证完整 PNG 生成）
+        # 4. 切换到观看统计并导出 PNG 战报卡（同时校验防剧透知识包覆盖卡）
         shelf.goto(base + "/shelf.html#stats")
+        pw.expect(shelf.locator("#hubCoverage")).to_be_visible()
+        pw.expect(shelf.locator("#hubCoverageText")).to_contain_text("专属知识包")
         shelf.evaluate("""() => {
           window.__lastDownload = null;
           const origClick = HTMLAnchorElement.prototype.click;

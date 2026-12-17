@@ -186,12 +186,12 @@ def test_cli_recap_and_doctor_commands() -> None:
     assert doc_res.exit_code == 0
     payload = json.loads(doc_res.stdout.strip())
     assert payload["ok"] is True
-    assert payload["hub_packs"] == 32
+    assert payload["hub_packs"] == 36
     assert payload["registry_synced"] is True
     assert payload["int8_ready"] is True
 
 
-def test_backend_include_hub_loads_all_32_packs(tmp_path: Path) -> None:
+def test_backend_include_hub_loads_all_36_packs(tmp_path: Path) -> None:
     app = create_app(
         Settings(
             db_path=str(tmp_path / "full.db"),
@@ -201,14 +201,21 @@ def test_backend_include_hub_loads_all_32_packs(tmp_path: Path) -> None:
     )
     client = TestClient(app)
     packs = client.get("/api/packs").json()
-    assert len(packs) == 32
+    assert len(packs) == 36
     ids = {p["pack_id"] for p in packs}
     assert {
         "steins_gate", "erased", "monster", "psycho_pass_s1", "clannad_after_story", "shinsekai_yori",
         "fullmetal_alchemist_brotherhood", "death_note", "made_in_abyss_s1", "pluto",
         "danganronpa_s1", "vinland_saga_s1", "parasyte", "mob_psycho_100_s1",
         "oshinoko_s1", "heavenly_delusion", "chainsaw_man_s1", "violet_evergarden",
+        "jujutsu_kaisen_s2", "eighty_six_s1", "mushoku_tensei_s1", "kaguya_sama_s3",
     }.issubset(ids)
+
+    # 动态示例弹幕覆盖全部 Hub 知识包，含拆字混淆演示样本
+    samples_onk = client.get("/api/danmaku/samples?pack_id=oshinoko_s1").json()
+    assert len(samples_onk) >= 6
+    assert any("·" in s["text"] for s in samples_onk)
+    assert any("名场面：" in s["text"] for s in samples_onk)
 
     recap = client.post("/api/recap", json={"pack_id": "erased", "from_ep": 1, "to_ep": 5}).json()
     assert recap["guardrail_report"]["passed"] is True
@@ -221,7 +228,7 @@ def test_backend_include_hub_loads_all_32_packs(tmp_path: Path) -> None:
     stats_summary = client.get("/api/stats/summary")
     assert stats_summary.status_code == 200
     ss = stats_summary.json()
-    assert ss["pack_count"] == 32
+    assert ss["pack_count"] == 36
     assert ss["total_facts"] > 100
     assert ss["int8_ready"] is True
 
@@ -237,7 +244,7 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     spec.loader.exec_module(mod)
 
     summary = mod.build_summary(include_perf=True)
-    assert summary["hub_pack_count"] == 32
+    assert summary["hub_pack_count"] == 36
     perf = summary["performance"]
     assert perf["python_samples"] >= 200
     assert perf["browser_int8_samples"] >= 200
@@ -249,7 +256,7 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     out_md.write_text(mod.render_markdown_report(summary), encoding="utf-8")
     text = out_md.read_text(encoding="utf-8")
     assert "双端同源 INT8 推理延迟与吞吐实测" in text
-    assert "32 部作品" in text
+    assert "36 部作品" in text
     assert "12 作品" in text
     assert "84 题" in text
     assert "抗拆字混淆回归" in text

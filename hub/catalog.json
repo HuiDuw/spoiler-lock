@@ -1,5 +1,5 @@
 {
-  "revision": 9,
+  "revision": 10,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -112,6 +112,22 @@
     "violet_evergarden": {
       "version": "1.0.0",
       "edition": "TV 全 13 集"
+    },
+    "jujutsu_kaisen_s2": {
+      "version": "1.0.0",
+      "edition": "TV 第二季 · 23 集"
+    },
+    "eighty_six_s1": {
+      "version": "1.0.0",
+      "edition": "TV 全 23 集"
+    },
+    "mushoku_tensei_s1": {
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 23 集"
+    },
+    "kaguya_sama_s3": {
+      "version": "1.0.0",
+      "edition": "TV 第三季 · 13 集"
     },
     "steins_gate": {
       "version": "1.0.0",

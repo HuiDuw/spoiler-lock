@@ -204,7 +204,7 @@ def test_cli_audit_and_list_packs_commands(tmp_path: Path) -> None:
     res_hub = runner.invoke(cli.app, ["audit", str(PROJECT_ROOT / "hub/packs"), "--json"])
     assert res_hub.exit_code == 0, res_hub.output
     data_hub = json.loads(res_hub.stdout)
-    assert data_hub["ok"] is True and data_hub["checked"] == 28
+    assert data_hub["ok"] is True and data_hub["checked"] == 32
 
     bad_pack = json.loads((PROJECT_ROOT / "data/packs/tide_letters.json").read_text(encoding="utf-8"))
     # 将 EP02 才揭晓的高危词故意提前混入 EP01 事实中，制造前向泄露
@@ -219,7 +219,7 @@ def test_cli_audit_and_list_packs_commands(tmp_path: Path) -> None:
 
     res_list_all = runner.invoke(cli.app, ["list-packs", "--include-hub", "--json"])
     assert res_list_all.exit_code == 0, res_list_all.output
-    assert json.loads(res_list_all.stdout)["count"] == 32
+    assert json.loads(res_list_all.stdout)["count"] == 36
 
     res_list_builtin = runner.invoke(cli.app, ["list-packs", "--builtin-only", "--json"])
     assert res_list_builtin.exit_code == 0, res_list_builtin.output
@@ -247,7 +247,7 @@ def test_cli_adversarial_and_benchmark_and_corrections() -> None:
     res_bench = runner.invoke(cli.app, ["benchmark", "--fast", "--json"])
     assert res_bench.exit_code == 0, res_bench.output
     bench_data = json.loads(res_bench.stdout)
-    assert bench_data["hub_pack_count"] == 32
+    assert bench_data["hub_pack_count"] == 36
     assert bench_data["adversarial_qa_cases"] == 84
     assert bench_data["adversarial_qa_packs"] == 12
     assert bench_data["obfuscation_cases"] >= 40

@@ -1,0 +1,148 @@
+{
+  "schema_version": 2,
+  "pack_id": "mushoku_tensei_s1",
+  "title": "无职转生 第一季",
+  "aliases": [
+    "无职转生",
+    "无职转生 ～到了异世界就拿出真本事～",
+    "Mushoku Tensei",
+    "Mushoku Tensei Season 1"
+  ],
+  "total_episodes": 23,
+  "description": "《无职转生 第一季》（上篇及下篇，全 23 集）严格时间切片防剧透知识包，封锁菲托亚领大灾变、家族失散重逢、龙神初战碾压及艾莉丝告别手信等节点。",
+  "entities": [
+    {
+      "id": "rudeus",
+      "name": "鲁迪乌斯",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "泥沼", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "保留现代前世记忆转生至异世界剑与魔法贵族家庭的少年，克服阴影跟随师父精进魔术并前往伯雷亚斯家担任家庭教师。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "遭遇突如其来的空间灾变被传送至陌生的魔大陆荒原，在神秘托梦与斯佩路德族战士护卫下踏上护送大小姐归乡之路。"
+        },
+        {
+          "revealed_at_ep": 23,
+          "summary": "历经误解与大小姐留信离别的深夜孤寂后，在曾经的发饰鼓励下振作，启程前往北方寻找失散的母亲。"
+        }
+      ]
+    },
+    {
+      "id": "eris",
+      "name": "艾莉丝",
+      "role_type": "character",
+      "revealed_at_ep": 5,
+      "aliases": [
+        { "alias": "狂犬剑士", "revealed_at_ep": 9 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "暴躁任性但内里重情义的红发大小姐，渐渐信任家教并接纳自己笨拙却坚韧的剑术修行。"
+        },
+        {
+          "revealed_at_ep": 22,
+          "summary": "返回沦为废墟的家族故居直面至亲陨落后深感自己配不上少年，忍痛剪发留下“无法平衡”的信纸独自远行修行剑道。"
+        }
+      ]
+    },
+    {
+      "id": "paul",
+      "name": "保罗",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "风流鲁莽却实力超群的原S级剑士、鲁迪乌斯的父亲，用略显粗暴的方式把年幼长子送去远处自立磨炼。"
+        },
+        {
+          "revealed_at_ep": 17,
+          "summary": "在灾难后独自奔波建立搜救团救出许多同乡却难寻妻儿下落而心力交瘁，跟久别重逢的儿子从挥拳冲突转入含泪相拥和解。"
+        }
+      ]
+    },
+    {
+      "id": "orsted",
+      "name": "奥尔斯蒂德",
+      "role_type": "character",
+      "revealed_at_ep": 21,
+      "aliases": [
+        { "alias": "龙神", "revealed_at_ep": 21 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 21,
+          "summary": "身披诅咒威压的绝顶强者，因鲁迪脱口提及人神名讳而当场重创秒杀少年，随后又在少女死命求情下出手施救留其一命。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "mt_e1", "source": "rudeus", "target": "eris", "relation": "携手横跨魔大陆、历劫定情却被迫暂时分离的羁绊恋人", "valid_from_ep": 5, "valid_to_ep": 22, "evidence": "第22集末留下一缕红发独自启程变强。" },
+    { "id": "mt_e2", "source": "paul", "target": "rudeus", "relation": "灾后痛哭争吵又重修于好的平凡父子", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第17集神圣国酒馆深度坦诚和解。" }
+  ],
+  "facts": [
+    { "id": "mt_f08", "revealed_at_ep": 8, "entity_ids": ["rudeus", "eris", "paul"], "tags": ["菲托亚领", "转移事件"], "summary": "晴空万里的领地上空骤然被无解青光笼罩，整个地区连同所有居民与贵族领民被瞬间撕裂转移至世界各地。" },
+    { "id": "mt_f17", "revealed_at_ep": 17, "entity_ids": ["rudeus", "paul"], "tags": ["米里斯重逢", "父子和解"], "summary": "酒馆再遇的父子因灾后经历反差与信息不对等大打出手，冷静后两人都正视自身盲点并在夜雨街头放声抱哭和解。" },
+    { "id": "mt_f21", "revealed_at_ep": 21, "entity_ids": ["rudeus", "eris", "orsted"], "tags": ["龙骨山脉", "绝对死境"], "summary": "返乡途经山地时迎面撞上带有天然敌意诅咒的强敌，鲁迪倾尽魔导全功依然遭洞穿胸肺濒死，全靠同伴舍命拜伏求情免于灭团。" },
+    { "id": "mt_f22", "revealed_at_ep": 22, "entity_ids": ["rudeus", "eris"], "tags": ["故乡废墟", "凌晨告别"], "summary": "重返变成难民营的故领后得知父母长辈不幸身亡的艾莉丝定情夜后留下误导性只言片语和剪断发束离开。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "mt_fs1",
+      "title": "领地上空那团不断扩大且令人心绪不安的奇怪浮空魔力光斑是什么",
+      "planted_ep": 5,
+      "resolved_ep": 8,
+      "planted_desc": "罗亚城天空隐隐盘旋起寻常法师无法消弭的诡异苍白魔力旋涡。",
+      "resolved_desc": "第8集旋涡猛然爆发成为覆盖整个领土的大规模转移灾难，拆散所有熟人。"
+    },
+    {
+      "id": "mt_fs2",
+      "title": "梦境里指点方向却语气轻浮的神秘存在究竟是友是敌",
+      "planted_ep": 9,
+      "resolved_ep": 21,
+      "planted_desc": "白色虚无空间中始终看不清五官的神祇声称只求让鲁迪顺顺利利地活下去。",
+      "resolved_desc": "第21集见到最强的龙神本人时，仅仅提及其使徒关联就令对方瞬间暴起下达绝杀。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "转移事件爆发", "revealed_at_ep": 8, "category": "plot", "entity_id": "rudeus" },
+    { "term": "父子在米里斯和解", "revealed_at_ep": 17, "category": "plot", "entity_id": "paul" },
+    { "term": "龙神", "revealed_at_ep": 21, "category": "entity", "entity_id": "orsted" },
+    { "term": "奥尔斯蒂德", "revealed_at_ep": 21, "category": "entity", "entity_id": "orsted" },
+    { "term": "龙老板打穿心脏", "revealed_at_ep": 21, "category": "plot", "entity_id": "orsted" },
+    { "term": "艾莉丝剪发留信离开", "revealed_at_ep": 22, "category": "plot", "entity_id": "eris" },
+    { "term": "鲁迪被掏心窝", "revealed_at_ep": 21, "category": "plot", "entity_id": "rudeus" }
+  ],
+  "events": [
+    {
+      "id": "mt_ev_orsted",
+      "kind": "plot",
+      "revealed_at_ep": 21,
+      "groups": [
+        ["龙神", "龙老板", "奥尔斯蒂德"],
+        ["秒杀", "打死", "掏心", "洞穿", "差点死了"]
+      ],
+      "entity_ids": ["orsted", "rudeus"]
+    },
+    {
+      "id": "mt_ev_leave",
+      "kind": "plot",
+      "revealed_at_ep": 22,
+      "groups": [
+        ["艾莉丝", "大小姐"],
+        ["剪发", "留信", "不辞而别", "跑路了"]
+      ],
+      "entity_ids": ["eris"]
+    }
+  ]
+}

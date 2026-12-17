@@ -116,7 +116,7 @@
   const ordinal = "(?:[0-9]{1,3}|" + numeral + "{1,3})";
   const numbered = new RegExp("第(" + ordinal + ")[集话話]", "gu");
   const english = /(?:^|[^a-z0-9])(?:ep(?:isode)?[. ]*|s[0-9]{1,3}\s*e)([0-9]{1,3})(?![a-z0-9]|\.\d)/gu;
-  const titleStart = new RegExp("^(?:$|第" + ordinal + "[集话話]|[-_:：【(]|ep(?:isode)?\\.?[0-9]|s0*1e[0-9])", "u");
+  const titleStart = new RegExp("^(?:$|第" + ordinal + "[集话話]|[-_:：【(]|ep(?:isode)?\\.?[0-9]|s0*[0-9]+e[0-9])", "u");
 
   function parseEpisode(value) {
     if (/^\d{1,3}$/.test(value)) return Number(value);
@@ -162,22 +162,34 @@
     return {episode, conflict};
   }
 
+  function seasonsOf(name) {
+    const seasons = new Set();
+    for (const m of name.matchAll(/第([0-9零〇一二两三四五六七八九十百]+)[季期]/gu)) {
+      const n = parseEpisode(m[1]);
+      if (n > 0) seasons.add(n);
+    }
+    for (const m of name.matchAll(/(?<![a-z0-9])(?:season|s)([0-9]+)(?![0-9])/gu)) {
+      const n = Number(m[1]);
+      if (n > 0) seasons.add(n);
+    }
+    return seasons;
+  }
+
   function incompatible(name) {
-    if (/剧场版|劇場版|外传|外傳|新编集版|新編集版|总集篇|總集篇|合集|命运石之门0|steins;?gate0/u.test(name)) return true;
-    for (const match of name.matchAll(/第([0-9零〇一二两三四五六七八九十百]+)[季期]/gu)) {
-      if (parseEpisode(match[1]) !== 1) return true;
-    }
-    for (const match of name.matchAll(/(?:season|s)([0-9]+)(?![0-9])/gu)) {
-      if (Number(match[1]) !== 1) return true;
-    }
-    return false;
+    return /剧场版|劇場版|外传|外傳|新编集版|新編集版|总集篇|總集篇|合集|命运石之门0|steins;?gate0/u.test(name);
   }
 
   function match(title, entries) {
     const name = norm(title);
     if (incompatible(name)) return null;
+    const titleSeasons = seasonsOf(name);
+    if (titleSeasons.size > 1) return null;
+    const titleSeason = titleSeasons.size === 1 ? titleSeasons.values().next().value : null;
     let best = 0, found = null;
     for (const p of entries) {
+      const packSeasons = seasonsOf(norm([p.title, ...(p.aliases || [])].join(" ")));
+      if (titleSeason != null && titleSeason !== 1 && !packSeasons.has(titleSeason)) continue;
+      if (titleSeason === 1 && packSeasons.size > 0 && !packSeasons.has(1)) continue;
       for (const alias of [p.title,...(p.aliases || [])]) {
         const key = norm(alias);
         if (!key || !name.startsWith(key) || !titleStart.test(name.slice(key.length))) continue;

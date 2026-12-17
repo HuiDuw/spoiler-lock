@@ -2,7 +2,7 @@
 
 const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
-let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, notes = {}, offset = 0, selected = null, period = 7, original;
+let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, notes = {}, hubPacks = {}, customPacks = {}, localRegistryPacks = [], offset = 0, selected = null, period = 7, original;
 let currentDay = dateKey(new Date());
 
 function display() {
@@ -183,6 +183,21 @@ function drawStats() {
     line.append(node("strong",row.title),node("span",duration(ms)));
     $("rank").append(line);
   }
+  if ($("hubCoverage")) {
+    if (!rows.length || typeof SpoilerHub === "undefined" || !localRegistryPacks.length) {
+      $("hubCoverage").hidden = true;
+    } else {
+      const matched = SpoilerHub.matchWatchList(rows, localRegistryPacks, sources);
+      const enabledCount = matched.filter(m =>
+        m.entry.builtin || Object.hasOwn(hubPacks, m.entry.id) || Object.hasOwn(customPacks, m.entry.id)
+      ).length;
+      const pendingCount = matched.length - enabledCount;
+      $("hubCoverage").hidden = false;
+      $("hubCoverageText").textContent = matched.length
+        ? `当前追番中有 ${matched.length} 部作品支持专属知识包（已启用 ${enabledCount} 部${pendingCount ? `，还有 ${pendingCount} 部可在知识包中心一键安装` : "，已全数启用"}）。`
+        : "当前片单暂未匹配到专属知识包，播放页仍默认由离线 INT8 通用防剧透引擎保护。";
+    }
+  }
   $("clearTime").disabled = !Object.keys(activity).length;
 }
 function changePeriod(n) {
@@ -231,7 +246,7 @@ if ($("exportCard")) {
   };
 }
 
-const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},watchMeter:false,watchNoticeFailed:false};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},hubPacks:{},customPacks:{},watchMeter:false,watchNoticeFailed:false};
 function load(data) {
   try {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
@@ -242,11 +257,20 @@ function load(data) {
     if ("watchStatuses" in data) statuses = data.watchStatuses;
     if ("customKeywords" in data) keywords = data.customKeywords || {global:[],works:{}};
     if ("watchNotes" in data) notes = data.watchNotes || {};
+    if ("hubPacks" in data) hubPacks = data.hubPacks || {};
+    if ("customPacks" in data) customPacks = data.customPacks || {};
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
     display();
   } catch { notify("无法读取追番记录，请检查本地数据。"); }
 }
+fetch(chrome.runtime.getURL("assets/registry.json"))
+  .then(r => r.json())
+  .then(reg => {
+    localRegistryPacks = reg.packs || [];
+    if (!$("statsView").hidden) drawStats();
+  })
+  .catch(() => {});
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== "local") return;
   const data = {};

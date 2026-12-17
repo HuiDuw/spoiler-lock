@@ -526,7 +526,7 @@ class DanmakuShield:
             return ("SAFE", 0.60, "L3 模型调用异常，降级放行")
 
 
-def get_sample_danmakus(pack_id: str) -> list[DanmakuItem]:
+def get_sample_danmakus(pack_id: str, store: TemporalStore | None = None) -> list[DanmakuItem]:
     """返回供前端沙盒一键测试的对应番剧真实风格弹幕样本。"""
     if pack_id == "madoka_magica":
         return [
@@ -552,6 +552,59 @@ def get_sample_danmakus(pack_id: str) -> list[DanmakuItem]:
             DanmakuItem(id="r_08", text="这一幕作画经费爆炸", video_time_sec=710.0),
         ]
     if pack_id != "steins_gate":
+        if store is not None and pack_id != "generic":
+            try:
+                store.get_pack_meta(pack_id)
+                all_terms = store.get_future_spoiler_terms(pack_id, 0)
+                chosen: list[SpoilerTerm] = []
+                seen_terms: set[str] = set()
+                seen_eps: set[int] = set()
+                ordered = sorted(all_terms, key=lambda t: (t.revealed_at_ep, len(t.term)))
+                for pass_ep in (True, False):
+                    for t in ordered:
+                        clean_t = t.term.strip()
+                        if not clean_t or clean_t.lower() in seen_terms:
+                            continue
+                        if pass_ep and t.revealed_at_ep in seen_eps:
+                            continue
+                        seen_terms.add(clean_t.lower())
+                        seen_eps.add(t.revealed_at_ep)
+                        chosen.append(t)
+                        if len(chosen) >= 5:
+                            break
+                    if len(chosen) >= 5:
+                        break
+                if chosen:
+                    items = [
+                        DanmakuItem(id=f"{pack_id}_s1", text="哈哈哈哈名场面打卡！", video_time_sec=75.0),
+                        DanmakuItem(id=f"{pack_id}_s2", text="这集作画与配音真稳", video_time_sec=130.0),
+                    ]
+                    added_obf = False
+                    for idx, t in enumerate(chosen, 1):
+                        items.append(
+                            DanmakuItem(
+                                id=f"{pack_id}_sp{idx}",
+                                text=f"第{t.revealed_at_ep}集名场面：{t.term.strip()}",
+                                video_time_sec=210.0 + idx * 70.0,
+                            )
+                        )
+                        if not added_obf:
+                            cjk = [ch for ch in normalize_danmaku_text(t.term) if "\u3400" <= ch <= "\u9fff"]
+                            if len(cjk) >= 3:
+                                items.append(
+                                    DanmakuItem(
+                                        id=f"{pack_id}_obf",
+                                        text=f"防剧透测试：{'·'.join(cjk)}",
+                                        video_time_sec=590.0,
+                                    )
+                                )
+                                added_obf = True
+                    items.append(DanmakuItem(id=f"{pack_id}_h1", text="珍惜现在还在笑着的角色吧", video_time_sec=660.0))
+                    if len(items) < 9:
+                        items.append(DanmakuItem(id=f"{pack_id}_h2", text="前面有多甜后面就有多刀", video_time_sec=720.0))
+                    return items[:9]
+            except ValueError:
+                pass
         return [
             DanmakuItem(id="s1", text="哈哈哈哈哈哈"),
             DanmakuItem(id="s2", text="前面有多甜后面就有多刀"),

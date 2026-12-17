@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 9,
+  "revision": 10,
   "packs": [
     {
       "id": "angel_beats",
@@ -145,6 +145,24 @@
       "sha256": "0487aa98113eff318f55c45ef5978421e426e4aa4ea799a3dd1a668cb4ac2991"
     },
     {
+      "id": "eighty_six_s1",
+      "title": "86 -不存在的战区-",
+      "aliases": [
+        "86 不存在的战区",
+        "86",
+        "86 -Eighty Six-",
+        "86—不存在的战区—"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 全 23 集",
+      "episodes": 23,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7233,
+      "sha256": "d26fbeaae12fc126f8ffa97d23ee2b79086f3ffb129b2099960662b82560e187"
+    },
+    {
       "id": "erased",
       "title": "只有我不存在的城市",
       "aliases": [
@@ -216,6 +234,41 @@
       "sha256": "b3ddb247c526492cad9007cbe3d0ccc24486873ac7b5177f7d9d477af517f527"
     },
     {
+      "id": "jujutsu_kaisen_s2",
+      "title": "咒术回战 第二季",
+      "aliases": [
+        "咒术回战 第二季 怀玉·玉折 / 涩谷事变",
+        "咒术回战 怀玉玉折",
+        "咒术回战 涩谷事变",
+        "Jujutsu Kaisen Season 2"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第二季 · 23 集",
+      "episodes": 23,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 8219,
+      "sha256": "fc46da2b3fb1c731993e5c531972936cc6dd2833641c8f4c3029c73c157c3f7d"
+    },
+    {
+      "id": "kaguya_sama_s3",
+      "title": "辉夜大小姐想让我告白 第三季",
+      "aliases": [
+        "辉夜大小姐想让我告白 超级浪漫",
+        "Kaguya-sama: Love Is War -Ultra Romantic-",
+        "辉夜大小姐 第三季"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第三季 · 13 集",
+      "episodes": 13,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 6862,
+      "sha256": "473b1406f1f98fa28dbb3e3ada9123e61d1b4d6fb29107805f26796050c16c97"
+    },
+    {
       "id": "link_click_s1",
       "title": "时光代理人",
       "aliases": [
@@ -282,6 +335,24 @@
       "builtin": false,
       "bytes": 8738,
       "sha256": "de3d0ea21e8e37481eb525d60d92b8c87107003ca80e99a35752be58cfb8a5eb"
+    },
+    {
+      "id": "mushoku_tensei_s1",
+      "title": "无职转生 第一季",
+      "aliases": [
+        "无职转生",
+        "无职转生 ～到了异世界就拿出真本事～",
+        "Mushoku Tensei",
+        "Mushoku Tensei Season 1"
+      ],
+      "version": "1.0.0",
+      "edition": "TV 第一季 · 23 集",
+      "episodes": 23,
+      "timed": 0,
+      "schema": 2,
+      "builtin": false,
+      "bytes": 7012,
+      "sha256": "fb51199babf0296b2644249bb9b8c024d01c16b1c1c6f7eb1196e7267dd4723c"
     },
     {
       "id": "mygo_s1",

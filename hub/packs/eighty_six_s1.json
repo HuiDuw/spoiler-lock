@@ -1,0 +1,152 @@
+{
+  "schema_version": 2,
+  "pack_id": "eighty_six_s1",
+  "title": "86 -不存在的战区-",
+  "aliases": [
+    "86 不存在的战区",
+    "86",
+    "86 -Eighty Six-",
+    "86—不存在的战区—"
+  ],
+  "total_episodes": 23,
+  "description": "《86 -不存在的战区-》（第一部分及第二部分，全 23 集）严格时间切片防剧透知识包，封锁无人战机黑羊内幕、手足牧羊人宿敌战与联邦花田终局重逢。",
+  "entities": [
+    {
+      "id": "shin",
+      "name": "辛",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "送葬者", "revealed_at_ep": 1 },
+        { "alias": "齐亚德上尉", "revealed_at_ep": 13 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "东部战线先锋战队队长，能够直接听见战场上大量诡异亡灵低语，负责亲手超度阵亡战友。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "越过帝国边境绝望地带后仅余五人幸存获救，于新联邦领土开启第二人生并时刻背负着旧战队回忆。"
+        },
+        {
+          "revealed_at_ep": 23,
+          "summary": "历经终局死战重新找回活下去的意义与归宿，与跨过战场漫长思念重逢的昔日管制官在圣域并肩相见。"
+        }
+      ]
+    },
+    {
+      "id": "lena",
+      "name": "蕾娜",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "鲜血女王", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "共和国首都安全区少佐，试图用真诚知觉同步指挥前线八六战士的年轻管制官。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "含泪追赶失联的先锋五人组至边境雷达死角并宣誓绝不放弃抗争，之后以冷峻决绝手段死守共和国。"
+        }
+      ]
+    },
+    {
+      "id": "shourei",
+      "name": "雷",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        { "alias": "牧羊人哥哥", "revealed_at_ep": 9 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "辛亲手安葬的已故兄长，生前曾在极度绝望的战区里留给弟弟难解的心结与亡者之声。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "被敌军回收脑部结构改造成超级强机降临战场，在蕾娜跨区迎击炮火掩护下被弟弟一刀斩断执念释放。"
+        }
+      ]
+    },
+    {
+      "id": "frederica",
+      "name": "芙蕾德莉卡",
+      "role_type": "character",
+      "revealed_at_ep": 12,
+      "aliases": [
+        { "alias": "联邦少女吉祥物", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 12,
+          "summary": "旧帝国末代皇女身份，在齐亚德联邦成为先锋小队的年幼战友与精神见证者，祈愿大家勿忘彼此旧日名字。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "86_e1", "source": "lena", "target": "shin", "relation": "隔着战场无线电遥相守望、终在终章面对面重逢的管制官与战士", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "自第1集跨线知觉同步连结。" },
+    { "id": "86_e2", "source": "shourei", "target": "shin", "relation": "沦为敌军头目后亲手被超度解脱的手足兄弟", "valid_from_ep": 3, "valid_to_ep": 9, "evidence": "第9集正面交锋完成兄长托付。" }
+  ],
+  "facts": [
+    { "id": "86_f03", "revealed_at_ep": 3, "entity_ids": ["shin", "lena"], "tags": ["黑羊真相", "无人军团"], "summary": "在通信接续事故下管制官直面战线惨象：敌方所谓全自动无机战车竟然收录了无数战死人类的大脑结构驱动。" },
+    { "id": "86_f09", "revealed_at_ep": 9, "entity_ids": ["shin", "shourei", "lena"], "tags": ["兄弟对决", "烟火支援"], "summary": "先锋战队直面实力恐怖的高阶宿主级敌机并一度陷入死局，幸得首都少佐突破军纪动用迎击炮支援才成功打破宿命。" },
+    { "id": "86_f11", "revealed_at_ep": 11, "entity_ids": ["shin", "lena"], "tags": ["特别侦察", "空屋纸条"], "summary": "辛等五人组在死里逃生穿过无人境后抵达陌生国境获救，留下“我们先走一步”纸条令后来追赶至兵营的少佐泪如雨下。" },
+    { "id": "86_f22", "revealed_at_ep": 22, "entity_ids": ["shin", "lena", "frederica"], "tags": ["绚烂花海", "隔窗认出"], "summary": "打败大炮巨兽残骸重伤之际，蕾娜驾驶机甲赶到花田援护并替伤痕累累的少年寻回继续走下去的执念与笑颜。" },
+    { "id": "86_f23", "revealed_at_ep": 23, "entity_ids": ["shin", "lena"], "tags": ["齐亚德重聚", "报上姓名"], "summary": "经历长达两季分别的两人在齐亚德联邦正式面对面相遇，在樱花飘舞与军装敬礼之间正式报上各自本名。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "86_fs1",
+      "title": "为何辛夜夜听到的敌军电波声音中藏着令人不寒而栗的人语呐喊",
+      "planted_ep": 1,
+      "resolved_ep": 3,
+      "planted_desc": "看似纯粹由人工智能机械组成的入侵势力，在特定战场上总是发出如同绝望人类般的杂音哀嚎。",
+      "resolved_desc": "第3集证实帝国战车大量复制了阵亡士兵末期脑波神经结构充当黑羊处理器。"
+    },
+    {
+      "id": "86_fs2",
+      "title": "先锋战队五位幸存者在彻底从雷达消失后的真实下落",
+      "planted_ep": 10,
+      "resolved_ep": 11,
+      "planted_desc": "被共和国高层以必死特别侦察任务支走后，留守后方的人再也收不到无线电波回音。",
+      "resolved_desc": "第11~12集表明五名战士侥幸撑过了自杀边界并获得北方齐亚德联邦庇护重获身份。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "黑羊是人类大脑", "revealed_at_ep": 3, "category": "plot", "entity_id": "shin" },
+    { "term": "哥哥变成牧羊人", "revealed_at_ep": 9, "category": "plot", "entity_id": "shourei" },
+    { "term": "五人组没死", "revealed_at_ep": 11, "category": "plot", "entity_id": "shin" },
+    { "term": "齐亚德联邦收留", "revealed_at_ep": 12, "category": "plot", "entity_id": "shin" },
+    { "term": "花田重逢", "revealed_at_ep": 22, "category": "plot", "entity_id": "lena" },
+    { "term": "蕾娜成为鲜血女王", "revealed_at_ep": 12, "category": "plot", "entity_id": "lena" },
+    { "term": "辛和蕾娜最后见面", "revealed_at_ep": 23, "category": "plot", "entity_id": "lena" }
+  ],
+  "events": [
+    {
+      "id": "86_ev_brother",
+      "kind": "plot",
+      "revealed_at_ep": 9,
+      "groups": [
+        ["哥哥", "雷", "牧羊人"],
+        ["打败", "击破", "脑袋", "无头骑士"]
+      ],
+      "entity_ids": ["shourei", "shin"]
+    },
+    {
+      "id": "86_ev_reunion",
+      "kind": "plot",
+      "revealed_at_ep": 22,
+      "groups": [
+        ["蕾娜", "辛"],
+        ["重逢", "花海", "花田", "见面"]
+      ],
+      "entity_ids": ["shin", "lena"]
+    }
+  ]
+}

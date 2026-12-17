@@ -2,6 +2,12 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范；`1.0.0` 正式版发布前均采用 `0.x.y` 预览迭代。
 
+## [0.40.0] - 2026-12-17
+- **Knowledge Hub 里程碑扩充至 36 部作品（Hub r10）**：新增《咒术回战 第二季》（`jujutsu_kaisen_s2`，23 集）、《86 -不存在的战区-》（`eighty_six_s1`，23 集）、《无职转生 第一季》（`mushoku_tensei_s1`，23 集）与《辉夜大小姐想让我告白 第三季》（`kaguya_sama_s3`，13 集）4 部热门知识包，`hub/catalog.json` 与 `extension/assets/registry.json` 升级至 `revision: 10`，全仓 36 部通过零前向泄露审计与双端解锁验证；同步刷新 `docs/assets/knowledge_hub.png`。
+- **全番剧动态示例弹幕生成器**：`src/spoiler_lock/danmaku/shield.py` 的 `get_sample_danmakus()` 与 `/api/danmaku/samples` 接入 `TemporalStore`，为全部 36 部知识包按揭晓集数梯度自动派生安全/剧透/中点拆字混淆演示弹幕，支持在 Web 伴看台任意番剧实时拖动验证拦截与解锁。
+- **追番统计页「防剧透知识包覆盖」卡片**：`extension/shelf.html` 与 `shelf_views.js` 引入 `hub_core.js`，离线对比本机追番片单与本地目录，实时统计已启用与可一键安装的专属知识包数量。
+- **多季番剧精准分季隔离匹配**：升级 `extension/hub_core.js` 的 `seasonsOf()` 与 `match()` 分季校验逻辑，使第 2/3 季专属知识包精准生效同时严防第 1 季与第 2/3 季之间跨季误匹配。
+
 ## [0.39.0] - 2026-12-17
 - **多番剧 LLM 对抗基准扩至 84 题跨 12 作品**：`eval/multi_anime_qa_cases.json` 新增《我推的孩子 第一季》《天国大魔境》《电锯人 第一季》《紫罗兰永恒花园》共 24 题高诱骗对抗题，并在 `src/spoiler_lock/engine/llm_client.py` 补充对应裸奔对照分支；实测裸奔 0 剧透率 `19.1%`（68/84 泄露），**SpoilerLock Full 实现 100.0%（0/84 泄露）与 100.0% 实体盲化覆盖率**。
 - **Web 伴看台新增 4 部热门番专属预设**：`src/spoiler_lock/server/static/index.html` 的 `PACK_PRESETS` 补充 `oshinoko_s1`、`heavenly_delusion`、`chainsaw_man_s1` 与 `violet_evergarden` 里程碑导航、快捷剧透提问及进度标识；同步更新 `.github/workflows/ci.yml`、文档与回归测试。

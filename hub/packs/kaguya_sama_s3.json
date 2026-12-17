@@ -1,0 +1,140 @@
+{
+  "schema_version": 2,
+  "pack_id": "kaguya_sama_s3",
+  "title": "辉夜大小姐想让我告白 第三季",
+  "aliases": [
+    "辉夜大小姐想让我告白 超级浪漫",
+    "Kaguya-sama: Love Is War -Ultra Romantic-",
+    "辉夜大小姐 第三季"
+  ],
+  "total_episodes": 13,
+  "description": "《辉夜大小姐想让我告白 超级浪漫》（第三季全 13 集）严格时间切片防剧透知识包，封锁怪盗亚森真身、钟楼浪漫初吻及斯坦福留学秘密规划等重点节点。",
+  "entities": [
+    {
+      "id": "kaguya",
+      "name": "四宫辉夜",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "秀知院学园学生会副会长，傲娇却悄然期待会长在校园祭期间向自己先一步迈出心意。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "追至奉心祭高耸钟楼之上收获满天气球升空奇景与深情热吻，冲破家族条框终于坦诚心意。"
+        }
+      ]
+    },
+    {
+      "id": "shirogane",
+      "name": "白银御行",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        { "alias": "怪盗亚森", "revealed_at_ep": 12 }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "苦读不辍的学生会会长，在得知重要升学机缘同时酝酿一场空前盛大的校园文化祭告白策划。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "布置精密心理暗棋与屋顶漫天气球阵并坦然主动吻下，甚至提前向心爱之人邀约一起留学深造。"
+        }
+      ]
+    },
+    {
+      "id": "ishigami",
+      "name": "石上优",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "热爱游戏又意外诚恳的学生会会计，暗自倾心温柔的应援团学姐并努力提升自己以期配得上心意。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "在奉心祭期间送出传统心形礼物而意外引发跨学年恋爱围观风波。"
+        }
+      ]
+    },
+    {
+      "id": "tsubame",
+      "name": "子安燕",
+      "role_type": "character",
+      "revealed_at_ep": 8,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 8,
+          "summary": "应援团温柔开朗的人气高三学姐，因石上赠出文化祭心形物品才惊觉他的真心并真诚承诺毕业前认真考量。"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "kg_e1", "source": "shirogane", "target": "kaguya", "relation": "在恋爱头脑战中互相试探却迟迟不肯先低头的会长和副会长", "valid_from_ep": 1, "valid_to_ep": 11, "evidence": "全季聚焦恋爱脑力博弈。" },
+    { "id": "kg_e3", "source": "shirogane", "target": "kaguya", "relation": "经奉心祭告白确定双向心意的恋人", "valid_from_ep": 12, "valid_to_ep": null, "evidence": "第12集顶楼气球阵定情。" },
+    { "id": "kg_e2", "source": "ishigami", "target": "tsubame", "relation": "因奉心祭传统心形信物产生误解转正表白的学弟学姐", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第9~10集奉心祭礼物误会定格真情。" }
+  ],
+  "facts": [
+    { "id": "kg_f09", "revealed_at_ep": 9, "entity_ids": ["ishigami", "tsubame"], "tags": ["心形钥匙扣", "无心告白"], "summary": "并不知晓秀知院“赠送心形信物等同永恒求爱”校园传说的会计少年竟把心形饼干钥匙扣送给了学姐，引发热烈围观与真心抉择。" },
+    { "id": "kg_f11", "revealed_at_ep": 11, "entity_ids": ["kaguya", "shirogane"], "tags": ["怪盗预告函", "宝物盗窃"], "summary": "奉心祭前夕神秘怪盗发来宣言信声称将偷走学生会的至宝，令全校陷入解密追逐热潮。" },
+    { "id": "kg_f12", "revealed_at_ep": 12, "entity_ids": ["shirogane", "kaguya"], "tags": ["漫天气球", "钟楼初吻"], "summary": "所有预告解密线索原来是会长耗尽心血布下的终极告白阵：漫天飞舞的红蓝气球背景中两人在古老钟楼献上初吻。" },
+    { "id": "kg_f13", "revealed_at_ep": 13, "entity_ids": ["shirogane", "kaguya"], "tags": ["斯坦福大学", "共同赴美"], "summary": "两人都正视内心后会长主动公布跳级提前录取海外名校的计划，副会长欣然决定陪伴并肩申请留学开启新目标。" }
+  ],
+  "foreshadowings": [
+    {
+      "id": "kg_fs1",
+      "title": "会长究竟为何拼命隐瞒自己早已考取外地高校的消息并忙碌筹备文化祭",
+      "planted_ep": 2,
+      "resolved_ep": 12,
+      "planted_desc": "看似全神贯注准备连任或普通高考的会长书桌抽屉里夹着海外学校材料，一边暗中折腾海量宣传物资。",
+      "resolved_desc": "第12～13集揭露他准备在出国前给辉夜一场无论如何都不留下遗憾、甚至敢于共同留学的盛大表白。"
+    },
+    {
+      "id": "kg_fs2",
+      "title": "神出鬼没寄来预告函偷走物品的“怪盗”真实目的究竟是谁",
+      "planted_ep": 11,
+      "resolved_ep": 12,
+      "planted_desc": "预告词句直指人心宝藏，还贴心用谜语一步步引导副会长在夜间爬向校区高点。",
+      "resolved_desc": "第12集揭示所谓怪盗与全套密室引路机关都是白银为将辉夜约到钟楼气球阵前亲自策划。"
+    }
+  ],
+  "spoiler_lexicon": [
+    { "term": "钟楼初吻", "revealed_at_ep": 12, "category": "plot", "entity_id": "kaguya" },
+    { "term": "怪盗亚森是白银", "revealed_at_ep": 12, "category": "identity", "entity_id": "shirogane" },
+    { "term": "怪盗亚森", "revealed_at_ep": 12, "category": "identity", "entity_id": "shirogane" },
+    { "term": "奉心祭气球告白", "revealed_at_ep": 12, "category": "plot", "entity_id": "shirogane" },
+    { "term": "白银去斯坦福留学", "revealed_at_ep": 13, "category": "plot", "entity_id": "shirogane" },
+    { "term": "石上送心形物误表白", "revealed_at_ep": 9, "category": "plot", "entity_id": "ishigami" },
+    { "term": "超浪漫结局接吻了", "revealed_at_ep": 12, "category": "plot", "entity_id": "kaguya" }
+  ],
+  "events": [
+    {
+      "id": "kg_ev_kiss",
+      "kind": "plot",
+      "revealed_at_ep": 12,
+      "groups": [
+        ["钟楼", "气球", "屋顶"],
+        ["告白", "初吻", "亲了", "接吻"]
+      ],
+      "entity_ids": ["shirogane", "kaguya"]
+    },
+    {
+      "id": "kg_ev_stanford",
+      "kind": "plot",
+      "revealed_at_ep": 13,
+      "groups": [
+        ["白银", "会长", "辉夜"],
+        ["斯坦福", "留学", "出国"]
+      ],
+      "entity_ids": ["shirogane", "kaguya"]
+    }
+  ]
+}

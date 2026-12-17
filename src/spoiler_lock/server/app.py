@@ -151,7 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/danmaku/samples", response_model=list[DanmakuItem])
     async def danmaku_samples(pack_id: str = Query(default="steins_gate")) -> list[DanmakuItem]:
-        return get_sample_danmakus(pack_id)
+        return get_sample_danmakus(pack_id, store=store)
 
     return app
 
