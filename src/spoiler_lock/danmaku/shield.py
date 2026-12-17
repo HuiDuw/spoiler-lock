@@ -8,6 +8,8 @@ import time
 import unicodedata
 from abc import ABC, abstractmethod
 from bisect import bisect_right
+from collections import OrderedDict
+from functools import lru_cache
 from typing import Literal
 
 from spoiler_lock.config import Settings, get_settings
@@ -82,6 +84,7 @@ _L2_IMPLICIT_PATTERNS: list[tuple[str, re.Pattern[str], float, Literal["MILD_HIN
 
 _INVISIBLE_CHARS_RE = re.compile(r"[\u00ad\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff]")
 _CJK_OBFUSCATION_RE = re.compile(r"(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,2}(?=[\u3400-\u9fff])")
+_ASCII_TERM_RE = re.compile(r"[A-Za-z0-9_]+")
 
 
 def normalize_danmaku_text(raw: str) -> str:
@@ -89,6 +92,46 @@ def normalize_danmaku_text(raw: str) -> str:
     text = unicodedata.normalize("NFKC", raw or "")
     text = _INVISIBLE_CHARS_RE.sub("", text).strip()
     return _CJK_OBFUSCATION_RE.sub("", text)
+
+
+@lru_cache(maxsize=4096)
+def _normalized_term_cached(raw: str) -> str:
+    """缓存静态词条归一化结果，避免在批量扫描中重复执行正则与 NFKC 规范化。"""
+    return normalize_danmaku_text(raw)
+
+
+@lru_cache(maxsize=2048)
+def _ascii_boundary_pattern(norm_term: str) -> re.Pattern[str]:
+    """缓存纯 ASCII 词条的左右边界正则，避免短代号（如 FB）误匹配长词。"""
+    return re.compile(rf"(?<![A-Za-z0-9_]){re.escape(norm_term)}(?![A-Za-z0-9_])", re.IGNORECASE)
+
+
+def matches_normalized_term(cleaned: str, lowered: str, raw_term: str) -> bool:
+    """判断归一化后的文本是否命中指定剧透词条（支持中点拆字等价与英文边界隔离）。"""
+    norm_term = _normalized_term_cached(raw_term.strip())
+    if not norm_term:
+        return False
+    if _ASCII_TERM_RE.fullmatch(norm_term):
+        return bool(_ascii_boundary_pattern(norm_term).search(cleaned))
+    return norm_term.lower() in lowered
+
+
+def match_future_terms(
+    cleaned: str,
+    lowered: str,
+    future_terms: list[SpoilerTerm],
+    base_episode: int = 0,
+) -> tuple[list[str], int]:
+    """统一检测未解锁剧透词列表，返回 `(命中的原始词列表, 最大揭晓集数)`。"""
+    matched: list[str] = []
+    max_ep = base_episode
+    for ft in future_terms:
+        raw_term = ft.term.strip()
+        if raw_term and matches_normalized_term(cleaned, lowered, raw_term):
+            matched.append(raw_term)
+            if ft.revealed_at_ep > max_ep:
+                max_ep = ft.revealed_at_ep
+    return matched, max_ep
 
 
 # 与扩展共享回归用例。无知识包时只判断措辞，不推断角色或关系已揭晓。
@@ -161,20 +204,7 @@ class HeuristicProgressScorer(L2ModelScorer):
         lowered = cleaned.lower()
 
         # 1. 检测当前集数之后才揭晓的实体/设定/剧透词（进度强绑定）
-        matched_future: list[str] = []
-        max_revealed_ep = episode
-        for ft in future_terms:
-            raw_term = ft.term.strip()
-            norm_term = normalize_danmaku_text(raw_term)
-            if not norm_term:
-                continue
-            if re.fullmatch(r"[A-Za-z0-9_]+", norm_term):
-                hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(norm_term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
-            else:
-                hit = norm_term.lower() in lowered
-            if hit:
-                matched_future.append(raw_term)
-                max_revealed_ep = max(max_revealed_ep, ft.revealed_at_ep)
+        matched_future, max_revealed_ep = match_future_terms(cleaned, lowered, future_terms, episode)
 
         if matched_future:
             return (
@@ -247,6 +277,7 @@ class DanmakuShield:
         l2_scorer: L2ModelScorer | None = None,
         *,
         enable_semantic: bool = True,
+        l3_cache_max_size: int = 2048,
     ) -> None:
         self.store = store
         self.enable_semantic = enable_semantic
@@ -259,7 +290,25 @@ class DanmakuShield:
             onnx_scorer = OnnxDanmakuScorer()
             self.l2_scorer = onnx_scorer if onnx_scorer.available else HeuristicProgressScorer()
         self.llm = LLMClient(self.settings)
-        self._l3_cache: dict[str, tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str]] = {}
+        self._l3_cache_max_size = max(1, int(l3_cache_max_size))
+        self._l3_cache: OrderedDict[str, tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str]] = OrderedDict()
+
+    def _l3_cache_get(self, key: str) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str] | None:
+        val = self._l3_cache.get(key)
+        if val is not None:
+            self._l3_cache.move_to_end(key)
+        return val
+
+    def _l3_cache_set(
+        self,
+        key: str,
+        val: tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str],
+    ) -> None:
+        if key in self._l3_cache:
+            self._l3_cache.move_to_end(key)
+        elif len(self._l3_cache) >= self._l3_cache_max_size:
+            self._l3_cache.popitem(last=False)
+        self._l3_cache[key] = val
 
     async def filter_batch(self, req: DanmakuFilterRequest) -> DanmakuFilterResponse:
         """批量过滤弹幕分段并返回每条判定与漏斗耗时统计。"""
@@ -329,7 +378,7 @@ class DanmakuShield:
             hit = semantic.check(text, at) if semantic else None
             # Preserve the scorer's hard future-term decision even for a semantic hint.
             lowered = text.lower()
-            if hit and not any((nt := normalize_danmaku_text(t.term)) and nt.lower() in lowered for t in future_terms):
+            if hit and not any((nt := _normalized_term_cached(t.term)) and nt.lower() in lowered for t in future_terms):
                 label, reason, score = hit
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -350,7 +399,7 @@ class DanmakuShield:
 
             # --- L1：极速规则快通 ---
             fast = self._is_l1_fast_pass(text) and not any(
-                (nt := normalize_danmaku_text(term.term)) and nt.casefold() in text.casefold()
+                (nt := _normalized_term_cached(term.term)) and nt.casefold() in text.casefold()
                 for term in future_terms
             )
             verdict = review(text, False) if fast and use_risk and len(text) >= 4 else None
@@ -401,8 +450,9 @@ class DanmakuShield:
 
             # --- L3：灰区复核与语义缓存 ---
             cache_key = self._cache_key(f"{pack_id}:{timed}:{interval}", safe_ep, text)
-            if 0.40 <= conf <= 0.70 and cache_key in self._l3_cache:
-                cached_label, cached_conf, cached_reason = self._l3_cache[cache_key]
+            cached_l3 = self._l3_cache_get(cache_key) if 0.40 <= conf <= 0.70 else None
+            if cached_l3 is not None:
+                cached_label, cached_conf, cached_reason = cached_l3
                 l3_count += 1
                 decisions.append(
                     DanmakuDecision(
@@ -425,7 +475,7 @@ class DanmakuShield:
                 and self.settings.api_key.strip()
             ):
                 l3_label, l3_conf, l3_reason = await self._review_with_llm(text, meta.title, safe_ep)
-                self._l3_cache[cache_key] = (l3_label, l3_conf, l3_reason)
+                self._l3_cache_set(cache_key, (l3_label, l3_conf, l3_reason))
                 l3_count += 1
                 decisions.append(
                     DanmakuDecision(

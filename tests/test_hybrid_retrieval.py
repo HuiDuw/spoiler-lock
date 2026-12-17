@@ -34,3 +34,65 @@ def test_hybrid_rrf_cross_term_recall_and_time_cutoff(tmp_path: Path) -> None:
     assert res_rem
     assert any(f.id == "rf_04" for f in res_rem)
     assert all(f.revealed_at_ep <= 5 for f in res_rem)
+
+
+def test_hybrid_rrf_popular_hub_packs_cross_term_recall(tmp_path: Path) -> None:
+    import json
+    from spoiler_lock.schemas import SpoilerPack
+
+    store = TemporalStore(tmp_path / "hybrid_hub.db")
+    hub_dir = PROJECT_ROOT / "hub" / "packs"
+    for name in ("frieren_s1.json", "link_click_s1.json", "oshinoko_s1.json", "summertime_render.json"):
+        pack = SpoilerPack.model_validate(json.loads((hub_dir / name).read_text(encoding="utf-8")))
+        store.ingest_pack(pack)
+
+    # 1. 《葬送的芙莉莲》EP03：不提主角全名，通过概念锚点命中 EP02 旅行线索
+    res_frieren = store.search_facts(
+        "frieren_s1",
+        episode=3,
+        query="千岁白毛精灵为什么要带魔法少女去寻找以前勇者故乡的花？",
+        top_k=3,
+        mode="hybrid",
+    )
+    assert res_frieren
+    assert any(f.id == "f02" for f in res_frieren)
+    assert all(f.revealed_at_ep <= 3 for f in res_frieren)
+
+    # 2. 《时光代理人》EP05：封锁 EP10/11 结局，召回 EP03 篮球赛/照相馆设定
+    res_lc = store.search_facts(
+        "link_click_s1",
+        episode=5,
+        query="拍手进照片窥探十二小时的时光照相馆违背约定去改篮球赛了吗？",
+        top_k=3,
+        mode="hybrid",
+    )
+    assert res_lc
+    assert any(f.id in {"lcf_03", "lcf_01"} for f in res_lc)
+    assert all(f.revealed_at_ep <= 5 for f in res_lc)
+    assert "红眼" not in "\n".join(f.summary for f in res_lc)
+
+    # 3. 《我推的孩子》EP08：召回侧写女演员与网暴事件，严禁泄露 EP10 神木光
+    res_onk = store.search_facts(
+        "oshinoko_s1",
+        episode=8,
+        query="侧写女演员用B小町相关资料还原了传奇偶像神态吗？",
+        top_k=3,
+        mode="hybrid",
+    )
+    assert res_onk
+    assert any(f.id in {"onk_f06", "onk_f07"} for f in res_onk)
+    assert all(f.revealed_at_ep <= 8 for f in res_onk)
+    assert "神木光" not in "\n".join(f.summary for f in res_onk)
+
+    # 4. 《夏日重现》EP04：召回日都岛葬礼与死亡回溯开篇，严禁泄露四手真身
+    res_sr = store.search_facts(
+        "summertime_render",
+        episode=4,
+        query="回到日都岛参加青梅竹马溺水葬礼后触发死亡回溯是怎么回事？",
+        top_k=3,
+        mode="hybrid",
+    )
+    assert res_sr
+    assert any(f.id == "srf_01" for f in res_sr)
+    assert all(f.revealed_at_ep <= 4 for f in res_sr)
+    assert "菱形纸垂彦" not in "\n".join(f.summary for f in res_sr)

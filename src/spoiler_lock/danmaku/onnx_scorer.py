@@ -15,6 +15,7 @@ from spoiler_lock.danmaku.shield import (
     L2ModelScorer,
     _CURRENT_REACTION_SAFE_RE,
     _RISK_POINTER_RE,
+    match_future_terms,
     normalize_danmaku_text,
 )
 from spoiler_lock.schemas import SpoilerTerm
@@ -138,20 +139,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
 
         if self.enable_temporal_guard:
             # 1. 强时间切片护栏：命中未来集数才揭晓的词条或未并轨身份共现
-            matched_future: list[str] = []
-            max_ep = episode
-            for ft in future_terms:
-                raw_term = ft.term.strip()
-                norm_term = normalize_danmaku_text(raw_term)
-                if not norm_term:
-                    continue
-                if re.fullmatch(r"[A-Za-z0-9_]+", norm_term):
-                    hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(norm_term)}(?![A-Za-z0-9_])", cleaned, re.IGNORECASE))
-                else:
-                    hit = norm_term.lower() in lowered
-                if hit:
-                    matched_future.append(raw_term)
-                    max_ep = max(max_ep, ft.revealed_at_ep)
+            matched_future, max_ep = match_future_terms(cleaned, lowered, future_terms, episode)
 
             if matched_future:
                 return (

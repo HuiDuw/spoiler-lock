@@ -7,7 +7,8 @@
   const timeoutMs = 900;
   const isSegment = url => {
     try {
-      return new URL(url, location.href).pathname === "/x/v2/dm/web/seg.so";
+      const { pathname } = new URL(url, location.href);
+      return pathname === "/x/v2/dm/web/seg.so" || pathname === "/x/v2/dm/wbi/web/seg.so";
     } catch { return false; }
   };
 
@@ -121,6 +122,14 @@
       this.#held = null;
       this.#filtered = undefined;
       return super.open(method, url, ...args);
+    }
+
+    abort() {
+      this.#generation++;
+      this.#segment = false;
+      this.#held = null;
+      this.#filtered = undefined;
+      return super.abort();
     }
 
     get response() {

@@ -421,3 +421,67 @@ def test_page_shield_large_dom_and_shadow_root_gc(tmp_path):
         }""")
         pw.expect(page.locator("#sl-page-shield")).to_contain_text("页面已遮罩 1 条剧透内容")
         assert not errors
+
+
+def test_wbi_seg_so_endpoint_is_also_intercepted(tmp_path):
+    """验证 B 站新版 /x/v2/dm/wbi/web/seg.so 弹幕分片路径同样被零闪烁过滤。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    codec_path = (extension / "protobuf_codec.js").as_posix()
+    raw_seg = subprocess.check_output(
+        [
+            "node", "-e",
+            f"const c = require({json.dumps(codec_path)});"
+            "const b = c.buildTestSegReply(["
+            "{id:1, progressMs:1500, content:'画风真好呀'},"
+            "{id:2, progressMs:3500, content:'后面第10集主角会死太刀了'}"
+            "]);"
+            "process.stdout.write(Buffer.from(b).toString('base64'));",
+        ],
+        cwd=PROJECT_ROOT,
+        text=True,
+    )
+    import base64
+    seg_bytes = base64.b64decode(raw_seg)
+
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7500)
+        page = ctx.new_page()
+
+        def handle(route):
+            url = route.request.url
+            if "/x/v2/dm/wbi/web/seg.so" in url:
+                route.fulfill(body=seg_bytes, content_type="application/octet-stream")
+            elif "/video/" in url:
+                route.fulfill(body="<title>WBI测试番 第1集_哔哩哔哩</title><body><video></video></body>", content_type="text/html; charset=utf-8")
+            else:
+                route.abort()
+
+        page.route("https://**/*", handle)
+        page.goto("https://www.bilibili.com/video/BV321")
+        page.wait_for_function("""async () => {
+          const r = await fetch('https://api.bilibili.com/x/v2/dm/wbi/web/seg.so?type=1&oid=1&segment_index=1');
+          window.__wbiBuf = await r.arrayBuffer();
+          return true;
+        }""")
+        buf_b64 = page.evaluate("""() => {
+          const u = new Uint8Array(window.__wbiBuf);
+          let s = '';
+          for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+          return btoa(s);
+        }""")
+        decoded_texts = subprocess.check_output(
+            [
+                "node", "-e",
+                f"const c = require({json.dumps(codec_path)});"
+                f"const buf = Buffer.from({json.dumps(buf_b64)}, 'base64');"
+                "const d = c.decodeSegReply(new Uint8Array(buf).buffer);"
+                "console.log(JSON.stringify(d.elems.map(e => e.content)));",
+            ],
+            cwd=PROJECT_ROOT,
+            text=True,
+        ).strip()
+        assert json.loads(decoded_texts) == ["画风真好呀"]
