@@ -500,3 +500,57 @@ def test_planner_export_ics_unique_uids_for_cjk_titles() -> None:
         check=True,
     )
     assert "PLANNER_ICS_UID_UNIQUE_OK" in proc.stdout
+
+
+def test_popup_excludes_hold_and_dropped_from_next_plan_and_resume(tmp_path) -> None:
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "popup_status_profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        # 预设两部追番：作品 A 已弃番（但今天/近期有排期和播放记录），作品 B 活跃在追（稍晚排期）
+        worker.evaluate("""() => {
+          const d = new Date();
+          const todayDay = d.getDay();
+          const nextDay = (todayDay + 1) % 7;
+          return chrome.storage.local.set({
+            watchList: [
+              {
+                key: 'title:弃番作品A', title: '弃番作品A', total: 12, policy: '', active: false, latest: 2,
+                episodes: [{ number: 2, path: '/video/BV11', at: 45, peak: 45, done: false }],
+              },
+              {
+                key: 'title:在追作品B', title: '在追作品B', total: 12, policy: '', active: true, latest: 3,
+                episodes: [{ number: 3, path: '/video/BV22', at: 90, peak: 90, done: false }],
+              },
+            ],
+            watchPlans: {
+              'title:弃番作品A': { days: [todayDay], time: '23:59', notify: false, lead: 0, since: 0, sent: 0 },
+              'title:在追作品B': { days: [nextDay], time: '21:00', notify: false, lead: 0, since: 0, sent: 0 },
+            },
+            watchStatuses: { 'title:弃番作品A': 'dropped' },
+          });
+        }""")
+
+        page.goto(base + "/popup.html")
+        pw.expect(page.locator("#lastShow")).to_be_visible()
+        pw.expect(page.locator("#lastShow")).to_contain_text("在追作品B")
+        pw.expect(page.locator("#nextPlan")).to_contain_text("在追作品B")
+        assert "弃番作品A" not in page.locator("#lastShow").inner_text()
+        assert "弃番作品A" not in page.locator("#nextPlan").inner_text()
+
+        # 将作品 B 也标记为搁置（实时通过 onChanged 更新弹窗）
+        worker.evaluate("""() => chrome.storage.local.set({
+          watchStatuses: { 'title:弃番作品A': 'dropped', 'title:在追作品B': 'hold' },
+        })""")
+        pw.expect(page.locator("#lastShow")).to_be_hidden()
+        pw.expect(page.locator("#nextPlan")).to_contain_text("设置追番日历和更新提醒")
+        assert not errors

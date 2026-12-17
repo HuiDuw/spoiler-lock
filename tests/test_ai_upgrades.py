@@ -60,6 +60,29 @@ def test_python_and_extension_zero_parity_on_boundary_cases(tmp_path: Path) -> N
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
+    # 验证 context.classify 对无效/负时间戳/NaN 的跨端零分歧弃权边界
+    from types import SimpleNamespace
+    from spoiler_lock.danmaku.context import classify as py_context_classify
+
+    edge_items = [
+        SimpleNamespace(text="第8集就会黑化", video_time_sec=-1.0),
+        SimpleNamespace(text="第8集就会黑化", video_time_sec=float("nan")),
+        SimpleNamespace(text="第8集就会黑化", video_time_sec=None),
+    ]
+    assert py_context_classify(edge_items, episode=1, use_history=False) == {}
+
+    edge_js = r"""
+    const assert = require('node:assert/strict');
+    const C = require('./extension/context');
+    const items = [
+      { text: '第8集就会黑化', video_time_sec: -1.0 },
+      { text: '第8集就会黑化', video_time_sec: Number.NaN },
+      { text: '第8集就会黑化', video_time_sec: null },
+    ];
+    assert.equal(C.classify(items, 1, false).size, 0);
+    """
+    subprocess.run(["node", "-e", edge_js], cwd=PROJECT_ROOT, check=True)
+
 
 def test_openai_embedder_and_sqlite_vector_cache(tmp_path: Path) -> None:
     calls: list[list[str]] = []

@@ -90,13 +90,14 @@ function renderPreferences(status, keys = []) {
 
 async function init() {
   await prefs.load();
-  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[], watchPlans:{},watchUpdates:{},watchSources:{}});
+  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[], watchPlans:{},watchUpdates:{},watchSources:{},watchStatuses:{}});
   renderWatchList(cfg);
   el("firstRun").hidden = cfg.guideSeen;
   renderCustomPacks(cfg.customPacks);
 }
 
-function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates}) {
+function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates,watchStatuses = {}}) {
+  const activeRows = rows.filter(r => !watchStatuses?.[r.key]);
   const report = WatchUpdates.summary(rows,watchSources,watchUpdates,WatchPlanner.dateKey(new Date()));
   const updates = el("updatesHint");
   updates.hidden = !rows.length;
@@ -106,15 +107,15 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
     report.due && "今日预计 "+report.due+" 集"
   ].filter(Boolean).join(" · ") || "查看追番更新 ↗";
   const now = new Date();
-  const next = WatchPlanner.events(rows,plans,now,8).find(e => e.at >= now.getTime());
+  const next = WatchPlanner.events(activeRows,plans,now,8).find(e => e.at >= now.getTime());
   const hint = el("nextPlan");
   hint.hidden = !rows.length;
   hint.textContent = next ? "预计 " + WatchPlanner.weekday(next.date) + " " + next.plan.time + " · " + next.row.title :
     "设置追番日历和更新提醒 ↗";
-  const first = rows.find(r => !WatchShelf.pending(r));
+  const first = activeRows.find(r => !WatchShelf.pending(r));
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
   el("shelfHint").hidden = !!first;
-  el("shelfHint").textContent = rows.length ? "待看作品可在追番中心关联播放记录。" : "在播放页护盾点击「加入追番」，下次从这里续看。";
+  el("shelfHint").textContent = rows.length ? "活跃追番暂无播放进度，可在追番中心管理。" : "在播放页护盾点击「加入追番」，下次从这里续看。";
   const link = el("lastShow");
   link.hidden = !first;
   if (!first) {
@@ -130,8 +131,8 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.watchList || changes.watchPlans || changes.watchUpdates || changes.watchSources)
-    chrome.storage.local.get({watchList:[],watchPlans:{},watchUpdates:{},watchSources:{}}).then(renderWatchList);
+  if (changes.watchList || changes.watchPlans || changes.watchUpdates || changes.watchSources || changes.watchStatuses)
+    chrome.storage.local.get({watchList:[],watchPlans:{},watchUpdates:{},watchSources:{},watchStatuses:{}}).then(renderWatchList);
   if (changes.guideSeen) el("firstRun").hidden = !!changes.guideSeen.newValue;
   if (changes.customPacks) {
     renderCustomPacks(changes.customPacks.newValue || {});
@@ -171,7 +172,14 @@ el("btnSave").onclick = () => {
 document.getElementById("btnPing").addEventListener("click", ping);
 document.getElementById("btnOpenDashboard").addEventListener("click", async () => {
   const cfg = await chrome.storage.local.get(PREFERENCE_DEFAULTS);
-  chrome.tabs.create({ url: cfg.apiBase });
+  let targetUrl = PREFERENCE_DEFAULTS.apiBase;
+  try {
+    const parsed = new URL(String(cfg.apiBase || "").trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") targetUrl = parsed.href;
+  } catch {
+    targetUrl = PREFERENCE_DEFAULTS.apiBase;
+  }
+  chrome.tabs.create({ url: targetUrl });
 });
 
 document.getElementById("btnImportPack").addEventListener("click", () => {

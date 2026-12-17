@@ -114,7 +114,12 @@ def decide(flags, model):
 def classify(items, episode, *, use_history=False, model=None):
     """One batch must represent a single work and episode. Missing times abstain."""
     model = model or load_model()
-    times = [None if row.video_time_sec is None else int(row.video_time_sec * 1000 + 0.5) for row in items]
+    times = [
+        None
+        if row.video_time_sec is None or not math.isfinite(row.video_time_sec) or row.video_time_sec < 0
+        else int(row.video_time_sec * 1000 + 0.5)
+        for row in items
+    ]
     descriptions = [describe(row.text, episode) for row in items]
     result = {}
     windows = prior_indices(times) if use_history else ((i, ()) for i, t in enumerate(times) if t is not None)

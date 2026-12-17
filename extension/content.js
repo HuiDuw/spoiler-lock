@@ -52,6 +52,20 @@
     if (typeof PageShield === "undefined" || !PageShield.collectActiveKeywords) return [];
     return PageShield.collectActiveKeywords(customKeywords, ctx.work?.key, ctx.pack_id);
   }
+  async function mutateCustomKeywords(transform) {
+    const runUpdate = async () => {
+      const stored = await chrome.storage.local.get({ customKeywords: { global: [], works: {} } });
+      const base = stored.customKeywords || { global: [], works: {} };
+      const next = transform(base);
+      customKeywords = next;
+      await chrome.storage.local.set({ customKeywords: next });
+      return next;
+    };
+    if (navigator.locks?.request) {
+      return navigator.locks.request("spoilerlock-keywords", runUpdate);
+    }
+    return runUpdate();
+  }
   const pageShield = typeof SpoilerLockPageShield === "undefined"
     ? (typeof PageShield !== "undefined" ? PageShield.createController({
         engine,
@@ -284,18 +298,19 @@
       del.textContent = "×";
       del.setAttribute("aria-label", "删除屏蔽词 " + item.word);
       del.onclick = async () => {
-        const next = {
-          global: [...(customKeywords?.global || [])],
-          works: { ...(customKeywords?.works || {}) },
-        };
-        if (item.scope === "global") {
-          next.global = next.global.filter(w => w.toLowerCase() !== item.word.toLowerCase());
-        } else if (item.key && next.works[item.key]) {
-          next.works[item.key] = next.works[item.key].filter(w => w.toLowerCase() !== item.word.toLowerCase());
-          if (!next.works[item.key].length) delete next.works[item.key];
-        }
-        customKeywords = next;
-        await chrome.storage.local.set({ customKeywords: next });
+        await mutateCustomKeywords(base => {
+          const next = {
+            global: [...(base.global || [])],
+            works: { ...(base.works || {}) },
+          };
+          if (item.scope === "global") {
+            next.global = next.global.filter(w => w.toLowerCase() !== item.word.toLowerCase());
+          } else if (item.key && next.works[item.key]) {
+            next.works[item.key] = next.works[item.key].filter(w => w.toLowerCase() !== item.word.toLowerCase());
+            if (!next.works[item.key].length) delete next.works[item.key];
+          }
+          return next;
+        });
         pageShield?.resetCache();
         refresh();
       };
@@ -811,18 +826,19 @@
       const workKey = kwWorkKey(ctx);
       const scope = $("kw-scope")?.value === "work" && workKey ? "work" : "global";
       const norm = list => PageShield.normalizeKeywordList(list);
-      const next = {
-        global: norm(customKeywords?.global),
-        works: { ...(customKeywords?.works || {}) },
-      };
-      if (scope === "work") {
-        next.works[workKey] = norm([...(next.works[workKey] || []), clean]);
-      } else {
-        next.global = norm([...next.global, clean]);
-      }
       input.value = "";
-      customKeywords = next;
-      await chrome.storage.local.set({ customKeywords: next });
+      await mutateCustomKeywords(base => {
+        const next = {
+          global: norm(base.global),
+          works: { ...(base.works || {}) },
+        };
+        if (scope === "work") {
+          next.works[workKey] = norm([...(next.works[workKey] || []), clean]);
+        } else {
+          next.global = norm([...next.global, clean]);
+        }
+        return next;
+      });
       pageShield?.resetCache();
       refresh();
     }
@@ -972,12 +988,19 @@
       // Seeking invalidates an answer. In-flight filters still use each comment's own timestamp.
       if (event.target instanceof HTMLVideoElement && event.target === videoElement()) clearAnswer(false);
     }, true);
-    setInterval(() => {
-      // A SPA can replace the fullscreen container and detach our entire subtree.
+    const syncDrawer = () => {
       if (!root.isConnected || document.fullscreenElement) placeShield();
       const before = lastPage;
       const ctx = context();
       if (before !== lastPage || !$("drawer").hidden) refresh(ctx);
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncDrawer();
+    });
+    setInterval(() => {
+      // A SPA can replace the fullscreen container and detach our entire subtree.
+      if (document.hidden && root.isConnected) return;
+      syncDrawer();
     }, 500);
   }
 
