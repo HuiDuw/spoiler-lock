@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, valid_pack_id
+from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, valid_pack_id, validate_pack_invariants
 from spoiler_lock.schemas import SpoilerPack
 
 ASSETS = ROOT / "extension/assets"
@@ -31,6 +31,9 @@ def generate():
         _, report = AntiSpoilerPackAuditor().audit_and_clean(pack.model_copy(deep=True))
         if report.findings:
             raise ValueError(f"{pid} 存在提前揭晓的内容")
+        inv_errors = validate_pack_invariants(pack, pid)
+        if inv_errors:
+            raise ValueError(inv_errors[0])
         cfg = catalog["packs"][pid]
         if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", cfg["version"]):
             raise ValueError(f"{pid} 版本号错误")

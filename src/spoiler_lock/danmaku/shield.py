@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import time
 import unicodedata
@@ -475,25 +476,28 @@ class DanmakuShield:
             if (
                 req.use_llm_l3 and meta is not None and not timed
                 and 0.40 <= conf <= 0.70
-                and self.settings.llm_mode == "openai"
-                and self.settings.api_key.strip()
-            ):
-                l3_label, l3_conf, l3_reason = await self._review_with_llm(text, meta.title, safe_ep)
-                self._l3_cache_set(cache_key, (l3_label, l3_conf, l3_reason))
-                l3_count += 1
-                decisions.append(
-                    DanmakuDecision(
-                        id=item_id,
-                        text=text,
-                        label=l3_label,
-                        blocked=l3_label != "SAFE",
-                        stage="L3_LLM_REVIEW",
-                        confidence=l3_conf,
-                        reason=l3_reason,
-                        matched_terms=matched,
-                    )
+                and self.llm.is_remote_configured(
+                    self.settings.llm_mode, self.settings.api_base, self.settings.api_key
                 )
-                continue
+            ):
+                reviewed = await self._review_with_llm(text, meta.title, safe_ep)
+                if reviewed is not None:
+                    l3_label, l3_conf, l3_reason = reviewed
+                    self._l3_cache_set(cache_key, (l3_label, l3_conf, l3_reason))
+                    l3_count += 1
+                    decisions.append(
+                        DanmakuDecision(
+                            id=item_id,
+                            text=text,
+                            label=l3_label,
+                            blocked=l3_label != "SAFE",
+                            stage="L3_LLM_REVIEW",
+                            confidence=l3_conf,
+                            reason=l3_reason,
+                            matched_terms=matched,
+                        )
+                    )
+                    continue
 
             l2_count += 1
             l2_stage = (
@@ -562,8 +566,8 @@ class DanmakuShield:
         text: str,
         title: str,
         episode: int,
-    ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str]:
-        """对灰区弹幕调用 LLM 执行精准复核。"""
+    ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float, str] | None:
+        """对灰区弹幕调用 LLM 执行精准 JSON 复核；异常或解析失败时返回 None 以保留 L2 判定且不污染缓存。"""
         sys_prompt = (
             "你是动画弹幕防剧透审核员。判断该弹幕对仅观看到指定集数的观众是否构成剧透或未来暗示。"
             "仅输出 JSON：{\"label\": \"SAFE|MILD_HINT|HARD_SPOILER\", \"reason\": \"一句话理由\"}。"
@@ -571,13 +575,29 @@ class DanmakuShield:
         usr_prompt = f"作品：《{title}》，当前观影进度：第 {episode} 集。弹幕内容：「{text}」"
         try:
             raw = await self.llm._call_openai_compatible(sys_prompt, usr_prompt)
-            if "HARD_SPOILER" in raw:
-                return ("HARD_SPOILER", 0.88, f"L3 模型复核判定强剧透: {raw[:80]}")
-            if "MILD_HINT" in raw:
-                return ("MILD_HINT", 0.78, f"L3 模型复核判定隐晦暗示: {raw[:80]}")
-            return ("SAFE", 0.85, "L3 模型复核判定为安全弹幕")
+            stripped = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw.strip(), flags=re.I)
+            label = ""
+            reason_text = ""
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, dict):
+                    label = str(parsed.get("label", "")).strip().upper()
+                    reason_text = str(parsed.get("reason", "")).strip()
+            except ValueError:
+                match = re.search(r'"label"\s*:\s*"(HARD_SPOILER|MILD_HINT|SAFE)"', raw)
+                if match:
+                    label = match.group(1)
+
+            detail = (reason_text or raw.strip())[:80]
+            if label == "HARD_SPOILER":
+                return ("HARD_SPOILER", 0.88, f"L3 模型复核判定强剧透: {detail}")
+            if label == "MILD_HINT":
+                return ("MILD_HINT", 0.78, f"L3 模型复核判定隐晦暗示: {detail}")
+            if label == "SAFE":
+                return ("SAFE", 0.85, f"L3 模型复核判定为安全弹幕: {detail}" if reason_text else "L3 模型复核判定为安全弹幕")
+            return None
         except Exception:
-            return ("SAFE", 0.60, "L3 模型调用异常，降级放行")
+            return None
 
 
 def get_sample_danmakus(pack_id: str, store: TemporalStore | None = None) -> list[DanmakuItem]:

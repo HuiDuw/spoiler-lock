@@ -24,7 +24,7 @@
     if (result.done) job.finish(false);
   });
 
-  async function filter(buffer) {
+  async function filter(buffer, onRegisterCancel = null) {
     let decoded;
     try {
       decoded = codec.decodeSegReply(buffer);
@@ -61,6 +61,14 @@
       };
       const timer = setTimeout(() => job.finish(false), timeoutMs);
       pending.set(requestId, job);
+      if (typeof onRegisterCancel === "function") {
+        onRegisterCancel(() => {
+          if (pending.delete(requestId)) {
+            clearTimeout(timer);
+            resolve(buffer);
+          }
+        });
+      }
       window.postMessage({ type: "SPOILER_LOCK_FILTER_REQUEST", requestId, items }, location.origin);
     });
   }
@@ -86,6 +94,7 @@
     #held = null;
     #filtered;
     #generation = 0;
+    #cancelFilter = null;
 
     constructor() {
       super();
@@ -101,8 +110,12 @@
           event.stopImmediatePropagation();
           this.#held = [event];
           const generation = this.#generation;
-          filter(super.response).then(result => {
+          filter(super.response, fn => {
+            if (generation === this.#generation) this.#cancelFilter = fn;
+            else fn();
+          }).then(result => {
             if (generation !== this.#generation) return;
+            this.#cancelFilter = null;
             this.#filtered = result;
             this.#segment = false;
             const events = this.#held;
@@ -118,6 +131,8 @@
 
     open(method, url, ...args) {
       this.#generation++;
+      this.#cancelFilter?.();
+      this.#cancelFilter = null;
       this.#segment = args[0] !== false && isSegment(url);
       this.#held = null;
       this.#filtered = undefined;
@@ -126,6 +141,8 @@
 
     abort() {
       this.#generation++;
+      this.#cancelFilter?.();
+      this.#cancelFilter = null;
       this.#segment = false;
       this.#held = null;
       this.#filtered = undefined;

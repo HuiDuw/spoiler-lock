@@ -212,3 +212,62 @@ def test_onnx_scorer_lru_prediction_cache_and_episode_isolation(monkeypatch) -> 
     allowed_ep6 = scorer.score("神秘黑手代号真可怕", 6, [], "steins_gate")
     assert allowed_ep6[0] != "HARD_SPOILER" or "未来剧透词" not in allowed_ep6[2]
 
+
+def test_danmaku_shield_l3_review_json_parsing_and_no_error_cache_poisoning(tmp_path: Path, monkeypatch) -> None:
+    """验证 L3 模型严格解析 JSON label（不被 reason 子串误导）且异常时不污染缓存。"""
+    import asyncio
+    from spoiler_lock.config import Settings
+    from spoiler_lock.danmaku.shield import L2ModelScorer
+
+    class _GrayL2(L2ModelScorer):
+        def score(self, text, episode, future_terms, pack_id="generic"):
+            return ("SAFE", 0.55, "L2 灰区样本", [])
+
+    store = TemporalStore(tmp_path / "l3_review.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    shield = DanmakuShield(
+        store=store,
+        settings=Settings(llm_mode="openai", api_base="http://127.0.0.1:11434/v1", api_key=""),
+        l2_scorer=_GrayL2(),
+    )
+
+    # 1. 模型返回 SAFE JSON，即使 reason 里出现 "HARD_SPOILER" 字样也不得误判
+    async def _fake_safe(*_a, **_kw):
+        return '```json\n{"label": "SAFE", "reason": "日常吐槽，并非 HARD_SPOILER"}\n```'
+
+    monkeypatch.setattr(shield.llm, "_call_openai_compatible", _fake_safe)
+    resp_ok = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="steins_gate",
+                episode=3,
+                use_llm_l3=True,
+                items=[DanmakuItem(id="g1", text="这段氛围好微妙啊")],
+            )
+        )
+    )
+    assert resp_ok.decisions[0].label == "SAFE"
+    assert resp_ok.decisions[0].blocked is False
+    assert resp_ok.decisions[0].stage == "L3_LLM_REVIEW"
+    assert len(shield._l3_cache) == 1
+
+    # 2. L3 请求抛出异常时，回退 L2 原判且绝不写入 _l3_cache
+    async def _fake_fail(*_a, **_kw):
+        raise RuntimeError("upstream down")
+
+    monkeypatch.setattr(shield.llm, "_call_openai_compatible", _fake_fail)
+    resp_err = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="steins_gate",
+                episode=3,
+                use_llm_l3=True,
+                items=[DanmakuItem(id="g2", text="另一条灰区测试弹幕")],
+            )
+        )
+    )
+    assert resp_err.decisions[0].stage == "L2_LOCAL_SCORER"
+    assert resp_err.decisions[0].label == "SAFE"
+    assert len(shield._l3_cache) == 1
+
+

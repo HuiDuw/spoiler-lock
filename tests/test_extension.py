@@ -196,3 +196,104 @@ console.log('PROTOBUF_HARDENED_OK');
         check=True,
     )
     assert "PROTOBUF_HARDENED_OK" in proc.stdout
+
+
+def test_inject_main_aborted_xhr_clears_pending_filter_via_node() -> None:
+    """验证 inject_main.js 中被 abort() 的 XHR 分片请求会即时清理 pending 定时且不回发 APPLIED。"""
+    node_bin = shutil.which("node")
+    assert node_bin is not None, "当前环境缺少 node"
+
+    codec_path = (EXT_DIR / "protobuf_codec.js").as_posix()
+    inject_path = (EXT_DIR / "inject_main.js").as_posix()
+    script = f"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const codec = require({json.dumps(codec_path)});
+const code = fs.readFileSync({json.dumps(inject_path)}, 'utf8');
+
+const segBuf = codec.buildTestSegReply([
+  {{ id: '1', progressMs: 1000, content: '第一条测试弹幕' }},
+  {{ id: '2', progressMs: 2000, content: '第二条测试弹幕' }},
+]);
+
+const posted = [];
+const listeners = new Map();
+const activeTimers = new Set();
+let nextTimerId = 1;
+
+class FakeEvent {{
+  constructor(type) {{ this.type = type; }}
+  stopImmediatePropagation() {{}}
+}}
+class FakeProgressEvent extends FakeEvent {{}}
+
+class FakeXHR {{
+  constructor() {{
+    this._listeners = new Map();
+    this.readyState = 0;
+    this.status = 0;
+    this._resp = null;
+  }}
+  addEventListener(type, fn) {{
+    if (!this._listeners.has(type)) this._listeners.set(type, []);
+    this._listeners.get(type).push(fn);
+  }}
+  dispatchEvent(ev) {{
+    for (const fn of this._listeners.get(ev.type) || []) fn.call(this, ev);
+  }}
+  open() {{}}
+  abort() {{}}
+  get response() {{ return this._resp; }}
+}}
+
+const sandbox = {{
+  ArrayBuffer,
+  Uint8Array,
+  SpoilerLockCodec: codec,
+  location: {{ origin: 'https://www.bilibili.com', href: 'https://www.bilibili.com/bangumi/play/ep1' }},
+  crypto: {{ randomUUID: () => 'req-fixed-1' }},
+  Headers,
+  Response,
+  URL,
+  Event: FakeEvent,
+  ProgressEvent: FakeProgressEvent,
+  XMLHttpRequest: FakeXHR,
+  fetch: async () => ({{ ok: false }}),
+  setTimeout: (fn) => {{ const id = nextTimerId++; activeTimers.add(id); return id; }},
+  clearTimeout: (id) => {{ activeTimers.delete(id); }},
+  addEventListener: (type, fn) => {{
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push(fn);
+  }},
+  postMessage: (msg) => {{ posted.push(msg); }},
+}};
+sandbox.window = sandbox;
+vm.runInNewContext(code, sandbox);
+
+const xhr = new sandbox.XMLHttpRequest();
+xhr.open('GET', 'https://api.bilibili.com/x/v2/dm/web/seg.so?segment_index=1');
+xhr.readyState = 4;
+xhr.status = 200;
+xhr._resp = segBuf.buffer.slice(segBuf.byteOffset, segBuf.byteOffset + segBuf.byteLength);
+xhr.dispatchEvent(new FakeEvent('readystatechange'));
+
+assert.equal(posted.length, 1);
+assert.equal(posted[0].type, 'SPOILER_LOCK_FILTER_REQUEST');
+assert.equal(activeTimers.size, 1);
+
+// 在隔离世界响应前主动 abort()：应立即清除定时器，后续不再发出 APPLIED
+xhr.abort();
+assert.equal(activeTimers.size, 0);
+assert.equal(posted.some(m => m.type === 'SPOILER_LOCK_APPLIED'), false);
+console.log('INJECT_MAIN_ABORT_CLEAN_OK');
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "INJECT_MAIN_ABORT_CLEAN_OK" in proc.stdout
+

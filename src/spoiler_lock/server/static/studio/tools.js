@@ -152,9 +152,13 @@ $("scrub").oninput = () => { $("probeSec").value = $("scrub").valueAsNumber / 10
 
 function makeObfuscatedVariants(text) {
   const chars = Array.from(String(text || "").trim());
-  const joinWith = sep => chars.length <= 1 ? chars.join("") : chars.map((ch, idx) =>
-    idx < chars.length - 1 && /[\u3400-\u9fff]/.test(ch) && /[\u3400-\u9fff]/.test(chars[idx + 1]) ? ch + sep : ch
-  ).join("");
+  const joinWith = sep => chars.length <= 1 ? chars.join("") : chars.map((ch, idx) => {
+    if (idx >= chars.length - 1) return ch;
+    const next = chars[idx + 1];
+    const isCjkPair = /[\u3400-\u9fff]/.test(ch) && /[\u3400-\u9fff]/.test(next);
+    const isAsciiPair = /[A-Za-z]/.test(ch) && /[A-Za-z0-9]/.test(next);
+    return (isCjkPair || isAsciiPair) ? ch + sep : ch;
+  }).join("");
   return [
     { name: "中点拆字(·)", text: joinWith("·") },
     { name: "斜杠拆字(/)", text: joinWith("/") },
@@ -162,7 +166,9 @@ function makeObfuscatedVariants(text) {
   ];
 }
 
+let obfuscateRevision = 0;
 $("probeObfuscate").onclick = async () => {
+  const rev = ++obfuscateRevision;
   const raw = $("probe").value.trim();
   const out = $("obfuscateOutcome");
   out.hidden = false;
@@ -190,6 +196,7 @@ $("probeObfuscate").onclick = async () => {
         position_ms: end ? null : ms,
       }),
     })));
+    if (rev !== obfuscateRevision) return;
     const blocked = results.filter(r => r.res.blocked).length;
     out.className = blocked === results.length ? "safe" : "blocked";
     const summary = blocked === results.length
@@ -198,7 +205,7 @@ $("probeObfuscate").onclick = async () => {
     const details = results.map(r => `${r.name}→${r.res.blocked ? "已拦截" : "放行"}`).join(" ｜ ");
     out.textContent = `${summary}（${details}）`;
   } catch (e) {
-    out.textContent = e.message;
+    if (rev === obfuscateRevision) out.textContent = e.message;
   }
 };
 
