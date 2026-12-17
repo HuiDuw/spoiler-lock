@@ -283,3 +283,31 @@ def test_event_replay_and_legacy(client):
         assert.throws(() => validate(pack));
       }
     """], cwd=PROJECT_ROOT, check=True)
+
+
+def test_studio_build_and_export_with_vtt(client):
+    vtt = (
+        "WEBVTT\nKind: captions\nLanguage: zh-CN\n\n"
+        "NOTE 头部注释\n\n"
+        "00:01.000 --> 00:03.500 align:center\n"
+        "<v 小满>海边的灯塔闪烁着蓝光。\n"
+    )
+    payload = {
+        "files": {"EP01.vtt": vtt, "EP02.txt": "阿澈：那不是普通的灯。"},
+        "title": "VTT测试番",
+        "pack_id": "vtt_studio_demo",
+    }
+    res = client.post("/api/studio/build", json=payload)
+    assert res.status_code == 200
+    built = res.json()
+    assert built["coverage"]["1"] == {"cues": 1, "cited": 1, "facts": 1}
+    pack = built["pack"]
+    assert pack["facts"][0]["revealed_at_ms"] == 3500
+    assert "<v" not in pack["facts"][0]["summary"]
+
+    export_res = client.post(
+        "/api/studio/export",
+        json={"pack": pack, "files": payload["files"], "approved": [f["id"] for f in pack["facts"]]},
+    )
+    assert export_res.status_code == 200
+    assert export_res.json()["pack_id"] == "vtt_studio_demo"

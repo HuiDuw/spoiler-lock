@@ -113,3 +113,78 @@ def test_anti_spoiler_pack_auditor_cleans_leaks() -> None:
     assert report.sanitized_count == 2
     assert "真凶路人" not in cleaned.facts[0].summary
     assert "最终反派" not in cleaned.facts[0].summary
+
+
+def test_vtt_and_ass_drawing_and_dynamic_format_parsing() -> None:
+    from spoiler_lock.builder.pack_builder import parse_ass, parse_vtt
+    from spoiler_lock.builder.subtitles import parse_cues
+
+    vtt_raw = """\ufeffWEBVTT - Demo Subtitles
+Kind: captions
+Language: zh-CN
+
+NOTE 这是注释块，应当被跳过
+包含多行说明
+
+STYLE
+::cue { color: white; }
+
+00:01.200 --> 00:03.500 align:start position:20%
+<v 冈伦>欢迎来到实验室<00:00:02.100>！
+
+10
+00:01:05.000 --> 00:01:08.250
+<c.yellow>红莉栖</c>：注意时间线变化。
+"""
+    vtt_lines = parse_vtt(vtt_raw)
+    assert vtt_lines == ["欢迎来到实验室！", "红莉栖：注意时间线变化。"]
+    cues = parse_cues("EP01.vtt", vtt_raw)
+    assert [c.number for c in cues] == [1, 10]
+    assert cues[0].start_ms == 1200 and cues[0].end_ms == 3500
+    assert cues[1].start_ms == 65000 and cues[1].end_ms == 68250
+
+    ass_raw = """[Events]
+Format: Start, End, Style, Text
+Comment: 0:00:00.00,0:00:01.00,Default,内部备注不要进正片
+Dialogue: 0:00:01.00,0:00:03.00,Sign,{\\p1}m 0 0 l 100 0 100 100{\\p0}
+Dialogue: 0:00:04.00,0:00:06.50,Default,{\\pos(100,200)\\p1}m 0 0 l 20 20{\\p0}真由理：嘟嘟噜！
+"""
+    ass_lines = parse_ass(ass_raw)
+    assert ass_lines == ["真由理：嘟嘟噜！"]
+    ass_cues = parse_cues("EP02.ass", ass_raw)
+    assert len(ass_cues) == 1
+    assert ass_cues[0].text == "真由理：嘟嘟噜！"
+    assert ass_cues[0].start_ms == 4000 and ass_cues[0].end_ms == 6500
+
+
+def test_pack_builder_with_vtt_end_to_end(tmp_path: Path) -> None:
+    sub_dir = tmp_path / "vtt_subs"
+    sub_dir.mkdir()
+    (sub_dir / "EP01.vtt").write_text(
+        "WEBVTT\n\n00:05.000 --> 00:08.000\n<v 阿澈>阿澈望向海面，灯塔今天亮了。\n",
+        encoding="utf-8",
+    )
+    (sub_dir / "EP02.ass").write_text(
+        "[Events]\n"
+        "Format: Start, End, Style, Text\n"
+        "Dialogue: 0:00:10.00,0:00:14.00,Sign,{\\p1}m 0 0 l 50 50{\\p0}\n"
+        "Dialogue: 0:00:15.00,0:00:18.50,Default,岚舟：原来如此，你就是接班人。\n",
+        encoding="utf-8",
+    )
+    builder = PackBuilder()
+    pack = builder.build_from_dir(
+        input_dir=sub_dir,
+        pack_id="vtt_tide_demo",
+        title="潮汐VTT测试",
+        mode="heuristic",
+        character_hints=["阿澈", "岚舟"],
+    )
+    assert pack.total_episodes == 2
+    assert len(pack.facts) == 2
+    assert pack.facts[0].revealed_at_ms == 8000
+    assert "m 0 0" not in pack.facts[1].summary
+
+    store = TemporalStore(tmp_path / "vtt.db")
+    store.ingest_pack(pack)
+    snap1 = store.get_graph_snapshot("vtt_tide_demo", 1)
+    assert {n.name for n in snap1.nodes} == {"阿澈"}

@@ -76,7 +76,7 @@ async function addFiles(items) {
     notice();
     for (const file of items) {
       if (files.has(file.name) || batch.has(file.name)) throw Error("已有同名文件，请重命名后再添加：" + file.name);
-      if (!/\.(srt|ass|ssa|txt)$/i.test(file.name)) throw Error("文件格式不支持：" + file.name);
+      if (!/\.(srt|ass|ssa|vtt|txt)$/i.test(file.name)) throw Error("文件格式不支持：" + file.name);
       if (file.size > 40000000 || files.size + batch.size >= 200) throw Error("单次最多导入 200 个文件、1000 万字符。");
       const text = new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
       batch.set(file.name, text);

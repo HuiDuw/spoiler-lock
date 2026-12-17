@@ -176,7 +176,7 @@ def serve(
 
 @app.command("build-pack")
 def build_pack(
-    input_dir: Path = typer.Option(..., "--input", "-i", help="分集字幕(.srt/.ass)或剧情文本(.txt)所在目录"),
+    input_dir: Path = typer.Option(..., "--input", "-i", help="分集字幕(.srt/.ass/.vtt)或剧情文本(.txt)所在目录"),
     pack_id: str = typer.Option(..., "--pack-id", "-p", help="生成的知识包英文 ID（如 madoka_magica）"),
     title: str = typer.Option(..., "--title", "-t", help="番剧中文名称（如 魔法少女小圆）"),
     output: Path | None = typer.Option(None, "--output", "-o", help="输出 JSON 路径，默认写入 data/packs/<pack_id>.json"),

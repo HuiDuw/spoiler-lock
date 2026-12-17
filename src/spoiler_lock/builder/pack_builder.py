@@ -14,7 +14,7 @@ from typing import Callable, Literal
 
 import httpx
 
-from spoiler_lock.builder.subtitles import Cue, parse_cues, scenes
+from spoiler_lock.builder.subtitles import Cue, clean_subtitle_text, parse_cues, scenes
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.schemas import (
     AliasEntry,
@@ -80,21 +80,34 @@ def parse_srt(content: str) -> list[str]:
 
 
 def parse_ass(content: str) -> list[str]:
-    """解析 ASS/SSA 字幕 [Events] 中的 Dialogue 行并剥离特效标签（兼容旧调用）。"""
+    """解析 ASS/SSA 字幕 [Events] 中的 Dialogue 行，支持动态 Format 列顺序与矢量绘图命令净化。"""
     lines: list[str] = []
+    start_idx, end_idx, text_idx, col_count = 1, 2, 9, 10
     for raw in content.splitlines():
-        if not raw.startswith("Dialogue:"):
+        stripped = raw.lstrip()
+        low = stripped.lower()
+        if low.startswith("format:"):
+            cols = [c.strip().lower() for c in stripped.split(":", 1)[1].split(",")]
+            if {"start", "end", "text"}.issubset(cols):
+                start_idx, end_idx, text_idx, col_count = (
+                    cols.index("start"), cols.index("end"), cols.index("text"), len(cols)
+                )
             continue
-        parts = raw.split(",", 9)
-        if len(parts) < 10:
+        if not low.startswith("dialogue:"):
             continue
-        text = parts[9]
-        text = _ASS_TAG_RE.sub("", text)
-        text = text.replace("\\N", " ").replace("\\n", " ").replace("\\h", " ")
-        cleaned = re.sub(r"\s+", " ", text).strip()
+        body = re.sub(r"^dialogue:\s*", "", stripped, flags=re.IGNORECASE)
+        parts = body.split(",", col_count - 1)
+        if len(parts) < col_count:
+            continue
+        cleaned = clean_subtitle_text(parts[text_idx])
         if cleaned:
             lines.append(cleaned)
     return lines
+
+
+def parse_vtt(content: str) -> list[str]:
+    """解析 WebVTT (.vtt) 字幕并清理头信息、注释与样式标签，返回干净对白行列表。"""
+    return [cue.text for cue in parse_cues("inline.vtt", content)]
 
 
 def parse_txt(content: str) -> list[str]:
@@ -178,13 +191,13 @@ class AntiSpoilerPackAuditor:
 
 
 def load_episode_cues(input_dir: str | Path) -> dict[int, tuple[str, list[Cue]]]:
-    """扫描输入目录内全部 .srt / .ass / .txt 文件并解析为带时间轴与编号的 Cue 列表。"""
+    """扫描输入目录内全部 .srt / .ass / .ssa / .vtt / .txt 文件并解析为带时间轴与编号的 Cue 列表。"""
     folder = Path(input_dir)
     if not folder.exists() or not folder.is_dir():
         raise ValueError(f"输入目录不存在或不可读: {input_dir}")
 
     files = {path.name: path.read_text(encoding="utf-8-sig") for path in sorted(folder.iterdir())
-             if path.is_file() and path.suffix.lower() in {".srt", ".ass", ".ssa", ".txt"}
+             if path.is_file() and path.suffix.lower() in {".srt", ".ass", ".ssa", ".vtt", ".txt"}
              and parse_episode_number(path.name) is not None}
     return parse_sources(files)
 
