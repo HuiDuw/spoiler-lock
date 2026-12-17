@@ -86,6 +86,19 @@
       pad(date.getUTCHours()) + pad(date.getUTCMinutes()) + pad(date.getUTCSeconds()) + "Z";
   }
 
+  function stableHash(text) {
+    const bytes = typeof TextEncoder !== "undefined"
+      ? new TextEncoder().encode(String(text || ""))
+      : Array.from(String(text || ""), c => c.codePointAt(0));
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b1;
+    for (const b of bytes) {
+      h1 = Math.imul(h1 ^ b, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (b + 17), 0x85ebca6b) >>> 0;
+    }
+    return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+  }
+
   /**
    * 导出符合 RFC 5545 的标准 iCalendar (.ics) 追番周更排期，自动跳过已完结及搁置/弃番作品。
    */
@@ -118,7 +131,9 @@
       const endDate = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate(), hour, minute + 30);
       const byDay = [...new Set(p.days)].filter(d => d >= 0 && d <= 6).sort((a, b) => a - b).map(d => byDayNames[d]).join(",");
       if (!byDay) continue;
-      const uid = "spoilerlock-" + (String(row.key || "item").replace(/[^A-Za-z0-9_-]/g, "-") || "item") + "@local";
+      const rawKey = String(row.key || "item");
+      const safePrefix = rawKey.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24) || "item";
+      const uid = "spoilerlock-" + safePrefix + "-" + stableHash(rawKey) + "@local";
       lines.push(
         "BEGIN:VEVENT",
         "UID:" + uid,

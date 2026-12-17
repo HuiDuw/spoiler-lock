@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本**：`v0.40.0` · **Knowledge Hub**：`r10 (36 部作品)` · **扩展包预算**：`681.2 KB / 1024 KB (66.5%)`
+> **版本**：`v0.40.0` · **Knowledge Hub**：`r10 (36 部作品)` · **扩展包预算**：`683.0 KB / 1024 KB (66.7%)`
 
 ---
 
@@ -24,8 +24,15 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.2631 | 0.253 | 0.4047 | 0.5616 | 3797.2 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2398 | 0.0551 | 1.1681 | 1.7021 | 4161.2 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.3103 | 0.2685 | 0.7023 | 0.8301 | 3219.2 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2429 | 0.0569 | 1.0598 | 1.465 | 4108.5 |
+
+### SQLite `TemporalStore` 36 包冷/热增量导入实测（WAL + SHA-256 指纹跳过）
+
+| 导入阶段 | 知识包数量 | 实测耗时 (ms) | 相对加速比 |
+|---|---|---|---|
+| 首次冷导入 (`executemany` 批量入库) | 36 | 231.81 | 1.0x |
+| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | 36 | 49.63 | **4.67x** |
 
 ---
 
@@ -33,7 +40,7 @@
 
 | 产物 / 内置资产路径 | 实测大小 (KB) | 说明 |
 |---|---|---|
-| `dist/spoiler-lock-extension.zip` | **681.2 KB** | 商店可上传分发包（占 1 MiB 预算 **66.5%**） |
+| `dist/spoiler-lock-extension.zip` | **683.0 KB** | 商店可上传分发包（占 1 MiB 预算 **66.7%**） |
 | `extension/assets/textcnn_int8.bin` | 133.2 KB | 端侧离线 INT8 TextCNN 量化权重 |
 | `extension/assets/packs_bundle.json` | 62.1 KB | 默认离线内置知识包（4 部） |
 | `extension/assets/registry.json` | 16.3 KB | Hub r10 全量 36 部目录元数据与校验和 |

@@ -458,3 +458,45 @@ def test_five_state_statuses_backup_and_filter(tmp_path):
         page.click('[data-filter="dropped"]')
         pw.expect(page.locator("article")).to_have_count(1)
         assert not errors
+
+
+def test_planner_export_ics_unique_uids_for_cjk_titles() -> None:
+    script = r"""
+    const assert = require('node:assert/strict');
+    const S = require('./extension/shelf');
+    globalThis.WatchShelf = S;
+    const P = require('./extension/planner');
+
+    const now = new Date(2026, 11, 17, 10, 0);
+    const rows = [
+      { key: 'title:孤独摇滚', title: '孤独摇滚', total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'title:夏日重现', title: '夏日重现', total: 25, episodes: [{ number: 1, done: false }] },
+      { key: 'pack:frieren_s1', title: '葬送的芙莉莲', total: 28, episodes: [{ number: 1, done: false }] },
+    ];
+    const plans = {
+      'title:孤独摇滚': { days: [6], time: '23:00', notify: true, lead: 10 },
+      'title:夏日重现': { days: [4], time: '22:30', notify: false, lead: 0 },
+      'pack:frieren_s1': { days: [5], time: '23:00', notify: true, lead: 30 },
+    };
+
+    const ics1 = P.exportIcs(rows, plans, {}, now);
+    const ics2 = P.exportIcs(rows, plans, {}, now);
+    assert.equal(ics1, ics2, '同参数导出 .ics UID 必须幂等');
+
+    const uids = [...ics1.matchAll(/^UID:(.+)$/gm)].map(m => m[1].trim());
+    assert.equal(uids.length, 3);
+    assert.equal(new Set(uids).size, 3, '同字数中文作品 UID 不得碰撞: ' + JSON.stringify(uids));
+    for (const uid of uids) {
+      assert.match(uid, /^[A-Za-z0-9_.@-]+$/);
+    }
+    console.log('PLANNER_ICS_UID_UNIQUE_OK');
+    """
+    proc = subprocess.run(
+        ["node", "-e", script],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert "PLANNER_ICS_UID_UNIQUE_OK" in proc.stdout

@@ -277,3 +277,52 @@ def test_validate_pack_invariants_catches_timeline_regressions() -> None:
         update={"spoiler_lexicon": [SpoilerTerm(term="超纲词", revealed_at_ep=5, category="plot")]}
     )
     assert any("超出总集数" in err for err in validate_invariants(bad_term))
+
+
+def test_auditor_hyphen_ascii_boundary_and_cli_audit_invariants(tmp_path: Path) -> None:
+    import json
+    from typer.testing import CliRunner
+    from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, validate_pack_invariants
+    from spoiler_lock.cli import app as cli_app
+    from spoiler_lock.schemas import Entity, EpisodeFact, SpoilerPack, SpoilerTerm
+
+    pack = SpoilerPack(
+        pack_id="aud_hyphen",
+        title="边界脱敏测试",
+        total_episodes=2,
+        entities=[Entity(id="a", name="主角", role_type="character", revealed_at_ep=1)],
+        facts=[
+            EpisodeFact(
+                id="f1",
+                revealed_at_ep=1,
+                summary="主角收到了 CD-MailX 系统通知，随后测试了 d-mail。",
+                entity_ids=["a"],
+            )
+        ],
+        spoiler_lexicon=[SpoilerTerm(term="D-Mail", revealed_at_ep=2, category="plot")],
+    )
+    assert validate_pack_invariants(pack) == []
+    cleaned, rep = AntiSpoilerPackAuditor().audit_and_clean(pack.model_copy(deep=True))
+    assert rep.sanitized_count == 1
+    assert cleaned.facts[0].summary == "主角收到了 CD-MailX 系统通知，随后测试了 [未揭晓实体]。"
+
+    # 验证 CLI `audit` 命令同步捕获时间轴倒挂不变量并退出非零
+    bad_dir = tmp_path / "bad_packs"
+    bad_dir.mkdir()
+    bad_pack = SpoilerPack(
+        pack_id="bad_cli_inv",
+        title="CLI 不变量拦截测试",
+        total_episodes=2,
+        entities=[
+            Entity(id="a", name="甲", role_type="character", revealed_at_ep=1),
+            Entity(id="b", name="乙", role_type="character", revealed_at_ep=2),
+        ],
+        facts=[EpisodeFact(id="f1", revealed_at_ep=1, summary="甲单独行动", entity_ids=["b"])],
+    )
+    (bad_dir / "bad.json").write_text(json.dumps(bad_pack.model_dump(), ensure_ascii=False), encoding="utf-8")
+    runner = CliRunner()
+    res = runner.invoke(cli_app, ["audit", str(bad_dir), "--json"])
+    assert res.exit_code != 0
+    payload = json.loads(res.stdout)
+    assert payload["ok"] is False
+    assert any("尚未登场" in msg for msg in payload["packs"][0]["findings"])

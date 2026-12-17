@@ -250,12 +250,17 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert perf["browser_int8_samples"] >= 200
     assert perf["python_p99_ms"] < 20.0
     assert perf["browser_int8_p99_ms"] < 20.0
+    assert perf["store_pack_count"] == 36
+    assert perf["store_cold_ingest_ms"] > 0
+    assert perf["store_warm_ingest_ms"] > 0
+    assert perf["store_warm_speedup"] >= 1.5
     assert summary["bundle_budget"]["textcnn_int8_bin_kb"] > 0
 
     out_md = tmp_path / "BENCHMARKS.md"
     out_md.write_text(mod.render_markdown_report(summary), encoding="utf-8")
     text = out_md.read_text(encoding="utf-8")
     assert "双端同源 INT8 推理延迟与吞吐实测" in text
+    assert "TemporalStore" in text
     assert "36 部作品" in text
     assert "12 作品" in text
     assert "84 题" in text

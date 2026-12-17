@@ -12,7 +12,12 @@ from rich.panel import Panel
 from rich.table import Table
 
 from spoiler_lock import __version__
-from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, PackBuilder, valid_pack_id
+from spoiler_lock.builder.pack_builder import (
+    AntiSpoilerPackAuditor,
+    PackBuilder,
+    valid_pack_id,
+    validate_pack_invariants,
+)
 from spoiler_lock.config import PROJECT_ROOT, get_settings
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
@@ -350,8 +355,9 @@ def audit(
     for fp in files:
         try:
             pack = SpoilerPack.model_validate(json.loads(fp.read_text(encoding="utf-8")))
+            inv_errors = validate_pack_invariants(pack, fp.name)
             _, rep = auditor.audit_and_clean(pack)
-            findings = list(rep.findings)
+            findings = [*inv_errors, *rep.findings]
             if pack.pack_id in seen_ids:
                 findings.append(f"重复 pack_id「{pack.pack_id}」(与 {seen_ids[pack.pack_id]} 冲突)")
             else:

@@ -7,12 +7,14 @@ import json
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 from spoiler_lock import __version__
 from spoiler_lock.config import PROJECT_ROOT
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
+from spoiler_lock.store.temporal_store import TemporalStore
 
 
 def _percentile(sorted_vals: list[float], pct: float) -> float:
@@ -131,6 +133,32 @@ def _measure_bundle_budget() -> dict:
     }
 
 
+def _benchmark_temporal_store_ingest() -> dict:
+    """实测 TemporalStore 对全量 36 部知识包（builtin + hub）冷导入与 SHA-256 指纹热导入耗时。"""
+    builtin_dir = PROJECT_ROOT / "data" / "packs"
+    hub_dir = PROJECT_ROOT / "hub" / "packs"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
+        store = TemporalStore(Path(tmp_dir) / "bench_store.db")
+        t_cold = time.perf_counter()
+        count = store.ingest_from_dir(builtin_dir)
+        if hub_dir.exists():
+            count += store.ingest_from_dir(hub_dir)
+        cold_ms = round((time.perf_counter() - t_cold) * 1000.0, 2)
+
+        t_warm = time.perf_counter()
+        store.ingest_from_dir(builtin_dir)
+        if hub_dir.exists():
+            store.ingest_from_dir(hub_dir)
+        warm_ms = round((time.perf_counter() - t_warm) * 1000.0, 2)
+
+    return {
+        "store_pack_count": count,
+        "store_cold_ingest_ms": cold_ms,
+        "store_warm_ingest_ms": warm_ms,
+        "store_warm_speedup": round(cold_ms / max(warm_ms, 1e-6), 2),
+    }
+
+
 def build_summary(include_perf: bool = True) -> dict:
     registry = json.loads((PROJECT_ROOT / "extension" / "assets" / "registry.json").read_text(encoding="utf-8"))
     precision = json.loads((PROJECT_ROOT / "eval" / "precision_metrics.json").read_text(encoding="utf-8"))
@@ -158,6 +186,7 @@ def build_summary(include_perf: bool = True) -> dict:
         perf = {}
         perf.update(_benchmark_python_int8(texts))
         perf.update(_benchmark_browser_int8(texts))
+        perf.update(_benchmark_temporal_store_ingest())
         summary["performance"] = perf
     return summary
 
@@ -209,6 +238,13 @@ def render_markdown_report(summary: dict) -> str:
             f"{perf.get('browser_int8_p95_ms', '-')} | {perf.get('browser_int8_p99_ms', '-')} | "
             f"{perf.get('browser_int8_throughput_per_sec', '-')} |"
         ),
+        "",
+        f"### SQLite `TemporalStore` {perf.get('store_pack_count', 36)} 包冷/热增量导入实测（WAL + SHA-256 指纹跳过）",
+        "",
+        "| 导入阶段 | 知识包数量 | 实测耗时 (ms) | 相对加速比 |",
+        "|---|---|---|---|",
+        f"| 首次冷导入 (`executemany` 批量入库) | {perf.get('store_pack_count', '-')} | {perf.get('store_cold_ingest_ms', '-')} | 1.0x |",
+        f"| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | {perf.get('store_pack_count', '-')} | {perf.get('store_warm_ingest_ms', '-')} | **{perf.get('store_warm_speedup', '-')}x** |",
         "",
         "---",
         "",
