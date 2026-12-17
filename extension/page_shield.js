@@ -10,16 +10,18 @@
   function normalizeText(raw) {
     return String(raw || "")
       .normalize("NFKC")
-      .replace(/[\u00ad\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff]/gu, "")
+      .replace(/[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff]/gu, "")
       .replace(/\s+/gu, " ")
       .trim();
   }
 
   /**
-   * 折叠汉字间 1~2 个常见拆字混淆分隔符，保留常规标点与英文词边界。
+   * 折叠汉字间 1~3 个拆字混淆分隔符及孤立 ASCII 字母拆字，保留小数与英文词边界。
    */
   function deobfuscateCjk(raw) {
-    return normalizeText(raw).replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,2}(?=[\u3400-\u9fff])/gu, "");
+    return normalizeText(raw)
+      .replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,3}(?=[\u3400-\u9fff])/gu, "")
+      .replace(/(?<=[A-Za-z])(?:[·•‧・_*~|/+]{1,2}|\.(?=[A-Za-z]))(?=[A-Za-z0-9])/gu, "");
   }
 
   /**
@@ -79,7 +81,7 @@
   }
 
   /**
-   * 使用自定义词表做 NFKC 小写包含匹配，返回命中的第一个屏蔽词或 null。
+   * 使用自定义词表做同源反混淆匹配；纯 ASCII 词施加词边界隔离防止误杀英文单词，返回命中的屏蔽词或 null。
    */
   function matchCustomKeyword(text, keywords) {
     if (!Array.isArray(keywords) || !keywords.length) return null;
@@ -87,7 +89,13 @@
     if (!clean) return null;
     for (const kw of keywords) {
       const needle = deobfuscateCjk(kw).toLowerCase();
-      if (needle && clean.includes(needle)) return kw;
+      if (!needle) continue;
+      if (/^[a-z0-9_]+$/.test(needle)) {
+        const re = new RegExp(`(?<![a-z0-9_])${needle}(?![a-z0-9_])`);
+        if (re.test(clean)) return kw;
+      } else if (clean.includes(needle)) {
+        return kw;
+      }
     }
     return null;
   }

@@ -56,7 +56,15 @@ def test_page_shield_sentence_splitting_and_auto_pause():
     }, 'title:某番', 'steins_gate');
     assert.deepEqual(activeKws, ['剧透狗', '结局杀', '牧濑红莉栖死了']);
     assert.equal(P.matchCustomKeyword('其实 牧濑红莉栖死了 太刀了', activeKws), '牧濑红莉栖死了');
+    assert.equal(P.matchCustomKeyword('牧\u034f···濑\ufe0f红莉栖死了', activeKws), '牧濑红莉栖死了');
     assert.equal(P.matchCustomKeyword('这集作画真稳', activeKws), null);
+
+    // ASCII 词边界隔离与拆字混淆折叠验证
+    const asciiKws = ['SERN', 'FB', 'L'];
+    assert.equal(P.matchCustomKeyword('S·E·R·N 阴谋要曝光了', asciiKws), 'SERN');
+    assert.equal(P.matchCustomKeyword('F/B 是谁啊', asciiKws), 'FB');
+    assert.equal(P.matchCustomKeyword('FB appears in ep20', asciiKws), 'FB');
+    assert.equal(P.matchCustomKeyword('feedback from bilibili saying hello', asciiKws), null);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 

@@ -370,3 +370,73 @@ def test_studio_build_and_export_with_vtt(client):
     )
     assert export_res.status_code == 200
     assert export_res.json()["pack_id"] == "vtt_studio_demo"
+
+
+def test_draft_store_timed_future_terms_and_simulate_cleanup(client, monkeypatch) -> None:
+    """验证 DraftStore 支持同集秒级未来词切片与 metadata 标注，且 simulate 后关闭临时 LLM 客户端。"""
+    from spoiler_lock.engine.llm_client import LLMClient
+    from spoiler_lock.schemas import AliasEntry, Entity, EpisodeFact, SpoilerPack, SpoilerTerm
+    from spoiler_lock.server.studio import DraftStore
+
+    pack = SpoilerPack(
+        pack_id="timed_draft_demo",
+        title="秒级模拟测试",
+        total_episodes=2,
+        entities=[
+            Entity(
+                id="hero",
+                name="夜行者",
+                role_type="character",
+                revealed_at_ep=1,
+                revealed_at_ms=12000,
+                aliases=[AliasEntry(alias="零号代号", revealed_at_ep=1, revealed_at_ms=12000)],
+            )
+        ],
+        facts=[
+            EpisodeFact(
+                id="f1",
+                entity_ids=["hero"],
+                summary="钟声在海边响起。",
+                revealed_at_ep=1,
+                revealed_at_ms=5000,
+            )
+        ],
+        spoiler_lexicon=[
+            SpoilerTerm(term="钟楼密匙", revealed_at_ep=1, revealed_at_ms=12000, category="plot"),
+        ],
+    )
+
+    draft = DraftStore(pack)
+    future_early = draft.get_future_spoiler_terms("timed_draft_demo", 1, 5000)
+    assert {t.term for t in future_early} == {"钟楼密匙", "夜行者", "零号代号"}
+    entity_terms = {t.term: t for t in future_early if t.entity_id == "hero"}
+    assert entity_terms["夜行者"].category == "future_entity"
+    assert entity_terms["零号代号"].category == "future_alias"
+    assert draft.get_future_spoiler_terms("timed_draft_demo", 1, 15000) == []
+
+    close_calls = 0
+    orig_aclose = LLMClient.aclose
+
+    async def _counting_aclose(self):
+        nonlocal close_calls
+        close_calls += 1
+        return await orig_aclose(self)
+
+    monkeypatch.setattr(LLMClient, "aclose", _counting_aclose)
+
+    pack_json = pack.model_dump()
+    r_early = client.post(
+        "/api/studio/simulate",
+        json={"pack": pack_json, "text": "钟楼密匙真好看", "episode": 1, "position_ms": 5000},
+    )
+    assert r_early.status_code == 200
+    assert r_early.json()["blocked"] is True
+
+    r_late = client.post(
+        "/api/studio/simulate",
+        json={"pack": pack_json, "text": "钟楼密匙真好看", "episode": 1, "position_ms": 15000},
+    )
+    assert r_late.status_code == 200
+    assert r_late.json()["blocked"] is False
+    assert close_calls == 2
+

@@ -321,13 +321,20 @@ class DraftStore:
     def get_events(self, _):
         return self.pack.events
 
-    def get_future_spoiler_terms(self, _, episode):
+    def get_future_spoiler_terms(self, _, episode: int, position_ms: int | None = None) -> list[SpoilerTerm]:
+        cutoff = moment(episode, position_ms)
         terms = list(self.pack.spoiler_lexicon)
         for e in self.pack.entities:
-            terms.append(SpoilerTerm(term=e.name, revealed_at_ep=e.revealed_at_ep, revealed_at_ms=e.revealed_at_ms))
+            terms.append(SpoilerTerm(
+                term=e.name, revealed_at_ep=e.revealed_at_ep, revealed_at_ms=e.revealed_at_ms,
+                category="future_entity", entity_id=e.id,
+            ))
             for a in e.aliases:
-                terms.append(SpoilerTerm(term=a.alias, revealed_at_ep=a.revealed_at_ep, revealed_at_ms=a.revealed_at_ms))
-        return [t for t in terms if t.revealed_at_ep > episode]
+                terms.append(SpoilerTerm(
+                    term=a.alias, revealed_at_ep=a.revealed_at_ep, revealed_at_ms=a.revealed_at_ms,
+                    category="future_alias", entity_id=e.id,
+                ))
+        return [t for t in terms if moment(t.revealed_at_ep, t.revealed_at_ms) > cutoff]
 
 
 @router.post("/api/studio/simulate")
@@ -337,10 +344,13 @@ async def simulate(data: Simulation, request: Request):
     state = request.app.state
     shield = DanmakuShield(DraftStore(data.pack), state.settings, state.danmaku_shield.l2_scorer,
                            enable_semantic=data.enable_semantic)
-    result = await shield.filter_batch(DanmakuFilterRequest(
-        pack_id=data.pack.pack_id, episode=data.episode, position_ms=data.position_ms,
-        items=[DanmakuItem(text=data.text)],
-    ))
+    try:
+        result = await shield.filter_batch(DanmakuFilterRequest(
+            pack_id=data.pack.pack_id, episode=data.episode, position_ms=data.position_ms,
+            items=[DanmakuItem(text=data.text)],
+        ))
+    finally:
+        await shield.llm.aclose()
     decision = result.decisions[0]
     for event in data.pack.events:
         if decision.reason == f"命中未揭晓事件 {event.id}":
