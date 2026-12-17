@@ -595,5 +595,17 @@ def test_shelf_hero_and_planner_skip_hold_and_dropped(tmp_path) -> None:
         assert page.locator("#work").input_value() == "title:在追作品B"
         dropped_option = page.locator('#work option[value="title:弃番作品A"]').inner_text()
         assert "已弃番，排期暂停" in dropped_option
+
+        # 验证 popup.html 对非法 apiBase URL 的协议拦截保护
+        popup = ctx.new_page()
+        popup.on("pageerror", lambda e: errors.append(str(e)))
+        popup.goto(base + "/popup.html")
+        popup.click("#advanced summary")
+        popup.select_option("#selRunMode", "local_backend")
+        popup.fill("#inpApiBase", "javascript:alert(1)")
+        popup.click("#btnSave")
+        pw.expect(popup.locator("#saveStatus")).to_contain_text("http:// 或 https://")
+        saved_base = worker.evaluate("async () => (await chrome.storage.local.get({ apiBase: '' })).apiBase")
+        assert saved_base != "javascript:alert(1)"
         assert not errors
 

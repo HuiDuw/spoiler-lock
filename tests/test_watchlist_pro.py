@@ -115,6 +115,12 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     const malEntParsed = AnimeCatalog.parseMalXml(malXmlEntities, index, 5);
     assert.equal(malEntParsed.entries[0].note, "Komi Can't Communicate &lt;script&gt;");
 
+    // 4c. 孤立 UTF-16 代理码点数字实体（如 &#55296;）不得解码为非法孤立代理字符
+    const malSurrogate = `<?xml version="1.0" encoding="UTF-8"?>
+    <myanimelist><anime><series_title>命运石之门</series_title><my_comments>测试&#55296;结束</my_comments></anime></myanimelist>`;
+    const malSurParsed = AnimeCatalog.parseMalXml(malSurrogate, index, 5);
+    assert.ok(!/[\uD800-\uDFFF]/.test(malSurParsed.entries[0].note));
+
     // 5. CSV 离线解析（BOM + 带引号逗号短评 + 中英文表头）
     const csvText = '\ufeff标题,进度,评分,状态,短评\n"孤独摇滚！",8/12,9,在看,"音乐燃, 作画太强了"\n"命运石之门",24,10,已看完,神作';
     const csvParsed = AnimeCatalog.parseCsvWatchlist(csvText, index);
@@ -125,6 +131,13 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     assert.equal(csvParsed.entries[0].note, '音乐燃, 作画太强了');
     assert.equal(csvParsed.entries[1].matched.id, 10380);
     assert.equal(csvParsed.entries[1].status, 'done');
+
+    // 5b. CSV 未加引号单元格内的双引号不应吞并后续整行
+    const csvEmbeddedQuotes = '标题,进度,评分,状态,短评\n命运石之门,24,10,已看完,称作"神作"毫不为过\n孤独摇滚！,8/12,9,在看,好看';
+    const csvQuotesParsed = AnimeCatalog.parseCsvWatchlist(csvEmbeddedQuotes, index);
+    assert.equal(csvQuotesParsed.entries.length, 2);
+    assert.equal(csvQuotesParsed.entries[0].matched.id, 10380);
+    assert.equal(csvQuotesParsed.entries[1].matched.id, 328609);
 
     // 6. Markdown 追番手账导出
     const md = AnimeCatalog.exportWatchlistMarkdown([rowA, rowB], {}, {

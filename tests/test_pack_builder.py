@@ -326,3 +326,32 @@ def test_auditor_hyphen_ascii_boundary_and_cli_audit_invariants(tmp_path: Path) 
     payload = json.loads(res.stdout)
     assert payload["ok"] is False
     assert any("尚未登场" in msg for msg in payload["packs"][0]["findings"])
+
+
+def test_heuristic_builder_ascii_word_boundary_and_openai_url_guard() -> None:
+    """验证离线字幕构建的 ASCII 词边界隔离与 OpenAI 模式 URL 协议安全检查。"""
+    import pytest
+    from spoiler_lock.builder.pack_builder import PackBuilder, parse_sources
+    from spoiler_lock.config import Settings
+
+    episodes = parse_sources({
+        "EP01.srt": "1\n00:00:01,000 --> 00:00:03,000\n旁白：大家只说了一句 hello world。\n",
+        "EP02.srt": "1\n00:00:05,000 --> 00:00:07,000\nL：我已经掌握关键线索。\n",
+    })
+    pack = PackBuilder().build(
+        episodes,
+        pack_id="ascii_hint_boundary",
+        title="边界构建测试",
+        mode="heuristic",
+        character_hints=["L"],
+    )
+    assert len(pack.entities) == 1
+    assert pack.entities[0].name == "L"
+    assert pack.entities[0].revealed_at_ep == 2
+    assert pack.facts[0].entity_ids == []
+    assert pack.facts[1].entity_ids == [pack.entities[0].id]
+
+    bad_builder = PackBuilder(Settings(api_base="file:///etc/passwd", api_key="k"))
+    with pytest.raises(ValueError, match="无效的 AI API 地址"):
+        bad_builder.build(episodes, pack_id="bad_url_pack", title="非法地址", mode="openai")
+

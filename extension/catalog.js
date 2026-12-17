@@ -144,7 +144,8 @@
       const lower = ent.toLowerCase();
       if (Object.hasOwn(XML_ENTITIES, lower)) return XML_ENTITIES[lower];
       const code = lower.startsWith("#x") ? parseInt(lower.slice(2), 16) : parseInt(lower.slice(1), 10);
-      return Number.isInteger(code) && code >= 0x20 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
+      return Number.isInteger(code) && code >= 0x20 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+        ? String.fromCodePoint(code) : full;
     });
   const cleanNote = s => String(s || "").normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 200);
   const normScore = v => {
@@ -224,7 +225,7 @@
         } else {
           cell += ch;
         }
-      } else if (ch === "\"") {
+      } else if (ch === "\"" && cell === "") {
         inQuote = true;
       } else if (ch === sep) {
         row.push(cell);

@@ -3,6 +3,16 @@ function syncVisibility(mode) {
   wrap.hidden = mode !== "local_backend";
 }
 
+function mutateCustomPacks(updater) {
+  const task = async () => {
+    const stored = await chrome.storage.local.get({ customPacks: {} });
+    const next = updater({ ...(stored.customPacks || {}) });
+    await chrome.storage.local.set({ customPacks: next });
+    return next;
+  };
+  return navigator.locks?.request ? navigator.locks.request("spoilerlock-custom-packs", task) : task();
+}
+
 function renderCustomPacks(customPacks) {
   const listEl = document.getElementById("customPacksList");
   const entries = Object.values(customPacks || {});
@@ -23,10 +33,10 @@ function renderCustomPacks(customPacks) {
     delBtn.className = "danger-mini";
     delBtn.textContent = "移除";
     delBtn.addEventListener("click", async () => {
-      const stored = await chrome.storage.local.get({ customPacks: {} });
-      const next = { ...(stored.customPacks || {}) };
-      delete next[pack.pack_id];
-      await chrome.storage.local.set({ customPacks: next });
+      await mutateCustomPacks(next => {
+        delete next[pack.pack_id];
+        return next;
+      });
     });
 
     row.appendChild(info);
@@ -166,7 +176,18 @@ function ping() {
 }
 
 el("btnSave").onclick = () => {
-  if (prefs.pending.has("apiBase")) prefs.edit("apiBase", prefs.value("apiBase").trim() || PREFERENCE_DEFAULTS.apiBase);
+  if (prefs.pending.has("apiBase")) {
+    const raw = String(prefs.value("apiBase") || "").trim() || PREFERENCE_DEFAULTS.apiBase;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+    } catch {
+      el("saveStatus").style.color = "#ac2434";
+      el("saveStatus").textContent = "本地服务地址须以 http:// 或 https:// 开头";
+      return;
+    }
+    prefs.edit("apiBase", raw);
+  }
   prefs.save();
 };
 document.getElementById("btnPing").addEventListener("click", ping);
@@ -191,10 +212,9 @@ document.getElementById("packFileInput").addEventListener("change", async (e) =>
   const importStatus = document.getElementById("importStatus");
   if (!file) return;
   try {
+    if (file.size > 4 * 1024 * 1024) throw Error("知识包文件过大（上限 4 MB）");
     const parsed = validatePack(JSON.parse(await file.text()));
-    const stored = await chrome.storage.local.get({ customPacks: {} });
-    const next = { ...(stored.customPacks || {}), [parsed.pack_id]: parsed };
-    await chrome.storage.local.set({ customPacks: next });
+    await mutateCustomPacks(next => ({ ...next, [parsed.pack_id]: parsed }));
     importStatus.style.color = "#14644f";
     importStatus.textContent = `已导入「${parsed.title}」(${parsed.pack_id})`;
   } catch (err) {
@@ -217,7 +237,9 @@ document.getElementById("downloadFeedback").onclick = async () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify(feedback,null,2)],{type:"application/json"}));
   link.download = "spoilerlock-feedback.json";
+  document.body.appendChild(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href),10000);
 };
 document.getElementById("clearFeedback").onclick = async () => {

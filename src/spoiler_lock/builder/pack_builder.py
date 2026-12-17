@@ -41,6 +41,16 @@ _EP_PATTERNS: list[re.Pattern[str]] = [
 _SRT_INDEX_RE = re.compile(r"^\d+\s*$")
 _SRT_TIME_RE = re.compile(r"^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}")
 _ASS_TAG_RE = re.compile(r"\{[^}]*\}")
+
+
+def _compile_name_pattern(name: str) -> re.Pattern[str]:
+    """为实体/剧透词条构建带 ASCII 词边界隔离的大小写不敏感正则。"""
+    pattern = re.escape(name)
+    if re.match(r"^[A-Za-z0-9_]", name):
+        pattern = r"(?<![A-Za-z0-9_])" + pattern
+    if re.search(r"[A-Za-z0-9_]$", name):
+        pattern = pattern + r"(?![A-Za-z0-9_])"
+    return re.compile(pattern, re.IGNORECASE)
 _CJK_NAME_STOPWORDS = {
     "什么", "为什么", "怎么", "这个", "那个", "这样", "那样", "大家", "我们", "你们",
     "他们", "她们", "自己", "现在", "已经", "如果", "但是", "因为", "所以", "可以",
@@ -152,13 +162,8 @@ class AntiSpoilerPackAuditor:
 
         compiled_rules: list[tuple[str, str, tuple[int, int], re.Pattern[str]]] = []
         for term, reveal in sorted(earliest.items(), key=lambda x: len(x[0]), reverse=True):
-            pattern = re.escape(term)
-            if re.match(r"^[A-Za-z0-9_]", term):
-                pattern = r"(?<![A-Za-z0-9_])" + pattern
-            if re.search(r"[A-Za-z0-9_]$", term):
-                pattern = pattern + r"(?![A-Za-z0-9_])"
             compiled_rules.append(
-                (term, term.casefold(), moment(*reveal), re.compile(pattern, re.IGNORECASE))
+                (term, term.casefold(), moment(*reveal), _compile_name_pattern(term))
             )
 
         def clean(text: str, point: tuple[int, int], field_name: str) -> str:
@@ -385,9 +390,12 @@ class PackBuilder:
         args = (ep_cues, pack_id, title.strip(), max(ep_cues), character_hints or [])
         if mode == "openai":
             try:
-                host = urlparse(self.settings.api_base).hostname
-                if not self.llm_caller and not self.settings.api_key.strip() and host not in {"localhost", "127.0.0.1", "::1"}:
-                    raise ValueError("AI 未配置 SPOILER_LOCK_API_KEY")
+                if not self.llm_caller:
+                    parsed_url = urlparse((self.settings.api_base or "").strip())
+                    if parsed_url.scheme not in {"http", "https"} or not parsed_url.hostname:
+                        raise ValueError("无效的 AI API 地址")
+                    if not self.settings.api_key.strip() and parsed_url.hostname.lower() not in {"localhost", "127.0.0.1", "::1"}:
+                        raise ValueError("AI 未配置 SPOILER_LOCK_API_KEY")
                 pack = self._build_with_openai(*args)
             except (ValueError, httpx.HTTPError) as exc:
                 if not allow_fallback:
@@ -429,6 +437,7 @@ class PackBuilder:
     ) -> SpoilerPack:
         """零成本离线构建器：保留完整片尾分场景、精确毫秒解锁与字幕 Cue 证据。"""
         candidate_names = self._infer_candidates(ep_cues, character_hints)
+        name_patterns = {name: _compile_name_pattern(name) for name in candidate_names}
         name_to_id = {name: f"char_{idx:02d}" for idx, name in enumerate(candidate_names, start=1)}
 
         first_seen: dict[str, tuple[int, int | None]] = {}
@@ -441,7 +450,7 @@ class PackBuilder:
             # 1. 遍历每条字幕精确锁定各角色首次出场时间 (ep, end_ms)
             for cue in cues:
                 for name in candidate_names:
-                    if name in cue.text:
+                    if name_patterns[name].search(cue.text):
                         cand_moment = moment(ep, cue.end_ms)
                         if name not in first_seen or cand_moment < moment(*first_seen[name]):
                             first_seen[name] = (ep, cue.end_ms)
@@ -452,7 +461,7 @@ class PackBuilder:
                 joined = "；".join(c.text for c in scene_cues)
                 start_ms, end_ms = _compute_span(scene_cues)
                 cue_ids = [c.number for c in scene_cues]
-                mentioned_ids = [name_to_id[name] for name in candidate_names if name in joined]
+                mentioned_ids = [name_to_id[name] for name in candidate_names if name_patterns[name].search(joined)]
 
                 facts.append(
                     EpisodeFact(
@@ -557,7 +566,11 @@ class PackBuilder:
             resp.raise_for_status()
             body = resp.json()
             self.tokens += int((body.get("usage") or {}).get("total_tokens") or 0)
-            return body["choices"][0]["message"]["content"]
+            choices = body.get("choices") or []
+            if not choices:
+                raise ValueError("模型响应缺少 choices")
+            content = (choices[0].get("message") or {}).get("content") or ""
+            return str(content)
 
     def extract_scene(self, system: str, prompt: str, cues: dict[int, Cue], label: str) -> dict:
         """Accept a whole scene or retry it. Never shorten a fabricated citation list."""
