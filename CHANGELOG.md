@@ -6,8 +6,15 @@
 
 ---
 
+## [0.41.0] - 2026-12-17（里程碑：架构加固 · 120 题对抗 · 56 题反混淆 · 七端同构校验）
+- **版本与工程底座治理**：精简 25 个历史碎片预发布 Releases/tags，确立单里程碑统一发版规范；消除全仓测试 warnings 并为 CI 增加 pip 缓存；跨平台扩展打包器 `scripts/build_extension_zip.py` 过滤系统临时文件并强制输出 POSIX `/` 归档路径。
+- **存储、检索与 LLM 基础设施加固**：`TemporalStore` 开启 SQLite WAL 模式、复合索引、批量 `executemany` 及包级 `SHA-256` 增量热启动跳过（保留 `fact_embeddings` 向量缓存）；`HybridRetriever` 扩展热门 Hub 概念簇并预编译单次联合 ASCII 边界正则；`LLMClient` 启用持久化连接池、瞬态重试与 429 `Retry-After` 退避，流式 SSE 错误输出脱敏且 CLI/Studio/评测/API 全链路显式 `aclose()` 清理。
+- **跨端反混淆与端侧推理增强**：`shield.py`、`textcnn_runtime.js` 与 `page_shield.js` 同步升级至 **56 题反混淆回归集**（清理 `\u034f`/`\u061c`/`\ufe00-\ufe0f` 等隐形/变体符、支持汉字 1~3 连拆字与隔离 ASCII 字母拆字折叠，保护小数/版本号/称谓与纯 ASCII 词边界）；`OnnxDanmakuScorer` 配备 2048 容量有界 LRU 预测缓存（基准脚本关闭缓存公平测速）；L3 灰区复核接入 JSON 严格解析与零缓存污染策略，Recap 远端泄密回退输出逐条审计的安全摘要。
+- **七端同构知识包校验与 120 题多番对抗基准**：`pack_builder.validate_pack_invariants()` 统一覆盖包构建、校验脚本、Hub 构建、CLI `audit/doctor`、Studio 体检、`TemporalStore` 入库与浏览器扩展；`eval/multi_anime_qa_cases.json` 扩容至 **18 作品 / 120 题**（裸奔 0 剧透率 `20.8%`，SpoilerLock Full 实现 **100.0% 0 泄露**、**100.0% 相关性命中** 与 **99.2% 实体盲化覆盖**）；字幕解析支持 `.vtt`、ASS 动态 `Format:` 列与矢量绘图净化；Studio `DraftStore` 对齐同集秒级时间切片。
+- **全链路前端与扩展可靠性修复**：`page_shield.js` 采用有界 LRU(2048)、`TreeWalker` 与离线 `ShadowRoot` 断连回收；`inject_main.js` 兼容 `/x/v2/dm/wbi/web/seg.so` 并及时清理 `open`/`abort` 请求；`protobuf_codec.js` 增加边界越界与嵌套深度防护；`popup.js`/`watch_worker.js`/`content.js` 建立 `navigator.locks` 互斥锁闭环与协议白名单；`dossier.js` 补全秒级关系边过滤、PNG 导出局部快照锁、Emoji 码点安全截断与键盘修饰键防护；`planner.js` 采用 64-bit FNV-1a 确定性 ICS UID；`catalog.js` 遵循 RFC 4180 引号解析并过滤 UTF-16 代理区码点；Web 工作台补全请求 `AbortController` 竞态隔离与回拖集数清理残留 Recap。
+
 ## [0.40.0] - 2026-12-17（里程碑：36 部知识包生态 · 84 题对抗 · 全链路工作台）
-- **Knowledge Hub 扩充至 36 部作品（Hub r10）**：覆盖《命运石之门》《魔法少女小圆》《Re:0》《葬送的芙莉莲》《巨人》《电锯人》《我推的孩子》《天国大魔境》《紫罗兰永恒花园》《咒术回战 第二季》《86 -不存在的战区-》《无职转生 第一季》《辉夜大小姐 第三季》等 36 部热门作品；`hub/catalog.json` 与 `extension/assets/registry.json` 同步 `revision: 10`，全仓通过 `SHA-256` 校验与零前向泄露审计。
+- **Knowledge Hub 扩充至 36 部作品（Hub r10）**：覆盖《命运石之门》《魔法少女小圆》《Re:0》《葬送的芙莉莲》《奇巧计程车》《电锯人》《我推的孩子》《天国大魔境》《紫罗兰永恒花园》《咒术回战 第二季》《86 -不存在的战区-》《无职转生 第一季》《辉夜大小姐 第三季》等 36 部热门作品；`hub/catalog.json` 与 `extension/assets/registry.json` 同步 `revision: 10`，全仓通过 `SHA-256` 校验与零前向泄露审计。
 - **多季番剧精准分季隔离匹配**：升级 `extension/hub_core.js` 的 `seasonsOf()` 与 `match()` 分季校验逻辑，及 `matchWatchList()` 智能联动推荐与「一键安装匹配包 / 一键更新全部」，确保 S2/S3 专包精准生效并严防跨季误匹配。
 - **全番剧动态示例弹幕与对抗评测升级**：`eval/multi_anime_qa_cases.json` 扩至 **84 题跨 12 作品**，SpoilerLock Full 实测保持 **100.0%（0 泄露）**与 **100.0% 实体盲化覆盖**；`get_sample_danmakus()` 接入 `TemporalStore` 为全仓 36 部动态生成安全/剧透/拆字演示弹幕；Web 伴看台新增实时规模状态栏与快速筛选。
 - **离线剧情档案与追番生产力增强**：`extension/dossier.js` 新增逐集变化计算 `computeEpisodeDelta()`（支持 `ArrowLeft`/`ArrowRight` 步进与 `.is-new` 高亮）、追番进度自动同步及无剧透 Markdown 笔记导出；追番中心上线 RFC 5545 日历 `.ics` 导出、防剧透知识包覆盖卡片及集中屏蔽词管理弹窗。
