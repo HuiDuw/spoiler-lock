@@ -289,3 +289,118 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert "18 作品" in text
     assert "120 题" in text
     assert "抗拆字混淆回归" in text
+
+
+def test_hybrid_concept_matcher_host_validation_and_qa_recap_hardening(tmp_path: Path, monkeypatch) -> None:
+    """验证混合检索新概念簇、Embedding 主机严格校验以及 QA/Recap 边界匹配与远端回退审计。"""
+    import asyncio
+    import httpx
+    from spoiler_lock.config import Settings
+    from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
+    from spoiler_lock.schemas import (
+        AliasEntry, Entity, EpisodeFact, QARequest, RecapRequest, SpoilerPack, SpoilerTerm,
+    )
+    from spoiler_lock.store.hybrid_retriever import LocalSemanticEmbedder, OpenAICompatibleEmbedder
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    # 1. 新 Hub 概念簇扩展与 ASCII 词边界
+    emb = LocalSemanticEmbedder()
+    assert "concept_eighty_six" in emb._expand_concepts("齐亚德联邦的鲜血女王")
+    assert "concept_code_geass" in emb._expand_concepts("黑色骑士团与ZERO")
+    assert "concept_eighty_six" not in emb._expand_concepts("198600年的记录")
+
+    # 2. 防止 localhost.evil.example 绕过无 api_key 检查，同时放行 127.0.0.1
+    spoof = OpenAICompatibleEmbedder(api_base="https://localhost.evil.example/v1", api_key="", model="test")
+    spoof.embed("测试文本")
+    assert spoof.using_fallback is True
+
+    called_local = False
+
+    def _ok_client():
+        def handler(_req: httpx.Request) -> httpx.Response:
+            nonlocal called_local
+            called_local = True
+            return httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0, 0.0, 0.0]}]})
+
+        return httpx.Client(transport=httpx.MockTransport(handler))
+
+    local_emb = OpenAICompatibleEmbedder(
+        api_base="http://127.0.0.1:11434/v1",
+        api_key="",
+        model="bge-m3",
+        client_factory=_ok_client,
+    )
+    vec = local_emb.embed("测试本地模型")
+    assert called_local is True
+    assert local_emb.using_fallback is False
+    assert abs(float(vec[0]) - 1.0) < 1e-6
+
+    # 3. QA 实体识别词边界与 Recap 远端泄密回退净化
+    store = TemporalStore(tmp_path / "hardening.db")
+    pack = SpoilerPack(
+        pack_id="boundary_recap_pack",
+        title="边界测试番",
+        total_episodes=4,
+        entities=[
+            Entity(
+                id="det_l",
+                name="神秘侦探",
+                aliases=[AliasEntry(alias="L", revealed_at_ep=1)],
+                profiles=[],
+                revealed_at_ep=1,
+            ),
+            Entity(
+                id="future_boss",
+                name="未来真凶代号",
+                revealed_at_ep=4,
+            ),
+        ],
+        facts=[
+            EpisodeFact(
+                id="f1",
+                revealed_at_ep=1,
+                entity_ids=["det_l"],
+                tags=["日常"],
+                summary="第一集主角只是正常说了一声 hello world。",
+            ),
+        ],
+        spoiler_lexicon=[
+            SpoilerTerm(term="未来绝密结局", revealed_at_ep=4, category="plot"),
+        ],
+    )
+    store.ingest_pack(pack)
+    engine = AntiSpoilerQAEngine(
+        store,
+        Settings(llm_mode="openai", api_base="https://api.example.invalid/v1", api_key="sk-test", model="test"),
+    )
+
+    # 查询仅含 hello（子串含 L），不得命中单字母别名 L
+    monkeypatch.setattr(engine.llm, "_call_openai_compatible", lambda *_a, **_kw: _async_str("截至第 1 集暂无异常。"))
+    qa_resp = asyncio.run(engine.answer(QARequest(pack_id="boundary_recap_pack", episode=1, query="hello")))
+    assert all(m.entity_id != "det_l" for m in qa_resp.masking_trace.mappings)
+
+    # Recap 远端大模型泄密时回退到经审计的离线安全摘要
+    monkeypatch.setattr(
+        engine.llm,
+        "_call_openai_compatible",
+        lambda *_a, **_kw: _async_str("泄密回答：其实幕后黑手就是未来真凶代号，触发未来绝密结局。"),
+    )
+    recap_resp = asyncio.run(
+        engine.recap(
+            RecapRequest(
+                pack_id="boundary_recap_pack",
+                from_ep=1,
+                to_ep=1,
+                runtime_llm={"mode": "openai", "api_base": "https://api.example.invalid/v1", "api_key": "k", "model": "m"},
+            )
+        )
+    )
+    assert recap_resp.guardrail_report.passed is False
+    assert "未来真凶代号" not in recap_resp.summary
+    assert "未来绝密结局" not in recap_resp.summary
+    assert "《边界测试番》第 1 集无剧透前情提要" in recap_resp.summary
+
+
+async def _async_str(val: str) -> str:
+    return val
+

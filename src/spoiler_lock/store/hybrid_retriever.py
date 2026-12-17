@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from typing import Callable, Iterable
+from urllib.parse import urlparse
 
 import httpx
 import numpy as np
@@ -36,8 +37,32 @@ _SEMANTIC_CONCEPT_CLUSTERS: list[tuple[str, tuple[str, ...]]] = [
     ("concept_chainsaw_devil", ("电锯恶魔", "波奇塔", "公安对魔", "电次", "玛奇玛", "早川秋", "帕瓦")),
     ("concept_deathnote_kira", ("黑色笔记本", "写名字就会死", "基拉", "夜神月", "琉克", "死神笔记本")),
     ("concept_jjk_shibuya", ("涩谷事变", "无量空处", "狱门疆", "五条悟", "夏油杰", "虎杖悠仁", "伏黑惠")),
+    ("concept_eighty_six", ("先锋战队", "送葬者", "鲜血女王", "黑羊", "无人军团", "齐亚德联邦", "辛", "蕾娜", "86")),
+    ("concept_code_geass", ("黑色骑士团", "反叛的鲁路修", "鲁路修", "zero", "geass", "朱雀", "c.c.", "布里塔尼亚")),
 ]
 
+_CONCEPT_TRIGGER_MAP: dict[str, tuple[str, ...]] = {}
+_raw_triggers: dict[str, list[str]] = defaultdict(list)
+for _cid, _triggers in _SEMANTIC_CONCEPT_CLUSTERS:
+    for _t in _triggers:
+        _k = _t.lower()
+        if _cid not in _raw_triggers[_k]:
+            _raw_triggers[_k].append(_cid)
+_CONCEPT_TRIGGER_MAP = {k: tuple(v) for k, v in _raw_triggers.items()}
+
+
+def _build_concept_pattern(triggers: Iterable[str]) -> re.Pattern[str]:
+    """按长度降序编译概念簇触发词单次联合正则，对纯 ASCII 词条施加边界隔离。"""
+    parts: list[str] = []
+    for term in sorted(triggers, key=len, reverse=True):
+        esc = re.escape(term)
+        if re.fullmatch(r"[a-z0-9_]+", term):
+            esc = rf"(?<![a-z0-9_]){esc}(?![a-z0-9_])"
+        parts.append(esc)
+    return re.compile("|".join(parts))
+
+
+_CONCEPT_TRIGGER_RE = _build_concept_pattern(_CONCEPT_TRIGGER_MAP)
 _TOKEN_RE = re.compile(r"[a-z0-9_]+|[\u4e00-\u9fff]{1,3}")
 
 
@@ -49,12 +74,11 @@ class LocalSemanticEmbedder:
         self.model_key = f"local_hash_{dim}"
 
     def _expand_concepts(self, text: str) -> list[str]:
-        lowered = text.lower()
-        concepts: list[str] = []
-        for cid, triggers in _SEMANTIC_CONCEPT_CLUSTERS:
-            if any(t.lower() in lowered for t in triggers):
-                concepts.append(cid)
-        return concepts
+        seen: dict[str, None] = {}
+        for m in _CONCEPT_TRIGGER_RE.finditer(text.lower()):
+            for cid in _CONCEPT_TRIGGER_MAP[m.group(0)]:
+                seen[cid] = None
+        return list(seen)
 
     def embed(self, text: str) -> np.ndarray:
         vec = np.zeros(self.dim, dtype=np.float32)
@@ -109,10 +133,10 @@ class OpenAICompatibleEmbedder:
         self.using_fallback = False
 
     def _post_embeddings(self, texts: list[str]) -> list[np.ndarray]:
+        hostname = (urlparse(self.api_base).hostname or "").lower()
         if not self.api_base or (
             not self.api_key.strip()
-            and "127.0.0.1" not in self.api_base
-            and "localhost" not in self.api_base
+            and hostname not in {"127.0.0.1", "localhost", "::1"}
         ):
             raise ValueError("Embedding API 未配置")
 

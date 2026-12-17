@@ -70,6 +70,12 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     assert.equal(summary.topWatched[0].title, '命运石之门');
     assert.equal(summary.topRated[0].note, '神作！');
 
+    // 3b. Emoji 代理对安全截断验证：不得劈碎 UTF-16 代理对产生孤立代理字符
+    const fakeCtx = { measureText: s => ({ width: s.length * 10 }) };
+    const clipped = Card.clipText(fakeCtx, '命运石之门🔥🔥🔥🔥🔥', 100);
+    assert.equal(clipped, '命运石之门🔥🔥…');
+    assert.ok(!/(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF])/.test(clipped));
+
     // 4. MAL XML 离线解析（含 CDATA、XML 实体、五态映射与 50 条截断）
     const malXml = `<?xml version="1.0" encoding="UTF-8"?>
     <myanimelist>

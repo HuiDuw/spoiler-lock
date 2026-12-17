@@ -27,10 +27,15 @@ async function api(path, data) {
   const res = await fetch("/api/studio/" + path, data ? {
     method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)
   } : {});
-  const result = await res.json();
+  const raw = await res.text();
+  let result = {};
+  if (raw) {
+    try { result = JSON.parse(raw); }
+    catch { result = { detail: raw.slice(0, 200) }; }
+  }
   if (!res.ok) {
     const err = Array.isArray(result.detail) ? result.detail[0] : null;
-    throw Error(err ? err.loc.slice(2).join(" / ") + "　" + err.msg : result.detail || "数据格式有误");
+    throw Error(err ? err.loc.slice(2).join(" / ") + "　" + err.msg : result.detail || `HTTP ${res.status}`);
   }
   return result;
 }
@@ -311,7 +316,9 @@ $("export").onclick = () => run($("export"),"正在核验…",async () => {
   const link = el("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
   link.download = pack.pack_id + ".json";
+  document.body.appendChild(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href),30000);
   dirty = false;
   notice("已生成 " + link.download + "，可在 SpoilerLock 扩展中导入。",true);

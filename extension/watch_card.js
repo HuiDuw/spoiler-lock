@@ -66,12 +66,12 @@
   }
 
   function clipText(ctx, text, maxWidth) {
-    let s = String(text || "");
-    if (ctx.measureText(s).width <= maxWidth) return s;
-    while (s.length > 1 && ctx.measureText(s + "…").width > maxWidth) {
-      s = s.slice(0, -1);
+    const chars = Array.from(String(text || ""));
+    if (ctx.measureText(chars.join("")).width <= maxWidth) return chars.join("");
+    while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > maxWidth) {
+      chars.pop();
     }
-    return s + "…";
+    return chars.join("") + "…";
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -203,7 +203,7 @@
     return canvas;
   }
 
-  const api = { buildSummary, renderCanvas, formatDuration };
+  const api = { buildSummary, renderCanvas, formatDuration, clipText };
   root.WatchCard = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
