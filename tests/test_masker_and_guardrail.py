@@ -71,3 +71,35 @@ def test_guardrail_generic_event_cooccurrence_and_leading_confirm(tmp_path: Path
         store=store,
     )
     assert rep_revealed.passed
+
+
+def test_entity_masker_case_insensitive_and_ascii_word_boundaries(tmp_path: Path) -> None:
+    from spoiler_lock.schemas import GraphNodeView
+
+    store = TemporalStore(tmp_path / "mask_ci.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    nodes = store.get_revealed_entities("steins_gate", 5)
+
+    masker = EntityMasker(nodes=nodes, show_titles=store.get_pack_titles("steins_gate"))
+    text = "关于 sern 与 steins;gate 的调查中，Sern 与助手展开了讨论。"
+    masked = masker.mask(text)
+    assert "sern" not in masked.lower()
+    assert "steins;gate" not in masked.lower()
+    restored = masker.unmask(masked)
+    assert "SERN" in restored
+
+    # 构造含短 ASCII 代号 L 与 FB 的实体，验证不误伤 HTML / foobar / afbc
+    ascii_nodes = [
+        GraphNodeView(id="detective_l", name="L", role_type="character", revealed_at_ep=1, aliases=[], summary="侦探"),
+        GraphNodeView(id="codename_fb", name="FB", role_type="character", revealed_at_ep=1, aliases=[], summary="代号"),
+    ]
+    ascii_masker = EntityMasker(nodes=ascii_nodes)
+    mixed = "HTML 页面里的 foobar 与 afbc 不应被替换，但 L 怀疑关于 fb 的线索。"
+    masked_ascii = ascii_masker.mask(mixed)
+    assert "HTML" in masked_ascii
+    assert "foobar" in masked_ascii
+    assert "afbc" in masked_ascii
+    assert "[CHAR_01]" in masked_ascii
+    assert "[CHAR_02]" in masked_ascii
+    restored_ascii = ascii_masker.unmask(masked_ascii)
+    assert "L 怀疑关于 FB 的线索" in restored_ascii

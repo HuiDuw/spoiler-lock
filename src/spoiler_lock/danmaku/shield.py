@@ -378,7 +378,7 @@ class DanmakuShield:
             hit = semantic.check(text, at) if semantic else None
             # Preserve the scorer's hard future-term decision even for a semantic hint.
             lowered = text.lower()
-            if hit and not any((nt := _normalized_term_cached(t.term)) and nt.lower() in lowered for t in future_terms):
+            if hit and not any(matches_normalized_term(text, lowered, t.term) for t in future_terms):
                 label, reason, score = hit
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -399,7 +399,7 @@ class DanmakuShield:
 
             # --- L1：极速规则快通 ---
             fast = self._is_l1_fast_pass(text) and not any(
-                (nt := _normalized_term_cached(term.term)) and nt.casefold() in text.casefold()
+                matches_normalized_term(text, lowered, term.term)
                 for term in future_terms
             )
             verdict = review(text, False) if fast and use_risk and len(text) >= 4 else None

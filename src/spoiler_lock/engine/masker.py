@@ -8,6 +8,16 @@ from typing import Iterable
 from spoiler_lock.schemas import GraphNodeView, MaskMappingItem
 
 
+def _term_pattern(term: str) -> str:
+    """为实体/番剧词条生成带 ASCII 词边界隔离的正则片段，防止短英文代号误伤普通单词。"""
+    escaped = re.escape(term)
+    if re.match(r"^[A-Za-z0-9_]", term):
+        escaped = r"(?<![A-Za-z0-9_])" + escaped
+    if re.search(r"[A-Za-z0-9_]$", term):
+        escaped = escaped + r"(?![A-Za-z0-9_])"
+    return escaped
+
+
 class EntityMasker:
     """基于最长优先单次正则的实体双向盲化器。
 
@@ -21,8 +31,10 @@ class EntityMasker:
         show_titles: Iterable[str] = (),
     ) -> None:
         self._term_to_placeholder: dict[str, str] = {}
+        self._term_lower_to_placeholder: dict[str, str] = {}
         self._placeholder_to_name: dict[str, str] = {}
         self._mappings: list[MaskMappingItem] = []
+        canonical_terms: list[str] = []
 
         # 1. 注册番剧标题与别名
         title_terms = sorted({t.strip() for t in show_titles if t and t.strip()}, key=len, reverse=True)
@@ -30,7 +42,11 @@ class EntityMasker:
             show_ph = "[SHOW_01]"
             self._placeholder_to_name[show_ph] = title_terms[0]
             for term in title_terms:
+                cf = term.casefold()
                 self._term_to_placeholder[term] = show_ph
+                if cf not in self._term_lower_to_placeholder:
+                    self._term_lower_to_placeholder[cf] = show_ph
+                    canonical_terms.append(term)
             self._mappings.append(
                 MaskMappingItem(
                     placeholder=show_ph,
@@ -55,8 +71,11 @@ class EntityMasker:
             all_terms = [node.name, *node.aliases]
             for term in all_terms:
                 cleaned = term.strip()
-                if cleaned and cleaned not in self._term_to_placeholder:
+                cf = cleaned.casefold()
+                if cleaned and cf not in self._term_lower_to_placeholder:
                     self._term_to_placeholder[cleaned] = ph
+                    self._term_lower_to_placeholder[cf] = ph
+                    canonical_terms.append(cleaned)
 
             self._mappings.append(
                 MaskMappingItem(
@@ -67,11 +86,11 @@ class EntityMasker:
                 )
             )
 
-        # 3. 按字符串长度降序编译单次扫描正则，避免“牧濑红莉栖”与“红莉栖”子串冲突
-        sorted_terms = sorted(self._term_to_placeholder.keys(), key=len, reverse=True)
+        # 3. 按字符串长度降序编译单次扫描正则（大小写不敏感 + ASCII 边界隔离）
+        sorted_terms = sorted(canonical_terms, key=len, reverse=True)
         if sorted_terms:
-            pattern_str = "|".join(re.escape(t) for t in sorted_terms)
-            self._mask_pattern: re.Pattern[str] | None = re.compile(pattern_str)
+            pattern_str = "|".join(_term_pattern(t) for t in sorted_terms)
+            self._mask_pattern: re.Pattern[str] | None = re.compile(pattern_str, re.IGNORECASE)
         else:
             self._mask_pattern = None
 
@@ -92,7 +111,7 @@ class EntityMasker:
 
         def _replace(match: re.Match[str]) -> str:
             matched = match.group(0)
-            ph = self._term_to_placeholder[matched]
+            ph = self._term_lower_to_placeholder.get(matched.casefold()) or self._term_to_placeholder[matched]
             self._matched_by_ph[ph].add(matched)
             return ph
 

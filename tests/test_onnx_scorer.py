@@ -85,3 +85,47 @@ def test_danmaku_shield_l3_cache_bounded_lru_and_shared_matcher(tmp_path: Path) 
     cleaned_obf = normalize_danmaku_text("约·翰·提·托·真·身就是她")
     hits_cjk, ep_cjk = match_future_terms(cleaned_obf, cleaned_obf.lower(), terms, base_episode=5)
     assert hits_cjk == ["约翰提托真身"] and ep_cjk == 14
+
+    # 验证 Shield 边界感知匹配：普通英文子串 "afbc" 在 steins_gate EP05 下不被未来词 "FB" 误拦，而独立 "fb" 仍被严格拦截
+    import asyncio
+
+    resp_boundary = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="steins_gate",
+                episode=5,
+                items=[
+                    DanmakuItem(id="b1", text="afbc"),
+                    DanmakuItem(id="b2", text="fb"),
+                ],
+            )
+        )
+    )
+    assert resp_boundary.decisions[0].blocked is False
+    assert resp_boundary.decisions[1].blocked is True
+
+    # 验证自定义未来 ASCII 短词 "AT" 下，包含该子串的短安全词 "CHAT" 准确走 L1_FAST_PASS 放行
+    from spoiler_lock.schemas import SpoilerPack
+
+    custom_pack = SpoilerPack(
+        pack_id="ascii_boundary_pack",
+        title="ASCII 边界测试",
+        total_episodes=2,
+        spoiler_lexicon=[SpoilerTerm(term="AT", revealed_at_ep=2, category="plot")],
+    )
+    store.ingest_pack(custom_pack)
+    resp_custom = asyncio.run(
+        shield.filter_batch(
+            DanmakuFilterRequest(
+                pack_id="ascii_boundary_pack",
+                episode=1,
+                items=[
+                    DanmakuItem(id="c1", text="CHAT"),
+                    DanmakuItem(id="c2", text="关于AT的线索"),
+                ],
+            )
+        )
+    )
+    assert resp_custom.decisions[0].blocked is False
+    assert resp_custom.decisions[0].stage == "L1_FAST_PASS"
+    assert resp_custom.decisions[1].blocked is True
