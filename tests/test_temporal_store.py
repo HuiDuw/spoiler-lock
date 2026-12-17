@@ -52,3 +52,99 @@ def test_search_facts_respects_hard_episode_cutoff(tmp_path: Path) -> None:
     joined = "\n".join(f.summary for f in facts_5)
     assert "Barrel Titor" not in joined
     assert "亲生女儿" not in joined
+
+
+def test_ingest_pack_fingerprint_skips_unchanged_and_preserves_embeddings(tmp_path: Path) -> None:
+    import json
+    from spoiler_lock.schemas import SpoilerPack
+
+    store = TemporalStore(tmp_path / "fp.db")
+    raw = json.loads((PROJECT_ROOT / "data" / "packs" / "steins_gate.json").read_text(encoding="utf-8"))
+    pack = SpoilerPack.model_validate(raw)
+
+    assert store.ingest_pack(pack) is True
+    # 触发写入 fact_embeddings 缓存
+    hits = store.search_facts("steins_gate", 5, "电话微波炉", top_k=3, mode="hybrid")
+    assert hits
+    with store._connect() as conn:
+        emb_count_before = conn.execute("SELECT COUNT(*) FROM fact_embeddings WHERE pack_id = 'steins_gate'").fetchone()[0]
+    assert emb_count_before > 0
+
+    # 内容未变化时再次导入应当跳过重导，并保留已计算的向量缓存
+    assert store.ingest_pack(pack) is False
+    with store._connect() as conn:
+        emb_count_after = conn.execute("SELECT COUNT(*) FROM fact_embeddings WHERE pack_id = 'steins_gate'").fetchone()[0]
+    assert emb_count_after == emb_count_before
+
+    # 修改内容后应触发重新导入并刷新描述
+    updated = pack.model_copy(update={"description": pack.description + " [v2]"})
+    assert store.ingest_pack(updated) is True
+    assert store.get_pack_meta("steins_gate").description.endswith("[v2]")
+
+
+def test_get_revealed_entities_window_profile_order(tmp_path: Path) -> None:
+    from spoiler_lock.schemas import Entity, EntityProfile, EpisodeFact, SpoilerPack
+
+    pack = SpoilerPack(
+        pack_id="window_demo",
+        title="窗口测试番",
+        total_episodes=3,
+        entities=[
+            Entity(
+                id="hero",
+                name="主角",
+                revealed_at_ep=1,
+                revealed_at_ms=1000,
+                profiles=[
+                    EntityProfile(revealed_at_ep=1, revealed_at_ms=1000, summary="第1集初登场"),
+                    EntityProfile(revealed_at_ep=2, revealed_at_ms=5000, summary="第2集5秒状态"),
+                    EntityProfile(revealed_at_ep=2, revealed_at_ms=30000, summary="第2集30秒状态"),
+                    EntityProfile(revealed_at_ep=2, revealed_at_ms=None, summary="第2集集末最终状态"),
+                ],
+            )
+        ],
+        facts=[EpisodeFact(id="f1", revealed_at_ep=1, summary="序幕", entity_ids=["hero"])],
+    )
+    store = TemporalStore(tmp_path / "win.db")
+    assert store.ingest_pack(pack) is True
+
+    assert store.get_revealed_entities("window_demo", 2, position_ms=10000)[0].summary == "第2集5秒状态"
+    assert store.get_revealed_entities("window_demo", 2, position_ms=40000)[0].summary == "第2集30秒状态"
+    assert store.get_revealed_entities("window_demo", 2, position_ms=None)[0].summary == "第2集集末最终状态"
+    assert store.get_revealed_entities("window_demo", 3, position_ms=None)[0].summary == "第2集集末最终状态"
+
+
+def test_get_pack_meta_direct_and_missing(tmp_path: Path) -> None:
+    import pytest
+
+    store = _make_store(tmp_path)
+    meta = store.get_pack_meta("steins_gate")
+    assert meta.pack_id == "steins_gate"
+    assert meta.entity_count >= 10
+    assert meta.fact_count >= 20
+    with pytest.raises(ValueError, match="未找到知识包"):
+        store.get_pack_meta("not_exists_pack")
+
+
+def test_concurrent_reads_and_writes_under_wal(tmp_path: Path) -> None:
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+    from spoiler_lock.schemas import SpoilerPack
+
+    store = _make_store(tmp_path)
+    pack = SpoilerPack.model_validate(
+        json.loads((PROJECT_ROOT / "data" / "packs" / "steins_gate.json").read_text(encoding="utf-8"))
+    )
+
+    def read_task(_i: int) -> bool:
+        snap = store.get_graph_snapshot("steins_gate", 6)
+        facts = store.search_facts("steins_gate", 6, "电话微波炉", top_k=3, mode="hybrid")
+        return bool(snap.nodes and facts)
+
+    def write_task(_i: int) -> bool:
+        return store.ingest_pack(pack, force=True)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(read_task, i) for i in range(40)] + [pool.submit(write_task, i) for i in range(4)]
+        results = [f.result() for f in futures]
+    assert all(results)

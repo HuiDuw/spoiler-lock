@@ -56,6 +56,12 @@ def _extract_cjk_ngrams(text: str) -> list[str]:
     return tokens
 
 
+def _compute_pack_fingerprint(pack: SpoilerPack) -> str:
+    """对知识包内容计算规范化 SHA-256 指纹，用于幂等增量导入与热缓存保留。"""
+    canonical = json.dumps(pack.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 class TemporalStore:
     """基于 SQLite 的严格时间切片知识库。
 
@@ -73,9 +79,10 @@ class TemporalStore:
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         """创建数据库连接并在上下文结束时自动提交/回滚且关闭文件句柄。"""
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=5.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA busy_timeout = 5000;")
         try:
             yield conn
             conn.commit()
@@ -86,8 +93,11 @@ class TemporalStore:
             conn.close()
 
     def _init_schema(self) -> None:
-        """初始化 SQLite 表结构与索引。"""
+        """初始化 SQLite 表结构、WAL 并发日志模式与复合索引。"""
         with self._connect() as conn:
+            if str(self.db_path) != ":memory:":
+                conn.execute("PRAGMA journal_mode = WAL;")
+                conn.execute("PRAGMA synchronous = NORMAL;")
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS packs (
@@ -95,7 +105,8 @@ class TemporalStore:
                     title TEXT NOT NULL,
                     aliases_json TEXT NOT NULL,
                     total_episodes INTEGER NOT NULL,
-                    description TEXT NOT NULL
+                    description TEXT NOT NULL,
+                    content_sha256 TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS plot_events (
@@ -169,8 +180,11 @@ class TemporalStore:
                     FOREIGN KEY (pack_id) REFERENCES packs(pack_id) ON DELETE CASCADE
                 );
 
+                CREATE INDEX IF NOT EXISTS idx_entities_ep ON entities(pack_id, revealed_at_ep);
+                CREATE INDEX IF NOT EXISTS idx_profiles_lookup ON entity_profiles(pack_id, entity_id, revealed_at_ep);
                 CREATE INDEX IF NOT EXISTS idx_facts_ep ON facts(pack_id, revealed_at_ep);
                 CREATE INDEX IF NOT EXISTS idx_edges_ep ON edges(pack_id, valid_from_ep, valid_to_ep);
+                CREATE INDEX IF NOT EXISTS idx_foreshadowings_ep ON foreshadowings(pack_id, planted_ep);
                 CREATE INDEX IF NOT EXISTS idx_lexicon_ep ON spoiler_lexicon(pack_id, revealed_at_ep);
 
                 CREATE TABLE IF NOT EXISTS fact_embeddings (
@@ -188,6 +202,7 @@ class TemporalStore:
 
             # 旧版数据库原地升级，NULL 时刻表示整集结束。
             for table, columns in {
+                "packs": {"content_sha256": "TEXT"},
                 "entities": {"revealed_at_ms": "INTEGER"},
                 "entity_profiles": {"revealed_at_ms": "INTEGER"},
                 "spoiler_lexicon": {"revealed_at_ms": "INTEGER"},
@@ -200,17 +215,27 @@ class TemporalStore:
                     if name not in existing:
                         conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
-    def ingest_pack(self, pack: SpoilerPack) -> None:
-        """幂等导入或更新一部番剧的时间切片知识包。"""
+    def ingest_pack(self, pack: SpoilerPack, *, force: bool = False) -> bool:
+        """幂等导入或更新一部番剧的时间切片知识包；内容未变化时跳过重导并保留向量缓存。"""
         from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor
+
+        fingerprint = _compute_pack_fingerprint(pack)
+        if not force:
+            with self._connect() as conn:
+                existing = conn.execute(
+                    "SELECT content_sha256 FROM packs WHERE pack_id = ?",
+                    (pack.pack_id,),
+                ).fetchone()
+                if existing is not None and existing["content_sha256"] == fingerprint:
+                    return False
 
         pack, _ = AntiSpoilerPackAuditor().audit_and_clean(pack.model_copy(deep=True))
         with self._connect() as conn:
             conn.execute("DELETE FROM packs WHERE pack_id = ?", (pack.pack_id,))
             conn.execute(
                 """
-                INSERT INTO packs (pack_id, title, aliases_json, total_episodes, description)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO packs (pack_id, title, aliases_json, total_episodes, description, content_sha256)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
                     pack.pack_id,
@@ -218,109 +243,134 @@ class TemporalStore:
                     json.dumps(pack.aliases, ensure_ascii=False),
                     pack.total_episodes,
                     pack.description,
+                    fingerprint,
                 ),
             )
 
             if pack.events:
-                conn.execute("INSERT INTO plot_events VALUES (?, ?)", (
-                    pack.pack_id, json.dumps([e.model_dump() for e in pack.events], ensure_ascii=False)))
-
-            for entity in pack.entities:
-                aliases_payload = [a.model_dump() for a in entity.aliases]
                 conn.execute(
+                    "INSERT INTO plot_events VALUES (?, ?)",
+                    (pack.pack_id, json.dumps([e.model_dump() for e in pack.events], ensure_ascii=False)),
+                )
+
+            if pack.entities:
+                conn.executemany(
                     """
                     INSERT INTO entities (pack_id, entity_id, name, role_type, revealed_at_ep, aliases_json, revealed_at_ms)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        pack.pack_id,
-                        entity.id,
-                        entity.name,
-                        entity.role_type,
-                        entity.revealed_at_ep,
-                        json.dumps(aliases_payload, ensure_ascii=False),
-                        entity.revealed_at_ms,
-                    ),
+                    [
+                        (
+                            pack.pack_id,
+                            entity.id,
+                            entity.name,
+                            entity.role_type,
+                            entity.revealed_at_ep,
+                            json.dumps([a.model_dump() for a in entity.aliases], ensure_ascii=False),
+                            entity.revealed_at_ms,
+                        )
+                        for entity in pack.entities
+                    ],
                 )
-                for prof in entity.profiles:
-                    conn.execute(
+                profile_rows = [
+                    (pack.pack_id, entity.id, prof.revealed_at_ep, prof.summary, prof.revealed_at_ms)
+                    for entity in pack.entities
+                    for prof in entity.profiles
+                ]
+                if profile_rows:
+                    conn.executemany(
                         """
                         INSERT INTO entity_profiles (pack_id, entity_id, revealed_at_ep, summary, revealed_at_ms)
                         VALUES (?, ?, ?, ?, ?)
                         """,
-                        (pack.pack_id, entity.id, prof.revealed_at_ep, prof.summary, prof.revealed_at_ms),
+                        profile_rows,
                     )
 
-            for edge in pack.edges:
-                conn.execute(
+            if pack.edges:
+                conn.executemany(
                     """
                     INSERT INTO edges (pack_id, edge_id, source, target, relation, valid_from_ep, valid_to_ep, evidence, valid_from_ms)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        pack.pack_id,
-                        edge.id,
-                        edge.source,
-                        edge.target,
-                        edge.relation,
-                        edge.valid_from_ep,
-                        edge.valid_to_ep,
-                        edge.evidence,
-                        edge.valid_from_ms,
-                    ),
+                    [
+                        (
+                            pack.pack_id,
+                            edge.id,
+                            edge.source,
+                            edge.target,
+                            edge.relation,
+                            edge.valid_from_ep,
+                            edge.valid_to_ep,
+                            edge.evidence,
+                            edge.valid_from_ms,
+                        )
+                        for edge in pack.edges
+                    ],
                 )
 
-            for fact in pack.facts:
-                conn.execute(
+            if pack.facts:
+                conn.executemany(
                     """
                     INSERT INTO facts (pack_id, fact_id, revealed_at_ep, entity_ids_json, tags_json, summary, revealed_at_ms, evidence_json)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        pack.pack_id,
-                        fact.id,
-                        fact.revealed_at_ep,
-                        json.dumps(fact.entity_ids, ensure_ascii=False),
-                        json.dumps(fact.tags, ensure_ascii=False),
-                        fact.summary,
-                        fact.revealed_at_ms,
-                        fact.evidence.model_dump_json() if fact.evidence else None,
-                    ),
+                    [
+                        (
+                            pack.pack_id,
+                            fact.id,
+                            fact.revealed_at_ep,
+                            json.dumps(fact.entity_ids, ensure_ascii=False),
+                            json.dumps(fact.tags, ensure_ascii=False),
+                            fact.summary,
+                            fact.revealed_at_ms,
+                            fact.evidence.model_dump_json() if fact.evidence else None,
+                        )
+                        for fact in pack.facts
+                    ],
                 )
 
-            for fs in pack.foreshadowings:
-                conn.execute(
+            if pack.foreshadowings:
+                conn.executemany(
                     """
                     INSERT INTO foreshadowings (pack_id, fs_id, title, planted_ep, resolved_ep, planted_desc, resolved_desc, planted_ms, resolved_ms)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        pack.pack_id,
-                        fs.id,
-                        fs.title,
-                        fs.planted_ep,
-                        fs.resolved_ep,
-                        fs.planted_desc,
-                        fs.resolved_desc,
-                        fs.planted_ms, fs.resolved_ms,
-                    ),
+                    [
+                        (
+                            pack.pack_id,
+                            fs.id,
+                            fs.title,
+                            fs.planted_ep,
+                            fs.resolved_ep,
+                            fs.planted_desc,
+                            fs.resolved_desc,
+                            fs.planted_ms,
+                            fs.resolved_ms,
+                        )
+                        for fs in pack.foreshadowings
+                    ],
                 )
 
-            for term in pack.spoiler_lexicon:
-                conn.execute(
+            if pack.spoiler_lexicon:
+                conn.executemany(
                     """
                     INSERT INTO spoiler_lexicon (pack_id, term, revealed_at_ep, category, entity_id, revealed_at_ms)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        pack.pack_id,
-                        term.term,
-                        term.revealed_at_ep,
-                        term.category,
-                        term.entity_id,
-                        term.revealed_at_ms,
-                    ),
+                    [
+                        (
+                            pack.pack_id,
+                            term.term,
+                            term.revealed_at_ep,
+                            term.category,
+                            term.entity_id,
+                            term.revealed_at_ms,
+                        )
+                        for term in pack.spoiler_lexicon
+                    ],
                 )
+
+        return True
 
     def ingest_from_dir(self, packs_dir: str | Path) -> int:
         """扫描目录内所有 JSON 知识包并写入 SQLite，返回导入数量。"""
@@ -360,61 +410,106 @@ class TemporalStore:
             for r in rows
         ]
 
+    @staticmethod
+    def _get_pack_meta_conn(conn: sqlite3.Connection, pack_id: str) -> PackSummary:
+        """在既有连接上精准查询单个知识包元数据，避免全表扫描。"""
+        row = conn.execute(
+            """
+            SELECT p.*,
+                   (SELECT COUNT(*) FROM entities e WHERE e.pack_id = p.pack_id) AS entity_count,
+                   (SELECT COUNT(*) FROM facts f WHERE f.pack_id = p.pack_id) AS fact_count
+            FROM packs p
+            WHERE p.pack_id = ?
+            """,
+            (pack_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"未找到知识包: {pack_id}")
+        return PackSummary(
+            pack_id=row["pack_id"],
+            title=row["title"],
+            aliases=json.loads(row["aliases_json"]),
+            total_episodes=row["total_episodes"],
+            description=row["description"],
+            entity_count=row["entity_count"],
+            fact_count=row["fact_count"],
+        )
+
     def get_pack_meta(self, pack_id: str) -> PackSummary:
         """获取指定知识包元数据，不存在时抛出 ValueError。"""
-        for p in self.list_packs():
-            if p.pack_id == pack_id:
-                return p
-        raise ValueError(f"未找到知识包: {pack_id}")
+        with self._connect() as conn:
+            return self._get_pack_meta_conn(conn, pack_id)
+
+    @staticmethod
+    def _get_revealed_entities_conn(
+        conn: sqlite3.Connection,
+        pack_id: str,
+        episode: int,
+        position_ms: int | None = None,
+    ) -> list[GraphNodeView]:
+        """在既有连接上通过窗口函数批量获取已登场实体及最新阶段简介（消除 N+1 查询）。"""
+        cutoff = moment(episode, position_ms)
+        entity_rows = conn.execute(
+            """
+            SELECT * FROM entities
+            WHERE pack_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
+            ORDER BY revealed_at_ep ASC, entity_id ASC
+            """,
+            (pack_id, *cutoff),
+        ).fetchall()
+        if not entity_rows:
+            return []
+
+        profile_rows = conn.execute(
+            """
+            SELECT entity_id, summary
+            FROM (
+                SELECT entity_id, summary,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY entity_id
+                           ORDER BY revealed_at_ep DESC, COALESCE(revealed_at_ms, 2147483648) DESC, id DESC
+                       ) AS rn
+                FROM entity_profiles
+                WHERE pack_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
+            )
+            WHERE rn = 1
+            """,
+            (pack_id, *cutoff),
+        ).fetchall()
+        profile_map = {r["entity_id"]: r["summary"] for r in profile_rows}
+
+        nodes: list[GraphNodeView] = []
+        for row in entity_rows:
+            raw_aliases = json.loads(row["aliases_json"])
+            revealed_aliases = [
+                a["alias"] for a in raw_aliases if moment(a["revealed_at_ep"], a.get("revealed_at_ms")) <= cutoff
+            ]
+            nodes.append(
+                GraphNodeView(
+                    id=row["entity_id"],
+                    name=row["name"],
+                    revealed_at_ms=row["revealed_at_ms"],
+                    role_type=row["role_type"],
+                    revealed_at_ep=row["revealed_at_ep"],
+                    aliases=revealed_aliases,
+                    summary=profile_map.get(row["entity_id"], ""),
+                )
+            )
+        return nodes
 
     def get_revealed_entities(self, pack_id: str, episode: int, position_ms: int | None = None) -> list[GraphNodeView]:
         """获取截至指定集数已登场的所有实体，并仅返回已揭晓别名与最新阶段简介。"""
         with self._connect() as conn:
-            entity_rows = conn.execute(
-                """
-                SELECT * FROM entities
-                WHERE pack_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
-                ORDER BY revealed_at_ep ASC, entity_id ASC
-                """,
-                (pack_id, *moment(episode, position_ms)),
-            ).fetchall()
-
-            nodes: list[GraphNodeView] = []
-            for row in entity_rows:
-                raw_aliases = json.loads(row["aliases_json"])
-                revealed_aliases = [
-                    a["alias"] for a in raw_aliases if moment(a["revealed_at_ep"], a.get("revealed_at_ms")) <= moment(episode, position_ms)
-                ]
-                prof_row = conn.execute(
-                    """
-                    SELECT summary FROM entity_profiles
-                    WHERE pack_id = ? AND entity_id = ? AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) <= (?, ?)
-                    ORDER BY revealed_at_ep DESC, COALESCE(revealed_at_ms, 2147483648) DESC, id DESC
-                    LIMIT 1
-                    """,
-                    (pack_id, row["entity_id"], *moment(episode, position_ms)),
-                ).fetchone()
-                nodes.append(
-                    GraphNodeView(
-                        id=row["entity_id"],
-                        name=row["name"],
-                        revealed_at_ms=row["revealed_at_ms"],
-                        role_type=row["role_type"],
-                        revealed_at_ep=row["revealed_at_ep"],
-                        aliases=revealed_aliases,
-                        summary=prof_row["summary"] if prof_row else "",
-                    )
-                )
-        return nodes
+            return self._get_revealed_entities_conn(conn, pack_id, episode, position_ms)
 
     def get_graph_snapshot(self, pack_id: str, episode: int, position_ms: int | None = None) -> GraphSnapshot:
-        """获取指定集数进度的动态知识图谱与伏笔状态快照。"""
-        meta = self.get_pack_meta(pack_id)
-        safe_ep = max(1, min(episode, meta.total_episodes))
-        nodes = self.get_revealed_entities(pack_id, safe_ep, position_ms)
-        visible_ids = {n.id for n in nodes}
-
+        """获取指定集数进度的动态知识图谱与伏笔状态快照（单连接单事务完成读取）。"""
         with self._connect() as conn:
+            meta = self._get_pack_meta_conn(conn, pack_id)
+            safe_ep = max(1, min(episode, meta.total_episodes))
+            nodes = self._get_revealed_entities_conn(conn, pack_id, safe_ep, position_ms)
+            visible_ids = {n.id for n in nodes}
+
             edge_rows = conn.execute(
                 """
                 SELECT * FROM edges
@@ -497,11 +592,10 @@ class TemporalStore:
         position_ms: int | None = None,
     ) -> list[RetrievedFactItem]:
         """严格物理时间切片混合检索（Sparse BM25 + Dense 语义向量 + RRF 融合）。"""
-        meta = self.get_pack_meta(pack_id)
-        safe_ep = max(1, min(episode, meta.total_episodes))
-        query_entities = set(self.identify_query_entities(pack_id, safe_ep, query, position_ms))
-
         with self._connect() as conn:
+            meta = self._get_pack_meta_conn(conn, pack_id)
+            safe_ep = max(1, min(episode, meta.total_episodes))
+            nodes = self._get_revealed_entities_conn(conn, pack_id, safe_ep, position_ms)
             rows = conn.execute(
                 """
                 SELECT * FROM facts
@@ -510,9 +604,22 @@ class TemporalStore:
                 """,
                 (pack_id, *moment(safe_ep, position_ms)),
             ).fetchall()
+            emb_rows = (
+                conn.execute(
+                    "SELECT fact_id, model_key, dim, text_sha256, vec_blob FROM fact_embeddings WHERE pack_id = ?",
+                    (pack_id,),
+                ).fetchall()
+                if rows and mode == "hybrid"
+                else []
+            )
 
         if not rows:
             return []
+
+        q_lower = query.lower()
+        query_entities = {
+            node.id for node in nodes if any(c.lower() in q_lower for c in (node.name, *node.aliases) if c)
+        }
 
         q_tokens = _extract_cjk_ngrams(query)
         q_counter = Counter(q_tokens)
@@ -542,44 +649,44 @@ class TemporalStore:
                 row["fact_id"]: hashlib.sha256(full_text.encode("utf-8")).hexdigest()
                 for row, *_rest, full_text in docs
             }
-            with self._connect() as conn:
-                cached_rows = conn.execute(
-                    "SELECT fact_id, dim, text_sha256, vec_blob FROM fact_embeddings WHERE pack_id = ? AND model_key = ?",
-                    (pack_id, model_key),
-                ).fetchall()
-                cached_map = {r["fact_id"]: r for r in cached_rows}
-                missing: list[tuple[str, str]] = []
-                for row, *_rest, full_text in docs:
-                    fid = row["fact_id"]
-                    c = cached_map.get(fid)
-                    if c and c["text_sha256"] == hashes[fid] and c["dim"] == q_vec.shape[0]:
-                        doc_vecs[fid] = np.frombuffer(c["vec_blob"], dtype=np.float32)
-                    else:
-                        missing.append((fid, full_text))
+            cached_map = {r["fact_id"]: r for r in emb_rows if r["model_key"] == model_key}
+            missing: list[tuple[str, str]] = []
+            for row, *_rest, full_text in docs:
+                fid = row["fact_id"]
+                c = cached_map.get(fid)
+                if c and c["text_sha256"] == hashes[fid] and c["dim"] == q_vec.shape[0]:
+                    doc_vecs[fid] = np.frombuffer(c["vec_blob"], dtype=np.float32)
+                else:
+                    missing.append((fid, full_text))
 
-                if missing:
-                    missing_texts = [t for _, t in missing]
-                    computed = (
-                        active_embedder.embed_batch(missing_texts)
-                        if hasattr(active_embedder, "embed_batch")
-                        else [active_embedder.embed(t) for t in missing_texts]
-                    )
-                    if getattr(active_embedder, "using_fallback", False):
-                        used_dense_remote = False
-                        q_vec = self._local_embedder.embed(query)
-                        doc_vecs.clear()
-                        model_key = self._local_embedder.model_key
-                        computed = self._local_embedder.embed_batch([t for _, _, _, _, t in docs])
-                        missing = [(r["fact_id"], t) for r, *_rest, t in docs]
-                    for (fid, full_text), d_vec in zip(missing, computed, strict=True):
-                        arr = np.asarray(d_vec, dtype=np.float32)
-                        doc_vecs[fid] = arr
-                        conn.execute(
+            if missing:
+                missing_texts = [t for _, t in missing]
+                computed = (
+                    active_embedder.embed_batch(missing_texts)
+                    if hasattr(active_embedder, "embed_batch")
+                    else [active_embedder.embed(t) for t in missing_texts]
+                )
+                if getattr(active_embedder, "using_fallback", False):
+                    used_dense_remote = False
+                    q_vec = self._local_embedder.embed(query)
+                    doc_vecs.clear()
+                    model_key = self._local_embedder.model_key
+                    computed = self._local_embedder.embed_batch([t for _, _, _, _, t in docs])
+                    missing = [(r["fact_id"], t) for r, *_rest, t in docs]
+
+                to_write: list[tuple[str, str, str, int, str, bytes]] = []
+                for (fid, _full_text), d_vec in zip(missing, computed, strict=True):
+                    arr = np.asarray(d_vec, dtype=np.float32)
+                    doc_vecs[fid] = arr
+                    to_write.append((pack_id, fid, model_key, int(arr.shape[0]), hashes[fid], arr.tobytes()))
+                if to_write:
+                    with self._connect() as conn:
+                        conn.executemany(
                             """
                             INSERT OR REPLACE INTO fact_embeddings (pack_id, fact_id, model_key, dim, text_sha256, vec_blob)
                             VALUES (?, ?, ?, ?, ?, ?)
                             """,
-                            (pack_id, fid, model_key, int(arr.shape[0]), hashes[fid], arr.tobytes()),
+                            to_write,
                         )
 
         num_docs = len(docs)
@@ -677,10 +784,10 @@ class TemporalStore:
         position_ms: int | None = None,
     ) -> list[RetrievedFactItem]:
         """按严格集数/毫秒区间获取已解锁事实，供无剧透前情提要（Recap）使用。"""
-        meta = self.get_pack_meta(pack_id)
-        safe_to = max(1, min(to_ep, meta.total_episodes))
-        safe_from = max(1, min(from_ep, safe_to))
         with self._connect() as conn:
+            meta = self._get_pack_meta_conn(conn, pack_id)
+            safe_to = max(1, min(to_ep, meta.total_episodes))
+            safe_from = max(1, min(from_ep, safe_to))
             rows = conn.execute(
                 """
                 SELECT * FROM facts
