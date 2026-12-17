@@ -273,3 +273,111 @@ def test_cli_adversarial_and_benchmark_and_corrections() -> None:
     """
     subprocess.run(["node", "-e", js_script], cwd=PROJECT_ROOT, check=True)
 
+
+def test_llm_client_retries_transient_503_and_reuses_pool() -> None:
+    import asyncio
+    import httpx
+    from spoiler_lock.engine.llm_client import LLMClient
+
+    async def _run() -> None:
+        attempts = 0
+        created_clients = 0
+
+        def handler(_req: httpx.Request) -> httpx.Response:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                return httpx.Response(503, json={"error": "overloaded"})
+            return httpx.Response(200, json={"choices": [{"message": {"content": "第1次重试成功"}}]})
+
+        def make_client() -> httpx.AsyncClient:
+            nonlocal created_clients
+            created_clients += 1
+            return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+        client = LLMClient(
+            Settings(llm_mode="openai", api_base="https://api.example.invalid/v1", api_key="k"),
+            max_retries=1,
+            retry_backoff_sec=0.01,
+            client_factory=make_client,
+        )
+        first = await client._call_openai_compatible("sys", "usr")
+        second = await client._call_openai_compatible("sys", "usr2")
+        assert first == "第1次重试成功"
+        assert second == "第1次重试成功"
+        assert attempts == 3  # 第1次失败重试 -> 2次，第2次直接命中 -> +1次
+        assert created_clients == 1  # 全程复用同一个连接池客户端
+        await client.aclose()
+        assert client._client is None
+
+        # 非瞬态 401 不重试，立即报错
+        auth_attempts = 0
+
+        def auth_handler(_req: httpx.Request) -> httpx.Response:
+            nonlocal auth_attempts
+            auth_attempts += 1
+            return httpx.Response(401, json={"error": "unauthorized"})
+
+        auth_client = LLMClient(
+            Settings(llm_mode="openai", api_base="https://api.example.invalid/v1", api_key="bad"),
+            max_retries=2,
+            retry_backoff_sec=0.01,
+            client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(auth_handler)),
+        )
+        import pytest
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await auth_client._call_openai_compatible("sys", "usr")
+        assert auth_attempts == 1
+        await auth_client.aclose()
+
+    asyncio.run(_run())
+
+
+def test_qa_stream_emits_sanitized_error_event_on_upstream_failure(tmp_path: Path, monkeypatch) -> None:
+    import httpx
+
+    with _make_client(tmp_path) as client:
+        async def boom(*_args, **_kwargs):
+            raise httpx.ConnectTimeout("connect timeout while using sk-secret-token-999")
+
+        monkeypatch.setattr(client.app.state.qa_engine.llm, "_call_openai_compatible", boom)
+        with client.stream(
+            "POST",
+            "/api/qa/stream",
+            json={
+                "pack_id": "steins_gate",
+                "episode": 5,
+                "query": "红莉栖是谁？",
+                "runtime_llm": {
+                    "mode": "openai",
+                    "api_base": "https://api.example.invalid/v1",
+                    "api_key": "sk-secret-token-999",
+                    "model": "test-model",
+                },
+            },
+        ) as resp:
+            assert resp.status_code == 200
+            body = "".join(resp.iter_text())
+        assert "event: error" in body
+        assert "超时" in body
+        assert "sk-secret-token-999" not in body
+
+
+def test_cli_ask_graph_recap_auto_loads_hub_pack(tmp_path: Path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+    from spoiler_lock import cli
+
+    monkeypatch.setenv("SPOILER_LOCK_DB_PATH", str(tmp_path / "cli_hub.db"))
+    runner = CliRunner()
+
+    res_graph = runner.invoke(cli.app, ["graph", "--pack", "frieren_s1", "--ep", "3"])
+    assert res_graph.exit_code == 0, res_graph.output
+    assert "葬送的芙莉莲" in res_graph.stdout
+    assert "芙莉莲" in res_graph.stdout
+
+    res_recap = runner.invoke(cli.app, ["recap", "--pack", "oshinoko_s1", "--from-ep", "1", "--to-ep", "5"])
+    assert res_recap.exit_code == 0, res_recap.output
+    assert "我推的孩子" in res_recap.stdout
+    assert "神木光" not in res_recap.stdout
+

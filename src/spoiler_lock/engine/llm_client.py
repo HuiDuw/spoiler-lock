@@ -2,17 +2,64 @@
 
 from __future__ import annotations
 
+import asyncio
+from typing import Callable
+
 import httpx
 
 from spoiler_lock.config import Settings
 from spoiler_lock.schemas import RetrievedFactItem, RuntimeLLMConfig
 
 
-class LLMClient:
-    """统一的大模型调用封装（OpenAI 兼容接口 + 离线演示 Mock）。"""
+_RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
-    def __init__(self, settings: Settings) -> None:
+
+class LLMClient:
+    """统一的大模型调用封装（OpenAI 兼容连接池 + 瞬态重试 + 离线演示 Mock）。"""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        max_retries: int = 1,
+        retry_backoff_sec: float = 0.25,
+        client_factory: Callable[[], httpx.AsyncClient] | None = None,
+    ) -> None:
         self.settings = settings
+        self._max_retries = max(0, int(max_retries))
+        self._retry_backoff_sec = max(0.0, float(retry_backoff_sec))
+        self._client_factory = client_factory
+        self._client: httpx.AsyncClient | None = None
+        self._client_loop: asyncio.AbstractEventLoop | None = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        """获取或新建绑定当前事件循环的持久化 AsyncClient 连接池。"""
+        loop = asyncio.get_running_loop()
+        if self._client is not None and not self._client.is_closed and self._client_loop is loop:
+            return self._client
+        client = (
+            self._client_factory()
+            if self._client_factory is not None
+            else httpx.AsyncClient(timeout=self.settings.request_timeout)
+        )
+        self._client = client
+        self._client_loop = loop
+        return client
+
+    async def aclose(self) -> None:
+        """优雅关闭内部复用的 HTTP 连接池。"""
+        client = self._client
+        client_loop = self._client_loop
+        self._client = None
+        self._client_loop = None
+        if client is None or client.is_closed:
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if client_loop is None or running is client_loop:
+            await client.aclose()
 
     def _resolve_runtime(
         self, runtime_llm: RuntimeLLMConfig | None
@@ -85,7 +132,7 @@ class LLMClient:
         api_key: str | None = None,
         model: str | None = None,
     ) -> str:
-        """通过 httpx 调用任意 OpenAI Chat Completions 兼容端点（DeepSeek / 硅基流动 / Ollama）。"""
+        """通过持久化 httpx 连接池调用 OpenAI Chat Completions 兼容端点（带有限瞬态重试）。"""
         base = (api_base or self.settings.api_base).rstrip("/")
         key = api_key if api_key is not None else self.settings.api_key
         mdl = model or self.settings.model
@@ -102,11 +149,21 @@ class LLMClient:
                 {"role": "user", "content": user_prompt},
             ],
         }
-        async with httpx.AsyncClient(timeout=self.settings.request_timeout) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            return data["choices"][0]["message"]["content"].strip()
+        client = self._get_client()
+        for attempt in range(self._max_retries + 1):
+            try:
+                resp = await client.post(url, headers=headers, json=payload)
+                if resp.status_code in _RETRYABLE_STATUS_CODES and attempt < self._max_retries:
+                    await asyncio.sleep(self._retry_backoff_sec * (attempt + 1))
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                return data["choices"][0]["message"]["content"].strip()
+            except (httpx.TimeoutException, httpx.ConnectError, httpx.RemoteProtocolError):
+                if attempt >= self._max_retries:
+                    raise
+                await asyncio.sleep(self._retry_backoff_sec * (attempt + 1))
+        raise RuntimeError("模型请求重试耗尽")
 
     def _generate_grounded_mock(
         self,

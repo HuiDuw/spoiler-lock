@@ -12,7 +12,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from spoiler_lock import __version__
-from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, PackBuilder
+from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, PackBuilder, valid_pack_id
 from spoiler_lock.config import PROJECT_ROOT, get_settings
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
@@ -27,10 +27,20 @@ app = typer.Typer(
 console = Console()
 
 
-def _load_store() -> TemporalStore:
+def _load_store(include_hub: bool = False, pack_id: str | None = None) -> TemporalStore:
+    import json
+
     settings = get_settings()
     store = TemporalStore(settings.db_path)
     store.ingest_from_dir(settings.packs_dir)
+    hub_dir = PROJECT_ROOT / "hub" / "packs"
+    if include_hub and hub_dir.exists():
+        store.ingest_from_dir(hub_dir)
+    elif pack_id and valid_pack_id(pack_id) and hub_dir.exists():
+        candidate = hub_dir / f"{pack_id}.json"
+        if candidate.is_file():
+            pack = SpoilerPack.model_validate(json.loads(candidate.read_text(encoding="utf-8")))
+            store.ingest_pack(pack)
     return store
 
 
@@ -57,10 +67,11 @@ def ask(
     at_sec: float | None = typer.Option(None, "--at-sec", min=0.0, help="正在观看该集时的播放秒数（秒级解锁）"),
     no_mask: bool = typer.Option(False, "--no-mask", help="关闭实体盲化调试开关"),
     leaky_demo: bool = typer.Option(False, "--leaky-demo", help="模拟管不住嘴的大模型以演示护栏拦截"),
+    include_hub: bool = typer.Option(False, "--include-hub", help="加载全部 Knowledge Hub 可选知识包"),
 ) -> None:
     """在严格锁死观影集数或播放秒数的前提下进行防剧透问答。"""
     settings = get_settings()
-    store = _load_store()
+    store = _load_store(include_hub=include_hub, pack_id=pack)
     engine = AntiSpoilerQAEngine(store=store, settings=settings)
 
     position_ms = round(at_sec * 1000) if at_sec is not None else None
@@ -85,10 +96,11 @@ def recap(
     from_ep: int = typer.Option(1, "--from-ep", min=1, help="起始集数"),
     to_ep: int = typer.Option(..., "--to-ep", min=1, help="已看完集数（指定 --at-sec 时表示正在观看的集数）"),
     at_sec: float | None = typer.Option(None, "--at-sec", min=0.0, help="当前集播放秒数（秒级解锁）"),
+    include_hub: bool = typer.Option(False, "--include-hub", help="加载全部 Knowledge Hub 可选知识包"),
 ) -> None:
     """生成严格按集数和秒数锁死的无剧透前情提要（Recap）。"""
     settings = get_settings()
-    store = _load_store()
+    store = _load_store(include_hub=include_hub, pack_id=pack)
     engine = AntiSpoilerQAEngine(store=store, settings=settings)
     position_ms = round(at_sec * 1000) if at_sec is not None else None
     resp = asyncio.run(
@@ -120,9 +132,10 @@ def graph(
     pack: str = typer.Option("steins_gate", "--pack", "-p", help="知识包 ID"),
     ep: int = typer.Option(..., "--ep", "-e", min=1, help="已看完集数（指定 --at-sec 时表示正在观看的集数）"),
     at_sec: float | None = typer.Option(None, "--at-sec", min=0.0, help="正在观看该集时的播放秒数（秒级解锁）"),
+    include_hub: bool = typer.Option(False, "--include-hub", help="加载全部 Knowledge Hub 可选知识包"),
 ) -> None:
     """查看截至指定集数或播放秒数已解锁的角色、关系与伏笔状态。"""
-    store = _load_store()
+    store = _load_store(include_hub=include_hub, pack_id=pack)
     position_ms = round(at_sec * 1000) if at_sec is not None else None
     snap = store.get_graph_snapshot(pack, ep, position_ms)
 

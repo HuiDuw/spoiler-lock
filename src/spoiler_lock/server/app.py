@@ -52,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             _app.state.jobs.close()
+            await qa_engine.llm.aclose()
+            await danmaku_shield.llm.aclose()
 
     app = FastAPI(
         title="SpoilerLock API",

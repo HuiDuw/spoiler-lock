@@ -975,6 +975,7 @@
           })
         });
         const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         if (revision !== state.revision) return;
         document.getElementById("latencyBadge").textContent = `PK ${data.protected.latency_ms}ms`;
 
@@ -997,6 +998,8 @@
         const mappedCount = data.protected.masking_trace.mappings.length;
         document.getElementById("shieldedTraceHint").textContent =
           `物理检索命中 ${data.protected.retrieved_facts.length} 条(EP<=${data.episode}) · 实体盲化脱敏 ${mappedCount} 项`;
+      } catch (err) {
+        document.getElementById("shieldedAnswerBox").textContent = `对比请求失败：${err.message || err}`;
       } finally {
         btn.disabled = false;
         btn.textContent = "同屏 PK";
@@ -1033,6 +1036,16 @@
           })
         });
 
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            detail = errJson.detail || detail;
+          } catch {}
+          stageBar.textContent = `❌ 请求失败：${detail}`;
+          ansEl.textContent = `问答无法完成（${detail}）。`;
+          return;
+        }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
@@ -1054,6 +1067,11 @@
 
             if (evType === "stage") {
               stageBar.textContent = `▶ ${payload.label}`;
+            } else if (evType === "error") {
+              const msg = payload.message || "模型服务暂时不可用，请稍后重试。";
+              stageBar.textContent = `❌ ${msg}`;
+              ansEl.textContent = msg;
+              return;
             } else if (evType === "token") {
               ansEl.textContent += payload.delta;
             } else if (evType === "done") {
@@ -1083,6 +1101,9 @@
             }
           }
         }
+      } catch (err) {
+        stageBar.textContent = "❌ 连接中断";
+        ansEl.textContent = `流式请求异常：${err.message || err}`;
       } finally {
         btn.disabled = false;
         btn.textContent = "流式提问";

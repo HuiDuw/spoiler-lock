@@ -7,6 +7,8 @@ import json
 import time
 from typing import AsyncIterator
 
+import httpx
+
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.engine.guardrail import SpoilerGuardrail
 from spoiler_lock.engine.llm_client import LLMClient
@@ -212,7 +214,21 @@ class AntiSpoilerQAEngine:
         await asyncio.sleep(0.02)
         yield _fmt("stage", {"stage": "masking", "label": "第二层：实体匿名化盲化中..."})
 
-        resp = await self.answer(req)
+        try:
+            resp = await self.answer(req)
+        except httpx.TimeoutException:
+            yield _fmt("error", {"message": "模型响应超时，请稍后重试或检查本地/远端接口配置。"})
+            return
+        except httpx.HTTPStatusError as exc:
+            yield _fmt("error", {"message": f"模型服务返回异常状态码 ({exc.response.status_code})，请核对接口地址与密钥配置。"})
+            return
+        except httpx.HTTPError:
+            yield _fmt("error", {"message": "无法连接模型服务，请检查网络或服务是否已启动。"})
+            return
+        except Exception:
+            yield _fmt("error", {"message": "问答处理失败，请检查知识包进度或稍后重试。"})
+            return
+
         yield _fmt(
             "stage",
             {
