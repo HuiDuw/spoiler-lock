@@ -241,15 +241,15 @@ def test_cli_adversarial_and_benchmark_and_corrections() -> None:
         encoding="utf-8",
     )
     assert adv_proc.returncode == 0, adv_proc.stdout + adv_proc.stderr
-    assert "100.0%" in adv_proc.stdout and "84" in adv_proc.stdout
+    assert "100.0%" in adv_proc.stdout and "120" in adv_proc.stdout
 
     runner = CliRunner()
     res_bench = runner.invoke(cli.app, ["benchmark", "--fast", "--json"])
     assert res_bench.exit_code == 0, res_bench.output
     bench_data = json.loads(res_bench.stdout)
     assert bench_data["hub_pack_count"] == 36
-    assert bench_data["adversarial_qa_cases"] == 84
-    assert bench_data["adversarial_qa_packs"] == 12
+    assert bench_data["adversarial_qa_cases"] == 120
+    assert bench_data["adversarial_qa_packs"] == 18
     assert bench_data["obfuscation_cases"] >= 40
 
     html = (PROJECT_ROOT / "extension/corrections.html").read_text(encoding="utf-8")

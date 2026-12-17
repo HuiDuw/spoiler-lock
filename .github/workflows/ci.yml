@@ -53,7 +53,7 @@ jobs:
       - name: Replay Obfuscation Anti-Bypass Regression on both engines
         run: python eval/spoilerbench.py run eval/obfuscation_cases.json --strict
 
-      - name: Run 84-Case Multi-Anime Adversarial LLM Guardrail Gate
+      - name: Run 120-Case Multi-Anime Adversarial LLM Guardrail Gate
         run: python eval/llm_adversarial_bench.py --mode mock
 
       - name: Validate SpoilerPacks Schema & Zero Forward-Leak

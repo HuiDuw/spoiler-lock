@@ -272,10 +272,19 @@ def test_event_replay_and_legacy(client):
         pack["events"][0]["groups"] = groups
         assert client.post("/api/studio/simulate", json=simulation).status_code == 422
     subprocess.run(["node", "-e", """
+      const fs = require('node:fs');
+      const path = require('node:path');
       const validate = require('./extension/pack_validation');
       const packs = require('./extension/assets/packs_bundle.json');
       const assert = require('node:assert/strict');
       validate(packs.madoka_magica);
+      for (const dir of ['data/packs', 'hub/packs']) {
+        for (const file of fs.readdirSync(dir)) {
+          if (file.endsWith('.json')) {
+            validate(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
+          }
+        }
+      }
       for (const edit of [
         p => p.events[0].groups = [[]], p => p.events[0].revealed_at_ms = 10,
         p => p.schema_version = 3, p => p.events[0].entity_ids = ['bad'],
@@ -285,6 +294,27 @@ def test_event_replay_and_legacy(client):
         edit(pack);
         assert.throws(() => validate(pack));
       }
+      // 时间轴不变量与连字符英文词边界校验
+      const baseInv = {
+        pack_id: 'js_inv', title: 'JS校验', total_episodes: 3,
+        entities: [
+          { id: 'a', name: '主角', revealed_at_ep: 1, aliases: [], profiles: [] },
+          { id: 'b', name: '后续角色', revealed_at_ep: 2, aliases: [], profiles: [] },
+        ],
+        facts: [{ id: 'f1', revealed_at_ep: 1, summary: '主角遇到 CD-MailX', entity_ids: ['a'], tags: [] }],
+        spoiler_lexicon: [{ term: 'D-Mail', revealed_at_ep: 2, category: 'plot' }],
+        edges: [], foreshadowings: [], events: [],
+      };
+      validate(structuredClone(baseInv));
+      const badFact = structuredClone(baseInv);
+      badFact.facts[0].entity_ids = ['b'];
+      assert.throws(() => validate(badFact), /尚未登场/);
+      const badEdge = structuredClone(baseInv);
+      badEdge.edges = [{ id: 'e1', source: 'a', target: 'b', relation: '搭档', valid_from_ep: 1 }];
+      assert.throws(() => validate(badEdge), /早于实体登场/);
+      const badAlias = structuredClone(baseInv);
+      badAlias.entities[1].aliases = [{ alias: '早熟别名', revealed_at_ep: 1 }];
+      assert.throws(() => validate(badAlias), /早于本体登场/);
     """], cwd=PROJECT_ROOT, check=True)
 
 

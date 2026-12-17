@@ -29,6 +29,7 @@ function validatePack(pack) {
   };
   const entities = array(pack.entities ?? [], "实体");
   const names = ids(entities);
+  const entityPoints = new Map();
   const terms = new Map();
   function register(term, at) {
     check(text(term), "空词条");
@@ -36,11 +37,17 @@ function validatePack(pack) {
     if (!terms.has(key) || later(terms.get(key), at)) terms.set(key, at);
   }
   for (const e of entities) {
-    register(e.name, point(e));
-    for (const a of array(e.aliases ?? [], "实体别名")) register(a.alias, point(a));
+    const entAt = point(e);
+    entityPoints.set(e.id, entAt);
+    register(e.name, entAt);
+    for (const a of array(e.aliases ?? [], "实体别名")) {
+      const alAt = point(a);
+      check(!later(entAt, alAt), "实体别名早于本体登场");
+      register(a.alias, alAt);
+    }
     for (const p of array(e.profiles ?? [], "角色档案")) {
       check(text(p.summary), "空角色档案");
-      point(p);
+      check(!later(entAt, point(p)), "角色档案早于本体登场");
     }
   }
   for (const t of array(pack.spoiler_lexicon ?? [], "词表")) {
@@ -52,7 +59,9 @@ function validatePack(pack) {
     const lower = value.toLowerCase();
     for (const [term, unlock] of terms) {
       if (!later(unlock, at) || !lower.includes(term)) continue;
-      if (/^[a-z0-9_]+$/.test(term) && !new RegExp("(?<![a-z0-9_])" + term + "(?![a-z0-9_])").test(lower)) continue;
+      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pat = (/^[a-z0-9_]/.test(term) ? "(?<![a-z0-9_])" : "") + esc + (/[a-z0-9_]$/.test(term) ? "(?![a-z0-9_])" : "");
+      if (!new RegExp(pat).test(lower)) continue;
       throw new Error("发现提前揭晓的内容，请在工作台审核");
     }
   }
@@ -66,12 +75,14 @@ function validatePack(pack) {
     for (const tag of f.tags ?? []) audit(tag, at);
     f.entity_ids ??= [];
     check(Array.isArray(f.entity_ids) && f.entity_ids.every(id => names.has(id)), "事实引用");
+    check(f.entity_ids.every(id => !later(entityPoints.get(id), at)), "事实引用尚未登场实体");
     evidence(f);
   }
   ids(array(pack.edges ?? [], "关系"));
   for (const e of pack.edges ?? []) {
     check(names.has(e.source) && names.has(e.target), "关系引用");
     const at = when(e.valid_from_ep, e.valid_from_ms);
+    check(!later(entityPoints.get(e.source), at) && !later(entityPoints.get(e.target), at), "关系早于实体登场");
     if (e.valid_to_ep != null) check(!later(at, when(e.valid_to_ep, null)), "关系时间倒置");
     audit(e.relation, at);
     if (e.evidence) audit(e.evidence, at);
