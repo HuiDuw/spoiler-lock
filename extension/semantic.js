@@ -181,7 +181,7 @@
     return (text, at) => {
       const key = keyOf(text);
       let revealed = false;
-      if (key !== text) for (const t of hidden) {
+      if (key !== text.toLowerCase()) for (const t of hidden) {
         if (!visible(t.rule, ep, at)) {
           if (t.hit(key)) return hard("符号分隔的未解锁词条", 0.96);
         } else if (key === t.key) revealed = true;

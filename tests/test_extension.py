@@ -78,3 +78,63 @@ def test_bridge_registered_before_player_requests() -> None:
     scripts = {cs["world"]: cs for cs in manifest["content_scripts"]}
     assert scripts["MAIN"]["run_at"] == scripts["ISOLATED"]["run_at"] == "document_start"
     assert scripts["ISOLATED"]["js"] == ["semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "shelf.js", "trial.js", "page_shield.js", "content.js"]
+
+
+def test_standalone_qa_alias_and_recap_order_via_node() -> None:
+    node_bin = shutil.which("node")
+    assert node_bin is not None, "当前环境缺少 node"
+
+    script = r"""
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+globalThis.SpoilerSemanticData = require('./extension/semantic_data');
+globalThis.SpoilerSemantic = require('./extension/semantic');
+globalThis.SpoilerContext = require('./extension/context');
+const { StandaloneEngine } = require('./extension/textcnn_runtime');
+
+const sg = JSON.parse(fs.readFileSync('./data/packs/steins_gate.json', 'utf8'));
+const bundle = { steins_gate: sg };
+const engine = new StandaloneEngine();
+
+// 1. 已解锁别名「助手」提问命中含 kurisu 的线索；未解锁别名「闪光的指压师」严格零泄露且无命中
+const ansUnlocked = engine.answerStandalone('steins_gate', 5, '助手有什么表现？', bundle);
+assert.ok(ansUnlocked.answer.includes('【已解锁角色档案】'));
+assert.ok(ansUnlocked.answer.includes('【对应集数线索】'));
+
+const ansFutureAlias = engine.answerStandalone('steins_gate', 5, '闪光的指压师', bundle);
+assert.equal(ansFutureAlias.answer, '当前进度没有匹配的已知事实。');
+assert.ok(!ansFutureAlias.answer.includes('桐生萌郁'));
+
+// 2. 纯停用字提问不应因「他/是/谁/啊」误召回无关事件
+const ansStop = engine.answerStandalone('steins_gate', 5, '他是谁啊？', bundle);
+assert.equal(ansStop.answer, '当前进度没有匹配的已知事实。');
+
+// 3. 前情提要应对跨集/毫秒级事实稳定升序排序
+const customPack = {
+  pack_id: 'recap_order',
+  title: '排序测试',
+  total_episodes: 3,
+  entities: [],
+  facts: [
+    { id: 'f_late', revealed_at_ep: 2, revealed_at_ms: 20000, summary: '第二集后段事件', entity_ids: [] },
+    { id: 'f_ep1', revealed_at_ep: 1, revealed_at_ms: 15000, summary: '第一集事件', entity_ids: [] },
+    { id: 'f_early', revealed_at_ep: 2, revealed_at_ms: 5000, summary: '第二集前段事件', entity_ids: [] },
+  ],
+  foreshadowings: [],
+};
+const recap = engine.recapStandalone('recap_order', 1, 2, { recap_order: customPack });
+const pos1 = recap.summary.indexOf('第一集事件');
+const pos2 = recap.summary.indexOf('第二集前段事件');
+const pos3 = recap.summary.indexOf('第二集后段事件');
+assert.ok(pos1 > 0 && pos1 < pos2 && pos2 < pos3, '前情提要排序有误:\n' + recap.summary);
+console.log('STANDALONE_QA_RECAP_OK');
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", script],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert "STANDALONE_QA_RECAP_OK" in proc.stdout

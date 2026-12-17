@@ -6,10 +6,8 @@
     if (!item || !Number.isInteger(item.revealed_at_ep)) return false;
     if (item.revealed_at_ep < episode) return true;
     if (item.revealed_at_ep > episode) return false;
-    if (item.revealed_at_ms != null) {
-      return positionMs != null && item.revealed_at_ms <= positionMs;
-    }
-    return positionMs == null;
+    if (positionMs == null) return true;
+    return item.revealed_at_ms != null && item.revealed_at_ms <= positionMs;
   }
 
   /**
@@ -54,7 +52,7 @@
     const edges = [];
     for (const edge of pack.edges || []) {
       if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) continue;
-      if (edge.valid_from_ep > safeEp) continue;
+      if (!isVisible({ revealed_at_ep: edge.valid_from_ep, revealed_at_ms: edge.valid_from_ms }, safeEp, positionMs)) continue;
       if (edge.valid_to_ep != null && edge.valid_to_ep < safeEp) continue;
       edges.push({
         id: edge.id,
@@ -62,6 +60,7 @@
         target: edge.target,
         relation: edge.relation,
         valid_from_ep: edge.valid_from_ep,
+        valid_from_ms: edge.valid_from_ms ?? null,
       });
     }
 
@@ -480,6 +479,13 @@
       const isNeighbor = !hasFocus || focusSet.has(n.id);
       if (isSelected) g.setAttribute("data-focused", "true");
       g.setAttribute("opacity", isNeighbor ? "1" : "0.35");
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("role", "button");
+      g.setAttribute("aria-pressed", isSelected ? "true" : "false");
+      g.setAttribute(
+        "aria-label",
+        `${n.name}（EP${String(n.revealed_at_ep).padStart(2, "0")} 登场），${isSelected ? "已聚焦，按回车取消" : "按回车聚焦关系"}`
+      );
 
       const circle = document.createElementNS(SVG_NS, "circle");
       circle.setAttribute("cx", p.x);
@@ -498,10 +504,17 @@
       nameEl.setAttribute("fill", "#ffffff");
       nameEl.textContent = n.name.slice(0, 5);
 
-      g.append(circle, nameEl);
-      g.addEventListener("click", () => {
+      const toggleNodeFocus = () => {
         selectedNodeId = selectedNodeId === n.id ? null : n.id;
         renderCurrent();
+      };
+      g.append(circle, nameEl);
+      g.addEventListener("click", toggleNodeFocus);
+      g.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleNodeFocus();
+        }
       });
       svg.appendChild(g);
     }
@@ -745,6 +758,11 @@
     if ($("prevEpBtn")) $("prevEpBtn").onclick = () => stepEpisode(-1);
     if ($("nextEpBtn")) $("nextEpBtn").onclick = () => stepEpisode(1);
     document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && selectedNodeId) {
+        selectedNodeId = null;
+        renderCurrent();
+        return;
+      }
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowLeft") stepEpisode(-1);

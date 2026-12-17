@@ -80,6 +80,36 @@ def test_dossier_snapshot_unit_zero_forward_leak():
     const d14 = D.computeEpisodeDelta(sg, 14);
     assert.equal(d14.episode, 14);
     assert.ok(d14.newFactIds.length >= 1 && d14.newAliases.length >= 1 && d14.resolvedFsIds.length >= 1);
+
+    // 秒级关系边严格过滤：同集未到 valid_from_ms 时不得提前泄露或计入本集新增
+    const timedPack = {
+      pack_id: 'timed_edges',
+      title: '秒级关系测试',
+      total_episodes: 3,
+      entities: [
+        { id: 'a', name: '甲', role_type: 'character', revealed_at_ep: 1, aliases: [], profiles: [] },
+        { id: 'b', name: '乙', role_type: 'character', revealed_at_ep: 1, aliases: [], profiles: [] },
+      ],
+      edges: [
+        { id: 'e_ep1', source: 'a', target: 'b', relation: '搭档', valid_from_ep: 1 },
+        { id: 'e_ep2_late', source: 'a', target: 'b', relation: '宿敌', valid_from_ep: 2, valid_from_ms: 18000 },
+      ],
+      facts: [],
+      foreshadowings: [],
+    };
+    const teEarly = D.buildDossierSnapshot(timedPack, 2, 16000);
+    assert.deepEqual(teEarly.edges.map(e => e.id), ['e_ep1']);
+    const tdEarly = D.computeEpisodeDelta(timedPack, 2, 16000);
+    assert.deepEqual(tdEarly.newEdgeIds, []);
+
+    const teLate = D.buildDossierSnapshot(timedPack, 2, 20000);
+    assert.deepEqual(teLate.edges.map(e => e.id), ['e_ep1', 'e_ep2_late']);
+    assert.equal(teLate.edges[1].valid_from_ms, 18000);
+    const tdLate = D.computeEpisodeDelta(timedPack, 2, 20000);
+    assert.deepEqual(tdLate.newEdgeIds, ['e_ep2_late']);
+
+    const teEnd = D.buildDossierSnapshot(timedPack, 2, null);
+    assert.deepEqual(teEnd.edges.map(e => e.id), ['e_ep1', 'e_ep2_late']);
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
@@ -116,11 +146,15 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         assert "Rounder" not in text_ep5
         assert "桶子的女儿" not in text_ep5
 
-        # 点击节点聚焦角色档案与关联边高亮
+        # 点击节点聚焦角色档案与关联边高亮；支持 Escape 取消聚焦与 Enter 键盘聚焦
         dossier.locator("#graphSvg .svg-node").first.click()
         pw.expect(dossier.locator("#nodeDetail")).to_contain_text("登场")
         pw.expect(dossier.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(1)
         pw.expect(dossier.locator("#clearFocusBtn")).to_be_visible()
+        dossier.keyboard.press("Escape")
+        pw.expect(dossier.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(0)
+        dossier.locator("#graphSvg .svg-node").first.press("Enter")
+        pw.expect(dossier.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(1)
         dossier.click("#clearFocusBtn")
         pw.expect(dossier.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(0)
 

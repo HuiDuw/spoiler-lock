@@ -389,10 +389,14 @@
 
       const unlocked = item => visible(item, safeEp, positionMs);
       const matchedEntities = [];
+      const entityTermMap = new Map();
       for (const ent of pack.entities || []) {
         if (!unlocked(ent)) continue;
-        const terms = [ent.name, ...(ent.aliases || []).filter(unlocked).map((a) => a.alias)];
-        if (terms.some((t) => qLower.includes(t.toLowerCase()))) {
+        const terms = [ent.name, ...(ent.aliases || []).filter(unlocked).map((a) => a.alias)]
+          .filter(Boolean)
+          .map((t) => t.toLowerCase());
+        entityTermMap.set(ent.id, terms);
+        if (terms.some((t) => qLower.includes(t))) {
           const profiles = (ent.profiles || []).filter(unlocked).sort((a, b) =>
             a.revealed_at_ep - b.revealed_at_ep || (a.revealed_at_ms ?? Infinity) - (b.revealed_at_ms ?? Infinity));
           const latest = profiles[profiles.length - 1];
@@ -400,21 +404,40 @@
         }
       }
 
+      const stopChars = new Set(Array.from("的是了在有和与我你他她它这那哪谁吗呢啊吧么呀？?！!，,。.:：;；\"'“”‘’()（）【】[]"));
+      const cleanChars = Array.from(qLower).filter((ch) => ch.trim() && !stopChars.has(ch));
+      const uniqueChars = [...new Set(cleanChars)];
+      const bigrams = [];
+      for (let i = 0; i + 1 < cleanChars.length; i++) {
+        const bg = cleanChars[i] + cleanChars[i + 1];
+        if (!bigrams.includes(bg)) bigrams.push(bg);
+      }
+
+      const minFactScore = cleanChars.length >= 2 ? 0.6 : 0.3;
       const validFacts = (pack.facts || [])
         .filter(unlocked)
         .map((f) => {
+          const fLower = f.summary.toLowerCase();
           let score = 0;
-          for (const ch of Array.from(qLower)) {
-            if (ch.trim() && f.summary.toLowerCase().includes(ch)) score += 0.3;
+          for (const ch of uniqueChars) {
+            if (fLower.includes(ch)) score += 0.3;
           }
-          for (const ent of pack.entities || []) {
-            if (unlocked(ent) && f.entity_ids.includes(ent.id) && qLower.includes(ent.name.toLowerCase())) {
+          for (const bg of bigrams) {
+            if (fLower.includes(bg)) score += 1.0;
+          }
+          for (const eid of new Set(f.entity_ids || [])) {
+            const terms = entityTermMap.get(eid);
+            if (terms && terms.some((t) => qLower.includes(t))) {
               score += 4.0;
             }
           }
+          for (const tag of f.tags || []) {
+            const tLower = (tag || "").trim().toLowerCase();
+            if (tLower && qLower.includes(tLower)) score += 1.5;
+          }
           return { fact: f, score };
         })
-        .filter(hit => hit.score > 0)
+        .filter(hit => hit.score >= minFactScore)
         .sort((a, b) => b.score - a.score)
         .slice(0, 3);
 
@@ -445,6 +468,8 @@
       const characters = (pack.entities || []).filter(unlocked).slice(0, 6);
       const facts = (pack.facts || [])
         .filter(f => f.revealed_at_ep >= safeFrom && unlocked(f))
+        .slice()
+        .sort((a, b) => a.revealed_at_ep - b.revealed_at_ep || (a.revealed_at_ms ?? 0) - (b.revealed_at_ms ?? 0))
         .slice(-8);
       const openFs = (pack.foreshadowings || [])
         .filter(fs => visible({ revealed_at_ep: fs.planted_ep, revealed_at_ms: fs.planted_ms }, safeTo, positionMs))
