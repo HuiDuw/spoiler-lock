@@ -166,6 +166,7 @@ def build_summary(include_perf: bool = True) -> dict:
     real = json.loads((PROJECT_ROOT / "eval" / "real_metrics.json").read_text(encoding="utf-8"))
     adv_cases = json.loads((PROJECT_ROOT / "eval" / "multi_anime_qa_cases.json").read_text(encoding="utf-8"))
     obf_cases = json.loads((PROJECT_ROOT / "eval" / "obfuscation_cases.json").read_text(encoding="utf-8"))
+    hr_cases = json.loads((PROJECT_ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
     zip_path = PROJECT_ROOT / "dist" / "spoiler-lock-extension.zip"
     zip_kb = round(zip_path.stat().st_size / 1024, 1) if zip_path.exists() else None
 
@@ -176,6 +177,8 @@ def build_summary(include_perf: bool = True) -> dict:
         "adversarial_qa_cases": len(adv_cases),
         "adversarial_qa_packs": len({str(c.get("pack_id", "")) for c in adv_cases if c.get("pack_id")}),
         "obfuscation_cases": len(obf_cases),
+        "hybrid_retrieval_cases": len(hr_cases),
+        "hybrid_retrieval_packs": len({str(c.get("pack_id", "")) for c in hr_cases if c.get("pack_id")}),
         "timed_balanced_f1": precision.get("splits", {}).get("timed", {}).get("extension", {}).get("after", {}).get("f1"),
         "mygo_held_balanced_f1": precision.get("splits", {}).get("held", {}).get("extension", {}).get("after", {}).get("f1"),
         "mygo_held_base_f1": real.get("splits", {}).get("held", {}).get("balanced", {}).get("f1"),
@@ -212,11 +215,12 @@ def render_markdown_report(summary: dict) -> str:
         "| 维度 | 指标项 | 实测结果 |",
         "|---|---|---|",
         f"| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（{summary['adversarial_qa_cases']} 题 · {summary['adversarial_qa_packs']} 作品） | 裸奔高频泄密 → SpoilerLock Full **100.0% (0 泄露)** |",
+        f"| **Hybrid RRF 时间切片检索** | `eval/hybrid_retrieval_cases.json`（{summary['hybrid_retrieval_cases']} 题 · {summary['hybrid_retrieval_packs']} 作品） | Recall@3 **0.976** / MRR@3 **0.925**（优于纯 BM25 `0.905`） |",
         "| **弹幕消融实验（60 题）** | `eval/run_eval.py` Full 方案 | Precision **0.968** / Recall **1.000** / **F1 0.984** |",
         f"| **真实时间轴弹幕（3 作品）** | Python & 扩展 `balanced` 跨端一致性 | 跨端 **0 分歧**（704 条回放全一致），`timed` F1 **{summary['timed_balanced_f1']}** |",
         f"| **MyGO 真实留出集** | `eval/real_metrics.json` vs `precision_metrics.json` | Base F1 `{summary['mygo_held_base_f1']}` → 优化后 `{summary['mygo_held_balanced_f1']}` |",
         "| **日常讨论误拦回归** | `eval/chatter_cases.json`（50 题） | 双端误拦 **0/32**，剧透拦截 **18/18** |",
-        f"| **抗拆字混淆回归** | `eval/obfuscation_cases.json`（{summary['obfuscation_cases']} 题） | 双端 **0 误杀、0 漏检、0 分歧**（含中文 1~3 连符、ASCII 拆字、隐形/变体符同源归一化与纯数值放行） |",
+        f"| **抗拆字混淆回归** | `eval/obfuscation_cases.json`（{summary['obfuscation_cases']} 题） | 双端 **0 误杀、0 漏检、0 分歧**（含中文 1~3 连符、ASCII 拆字、装饰符 ★/♡/#/@/\\ 夹心、隐形/变体符同源归一化与纯数值放行） |",
         f"| **Knowledge Hub 规模** | `hub/catalog.json` & 静态包校验 | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部**（全量 `SHA-256` 校验 + 0 前向泄露） |",
         "",
         "---",

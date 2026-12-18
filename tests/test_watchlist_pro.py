@@ -242,10 +242,27 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
         assert "命运石之门" in md_content
         assert "奇巧计程车" in md_content
 
-        # 4. 切换到观看统计并导出 PNG 战报卡（同时校验防剧透知识包覆盖卡）
+        # 4. 切换到观看统计并导出 PNG 战报卡（同时校验防剧透知识包覆盖卡与状态摘要）
         shelf.goto(base + "/shelf.html#stats")
         pw.expect(shelf.locator("#hubCoverage")).to_be_visible()
         pw.expect(shelf.locator("#hubCoverageText")).to_contain_text("专属知识包")
+        card_summary = shelf.evaluate("""() => WatchCard.buildSummary({
+          rows: [
+            {key: "a", title: "A", total: 12, episodes: [{number: 1, done: true}]},
+            {key: "b", title: "B", total: 1, episodes: [{number: 1, done: true}]},
+            {key: "c", title: "C", total: 12, episodes: [{number: 2, done: true}]},
+            {key: "d", title: "D", total: 12, episodes: []},
+          ],
+          activity: {},
+          notes: {},
+          statuses: {c: "hold", d: "dropped"},
+          period: 30,
+          now: new Date(),
+        })""")
+        assert card_summary["finishedShows"] == 1
+        assert card_summary["holdShows"] == 1
+        assert card_summary["droppedShows"] == 1
+        assert card_summary["activeShows"] == 1
         shelf.evaluate("""() => {
           window.__lastDownload = null;
           const origClick = HTMLAnchorElement.prototype.click;
@@ -254,12 +271,17 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
             return origClick.apply(this, arguments);
           };
         }""")
-        shelf.click("#exportCard")
+        with shelf.expect_download() as dl_card:
+            shelf.click("#exportCard")
         pw.expect(shelf.locator("#notice")).to_contain_text("1080×1350 PNG")
+        assert dl_card.value.suggested_filename == "spoilerlock-watch-card.png"
+        card_path = tmp_path / "watch_card.png"
+        dl_card.value.save_as(str(card_path))
+        card_bytes = card_path.read_bytes()
+        assert card_bytes.startswith(b"\x89PNG\r\n\x1a\n") and len(card_bytes) > 15000
         dl = shelf.evaluate("window.__lastDownload")
         assert dl["download"] == "spoilerlock-watch-card.png"
-        assert dl["href"].startswith("data:image/png;base64,")
-        assert len(dl["href"]) > 15000
+        assert dl["href"].startswith("blob:") or dl["href"].startswith("data:image/png;base64,")
 
         # 5. 自定义屏蔽词集中管理弹窗 + 日历 .ics 导出
         shelf.goto(base + "/shelf.html")

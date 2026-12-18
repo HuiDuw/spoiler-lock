@@ -194,7 +194,8 @@ function drawStats() {
     if (!rows.length || typeof SpoilerHub === "undefined" || !localRegistryPacks.length) {
       $("hubCoverage").hidden = true;
     } else {
-      const matched = SpoilerHub.matchWatchList(rows, localRegistryPacks, sources);
+      const activeRows = rows.filter(r => statuses[r.key] !== "dropped");
+      const matched = SpoilerHub.matchWatchList(activeRows, localRegistryPacks, sources);
       const enabledCount = matched.filter(m =>
         m.entry.builtin || Object.hasOwn(hubPacks, m.entry.id) || Object.hasOwn(customPacks, m.entry.id)
       ).length;
@@ -244,14 +245,28 @@ if ($("exportCard")) {
     const summary = WatchCard.buildSummary({rows, activity, notes, statuses, period, now: new Date()});
     const canvas = document.createElement("canvas");
     WatchCard.renderCanvas(canvas, summary);
-    const dataUrl = canvas.toDataURL("image/png");
-    const a = node("a");
-    a.href = dataUrl;
-    a.download = "spoilerlock-watch-card.png";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    notify("已生成近 " + period + " 天高清追番战报卡（1080×1350 PNG）。");
+    const triggerDownload = (href, onAfter) => {
+      const a = node("a");
+      a.href = href;
+      a.download = "spoilerlock-watch-card.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (onAfter) onAfter();
+      notify("已生成近 " + period + " 天高清追番战报卡（1080×1350 PNG）。");
+    };
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob(blob => {
+        if (!blob) {
+          triggerDownload(canvas.toDataURL("image/png"));
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, () => setTimeout(() => URL.revokeObjectURL(url), 10000));
+      }, "image/png");
+    } else {
+      triggerDownload(canvas.toDataURL("image/png"));
+    }
   };
 }
 

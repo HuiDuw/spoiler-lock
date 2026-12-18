@@ -117,7 +117,9 @@ def test_anti_spoiler_pack_auditor_cleans_leaks() -> None:
 
 def test_vtt_and_ass_drawing_and_dynamic_format_parsing() -> None:
     from spoiler_lock.builder.pack_builder import parse_ass, parse_vtt
-    from spoiler_lock.builder.subtitles import parse_cues
+    from spoiler_lock.builder.subtitles import clean_subtitle_text, parse_cues
+
+    assert clean_subtitle_text("<c>A</c> &amp; &quot;B&quot;&nbsp;&lt;重要台词&gt;") == 'A & "B" <重要台词>'
 
     vtt_raw = """\ufeffWEBVTT - Demo Subtitles
 Kind: captions

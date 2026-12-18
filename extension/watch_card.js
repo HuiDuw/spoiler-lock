@@ -9,12 +9,17 @@
 
     let completedEps = 0;
     let finishedShows = 0;
+    let holdShows = 0;
+    let droppedShows = 0;
     for (const row of rows) {
+      if (statuses && statuses[row.key] === "hold") holdShows++;
+      if (statuses && statuses[row.key] === "dropped") droppedShows++;
       if (!shelf) continue;
       const st = shelf.stats(row);
       completedEps += st.completed;
       if (st.finished) finishedShows++;
     }
+    const activeShows = Math.max(0, rows.length - finishedShows - holdShows - droppedShows);
 
     const scored = [];
     for (const row of rows) {
@@ -50,6 +55,9 @@
       activeDays: stats.active,
       completedEps,
       finishedShows,
+      holdShows,
+      droppedShows,
+      activeShows,
       ratedCount: scored.length,
       avgScore,
       topWatched,

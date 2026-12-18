@@ -289,6 +289,9 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert "36 部作品" in text
     assert "24 作品" in text
     assert "156 题" in text
+    assert summary["hybrid_retrieval_cases"] >= 42
+    assert summary["hybrid_retrieval_packs"] >= 16
+    assert "Hybrid RRF 时间切片检索" in text
     assert "抗拆字混淆回归" in text
 
 

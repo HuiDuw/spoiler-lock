@@ -1,5 +1,6 @@
 """Parse time-coded subtitles without losing source cue numbers or multiline text."""
 
+import html
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,9 +24,10 @@ _ASS_DRAWING_RE = re.compile(r"\{[^}]*\\p[1-9]\d*(?=[\\}])[^}]*\}.*?(?=\{[^}]*\\
 
 
 def clean_subtitle_text(raw: str) -> str:
-    """清理 ASS 矢量绘图坐标、花括号/尖括号标签及换行控制符，返回干净台词文本。"""
+    """清理 ASS 矢量绘图坐标、花括号/尖括号标签与 HTML 实体及换行控制符，返回干净台词文本。"""
     text = _ASS_DRAWING_RE.sub("", raw or "")
     text = re.sub(r"\{[^}]*\}|<[^>]+>", "", text)
+    text = html.unescape(text)
     return re.sub(r"\\[Nnh]|\s+", " ", text).strip()
 
 
