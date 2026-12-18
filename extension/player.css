@@ -49,6 +49,8 @@
 }
 #sl-overlay-root .sl-chip:hover {color:var(--sl-mint);border-color:var(--sl-mint)}
 #sl-answer {max-height:26vh;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap}
+#sl-answer-tools {display:flex;justify-content:flex-end;margin-top:6px}
+#sl-overlay-root #sl-copy-answer {font-size:11px;padding:2px 9px;min-height:24px;border-radius:999px;background:#0a201f;color:var(--sl-mint)}
 #sl-notice,#sl-feedback,#sl-policy-note,#sl-clock {color:var(--sl-muted);font-size:12px}
 #sl-notice {margin-top:10px}
 #sl-policy-note,#sl-feedback {color:var(--sl-mint)}

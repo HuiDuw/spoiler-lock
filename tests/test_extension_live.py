@@ -276,3 +276,60 @@ def test_dashboard_without_packs(tmp_path: Path) -> None:
             assert "原作党笑而不语" not in page.locator("#dmList").inner_text()
             assert "内容已隐藏" in page.locator("#dmList").inner_text()
             assert not errors
+
+
+def test_player_drawer_qa_recap_episode_rollback_guard_and_copy(tmp_path: Path) -> None:
+    """验证播放页抽屉一键复制无剧透前情提要，以及在途 QA 请求跨集回退丢弃防剧透守卫。"""
+    playwright = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with playwright.sync_playwright() as pw, pw.chromium.launch_persistent_context(
+        str(tmp_path / "qa_copy_profile"),
+        channel="chromium",
+        headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as context:
+        context.set_default_timeout(7000)
+        context.grant_permissions(["clipboard-read", "clipboard-write"], origin="https://www.bilibili.com")
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.route(
+            "https://www.bilibili.com/**",
+            lambda route: route.fulfill(body="<title>命运石之门 第6话</title><body></body>", content_type="text/html; charset=utf-8")
+            if "/bangumi/play/" in route.request.url
+            else route.abort(),
+        )
+        page.goto("https://www.bilibili.com/bangumi/play/ep601")
+        page.locator("#sl-fab").click()
+        page.wait_for_function("document.querySelector('#sl-episode').value === '5'")
+
+        # 1. 纯离线生成 EP05 前情提要并验证 #sl-copy-answer 复制结果与无剧透约束
+        page.click("#sl-recap")
+        playwright.expect(page.locator("#sl-answer")).to_contain_text("命运石之门")
+        playwright.expect(page.locator("#sl-copy-answer")).to_be_visible()
+        page.click("#sl-copy-answer")
+        playwright.expect(page.locator("#sl-copy-answer")).to_have_text("已复制 ✓")
+        copied = page.evaluate("() => navigator.clipboard.readText()")
+        assert "命运石之门" in copied and "Rounder" not in copied and "桶子的女儿" not in copied
+
+        # 2. 切到本地后端慢响应，并在请求在途时把集数回退到 EP01，验证高集数延迟响应被静默丢弃
+        worker = context.service_workers[0] if context.service_workers else context.wait_for_event("serviceworker")
+        worker.evaluate("""() => {
+          const realFetch = self.fetch;
+          self.fetch = (url, ...args) => String(url).endsWith('/api/qa')
+            ? new Promise(resolve => setTimeout(() => resolve(Response.json({ answer: 'STALE_EP5_SECRET_SHOULD_DROP' })), 450))
+            : realFetch(url, ...args);
+        }""")
+        worker.evaluate("() => chrome.storage.local.set({ runMode: 'local_backend', apiBase: 'http://127.0.0.1:8000' })")
+        page.wait_for_timeout(150)
+
+        page.fill("#sl-query", "第5集是谁的线索")
+        page.click("#sl-ask")
+        # 立即回退进度到 EP01，使在途的 EP05 QA 响应过期
+        page.locator("#sl-episode").fill("1")
+        page.locator("#sl-episode").press("Tab")
+        page.wait_for_timeout(700)
+        assert "STALE_EP5_SECRET_SHOULD_DROP" not in page.locator("#sl-answer").inner_text()
+        assert page.locator("#sl-answer-tools").is_hidden()
+        assert not errors
+

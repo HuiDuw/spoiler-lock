@@ -133,7 +133,7 @@ function render() {
     if (installed) button(base ? "恢复内置" : "移除",() => remove(p,installed),"secondary");
     if (active || custom) {
       const matched = matchedMap.get(p.id);
-      const safeEp = Math.max(1, matched?.highestEp || 1);
+      const safeEp = Math.min(p.episodes || 1, Math.max(1, matched?.highestEp || 1));
       const link = el("a", "剧情档案 ↗", "dossier-link");
       link.href = `dossier.html?pack=${encodeURIComponent(p.id)}&ep=${safeEp}`;
       actions.append(link);
@@ -241,7 +241,9 @@ async function remove(p,previous) {
 }
 
 async function init() {
-  local = hub.catalog(await (await fetch("assets/registry.json")).json());
+  const regResp = await fetch("assets/registry.json");
+  if (!regResp.ok) throw Error("目录加载失败 (HTTP " + regResp.status + ")");
+  local = hub.catalog(await regResp.json());
   await reload();
   $("refresh").onclick = () => run(checkUpdates);
   $("query").oninput = render;

@@ -851,6 +851,30 @@
         downloadBlob(new Blob([md], { type: "text/markdown;charset=utf-8" }), name);
       });
     }
+
+    let copyMdResetTimer = null;
+    if ($("copyMdBtn")) {
+      $("copyMdBtn").addEventListener("click", async () => {
+        const snap = lastViewSnap;
+        if (!snap) return;
+        const btn = $("copyMdBtn");
+        const md = exportDossierMarkdown(snap);
+        try {
+          await navigator.clipboard.writeText(md);
+          btn.textContent = "已复制 ✓";
+          if (copyMdResetTimer) clearTimeout(copyMdResetTimer);
+          copyMdResetTimer = setTimeout(() => {
+            copyMdResetTimer = null;
+            if ($("copyMdBtn")) $("copyMdBtn").textContent = "复制笔记 MD";
+          }, 1800);
+        } catch {
+          if ($("statusMsg")) {
+            $("statusMsg").hidden = false;
+            $("statusMsg").textContent = "复制失败，请使用「导出笔记 MD」下载文件。";
+          }
+        }
+      });
+    }
     renderCurrent();
   }
 

@@ -251,13 +251,25 @@
     };
   }
 
+  let copyAnswerResetTimer = null;
+
+  function setAnswerDisplay(text, copyable = false) {
+    if (copyAnswerResetTimer) {
+      clearTimeout(copyAnswerResetTimer);
+      copyAnswerResetTimer = null;
+    }
+    if ($("answer")) $("answer").textContent = text;
+    if ($("answer-tools")) $("answer-tools").hidden = !copyable || !text;
+    if ($("copy-answer")) $("copy-answer").textContent = "复制安全回答";
+  }
+
   function clearAnswer(resetBatch = true) {
     if (resetBatch) {
       generation++;
       warning = "";
     }
     question++;
-    if ($("answer")) $("answer").textContent = "";
+    setAnswerDisplay("", false);
     if ($("query")) $("query").value = "";
   }
 
@@ -753,7 +765,8 @@
             <button type="button" class="sl-chip" data-q="帮我梳理截至目前看过的核心主线">梳理已看主线</button>
             <button type="button" class="sl-chip" data-q="有哪些目前还悬而未决的伏笔？">有哪些待解伏笔</button>
           </div>
-          <div id="sl-answer" role="status"></div></div>
+          <div id="sl-answer" role="status"></div>
+          <div id="sl-answer-tools" hidden><button type="button" id="sl-copy-answer">复制安全回答</button></div></div>
         <details id="sl-keywords-box">
           <summary>自定义防剧透词 (<span id="sl-kw-count">0</span>)</summary>
           <div class="sl-kw-form">
@@ -947,6 +960,31 @@
         $("ask").click();
       };
     }
+    const isStaleAnswer = (expectedPackId, expectedEp, startedMs) => {
+      const now = context();
+      refresh(now);
+      const nowEp = startedMs == null ? now.episode : now.playing;
+      if (now.pack?.pack_id !== expectedPackId || !nowEp || nowEp < expectedEp) return true;
+      if (startedMs != null && (now.position_ms == null || now.position_ms < startedMs)) return true;
+      return false;
+    };
+    if ($("copy-answer")) {
+      $("copy-answer").onclick = async () => {
+        const answerText = ($("answer")?.textContent || "").trim();
+        if (!answerText) return;
+        try {
+          await navigator.clipboard.writeText(answerText);
+          $("copy-answer").textContent = "已复制 ✓";
+        } catch {
+          $("copy-answer").textContent = "复制失败";
+        }
+        if (copyAnswerResetTimer) clearTimeout(copyAnswerResetTimer);
+        copyAnswerResetTimer = setTimeout(() => {
+          copyAnswerResetTimer = null;
+          if ($("copy-answer")) $("copy-answer").textContent = "复制安全回答";
+        }, 1800);
+      };
+    }
     $("ask").onclick = async () => {
       const ctx = context();
       const { pack, position_ms } = ctx;
@@ -954,20 +992,19 @@
       const query = $("query").value.trim();
       if (!query || !pack || !episode || !config.enabled) return;
       const version = ++question;
-      $("answer").textContent = "查询中…";
+      setAnswerDisplay("查询中…", false);
       const result = await send("ASK_QA", { pack_id: pack.pack_id, episode, position_ms, query });
-      const now = context();
-      refresh(now);
+      if (isStaleAnswer(pack.pack_id, episode, position_ms)) {
+        if (version === question) clearAnswer(false);
+        return;
+      }
       if (version !== question) return;
-      if (position_ms != null && (now.position_ms == null || now.position_ms < position_ms)) {
-        clearAnswer(false);
-        return;
-      }
       if (!result?.ok && result?.error?.includes("无效")) {
-        $("answer").textContent = "本地服务地址配置无效，请在扩展弹窗检查设置。";
+        setAnswerDisplay("本地服务地址配置无效，请在扩展弹窗检查设置。", false);
         return;
       }
-      $("answer").textContent = result?.data?.answer || "暂时无法查询，请检查引擎连接。";
+      const text = result?.data?.answer;
+      setAnswerDisplay(text || "暂时无法查询，请检查引擎连接。", Boolean(text));
     };
     $("recap").onclick = async () => {
       const ctx = context();
@@ -975,20 +1012,19 @@
       const toEp = position_ms == null ? ctx.episode : ctx.playing;
       if (!pack || !toEp || !config.enabled) return;
       const version = ++question;
-      $("answer").textContent = "生成前情提要中…";
+      setAnswerDisplay("生成前情提要中…", false);
       const result = await send("GET_RECAP", { pack_id: pack.pack_id, from_ep: 1, to_ep: toEp, position_ms });
-      const now = context();
-      refresh(now);
+      if (isStaleAnswer(pack.pack_id, toEp, position_ms)) {
+        if (version === question) clearAnswer(false);
+        return;
+      }
       if (version !== question) return;
-      if (position_ms != null && (now.position_ms == null || now.position_ms < position_ms)) {
-        clearAnswer(false);
-        return;
-      }
       if (!result?.ok && result?.error?.includes("无效")) {
-        $("answer").textContent = "本地服务地址配置无效，请在扩展弹窗检查设置。";
+        setAnswerDisplay("本地服务地址配置无效，请在扩展弹窗检查设置。", false);
         return;
       }
-      $("answer").textContent = result?.data?.summary || "暂时无法生成前情提要。";
+      const summary = result?.data?.summary;
+      setAnswerDisplay(summary || "暂时无法生成前情提要。", Boolean(summary));
     };
     refresh();
     // Bilibili switches episodes without a full navigation.

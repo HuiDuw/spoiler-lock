@@ -245,4 +245,18 @@ def test_dossier_watchlist_sync_and_markdown_export(tmp_path):
         with page.expect_download() as dl_md:
             page.click("#exportMdBtn")
         assert dl_md.value.suggested_filename == "spoilerlock-dossier-steins_gate-ep05.md"
+
+        page.evaluate("""() => {
+          window.__copiedDossier = '';
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: async t => { window.__copiedDossier = String(t); } },
+          });
+        }""")
+        page.click("#copyMdBtn")
+        pw.expect(page.locator("#copyMdBtn")).to_have_text("已复制 ✓")
+        copied = page.evaluate("window.__copiedDossier")
+        assert "《命运石之门》无剧透剧情档案（截至 EP05）" in copied
+        for bad in ("Rounder", "桶子的女儿", "FB"):
+            assert bad not in copied
         assert not errors

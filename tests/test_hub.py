@@ -770,6 +770,17 @@ def test_hub_download_content_length_and_worker_safety(tmp_path):
           payload: { junk: 'x'.repeat(5000) },
         })""")
         assert bad_fb["ok"] is False
+
+        # 验证追番集数超限时 dossier 链接 ep 参数被安全钳制至知识包总集数
+        worker.evaluate("""() => chrome.storage.local.set({
+          watchList: [{
+            key: 'pack:steins_gate', title: '命运石之门', total: 24, policy: '', active: true, latest: 99,
+            episodes: [{ number: 99, path: '/bangumi/play/ep1', at: 10, peak: 10, done: false }],
+          }],
+        })""")
+        sg_link = page.locator('.entry[data-id="steins_gate"] a.dossier-link')
+        pw.expect(sg_link).to_have_attribute("href", "dossier.html?pack=steins_gate&ep=24")
         assert not errors
+
 
 
