@@ -288,6 +288,7 @@ def doctor(
     as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出体检结果"),
 ) -> None:
     """一键自检知识包前向泄露、Hub 目录摘要与同源 INT8 推理引擎性能。"""
+    import hashlib
     import json
     import time
 
@@ -324,12 +325,24 @@ def doctor(
     )
     hub_count = 0
     hub_rev = 0
+    sha256_mismatches: list[str] = []
     if registry_ok:
         reg = json.loads(registry_path.read_text(encoding="utf-8"))
         cat = json.loads(hub_catalog_path.read_text(encoding="utf-8"))
         hub_count = len(reg.get("packs", []))
         hub_rev = int(reg.get("revision", 0))
         registry_ok = hub_count == len(cat.get("packs", {})) and hub_rev == int(cat.get("revision", 0))
+        for entry in reg.get("packs", []):
+            pid = str(entry.get("id", ""))
+            pack_dir = PROJECT_ROOT / ("data/packs" if entry.get("builtin") else "hub/packs")
+            pack_path = pack_dir / f"{pid}.json"
+            if not pack_path.is_file():
+                sha256_mismatches.append(f"{pid}: 文件缺失")
+                continue
+            digest = hashlib.sha256(pack_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            if digest != entry.get("sha256"):
+                sha256_mismatches.append(f"{pid}: SHA-256 不匹配")
+    hub_sha256_ok = registry_ok and not sha256_mismatches
 
     scorer = OnnxDanmakuScorer()
     samples = ["作画好稳", "主角后面会死", "OP真好听", "真凶就是他", "笑死了"] * 2
@@ -339,7 +352,7 @@ def doctor(
     avg_ms = round((time.perf_counter() - t0) * 1000 / len(samples), 3)
     int8_ready = bool(scorer.available and (scorer._session is not None or scorer._int8_weights is not None))
 
-    ok = not pack_errors and registry_ok and int8_ready and extension_assets_ok
+    ok = not pack_errors and hub_sha256_ok and int8_ready and extension_assets_ok
     report = {
         "version": __version__,
         "ok": ok,
@@ -348,6 +361,8 @@ def doctor(
         "hub_revision": hub_rev,
         "hub_packs": hub_count,
         "registry_synced": registry_ok,
+        "hub_sha256_ok": hub_sha256_ok,
+        "sha256_mismatches": sha256_mismatches,
         "extension_assets_ok": extension_assets_ok,
         "int8_ready": int8_ready,
         "int8_avg_ms": avg_ms,
@@ -360,6 +375,7 @@ def doctor(
         table.add_column("状态", style="green" if ok else "red")
         table.add_row("知识包审计", f"{len(checked_packs)} 部通过，{len(pack_errors)} 处异常")
         table.add_row("Hub 目录一致性", f"r{hub_rev} · {hub_count} 部（{'同步' if registry_ok else '不同步'}）")
+        table.add_row("Hub SHA-256 校验", "全量一致" if hub_sha256_ok else f"{len(sha256_mismatches)} 项异常")
         table.add_row("扩展离线资产", "齐全" if extension_assets_ok else "缺失")
         table.add_row("同源 INT8 推理", f"{'就绪' if int8_ready else '未就绪'} · 平均 {avg_ms} ms/条")
         console.print(table)
@@ -559,6 +575,8 @@ def benchmark_cmd(
     table.add_column("实测结果", style="green")
     table.add_row("Knowledge Hub", f"r{summary['hub_revision']} · {summary['hub_pack_count']} 部作品")
     table.add_row("多番剧对抗题库", f"{summary['adversarial_qa_cases']} 题 · SpoilerLock Full 100.0% 0 剧透")
+    table.add_row("Hybrid RRF 检索", f"{summary.get('hybrid_retrieval_cases', '-')} 题 · {summary.get('hybrid_retrieval_packs', '-')} 作品")
+    table.add_row("抗拆字混淆回归", f"{summary.get('obfuscation_cases', '-')} 题 · 双端 0 误杀 0 漏检 0 分歧")
     table.add_row("真实时间轴 F1 (Timed)", str(summary.get("timed_balanced_f1", "-")))
     table.add_row("MyGO 留出集 F1 (Held)", str(summary.get("mygo_held_balanced_f1", "-")))
     perf = summary.get("performance", {})

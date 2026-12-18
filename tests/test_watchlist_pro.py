@@ -69,6 +69,24 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     assert.equal(summary.avgScore, 10);
     assert.equal(summary.topWatched[0].title, '命运石之门');
     assert.equal(summary.topRated[0].note, '神作！');
+    const rowDone = {
+      key: 'done:1', title: '已完结但搁置', total: 1, policy: '', active: false, latest: 1,
+      episodes: [{number: 1, done: true}],
+    };
+    const bucketSummary = Card.buildSummary({
+      rows: [rowA, rowB, rowDone],
+      statuses: {'done:1': 'hold', 'bgm:12345': 'dropped'},
+      period: 30,
+      now,
+    });
+    assert.equal(bucketSummary.activeShows, 1);
+    assert.equal(bucketSummary.finishedShows, 0);
+    assert.equal(bucketSummary.holdShows, 1);
+    assert.equal(bucketSummary.droppedShows, 1);
+    assert.equal(
+      bucketSummary.activeShows + bucketSummary.finishedShows + bucketSummary.holdShows + bucketSummary.droppedShows,
+      bucketSummary.totalShows,
+    );
 
     // 3b. Emoji 代理对安全截断验证：不得劈碎 UTF-16 代理对产生孤立代理字符
     const fakeCtx = { measureText: s => ({ width: s.length * 10 }) };

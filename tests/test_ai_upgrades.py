@@ -212,6 +212,8 @@ def test_cli_recap_and_doctor_commands() -> None:
     assert payload["ok"] is True
     assert payload["hub_packs"] == 36
     assert payload["registry_synced"] is True
+    assert payload["hub_sha256_ok"] is True
+    assert payload["sha256_mismatches"] == []
     assert payload["extension_assets_ok"] is True
     assert payload["int8_ready"] is True
 

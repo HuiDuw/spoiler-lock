@@ -76,6 +76,16 @@ async function getConfig() {
 }
 
 /**
+ * 在开启离线兜底时，为本地服务不可用/5xx 的 QA/Recap 请求尝试切换内置离线知识包引擎。
+ */
+async function tryOfflineCompanionFallback(cfg, packId, runOffline) {
+  if (cfg.offlineFallback !== true) return null;
+  await ensureStandaloneLoaded();
+  if (!packsBundle || !Object.hasOwn(packsBundle, packId)) return null;
+  return { ok: true, data: runOffline(), fallback: true };
+}
+
+/**
  * 校验并规范化本地后端 API 基址，仅允许 http/https 协议。
  */
 function safeApiBase(raw) {
@@ -329,9 +339,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             enable_masking: true,
           }),
         });
+        if (r.status >= 500) {
+          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
+            standaloneEngine.answerStandalone(
+              packId,
+              message.payload.episode,
+              message.payload.query,
+              packsBundle,
+              message.payload.position_ms,
+            )
+          );
+          if (fb) {
+            sendResponse(fb);
+            return;
+          }
+        }
         const data = await readJsonSafe(r);
         sendResponse({ ok: r.ok, data });
       } catch (err) {
+        try {
+          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
+            standaloneEngine.answerStandalone(
+              packId,
+              message.payload.episode,
+              message.payload.query,
+              packsBundle,
+              message.payload.position_ms,
+            )
+          );
+          if (fb) {
+            sendResponse(fb);
+            return;
+          }
+        } catch {
+          // 离线兜底失败时保留原始网络异常
+        }
         sendResponse({ ok: false, error: String(err) });
       }
       return;
@@ -375,9 +417,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             position_ms: message.payload.position_ms ?? null,
           }),
         });
+        if (r.status >= 500) {
+          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
+            standaloneEngine.recapStandalone(
+              packId,
+              message.payload.from_ep || 1,
+              message.payload.to_ep || 1,
+              packsBundle,
+              message.payload.position_ms ?? null,
+            )
+          );
+          if (fb) {
+            sendResponse(fb);
+            return;
+          }
+        }
         const data = await readJsonSafe(r);
         sendResponse({ ok: r.ok, data });
       } catch (err) {
+        try {
+          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
+            standaloneEngine.recapStandalone(
+              packId,
+              message.payload.from_ep || 1,
+              message.payload.to_ep || 1,
+              packsBundle,
+              message.payload.position_ms ?? null,
+            )
+          );
+          if (fb) {
+            sendResponse(fb);
+            return;
+          }
+        } catch {
+          // 离线兜底失败时保留原始网络异常
+        }
         sendResponse({ ok: false, error: String(err) });
       }
     }

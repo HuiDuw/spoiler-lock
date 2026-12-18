@@ -256,6 +256,11 @@ def test_cli_adversarial_and_benchmark_and_corrections() -> None:
     assert bench_data["adversarial_qa_cases"] == expected_cases
     assert bench_data["adversarial_qa_packs"] == expected_packs
     assert bench_data["obfuscation_cases"] >= 64
+    assert bench_data["hybrid_retrieval_cases"] >= 42
+
+    res_table = runner.invoke(cli.app, ["benchmark", "--fast"])
+    assert res_table.exit_code == 0, res_table.output
+    assert "Hybrid RRF" in res_table.stdout and "抗拆字混淆" in res_table.stdout
 
     html = (PROJECT_ROOT / "extension/corrections.html").read_text(encoding="utf-8")
     assert 'id="copyStats"' in html

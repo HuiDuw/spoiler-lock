@@ -11,15 +11,16 @@
     let finishedShows = 0;
     let holdShows = 0;
     let droppedShows = 0;
+    let activeShows = 0;
     for (const row of rows) {
-      if (statuses && statuses[row.key] === "hold") holdShows++;
-      if (statuses && statuses[row.key] === "dropped") droppedShows++;
-      if (!shelf) continue;
-      const st = shelf.stats(row);
-      completedEps += st.completed;
-      if (st.finished) finishedShows++;
+      const st = shelf ? shelf.stats(row) : null;
+      if (st) completedEps += st.completed;
+      const status = statuses && statuses[row.key];
+      if (status === "dropped") droppedShows++;
+      else if (status === "hold") holdShows++;
+      else if (st?.finished) finishedShows++;
+      else activeShows++;
     }
-    const activeShows = Math.max(0, rows.length - finishedShows - holdShows - droppedShows);
 
     const scored = [];
     for (const row of rows) {
@@ -115,7 +116,14 @@
     ctx.fillText(`近 ${summary.period} 天观影总览`, 72, 160);
     ctx.fillStyle = "#b5d3cb";
     ctx.font = "24px system-ui, 'Microsoft YaHei', sans-serif";
-    ctx.fillText(`统计日期：${summary.generatedDate}　·　片单共 ${summary.totalShows} 部作品`, 72, 206);
+    const parts = [`在看 ${summary.activeShows ?? 0}`, `完结 ${summary.finishedShows ?? 0}`];
+    if (summary.holdShows) parts.push(`搁置 ${summary.holdShows}`);
+    if (summary.droppedShows) parts.push(`弃番 ${summary.droppedShows}`);
+    ctx.fillText(
+      clipText(ctx, `统计日期：${summary.generatedDate}　·　共 ${summary.totalShows} 部（${parts.join(" · ")}）`, 936),
+      72,
+      206,
+    );
 
     // 3. 四宫格核心数据卡片
     const cards = [

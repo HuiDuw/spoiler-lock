@@ -780,6 +780,34 @@ def test_hub_download_content_length_and_worker_safety(tmp_path):
         })""")
         sg_link = page.locator('.entry[data-id="steins_gate"] a.dossier-link')
         pw.expect(sg_link).to_have_attribute("href", "dossier.html?pack=steins_gate&ep=24")
+
+        # 验证本地后端不可达时，开启 offlineFallback 会将 ASK_QA 与 GET_RECAP 安全兜底至离线防剧透引擎
+        worker.evaluate("""() => chrome.storage.local.set({
+          runMode: 'local_backend',
+          apiBase: 'http://127.0.0.1:59999',
+          offlineFallback: true,
+        })""")
+        fb_qa = page.evaluate("""() => chrome.runtime.sendMessage({
+          type: 'ASK_QA',
+          payload: { pack_id: 'steins_gate', episode: 3, query: '谁是凶真' },
+        })""")
+        assert fb_qa["ok"] is True and fb_qa.get("fallback") is True
+        assert fb_qa["data"]["answer"] and "Rounder" not in fb_qa["data"]["answer"]
+
+        fb_recap = page.evaluate("""() => chrome.runtime.sendMessage({
+          type: 'GET_RECAP',
+          payload: { pack_id: 'steins_gate', from_ep: 1, to_ep: 5 },
+        })""")
+        assert fb_recap["ok"] is True and fb_recap.get("fallback") is True
+        assert "命运石之门" in fb_recap["data"]["summary"]
+        assert "Rounder" not in fb_recap["data"]["summary"] and "亲生女儿" not in fb_recap["data"]["summary"]
+
+        worker.evaluate("""() => chrome.storage.local.set({ offlineFallback: false })""")
+        no_fb_qa = page.evaluate("""() => chrome.runtime.sendMessage({
+          type: 'ASK_QA',
+          payload: { pack_id: 'steins_gate', episode: 3, query: '谁是凶真' },
+        })""")
+        assert no_fb_qa["ok"] is False
         assert not errors
 
 

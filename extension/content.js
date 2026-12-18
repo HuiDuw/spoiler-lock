@@ -1004,7 +1004,10 @@
         return;
       }
       const text = result?.data?.answer;
-      setAnswerDisplay(text || "暂时无法查询，请检查引擎连接。", Boolean(text));
+      const rendered = text && result?.fallback
+        ? "[本地服务未连接，已自动切至离线防剧透引擎]\n" + text
+        : text;
+      setAnswerDisplay(rendered || "暂时无法查询，请检查引擎连接。", Boolean(text));
     };
     $("recap").onclick = async () => {
       const ctx = context();
@@ -1024,7 +1027,10 @@
         return;
       }
       const summary = result?.data?.summary;
-      setAnswerDisplay(summary || "暂时无法生成前情提要。", Boolean(summary));
+      const rendered = summary && result?.fallback
+        ? "[本地服务未连接，已自动切至离线防剧透引擎]\n" + summary
+        : summary;
+      setAnswerDisplay(rendered || "暂时无法生成前情提要。", Boolean(summary));
     };
     refresh();
     // Bilibili switches episodes without a full navigation.
