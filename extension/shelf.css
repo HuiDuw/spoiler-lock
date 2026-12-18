@@ -224,3 +224,8 @@ dialog a,dialog button {font-size:14px}
 .kw-chip {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--mint);color:var(--ink);border:1px solid #b5d9ca;font-size:13px}
 .kw-chip button {padding:0 4px;border:0;background:transparent;color:#a62f42;font-weight:700;cursor:pointer;line-height:1}
 #kwDialogStatus {font-size:13px;color:var(--teal);min-height:18px;margin:6px 0}
+.kw-presets {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.kw-presets small {color:var(--muted);font-size:12px}
+.kw-preset-btn, #kwExportBtn {padding:4px 10px;border-radius:999px;border:1px solid #c7dad2;background:#f4fbf8;color:var(--ink);font-size:12px;cursor:pointer}
+.kw-preset-btn:hover, #kwExportBtn:hover {background:#e2f3ec}
+.updateCard[data-paused="true"] {opacity:0.78}

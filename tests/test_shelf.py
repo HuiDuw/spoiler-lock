@@ -609,3 +609,40 @@ def test_shelf_hero_and_planner_skip_hold_and_dropped(tmp_path) -> None:
         assert saved_base != "javascript:alert(1)"
         assert not errors
 
+
+def test_keywords_dialog_presets_dedup_and_export(tmp_path) -> None:
+    """验证集中屏蔽词弹窗支持一键导入预设、重复导入不增殖且支持 JSON 导出。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "kw_presets_profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(base + "/shelf.html")
+
+        page.click("#manageKeywords")
+        pw.expect(page.locator("#keywordsDialog")).to_be_visible()
+
+        page.click('.kw-preset-btn[data-preset="knife"]')
+        pw.expect(page.locator("#kwDialogStatus")).to_contain_text("新增 6 条")
+        pw.expect(page.locator("#kwGlobalList .kw-chip")).to_have_count(6)
+
+        page.click('.kw-preset-btn[data-preset="knife"]')
+        pw.expect(page.locator("#kwDialogStatus")).to_contain_text("已全部在列")
+        pw.expect(page.locator("#kwGlobalList .kw-chip")).to_have_count(6)
+
+        with page.expect_download() as dl:
+            page.click("#kwExportBtn")
+        assert dl.value.suggested_filename == "spoilerlock-keywords.json"
+        exported = json.loads((dl.value.path()).read_text(encoding="utf-8"))
+        assert exported["format"] == "spoilerlock-keywords-v1"
+        assert len(exported["global"]) == 6
+        assert not errors
+
+

@@ -279,3 +279,54 @@ def test_updates_summary_mutes_hold_and_dropped_statuses() -> None:
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
+
+def test_updates_page_shows_paused_badge_and_hides_in_only_changes(tmp_path) -> None:
+    """验证更新中心对搁置/弃番作品渲染静音暂停徽章并在“仅看有变动”过滤下自动隐藏。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    folder = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "paused_updates"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={folder}", f"--load-extension={folder}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        ctx.on("page", lambda p: p.on("pageerror", lambda err: errors.append(str(err))))
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+
+        worker.evaluate("""() => chrome.storage.local.set({
+          watchList: [
+            {
+              key: 'ss:301', title: '在追热番', total: 12, policy: '', active: true, latest: 1,
+              episodes: [{ number: 1, path: '/bangumi/play/ep301', at: 10, peak: 20, done: false }],
+            },
+            {
+              key: 'ss:302', title: '搁置中番剧', total: 12, policy: '', active: false, latest: 1,
+              episodes: [{ number: 1, path: '/bangumi/play/ep302', at: 10, peak: 20, done: false }],
+            },
+            {
+              key: 'ss:303', title: '已弃番旧作', total: 12, policy: '', active: false, latest: 1,
+              episodes: [{ number: 1, path: '/bangumi/play/ep303', at: 10, peak: 20, done: false }],
+            },
+          ],
+          watchStatuses: { 'ss:302': 'hold', 'ss:303': 'dropped' },
+          watchUpdates: {
+            'ss:301': { confirmed: [1, 2], skipped: [], added: [2] },
+            'ss:302': { confirmed: [1, 2, 3], skipped: [], added: [2, 3] },
+          },
+        })""")
+
+        page = ctx.new_page()
+        page.goto(base + "/shelf.html#updates")
+        pw.expect(page.locator(".updateCard")).to_have_count(3)
+        paused_cards = page.locator('.updateCard[data-paused="true"]')
+        pw.expect(paused_cards).to_have_count(2)
+        pw.expect(page.locator("#updateCards")).to_contain_text("已搁置 · 已静音")
+        pw.expect(page.locator("#updateCards")).to_contain_text("已弃番 · 已静音")
+
+        page.click("#onlyChanges")
+        pw.expect(page.locator(".updateCard")).to_have_count(1)
+        pw.expect(page.locator("#updateCards")).to_contain_text("在追热番")
+        assert not errors
+
+

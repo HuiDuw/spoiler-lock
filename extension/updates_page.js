@@ -19,7 +19,7 @@ $("chooseRelease").onclick = () => $("releaseFile").click();
 $("releaseFile").onchange = async () => {
   const file = $("releaseFile").files[0], context = checking;
   $("releaseFile").value = "";
-  if (!file) return;
+  if (!file || !context) return;
   try {
     if (file.size > 2000000) throw Error("请选择 2 MB 以内的发布文件");
     const releases = WatchUpdates.releases(JSON.parse(await file.text()),context.row,Date.now());
@@ -34,6 +34,7 @@ $("releaseFile").onchange = async () => {
 };
 $("checkForm").onsubmit = async event => {
   event.preventDefault();
+  if (!checking) return;
   const {row,id,before} = checking;
   $("saveCheck").disabled = true;
   try {
@@ -69,10 +70,13 @@ function actionButton(text,fn,disabled = false) {
 }
 function updateCard(item) {
   const {row,state,source,added,unseen,changes,batches,due,gap} = item;
+  const paused = Boolean(item.paused || statuses?.[row.key]);
   const box = node("section","","updateCard");
+  if (paused) box.dataset.paused = "true";
   const head = node("div","","row");
   const waiting = WatchShelf.pending(row);
-  const badge = node("span",waiting ? "待看" : unseen.length ? "未看完 "+unseen.length+" 集" : "暂无待补集数","queueCount");
+  const pauseLabel = statuses?.[row.key] === "dropped" ? "已弃番 · 已静音" : "已搁置 · 已静音";
+  const badge = node("span",paused ? pauseLabel : waiting ? "待看" : unseen.length ? "未看完 "+unseen.length+" 集" : "暂无待补集数","queueCount");
   head.append(node("h2",row.title),badge);
   box.append(head);
   if (added.length) box.append(node("p","核对新增 · 第 "+WatchUpdates.ranges(added)+" 集","news"));
@@ -81,7 +85,7 @@ function updateCard(item) {
     const when = state.last ? new Date(state.last).toLocaleString("zh-CN",{hour12:false}) : source.checked;
     const stale = when && (Date.now()-(state.last || Date.parse(source.checked))) > 48*3600000;
     box.append(node("small",["Bangumi #"+source.id,when ? "上次核对 "+when : "尚未在线核对",
-      state.auto && (stats(row).finished ? "已看完，暂停刷新" : "每 6 小时刷新"),stale && "资料可能过期"].filter(Boolean).join(" · ")));
+      state.auto && (paused ? "已暂停追番，暂不自动刷新" : stats(row).finished ? "已看完，暂停刷新" : "每 6 小时刷新"),stale && "资料可能过期"].filter(Boolean).join(" · ")));
     if (state.noticeFailed) box.append(node("p","变动通知发送失败，请核对系统通知设置。","syncError"));
     if (state.error) box.append(node("p",state.error,"syncError"));
     if (due.length) box.append(node("p","今天预计放送 · "+due.map(episodeText).join("、"),"news"));
@@ -133,9 +137,9 @@ function drawUpdates(report) {
     tile.append(node("small",label),node("b",String(n)));
     $("updateCounts").append(tile);
   }
-  const rank = i => (i.added.length+i.changes.length ? 4 : 0) + (i.due.length ? 2 : 0) + (i.unseen.length ? 1 : 0);
+  const rank = i => i.paused ? -1 : (i.added.length+i.changes.length ? 4 : 0) + (i.due.length ? 2 : 0) + (i.unseen.length ? 1 : 0);
   const filter = $("onlyChanges").getAttribute("aria-pressed") === "true";
-  const items = report.items.filter(i => !filter || rank(i)>=4).sort((a,b) => rank(b)-rank(a));
+  const items = report.items.filter(i => !filter || (!i.paused && rank(i)>=4)).sort((a,b) => rank(b)-rank(a));
   $("updateCards").replaceChildren(...items.map(updateCard));
   if (!items.length) $("updateCards").append(node("section",report.items.length ?
     "目前没有未读变动。" : "先在「我的追番」搜索作品，或从 B 站播放页加入追番。"));

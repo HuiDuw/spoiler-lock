@@ -238,6 +238,13 @@
     <textarea id="kwBatchInput" rows="2" style="flex:1" placeholder="输入全局屏蔽词（支持逗号或换行分隔，单条 ≤ 40 字）"></textarea>
     <button type="button" class="cta" id="kwAddGlobal">添加到全局</button>
   </div>
+  <div class="kw-presets" id="kwPresets">
+    <small>一键导入场景预设：</small>
+    <button type="button" class="kw-preset-btn" data-preset="knife">+ 预警/发刀词</button>
+    <button type="button" class="kw-preset-btn" data-preset="meta">+ 原作/多周目黑话</button>
+    <button type="button" class="kw-preset-btn" data-preset="ending">+ 结局/身份剧透</button>
+    <button type="button" id="kwExportBtn">导出词表 JSON</button>
+  </div>
   <p id="kwDialogStatus" role="status"></p>
   <div class="kw-section">
     <h3>全局屏蔽词</h3>

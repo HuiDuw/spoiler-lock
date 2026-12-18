@@ -138,6 +138,7 @@ $("fetchSubject").onclick = () => network(true);
 $("exitCatalog").onclick = () => catalog.close();
 catalog.onclose = cancelLookup;
 $("applySubject").onclick = async () => {
+  if (!selectedItem) return;
   const key = chosenKey(), source = selectedItem;
   const merge = key !== pendingKey(source) && rows.some(r => r.key === pendingKey(source));
   if ((merge || (bindingBefore && bindingBefore !== source.id)) &&
@@ -153,10 +154,13 @@ $("applySubject").onclick = async () => {
   finally { $("applySubject").disabled = false; }
 };
 $("unbind").onclick = async () => {
+  if (!target) return;
   if (!confirm("清除本机关联与放送资料？已填写的总集数、手动排期和播放进度会保留。")) return;
+  $("unbind").disabled = true;
   try {
     await commit({type:"unbind",key:target.key,before:bindingBefore});
     catalog.close();
     notify("已解除关联。");
   } catch (err) { statusText(err.message); }
+  finally { $("unbind").disabled = false; }
 };

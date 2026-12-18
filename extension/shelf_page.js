@@ -408,6 +408,21 @@ function renderKeywordsModal() {
   }));
 }
 
+const KEYWORD_PRESETS = {
+  knife: {
+    label: "预警/发刀词",
+    words: ["前面有多甜", "准备纸巾", "刀子预警", "便当预警", "提前上香", "全员发刀"],
+  },
+  meta: {
+    label: "原作/多周目黑话",
+    words: ["二周目", "多周目", "原作党", "漫画党", "小说党", "懂的都懂"],
+  },
+  ending: {
+    label: "结局/身份剧透",
+    words: ["真实身份", "幕后黑手", "真凶是", "大结局", "全员团灭", "最后死了"],
+  },
+};
+
 if ($("manageKeywords") && $("keywordsDialog")) {
   $("manageKeywords").onclick = () => {
     if ($("kwDialogStatus")) $("kwDialogStatus").textContent = "";
@@ -426,4 +441,45 @@ if ($("manageKeywords") && $("keywordsDialog")) {
       global: cleanKeywordList([...cur.global, ...parts]),
     }), `已添加并同步至播放页屏蔽规则。`);
   };
+  document.querySelectorAll(".kw-preset-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const preset = KEYWORD_PRESETS[btn.dataset.preset];
+      if (!preset) return;
+      let added = 0;
+      await mutateCustomKeywords(cur => {
+        const beforeCount = cur.global.length;
+        const merged = cleanKeywordList([...cur.global, ...preset.words]);
+        added = Math.max(0, merged.length - beforeCount);
+        return { ...cur, global: merged };
+      });
+      if ($("kwDialogStatus")) {
+        $("kwDialogStatus").textContent = added > 0
+          ? `已导入「${preset.label}」预设（新增 ${added} 条，已同步至播放页）。`
+          : `「${preset.label}」预设词条已全部在列。`;
+      }
+    });
+  });
+  if ($("kwExportBtn")) {
+    $("kwExportBtn").onclick = () => {
+      const cleanGlobals = cleanKeywordList(keywords?.global);
+      const cleanWorks = Object.fromEntries(
+        Object.entries(keywords?.works || {})
+          .map(([k, list]) => [k, cleanKeywordList(list)])
+          .filter(([, list]) => list.length > 0)
+      );
+      const payload = { format: "spoilerlock-keywords-v1", global: cleanGlobals, works: cleanWorks };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "spoilerlock-keywords.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if ($("kwDialogStatus")) {
+        const workCount = Object.values(cleanWorks).reduce((s, arr) => s + arr.length, 0);
+        $("kwDialogStatus").textContent = `已导出 ${cleanGlobals.length} 条全局词与 ${workCount} 条作品词。`;
+      }
+    };
+  }
 }
