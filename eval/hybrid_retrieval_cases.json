@@ -145,5 +145,152 @@
     "episode": 5,
     "query": "禁书库双马尾金发少女",
     "expected_fact_ids": ["rf_04"]
+  },
+  {
+    "id": "hr_22",
+    "pack_id": "frieren_s1",
+    "episode": 4,
+    "query": "千岁白毛精灵为什么要收留紫发徒弟同行？",
+    "expected_fact_ids": ["f02"]
+  },
+  {
+    "id": "hr_23",
+    "pack_id": "frieren_s1",
+    "episode": 6,
+    "query": "胆小红发战士怎么鼓起勇气屠龙入队的？",
+    "expected_fact_ids": ["f06"]
+  },
+  {
+    "id": "hr_24",
+    "pack_id": "summertime_render",
+    "episode": 5,
+    "query": "青梅竹马淹死后男主在海岛每次遇害都回到轮渡清晨？",
+    "expected_fact_ids": ["srf_01"]
+  },
+  {
+    "id": "hr_25",
+    "pack_id": "summertime_render",
+    "episode": 5,
+    "query": "复刻本体记忆的怪物是怎么替换岛民身份的？",
+    "expected_fact_ids": ["srf_03"]
+  },
+  {
+    "id": "hr_26",
+    "pack_id": "link_click_s1",
+    "episode": 5,
+    "query": "拍手钻进老照片十二小时不能改过去怎么回事？",
+    "expected_fact_ids": ["lcf_01", "lcf_03"]
+  },
+  {
+    "id": "hr_27",
+    "pack_id": "odd_taxi",
+    "episode": 6,
+    "query": "海象出租车司机和失踪女高中生案有什么关联？",
+    "expected_fact_ids": ["otf_01"]
+  },
+  {
+    "id": "hr_28",
+    "pack_id": "odd_taxi",
+    "episode": 6,
+    "query": "沉迷手游抽卡暴走的路怒上班族为什么盯上司机？",
+    "expected_fact_ids": ["otf_04"]
+  },
+  {
+    "id": "hr_29",
+    "pack_id": "death_note",
+    "episode": 10,
+    "query": "高中生用死神笔记本杀假直播侦探怎么暴露关东位置的？",
+    "expected_fact_ids": ["dnf_02"]
+  },
+  {
+    "id": "hr_30",
+    "pack_id": "death_note",
+    "episode": 18,
+    "query": "写名字就会死的主角为何主动进监牢清空记忆？",
+    "expected_fact_ids": ["dnf_17"]
+  },
+  {
+    "id": "hr_31",
+    "pack_id": "oshinoko_s1",
+    "episode": 5,
+    "query": "妇产科医生遇害转生成传奇偶像龙凤胎发生了什么？",
+    "expected_fact_ids": ["onk_f01"]
+  },
+  {
+    "id": "hr_32",
+    "pack_id": "oshinoko_s1",
+    "episode": 7,
+    "query": "被网暴差点跳桥的演技派少女怎么模仿出偶像神态的？",
+    "expected_fact_ids": ["onk_f06"]
+  },
+  {
+    "id": "hr_33",
+    "pack_id": "chainsaw_man_s1",
+    "episode": 6,
+    "query": "电锯恶魔少年加入公安对魔四课住在谁家？",
+    "expected_fact_ids": ["csm_f02"]
+  },
+  {
+    "id": "hr_34",
+    "pack_id": "chainsaw_man_s1",
+    "episode": 10,
+    "query": "红发长官在京都神社念姓氏隔空碾压刺客是怎么回事？",
+    "expected_fact_ids": ["csm_f09"]
+  },
+  {
+    "id": "hr_35",
+    "pack_id": "bocchi_the_rock",
+    "episode": 5,
+    "query": "社恐粉毛纸箱吉他手怎么被拉进下北泽乐队登台的？",
+    "expected_fact_ids": ["brf_01"]
+  },
+  {
+    "id": "hr_36",
+    "pack_id": "bocchi_the_rock",
+    "episode": 9,
+    "query": "台风夜听众很少时吉他英雄靠即兴独奏救场了吗？",
+    "expected_fact_ids": ["brf_08"]
+  },
+  {
+    "id": "hr_37",
+    "pack_id": "mygo_s1",
+    "episode": 5,
+    "query": "雨夜大小姐突然退团把前乐队弄散伙是怎么回事？",
+    "expected_fact_ids": ["mgf_01"]
+  },
+  {
+    "id": "hr_38",
+    "pack_id": "mygo_s1",
+    "episode": 8,
+    "query": "台上突然演奏老歌春日影为什么让贝斯手彻底破防？",
+    "expected_fact_ids": ["mgf_07"]
+  },
+  {
+    "id": "hr_39",
+    "pack_id": "code_geass_s1",
+    "episode": 6,
+    "query": "皇子遇上绿发神秘少女获得绝对服从异能建立骑士团？",
+    "expected_fact_ids": ["cgf_01", "cgf_04"]
+  },
+  {
+    "id": "hr_40",
+    "pack_id": "eighty_six_s1",
+    "episode": 8,
+    "query": "共和军指挥官发现无人军团战车里装的是阵亡士兵脑结构？",
+    "expected_fact_ids": ["86_f03"]
+  },
+  {
+    "id": "hr_41",
+    "pack_id": "made_in_abyss_s1",
+    "episode": 10,
+    "query": "探窟少女拿到妈妈白笛和字条带机器人潜入阿比斯深坑？",
+    "expected_fact_ids": ["miaf_02"]
+  },
+  {
+    "id": "hr_42",
+    "pack_id": "jujutsu_kaisen_s2",
+    "episode": 12,
+    "query": "涩谷事变里最强咒术师怎么被额头有缝线的冒牌旧友坑进盒子？",
+    "expected_fact_ids": ["jjk_f10"]
   }
 ]

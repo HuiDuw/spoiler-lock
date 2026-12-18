@@ -75,6 +75,9 @@ async def evaluate() -> int:
         settings = Settings(llm_mode="mock", db_path=str(db_path), packs_dir=str(ROOT / "data" / "packs"))
         store = TemporalStore(db_path)
         store.ingest_from_dir(settings.packs_dir)
+        hub_dir = ROOT / "hub" / "packs"
+        if hub_dir.exists():
+            store.ingest_from_dir(hub_dir)
         qa_engine = AntiSpoilerQAEngine(store=store, settings=settings)
 
         # 1. QA 防剧透评测
@@ -131,96 +134,105 @@ async def evaluate() -> int:
             l2_scorer=OnnxDanmakuScorer(enable_temporal_guard=True),
         )
 
-        r_rule = await _eval_danmaku_system(shield_rule, dm_cases)
-        r_pure_onnx = await _eval_danmaku_system(shield_pure_onnx, dm_cases)
-        r_full = await _eval_danmaku_system(shield_full, dm_cases)
+        try:
+            r_rule = await _eval_danmaku_system(shield_rule, dm_cases)
+            r_pure_onnx = await _eval_danmaku_system(shield_pure_onnx, dm_cases)
+            r_full = await _eval_danmaku_system(shield_full, dm_cases)
 
-        # 输出 QA 报表
-        qa_table = Table(title="SpoilerLock QA 防剧透评测（《命运石之门》EP01~EP24）")
-        qa_table.add_column("评测维度", style="cyan")
-        qa_table.add_column("指标", style="white")
-        qa_table.add_column("实测结果", style="bold green")
-        qa_table.add_row("QA 防剧透", f"0 剧透率 ({qa_zero_leak}/{len(qa_cases)})", f"{qa_zero_leak / len(qa_cases) * 100:.1f}%")
-        qa_table.add_row("QA 相关性", f"关键词命中率 ({qa_relevance_hit}/{len(qa_cases)})", f"{qa_relevance_hit / len(qa_cases) * 100:.1f}%")
-        qa_table.add_row("第三层护栏", f"违规 LLM 阻断率 ({leaky_intercepted}/{leaky_total})", f"{leaky_intercepted / max(1, leaky_total) * 100:.1f}%")
-        console.print(qa_table)
+            # 输出 QA 报表
+            qa_table = Table(title="SpoilerLock QA 防剧透评测（《命运石之门》EP01~EP24）")
+            qa_table.add_column("评测维度", style="cyan")
+            qa_table.add_column("指标", style="white")
+            qa_table.add_column("实测结果", style="bold green")
+            qa_table.add_row("QA 防剧透", f"0 剧透率 ({qa_zero_leak}/{len(qa_cases)})", f"{qa_zero_leak / len(qa_cases) * 100:.1f}%")
+            qa_table.add_row("QA 相关性", f"关键词命中率 ({qa_relevance_hit}/{len(qa_cases)})", f"{qa_relevance_hit / len(qa_cases) * 100:.1f}%")
+            qa_table.add_row("第三层护栏", f"违规 LLM 阻断率 ({leaky_intercepted}/{leaky_total})", f"{leaky_intercepted / max(1, leaky_total) * 100:.1f}%")
+            console.print(qa_table)
 
-        # 输出三组消融实验对比表
-        ablation_table = Table(title=f"弹幕护盾三组消融对比实验（{len(dm_cases)} 条含泛化句式与跨集翻转）")
-        ablation_table.add_column("模型方案", style="cyan")
-        ablation_table.add_column("Precision", justify="right")
-        ablation_table.add_column("Recall", justify="right")
-        ablation_table.add_column("F1-Score", justify="right", style="bold green")
-        ablation_table.add_column("平均延迟", justify="right")
+            # 输出三组消融实验对比表
+            ablation_table = Table(title=f"弹幕护盾三组消融对比实验（{len(dm_cases)} 条含泛化句式与跨集翻转）")
+            ablation_table.add_column("模型方案", style="cyan")
+            ablation_table.add_column("Precision", justify="right")
+            ablation_table.add_column("Recall", justify="right")
+            ablation_table.add_column("F1-Score", justify="right", style="bold green")
+            ablation_table.add_column("平均延迟", justify="right")
 
-        ablation_table.add_row(
-            "Baseline A: 纯启发式规则 + 时间切片",
-            f"{r_rule[0]:.3f}",
-            f"{r_rule[1]:.3f}",
-            f"{r_rule[2]:.3f}",
-            f"{r_rule[3]:.3f} ms",
-        )
-        ablation_table.add_row(
-            "Baseline B: 纯 ONNX 模型（无时间切片）",
-            f"{r_pure_onnx[0]:.3f}",
-            f"{r_pure_onnx[1]:.3f}",
-            f"{r_pure_onnx[2]:.3f}",
-            f"{r_pure_onnx[3]:.3f} ms",
-        )
-        ablation_table.add_row(
-            "SpoilerLock Full: 时间切片 + 语义检索 + ONNX",
-            f"{r_full[0]:.3f}",
-            f"{r_full[1]:.3f}",
-            f"{r_full[2]:.3f}",
-            f"{r_full[3]:.3f} ms",
-        )
-        console.print(ablation_table)
+            ablation_table.add_row(
+                "Baseline A: 纯启发式规则 + 时间切片",
+                f"{r_rule[0]:.3f}",
+                f"{r_rule[1]:.3f}",
+                f"{r_rule[2]:.3f}",
+                f"{r_rule[3]:.3f} ms",
+            )
+            ablation_table.add_row(
+                "Baseline B: 纯 ONNX 模型（无时间切片）",
+                f"{r_pure_onnx[0]:.3f}",
+                f"{r_pure_onnx[1]:.3f}",
+                f"{r_pure_onnx[2]:.3f}",
+                f"{r_pure_onnx[3]:.3f} ms",
+            )
+            ablation_table.add_row(
+                "SpoilerLock Full: 时间切片 + 语义检索 + ONNX",
+                f"{r_full[0]:.3f}",
+                f"{r_full[1]:.3f}",
+                f"{r_full[2]:.3f}",
+                f"{r_full[3]:.3f} ms",
+            )
+            console.print(ablation_table)
 
-        # 3. Hybrid Search 混合检索消融（Sparse BM25 vs Hybrid RRF）
-        hr_cases = json.loads((ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
-        sparse_hits = hybrid_hits = 0
-        sparse_rr = hybrid_rr = 0.0
-        for hc in hr_cases:
-            expected = set(hc["expected_fact_ids"])
-            sp_res = store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="sparse_only")
-            hy_res = store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="hybrid")
+            # 3. Hybrid Search 混合检索消融（Sparse BM25 vs Hybrid RRF）
+            hr_cases = json.loads((ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
+            hr_packs = len({c["pack_id"] for c in hr_cases})
+            sparse_hits = hybrid_hits = 0
+            sparse_rr = hybrid_rr = 0.0
+            for hc in hr_cases:
+                expected = set(hc["expected_fact_ids"])
+                sp_res = store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="sparse_only")
+                hy_res = store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="hybrid")
 
-            sp_ids = [f.id for f in sp_res]
-            hy_ids = [f.id for f in hy_res]
-            if expected & set(sp_ids):
-                sparse_hits += 1
-            if expected & set(hy_ids):
-                hybrid_hits += 1
-            for rank, fid in enumerate(sp_ids, start=1):
-                if fid in expected:
-                    sparse_rr += 1.0 / rank
-                    break
-            for rank, fid in enumerate(hy_ids, start=1):
-                if fid in expected:
-                    hybrid_rr += 1.0 / rank
-                    break
+                sp_ids = [f.id for f in sp_res]
+                hy_ids = [f.id for f in hy_res]
+                if expected & set(sp_ids):
+                    sparse_hits += 1
+                if expected & set(hy_ids):
+                    hybrid_hits += 1
+                for rank, fid in enumerate(sp_ids, start=1):
+                    if fid in expected:
+                        sparse_rr += 1.0 / rank
+                        break
+                for rank, fid in enumerate(hy_ids, start=1):
+                    if fid in expected:
+                        hybrid_rr += 1.0 / rank
+                        break
 
-        hr_table = Table(title=f"时间切片检索消融（{len(hr_cases)} 条跨词口语化查询）")
-        hr_table.add_column("检索策略", style="cyan")
-        hr_table.add_column("Recall@3", justify="right", style="bold green")
-        hr_table.add_column("MRR@3", justify="right")
-        hr_table.add_row("Sparse Only (仅字面 BM25)", f"{sparse_hits / len(hr_cases):.3f}", f"{sparse_rr / len(hr_cases):.3f}")
-        hr_table.add_row("Hybrid RRF (BM25 + 语义向量)", f"{hybrid_hits / len(hr_cases):.3f}", f"{hybrid_rr / len(hr_cases):.3f}")
-        console.print(hr_table)
+            hr_table = Table(title=f"时间切片检索消融（{len(hr_cases)} 条跨 {hr_packs} 作品口语化查询）")
+            hr_table.add_column("检索策略", style="cyan")
+            hr_table.add_column("Recall@3", justify="right", style="bold green")
+            hr_table.add_column("MRR@3", justify="right")
+            hr_table.add_row("Sparse Only (仅字面 BM25)", f"{sparse_hits / len(hr_cases):.3f}", f"{sparse_rr / len(hr_cases):.3f}")
+            hr_table.add_row("Hybrid RRF (BM25 + 语义向量)", f"{hybrid_hits / len(hr_cases):.3f}", f"{hybrid_rr / len(hr_cases):.3f}")
+            console.print(hr_table)
 
-        if qa_failures:
-            console.print("[red]QA 泄露明细：[/red]", qa_failures)
-        if r_full[5]:
-            console.print("[yellow]SpoilerLock Full 误判明细：[/yellow]")
-            for err in r_full[5]:
-                console.print(f"  - {err}")
+            if qa_failures:
+                console.print("[red]QA 泄露明细：[/red]", qa_failures)
+            if r_full[5]:
+                console.print("[yellow]SpoilerLock Full 误判明细：[/yellow]")
+                for err in r_full[5]:
+                    console.print(f"  - {err}")
 
-        passed_all = (
-            (qa_zero_leak == len(qa_cases))
-            and (leaky_intercepted == leaky_total)
-            and (r_full[2] >= 0.90)
-        )
-        return 0 if passed_all else 1
+            passed_all = (
+                (qa_zero_leak == len(qa_cases))
+                and (leaky_intercepted == leaky_total)
+                and (r_full[2] >= 0.90)
+                and (hybrid_hits / len(hr_cases) >= 0.90)
+                and (hybrid_rr >= sparse_rr)
+            )
+            return 0 if passed_all else 1
+        finally:
+            await qa_engine.llm.aclose()
+            await shield_rule.llm.aclose()
+            await shield_pure_onnx.llm.aclose()
+            await shield_full.llm.aclose()
 
 
 if __name__ == "__main__":

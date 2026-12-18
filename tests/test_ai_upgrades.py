@@ -404,3 +404,46 @@ def test_hybrid_concept_matcher_host_validation_and_qa_recap_hardening(tmp_path:
 async def _async_str(val: str) -> str:
     return val
 
+
+def test_hybrid_retrieval_cross_hub_benchmark_gate(tmp_path: Path) -> None:
+    """验证跨 15+ 热门番剧 42 题 Hybrid RRF 语义检索基准零坏用例且优于纯字面 BM25。"""
+    from spoiler_lock.store.temporal_store import TemporalStore
+
+    store = TemporalStore(tmp_path / "hybrid_hub.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    hub_dir = PROJECT_ROOT / "hub" / "packs"
+    assert hub_dir.exists()
+    store.ingest_from_dir(hub_dir)
+
+    cases = json.loads((PROJECT_ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
+    assert len(cases) >= 40
+    packs = {c["pack_id"] for c in cases}
+    assert len(packs) >= 15
+
+    sparse_hits = hybrid_hits = 0
+    sparse_rr = hybrid_rr = 0.0
+    for hc in cases:
+        # 确认每条 expected_fact_id 在对应 episode 时均已在库中解锁，无空引用或未来集错位
+        unlocked = {f.id for f in store.get_facts_in_range(hc["pack_id"], 1, hc["episode"])}
+        expected = set(hc["expected_fact_ids"])
+        assert expected <= unlocked, f"{hc['id']} 预期事实未在 EP{hc['episode']} 解锁"
+
+        sp_ids = [f.id for f in store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="sparse_only")]
+        hy_ids = [f.id for f in store.search_facts(hc["pack_id"], hc["episode"], hc["query"], top_k=3, mode="hybrid")]
+        if expected & set(sp_ids):
+            sparse_hits += 1
+        if expected & set(hy_ids):
+            hybrid_hits += 1
+        for rank, fid in enumerate(sp_ids, start=1):
+            if fid in expected:
+                sparse_rr += 1.0 / rank
+                break
+        for rank, fid in enumerate(hy_ids, start=1):
+            if fid in expected:
+                hybrid_rr += 1.0 / rank
+                break
+
+    assert hybrid_hits / len(cases) >= 0.90
+    assert hybrid_rr >= sparse_rr
+
+
