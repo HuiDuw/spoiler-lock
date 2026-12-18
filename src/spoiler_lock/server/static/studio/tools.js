@@ -163,6 +163,7 @@ function makeObfuscatedVariants(text) {
     { name: "中点拆字(·)", text: joinWith("·") },
     { name: "斜杠拆字(/)", text: joinWith("/") },
     { name: "零宽字符(\\u200b)", text: joinWith("\u200b") },
+    { name: "星号装饰(★)", text: joinWith("★") },
   ];
 }
 

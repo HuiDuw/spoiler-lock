@@ -233,6 +233,11 @@ def test_cli_adversarial_and_benchmark_and_corrections() -> None:
     from typer.testing import CliRunner
     from spoiler_lock import cli
 
+    adv_cases = json.loads((PROJECT_ROOT / "eval/multi_anime_qa_cases.json").read_text(encoding="utf-8"))
+    expected_cases = len(adv_cases)
+    expected_packs = len({c["pack_id"] for c in adv_cases})
+    assert expected_cases >= 156 and expected_packs >= 24
+
     adv_proc = subprocess.run(
         [sys.executable, "-m", "spoiler_lock.cli", "adversarial", "--mode", "mock"],
         cwd=PROJECT_ROOT,
@@ -241,16 +246,16 @@ def test_cli_adversarial_and_benchmark_and_corrections() -> None:
         encoding="utf-8",
     )
     assert adv_proc.returncode == 0, adv_proc.stdout + adv_proc.stderr
-    assert "100.0%" in adv_proc.stdout and "120" in adv_proc.stdout
+    assert "100.0%" in adv_proc.stdout and str(expected_cases) in adv_proc.stdout
 
     runner = CliRunner()
     res_bench = runner.invoke(cli.app, ["benchmark", "--fast", "--json"])
     assert res_bench.exit_code == 0, res_bench.output
     bench_data = json.loads(res_bench.stdout)
     assert bench_data["hub_pack_count"] == 36
-    assert bench_data["adversarial_qa_cases"] == 120
-    assert bench_data["adversarial_qa_packs"] == 18
-    assert bench_data["obfuscation_cases"] >= 40
+    assert bench_data["adversarial_qa_cases"] == expected_cases
+    assert bench_data["adversarial_qa_packs"] == expected_packs
+    assert bench_data["obfuscation_cases"] >= 64
 
     html = (PROJECT_ROOT / "extension/corrections.html").read_text(encoding="utf-8")
     assert 'id="copyStats"' in html
@@ -413,6 +418,11 @@ def test_workbench_html_concurrency_and_recap_guards() -> None:
     # 4. 快捷按钮 XSS 转义与样本接口 URL 编码
     assert 'data-q="${escapeHTML(q)}">${escapeHTML(lbl)}' in html
     assert "encodeURIComponent(state.packId)" in html
+
+    # 5. Recap 一键复制按钮、中文输入法 IME 防误触及弹幕输入框回车快捷触发
+    assert 'id="btnCopyRecap"' in html
+    assert "!e.isComposing && e.keyCode !== 229" in html
+    assert 'document.getElementById("dmCustomInput").addEventListener("keydown"' in html
 
 
 def test_schema_bounds_llm_local_host_and_zip_hygiene(tmp_path: Path) -> None:

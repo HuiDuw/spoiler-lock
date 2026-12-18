@@ -455,6 +455,7 @@
           </label>
           <span style="font-size:13px; color:var(--text-dim);">～ 截至当前滑块进度（<b id="recapToLabel" style="color:var(--amber);">EP05</b>）</span>
           <button class="primary-btn" id="btnGenerateRecap" style="margin-left:auto;">生成无剧透前情提要</button>
+          <button class="secondary-btn" id="btnCopyRecap" disabled>复制前情提要</button>
         </div>
         <div id="recapGuardBanner" class="guard-banner guard-pass hidden"></div>
         <div id="recapAnswerBox" class="answer-box">点击「生成无剧透前情提要」回顾已看过集数的核心事件、已解锁角色与待解伏笔，绝不泄密后续反转。</div>
@@ -643,6 +644,21 @@
     let qaReqSeq = 0;
     let arenaReqSeq = 0;
     let recapReqSeq = 0;
+    let lastRecapText = "";
+    let copyRecapTimer = null;
+
+    function resetRecapCopy() {
+      lastRecapText = "";
+      if (copyRecapTimer) {
+        clearTimeout(copyRecapTimer);
+        copyRecapTimer = null;
+      }
+      const btnCopy = document.getElementById("btnCopyRecap");
+      if (btnCopy) {
+        btnCopy.disabled = true;
+        btnCopy.textContent = "复制前情提要";
+      }
+    }
 
     /**
      * 取消所有在途的异步问答/PK/前情提要请求，防止旧集数慢响应写回新视图。
@@ -687,6 +703,7 @@
     function syncEpUI(ep) {
       state.revision = (state.revision || 0) + 1;
       abortActiveRequests();
+      resetRecapCopy();
       state.selectedNodeId = null;
       state.snapshot = null;
       for (const id of ["guardBanner", "recapGuardBanner", "stageBar", "maskTraceBox", "factsTraceBox"]) {
@@ -1262,6 +1279,7 @@
       const controller = new AbortController();
       activeRecapController = controller;
       const reqId = ++recapReqSeq;
+      resetRecapCopy();
       const fromEp = Math.max(1, Math.min(state.episode, Number(document.getElementById("recapFromEp").value) || 1));
       btn.disabled = true;
       btn.textContent = "生成中...";
@@ -1284,7 +1302,10 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "生成失败");
         if (revision !== state.revision || reqId !== recapReqSeq) return;
-        box.textContent = data.summary || "";
+        lastRecapText = data.summary || "";
+        box.textContent = lastRecapText;
+        const btnCopy = document.getElementById("btnCopyRecap");
+        if (btnCopy) btnCopy.disabled = !lastRecapText;
         banner.classList.remove("hidden", "guard-pass", "guard-blocked");
         if (data.guardrail_report?.passed) {
           banner.classList.add("guard-pass");
@@ -1330,10 +1351,37 @@
     });
 
     document.getElementById("btnRunArena").addEventListener("click", runArena);
-    document.getElementById("arenaInput").addEventListener("keydown", e => { if (e.key === "Enter") runArena(); });
+    document.getElementById("arenaInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) runArena();
+    });
     document.getElementById("btnAsk").addEventListener("click", askQuestionStream);
-    document.getElementById("qaInput").addEventListener("keydown", e => { if (e.key === "Enter") askQuestionStream(); });
+    document.getElementById("qaInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) askQuestionStream();
+    });
     document.getElementById("btnGenerateRecap").addEventListener("click", generateRecap);
+    document.getElementById("btnCopyRecap").addEventListener("click", async () => {
+      const btnCopy = document.getElementById("btnCopyRecap");
+      if (!lastRecapText || !btnCopy) return;
+      try {
+        await navigator.clipboard.writeText(lastRecapText);
+        btnCopy.textContent = "已复制 ✓";
+      } catch {
+        btnCopy.textContent = "复制失败";
+      }
+      if (copyRecapTimer) clearTimeout(copyRecapTimer);
+      copyRecapTimer = setTimeout(() => {
+        copyRecapTimer = null;
+        if (document.getElementById("btnCopyRecap")) {
+          document.getElementById("btnCopyRecap").textContent = "复制前情提要";
+        }
+      }, 1800);
+    });
+    document.getElementById("dmCustomInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        document.getElementById("btnAddDm").click();
+      }
+    });
 
     document.getElementById("btnAddDm").addEventListener("click", async () => {
       const inp = document.getElementById("dmCustomInput");

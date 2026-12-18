@@ -154,7 +154,7 @@ def test_studio_to_extension(client, tmp_path, monkeypatch):
         page.fill("#probeSec", "9.499")
         playwright.expect(page.locator("#outcome")).to_contain_text("拦截")
         page.click("#probeObfuscate")
-        playwright.expect(page.locator("#obfuscateOutcome")).to_contain_text("3/3")
+        playwright.expect(page.locator("#obfuscateOutcome")).to_contain_text("4/4")
         page.screenshot(path=tmp_path / "simulator.png", full_page=True)
         page.fill("#probeSec", "9.500")
         playwright.expect(page.locator("#outcome")).to_contain_text("放行")
