@@ -149,6 +149,10 @@ def test_cross_engine_ascii_and_invisible_obfuscation() -> None:
         "1.048596": "1.048596",
         "Mr. Braun": "Mr. Braun",
         "v1.0.48": "v1.0.48",
+        "学★姐★掉★头": "学姐掉头",
+        "真#由#理#遇#害": "真由理遇害",
+        "F★B": "FB",
+        "笑♥死♥我♥了": "笑死我了",
     }
     for raw, expected in cases.items():
         assert normalize_danmaku_text(raw) == expected

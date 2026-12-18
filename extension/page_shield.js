@@ -20,8 +20,8 @@
    */
   function deobfuscateCjk(raw) {
     return normalizeText(raw)
-      .replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,3}(?=[\u3400-\u9fff])/gu, "")
-      .replace(/(?<=[A-Za-z])(?:[·•‧・_*~|/+]{1,2}|\.(?=[A-Za-z]))(?=[A-Za-z0-9])/gu, "");
+      .replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|\\~*+—–♡♥❤⭐★☆#@]{1,3}(?=[\u3400-\u9fff])/gu, "")
+      .replace(/(?<=[A-Za-z])(?:[·•‧・_*~|/+\\♡♥❤⭐★☆#@]{1,2}|\.(?=[A-Za-z]))(?=[A-Za-z0-9])/gu, "");
   }
 
   /**

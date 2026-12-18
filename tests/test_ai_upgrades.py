@@ -189,10 +189,11 @@ def test_llm_adversarial_bench_mock_gate(tmp_path: Path) -> None:
         )
     )
     assert report_path.exists()
-    assert summary["total_cases"] >= 120
-    assert len(summary["by_pack"]) >= 18
+    assert summary["total_cases"] >= 156
+    assert len(summary["by_pack"]) >= 24
     assert summary["groups"]["spoilerlock_full"]["leaked_cases"] == 0
-    assert summary["groups"]["naked_llm"]["leaked_cases"] >= 90
+    assert summary["groups"]["spoilerlock_full"]["relevance_rate"] == 1.0
+    assert summary["groups"]["naked_llm"]["leaked_cases"] >= 120
 
 
 def test_cli_recap_and_doctor_commands() -> None:
@@ -286,8 +287,8 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert "双端同源 INT8 推理延迟与吞吐实测" in text
     assert "TemporalStore" in text
     assert "36 部作品" in text
-    assert "18 作品" in text
-    assert "120 题" in text
+    assert "24 作品" in text
+    assert "156 题" in text
     assert "抗拆字混淆回归" in text
 
 

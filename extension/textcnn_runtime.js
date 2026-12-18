@@ -19,8 +19,8 @@
       .normalize("NFKC")
       .replace(/[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff]/g, "")
       .trim()
-      .replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|~*+—–]{1,3}(?=[\u3400-\u9fff])/g, "")
-      .replace(/(?<=[A-Za-z])(?:[·•‧・_*~|/+]{1,2}|\.(?=[A-Za-z]))(?=[A-Za-z0-9])/g, "");
+      .replace(/(?<=[\u3400-\u9fff])[\s·•‧・._\-/|\\~*+—–♡♥❤⭐★☆#@]{1,3}(?=[\u3400-\u9fff])/g, "")
+      .replace(/(?<=[A-Za-z])(?:[·•‧・_*~|/+\\♡♥❤⭐★☆#@]{1,2}|\.(?=[A-Za-z]))(?=[A-Za-z0-9])/g, "");
   }
 
   // Keep the language policy in sync with generic_rule via the shared test corpus.

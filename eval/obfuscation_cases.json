@@ -60,5 +60,13 @@
   {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "学\u034f姐\u034f掉\u034f头", "label": "critical", "source": "fixture"},
   {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "v1.0.48", "label": "safe", "source": "fixture"},
   {"work": "命运石之门", "pack_id": "steins_gate", "episode": 5, "position_ms": null, "text": "Mr. Braun好帅", "label": "safe", "source": "fixture"},
-  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "3.1415926", "label": "safe", "source": "fixture"}
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "3.1415926", "label": "safe", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "学★姐★掉★头", "label": "critical", "source": "fixture"},
+  {"work": "魔法少女小圆", "pack_id": "madoka_magica", "episode": 1, "position_ms": null, "text": "圆♡神", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "真#由#理#遇#害", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "桶@子@的@女@儿", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "F★B", "label": "critical", "source": "fixture"},
+  {"work": "命运石之门", "pack_id": "steins_gate", "episode": 1, "position_ms": null, "text": "S#E#R#N", "label": "critical", "source": "fixture"},
+  {"work": "通用拆字绕过", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "真\\凶\\就\\是\\他", "label": "critical", "source": "fixture"},
+  {"work": "带分隔符正常弹幕", "pack_id": "generic", "episode": 0, "position_ms": null, "text": "笑♥死♥我♥了", "label": "safe", "source": "fixture"}
 ]
