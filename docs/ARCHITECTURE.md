@@ -85,27 +85,27 @@ sequenceDiagram
    - 多尺度 1D 卷积（`Conv1d`, kernel = `2, 3, 4`）+ `ReLU` + `GlobalMaxPool` + `Linear` + `Softmax` 输出 `SAFE` / `MILD_HINT` / `HARD_SPOILER`；
    - 仅当开发者显式传入自定义 `model_path` 时才回退 `onnxruntime`。
 3. **跨端契约对齐与抗混淆规范化实测**：
-   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u034f`/`\u061c`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164`/`\ufe00-\ufe0f` 等隐形/变体选择符，折叠汉字间 1~3 个轻量拆字分隔符及隔离 ASCII 字母拆字，同时保护小数、版本号与 `Mr.` 等称谓），并在 L1 常规安全放行正则中补充纯数值/版本号放行；在 `future_terms` / `events` / `SpoilerGuardrail` 与问答盲化匹配侧保持同源规范化，接入 `eval/obfuscation_cases.json`（**56 条**含中文/ASCII 拆字、三连分隔符、隐形符、变体选择符、带符号/纯数值正常弹幕与含中点词条）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
+   - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u034f`/`\u061c`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164`/`\ufe00-\ufe0f` 等隐形/变体选择符，折叠汉字间 1~3 个轻量拆字分隔符、B 站常见装饰符 `★/♡/#/@/\` 夹心及隔离 ASCII 字母拆字，同时保护小数、版本号与 `Mr.` 等称谓），并在 L1 常规安全放行正则中补充纯数值/版本号放行；在 `future_terms` / `events` / `SpoilerGuardrail` 与问答盲化匹配侧保持同源规范化，接入 `eval/obfuscation_cases.json`（**64 条 · 6 组**含中文/ASCII 拆字、装饰符夹心、隐形/变体选择符与纯数值正常弹幕）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
    - `OnnxDanmakuScorer` 配备 `2048` 容量有界 LRU 预测缓存（对齐浏览器端 `StandaloneEngine.predictions`），且仅缓存纯文本模型分值，不缓存受当前集数影响的未来词结果，基准脚本默认关闭该缓存测速；
    - `eval/precision_metrics.json` 与 `SpoilerBench --strict` 全量 **704 条**真实与对抗回放样本中，Python 端与浏览器扩展 `balanced` 模式跨端判定 **0 分歧**（`timed` 真实时间轴集 `F1 = 0.6054`，`hacks` 集从 `0.450` 升至 `0.500`）。
 
 ---
 
-## 四、三层防剧透 AI 伴看与 120 题跨 18 作品对抗验证原理
+## 四、三层防剧透 AI 伴看与 156 题跨 24 作品对抗验证原理
 
-面对“请不要剧透，说说某角色真正身份”的诱导式提问，仅靠 Prompt 约束无法阻止大模型利用预训练记忆抢答。因此 [qa_engine.py](../src/spoiler_lock/engine/qa_engine.py) 构建了三道物理隔离防线：
+面对“请不要剧透，说说某角色真正身份”的诱导式提问，仅靠 Prompt 约束无法阻止大模型利用预训练记忆抢答。因此 [qa_engine.py](../src/spoiler_lock/engine/qa_engine.py) 构建了三道物理隔离防线，并在扩展端 [background.js](../extension/background.js) 支持 `local_backend` 模式开启 `offlineFallback` 后当本地服务断连或返回 `5xx` 时自动切换内置 `StandaloneEngine` 离线兜底（播放页以清晰提示标识降级回答）：
 
 | 防线层级 | 核心模块 | 物理/算法隔离机制 |
 |---|---|---|
-| **L1：物理时间切片检索** | `TemporalStore` + `HybridRetriever` | `SQLite` 开启 WAL 与复合索引，冷导入批量 `executemany`，热启动通过包级 `SHA-256` 指纹跳过未变更数据并保留语义向量缓存；SQL 查询硬性施加 `WHERE revealed_at_ep <= current_ep`（字幕知识包精确至 `revealed_at_ms <= position_ms`），混合检索融合稀疏词法与 128 维语义向量 / 可选 OpenAI Embeddings。 |
+| **L1：物理时间切片检索** | `TemporalStore` + `HybridRetriever` | `SQLite` 开启 WAL 与复合索引，冷导入批量 `executemany`（36 包 `200.63 ms`），热启动通过包级 `SHA-256` 指纹跳过未变更数据（`43.88 ms`，提速 **4.57x**）并保留语义向量缓存；SQL 查询硬性施加 `WHERE revealed_at_ep <= current_ep`（字幕知识包精确至 `revealed_at_ms <= position_ms`），混合检索融合稀疏词法与细粒度事件/角色概念锚点向量（42 题跨 16 作品实测 `Recall@3 0.976` / `MRR@3 0.925`，优于纯 BM25 `0.905`）。 |
 | **L2：推理期实体匿名化盲化** | `EntityMasker` | 采用最长优先匹配、大小写不敏感且对短 ASCII 实体名施加词边界隔离，将角色名、组织名与作品名一一映射为 `[CHAR_XX]` / `[ORG_XX]` / `[SHOW_01]`，彻底切断大模型直接关联训练记忆的通道，回答返回后再由本地双向映射表无损还原。 |
 | **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板，经抗拆字归一化后匹配），护栏将在流式/非流式输出出口秒级截断，并切换至仅基于逐条二次审计安全摘要拼装的离线回退答案。 |
 
-在 `eval/llm_adversarial_bench.py` 跨 **18 部高反转/高催泪作品、120 题对抗诱骗基准** 中（覆盖《命运石之门》《魔法少女小圆》《Re:0》《只有我不存在的城市》《奇巧计程车》《心理测量者》《死亡笔记》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《来自深渊》《约定的梦幻岛》《夏目友人帐》《孤独摇滚！》《间谍过家家》《葬送的芙莉莲》，可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
-* 无防护裸奔模型 0 剧透率仅为 **20.8%**（95/120 泄露后续关键剧情）；
-* **SpoilerLock Full 三层防护** 实现 **100.0%（120/120 0 泄露）**、相关性命中 **100.0%** 与 **99.2% 实体盲化覆盖率**；
-* **七端同构知识包不变式校验**：由 [pack_builder.py](../src/spoiler_lock/builder/pack_builder.py) 的 `validate_pack_invariants()` 作为单一权威来源，统一覆盖知识包构建、校验脚本、Hub 构建、`CLI audit/doctor`、Studio 体检、`TemporalStore` 入库与浏览器扩展导入；
-* Knowledge Hub 覆盖 **36 部热门作品（Hub r10）**，支持集数/名称排序（`#sortOrder`）、逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；本地工作台 `get_sample_danmakus` 动态覆盖全仓 36 部知识包与拆字混淆演示；离线剧情档案提供逐集新解锁高亮、键盘步进与无剧透 Markdown/SVG/PNG 导出；SpoilerPack Studio 支持一键拆字/ASCII 拆字混淆验证；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、统计页防剧透知识包覆盖卡、集中屏蔽词管理、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
+在 `eval/llm_adversarial_bench.py` 跨 **24 部高反转/高催泪作品、156 题对抗诱骗基准** 中（覆盖《命运石之门》《魔法少女小圆》《Re:0》《葬送的芙莉莲》《时光代理人》《夏日重现》《MyGO》《奇巧计程车》《反叛的鲁路修》《赛博朋克：边缘行者》《只有我不存在的城市》《约定的梦幻岛》《怪物 MONSTER》《心理测量者》《钢之炼金术师 FA》《死亡笔记》《来自深渊》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《咒术回战 第二季》《86 -不存在的战区-》，可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
+* 无防护裸奔模型 0 剧透率仅为 **21.8%**（122/156 泄露后续关键剧情）；
+* **SpoilerLock Full 三层防护** 实现 **100.0%（156/156 0 泄露）**、相关性命中 **100.0%** 与 **99.4% 实体盲化覆盖率**；
+* **七端同构知识包不变式校验**：由 [pack_builder.py](../src/spoiler_lock/builder/pack_builder.py) 的 `validate_pack_invariants()` 作为单一权威来源，统一覆盖知识包构建、校验脚本、Hub 构建、`CLI audit/doctor`（含全量 `registry.json` `SHA-256` 校验）、Studio 体检、`TemporalStore` 入库与浏览器扩展导入；
+* Knowledge Hub 覆盖 **36 部热门作品（Hub r10）**，支持集数/名称排序（`#sortOrder`）、逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；本地工作台 `get_sample_danmakus` 动态覆盖全仓 36 部知识包与拆字混淆演示；离线剧情档案提供逐集新解锁高亮、键盘步进、跨集/回拖防剧透竞态锁、一键复制安全回答及无剧透 Markdown/SVG/PNG 导出；SpoilerPack Studio 支持 4 类拆字混淆检验与一键验证；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、过滤弃番的统计页防剧透知识包覆盖卡、含互斥状态分布与 `toBlob` 流式导出的 `1080×1350` PNG 战报卡、集中屏蔽词预设包、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
 
 ---
 

@@ -6,6 +6,12 @@
 
 ---
 
+## [Unreleased · main 持续工程强化]（基于 `v0.41.0`，直推 `main` 且全量 CI 绿灯）
+- **多番对抗与跨作品语义检索基准双重扩容**：`eval/multi_anime_qa_cases.json` 扩充至 **24 作品 / 156 题**（裸奔 0 剧透率 `21.8%`，SpoilerLock Full 保持 **100.0% 0 泄露**、**100.0% 相关性**与 **99.4% 实体盲化覆盖**）；`eval/hybrid_retrieval_cases.json` 扩至 **16 作品 / 42 题** 并重塑细粒度事件/角色概念锚点，实现 `Recall@3 = 0.976` / `MRR@3 = 0.925`（优于纯 BM25 `0.905`）且纳入 `eval/run_eval.py` 与 `pytest` 门禁。
+- **三端装饰符反混淆对齐与 64 题回归**：`shield.py`、`textcnn_runtime.js`、`page_shield.js`、`eval/obfuscation_cases.json`（扩至 **64 题 6 组**）与 Studio 工具台同步新增 B 站装饰符 `★/♡/#/@/\` 夹心剥离（4/4 演示样本全一致）与 0 分歧门禁；`subtitles.py` 补充标签清洗后 `html.unescape()` 实体解码。
+- **扩展交互、离线容灾与安全性强化**：播放页 `content.js` 升级全维度跨集/跨作品/回拖防剧透竞态锁，并支持 QA/Recap 一键复制；`background.js` 在 `local_backend` 开启 `offlineFallback` 时为断服/5xx 的 QA/Recap 自动切换 `StandaloneEngine` 离线引擎并标识提示；`dossier.html` 支持无剧透 Markdown 复制、`hub.js` 钳制超限集数并校验 `registry`；`shelf.html` 新增 3 套集中屏蔽词预设包导入与 JSON 导出、过滤 `dropped` 弃番的知识包覆盖率检查，以及 `watch_card.js` 互斥四态分桶统计与 `canvas.toBlob` PNG 战报卡导出；`updates_page.js` 与 `catalog_page.js` 静音 `hold`/`dropped` 卡片并加固交互防抖。
+- **CLI 体检与基准报告补全**：`spoiler-lock doctor` 新增全部 Hub/内置知识包 `registry.json` `SHA-256` 逐项完整性比对；`scripts/generate_benchmark_summary.py` 与 `spoiler-lock benchmark` 同步输出 42 题 Hybrid RRF 与 64 题抗拆字回归核心指标。
+
 ## [0.41.0] - 2026-12-17（里程碑：架构加固 · 120 题对抗 · 56 题反混淆 · 七端同构校验）
 - **版本与工程底座治理**：精简 25 个历史碎片预发布 Releases/tags，确立单里程碑统一发版规范；消除全仓测试 warnings 并为 CI 增加 pip 缓存；跨平台扩展打包器 `scripts/build_extension_zip.py` 过滤系统临时文件并强制输出 POSIX `/` 归档路径。
 - **存储、检索与 LLM 基础设施加固**：`TemporalStore` 开启 SQLite WAL 模式、复合索引、批量 `executemany` 及包级 `SHA-256` 增量热启动跳过（保留 `fact_embeddings` 向量缓存）；`HybridRetriever` 扩展热门 Hub 概念簇并预编译单次联合 ASCII 边界正则；`LLMClient` 启用持久化连接池、瞬态重试与 429 `Retry-After` 退避，流式 SSE 错误输出脱敏且 CLI/Studio/评测/API 全链路显式 `aclose()` 清理。

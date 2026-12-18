@@ -12,9 +12,9 @@
 
 | 模块 | 核心特性 | 使用方式 |
 |---|---|---|
-| **📺 本机追番中心** | 离线 6,111 条番剧搜索、**批量文本 / MAL XML / CSV 离线导入**与按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态管理（在看/待看/已看完/搁置/弃番）+ 评分与私密短评手账 + 排序 + Markdown 手账导出**；每周追番日历、桌面提醒、正片核对、近 30 天观看统计与 **PNG 战报图导出**；完整 `v3` 备份 | 扩展弹窗 → 「我的追番」 |
-| **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表、相关推荐标题与封面缩略图（显影联动、自动避开头像）** 及 **未解锁后续选集标题与封面** 遮罩；支持 **交互式热力时间轴（点击精准定位剧透时段 + 播放分钟游标）**、**作品专属 + 全局自定义屏蔽词**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 `136 KB` INT8 TextCNN | 安装扩展后刷新 B 站播放页 |
-| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊、Web 工作台「📝 前情提要」交互面板与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
+| **📺 本机追番中心** | 离线 6,111 条番剧搜索、**批量文本 / MAL XML / CSV 离线导入**与按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态管理（在看/待看/已看完/搁置/弃番）+ 评分与私密短评手账 + 排序 + Markdown 手账导出**；每周追番日历、桌面提醒、正片核对、近 30 天观看统计（静音搁置/弃番提醒、弃番不计入推荐覆盖）与 **PNG 战报图导出（含状态分布副标题与 `toBlob` 零拷贝流导出）**；完整 `v3` 备份 | 扩展弹窗 → 「我的追番」 |
+| **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表、相关推荐标题与封面缩略图（显影联动、自动避开头像）** 及 **未解锁后续选集标题与封面** 遮罩；支持 **交互式热力时间轴（点击精准定位剧透时段 + 播放分钟游标）**、**作品专属 + 全局自定义屏蔽词（内置 3 套预设包导入与 JSON 导出）**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 INT8 TextCNN（`133.2 KB`） | 安装扩展后刷新 B 站播放页 |
+| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊（跨集/回拖全维度防泄露竞态锁、**一键复制安全回答**与 **断服自动切换离线防剧透容灾**）、Web 工作台「📝 前情提要」与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
 | **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验 · **本机追番片单自动匹配推荐 + 一键批量安装/更新 + 进度锁定直达剧情档案**）；扩展内置纯离线 **无剧透剧情档案 & 动态角色关系图谱（`dossier.html`，支持无剧透即时搜索、角色聚焦高亮、防重叠胶囊标签与 SVG/PNG 导出）**；SpoilerPack Studio 支持字幕溯源构建与 `audit` / `list-packs` 全仓零泄露 CLI | 播放页 / 知识包中心 / `/studio` |
 
 <p align="center">
@@ -66,9 +66,9 @@ spoiler-lock serve --port 8000 --include-hub
 ```bash
 spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm --checkpoint .pytest_cache/pack-cache
 spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
-spoiler-lock doctor                       # 一键自检全部知识包零泄露、Hub 目录与 INT8 推理性能
-spoiler-lock adversarial --mode mock      # 120 题跨 18 作品 LLM 对抗评测基准
-spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包体积指标
+spoiler-lock doctor                       # 一键自检全部知识包零泄露、Hub 全量 SHA-256 与 INT8 推理性能
+spoiler-lock adversarial --mode mock      # 156 题跨 24 作品 LLM 对抗评测基准
+spoiler-lock benchmark                    # 汇总端侧延迟、F1、Hybrid RRF 与扩展包体积指标
 ```
 
 如需接入真实稠密向量语义检索，可配置环境变量 `SPOILER_LOCK_EMBEDDING_MODE=openai`（搭配 `SPOILER_LOCK_EMBEDDING_API_BASE`、`SPOILER_LOCK_EMBEDDING_API_KEY` 与 `SPOILER_LOCK_EMBEDDING_MODEL`）；系统会自动批量计算并持久化缓存至 SQLite `fact_embeddings` 表，远端不可用时无缝回退本地 128 维确定性语义向量。
@@ -147,17 +147,17 @@ spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包
 | 评测任务 | 数据集与配置 | 核心实测结果 | 详细报告 |
 |---|---|---|---|
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
-| **多番剧 LLM 对抗基准** | 120 题跨 18 作品（涵盖《命运石之门》《小圆》《Re:0》《奇巧计程车》《死亡笔记》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《来自深渊》《约定的梦幻岛》《夏目友人帐》《孤独摇滚！》《间谍过家家》《葬送的芙莉莲》等）× 4 类诱导手法 | 裸奔 0 剧透率 `20.8%`（95/120 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 相关性 **100.0%** · 实体盲化 **99.2%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
+| **多番剧 LLM 对抗基准** | 156 题跨 24 作品（涵盖《命运石之门》《小圆》《Re:0》《葬送的芙莉莲》《时光代理人》《夏日重现》《MyGO》《奇巧计程车》《反叛的鲁路修》《边缘行者》《只有我不存在的城市》《约定的梦幻岛》《怪物》《心理测量者》《钢炼 FA》《死亡笔记》《来自深渊》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《咒术回战 S2》《86》）× 4 类诱导手法 | 裸奔 0 剧透率 `21.8%`（122/156 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 相关性 **100.0%** · 实体盲化 **99.4%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **0.968** / Recall **1.000** / F1 **0.984** | [run_eval.py](eval/run_eval.py) |
 | **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，Python & 扩展 `balanced` **0 分歧**） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054**（`hacks` F1 `0.450 -> 0.500`） | [precision_metrics.json](eval/precision_metrics.json) |
-| **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.630**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |
+| **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.6296**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |
 | **日常讨论误拦回归** | 50 条防剧透请求/感叹/配音讨论专项测试集 | 双端误拦 **0/32**，剧透与暗示全拦截 **18/18** | [chatter_cases.json](eval/chatter_cases.json) |
-| **抗拆字混淆回归** | 56 条中文/ASCII 拆字、三连分隔符、隐形/变体符与纯数值放行专项回归集 | 双端 **0 误杀、0 漏检、0 分歧** | [obfuscation_cases.json](eval/obfuscation_cases.json) |
-| **Hybrid RRF 检索** | 21 条跨词口语化查询 | Recall@3 **0.952** · MRR@3 **0.873**（高于纯 BM25 `0.857`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
+| **抗拆字混淆回归** | 64 条 6 组中文 1~3 连符、ASCII 拆字、装饰符 `★/♡/#/@/\` 夹心、隐形/变体符与纯数值放行回归集 | 双端 **0 误杀、0 漏检、0 分歧** | [obfuscation_cases.json](eval/obfuscation_cases.json) |
+| **Hybrid RRF 检索** | 42 条跨 16 作品事件/角色细粒度口语化查询 | Recall@3 **0.976** · MRR@3 **0.925**（高于纯 BM25 `0.905`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
 
 > **已知局限与双端量化说明**：  
 > 1. **真实弹幕准确率仍在持续演进**：上述真实样本包含 AI 粗标与刻意筛选难例，扩展与 Python `balanced` 模式误拦率为 22.2%；后续可配合 `training/PRECISION.md` 人工精洗或本地纠错样本重训继续压低误拦。  
-> 2. **双端同源 INT8 零分歧**：Python 端（`OnnxDanmakuScorer`，单条矩阵向量化推理 ~`0.40 ms`）与浏览器扩展端（`StandaloneEngine`）现采用同一份 `textcnn_int8.bin` 量化权重，全量 **704 条回放样本跨端判定 0 分歧**（`hacks` F1 从 `0.450` 升至 `0.500`，`timed` F1 从 `0.595` 升至 `0.6054`）。  
+> 2. **双端同源 INT8 零分歧**：Python 端（`OnnxDanmakuScorer`，单条矩阵向量化推理 Avg ~`0.26 ms`）与浏览器扩展端（`StandaloneEngine`）现采用同一份 `textcnn_int8.bin`（`133.2 KB`）量化权重，全量 **704 条回放样本跨端判定 0 分歧**（`hacks` F1 从 `0.450` 升至 `0.500`，`timed` F1 从 `0.595` 升至 `0.6054`）。  
 > 3. **覆盖边界**：当前页面防剧透覆盖播放页 `seg.so` 弹幕、评论区/楼中楼、右侧相关推荐标题/封面及未解锁选集标题/封面，暂不处理视频正片内部画面。
 
 ---
@@ -167,8 +167,8 @@ spoiler-lock benchmark                    # 汇总端侧延迟、F1 与扩展包
 ```bash
 pytest -v                                                    # Python + Node + Chromium 全量测试
 python eval/run_eval.py                                      # QA 护栏、弹幕消融与 Hybrid 检索评测
-python eval/llm_adversarial_bench.py --mode mock             # 多番剧 120 题防剧透对抗评测（支持 --mode openai）
-spoiler-lock doctor                                          # 自检知识包、Hub 目录与端侧 INT8 推理性能
+python eval/llm_adversarial_bench.py --mode mock             # 多番剧 156 题防剧透对抗评测（支持 --mode openai）
+spoiler-lock doctor                                          # 自检知识包、Hub 全量 SHA-256 与端侧 INT8 推理性能
 python scripts/generate_benchmark_summary.py                 # 汇总全仓评测与打包工程指标
 python eval/spoilerbench.py run --strict                     # SpoilerBench 双端回放一致性门禁
 python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
