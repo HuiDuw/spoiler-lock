@@ -201,7 +201,8 @@
       const progress = Number.isInteger(episode) && episode > 0 ? episode : 0;
       const safeEp = pack ? Math.min(progress, pack.total_episodes) : progress;
       const completedEp = positionMs == null ? safeEp : Math.max(0, safeEp - 1);
-      const futureTerms = this.getFutureTerms(pack, completedEp).map(ft => {
+      const allTerms = this.getFutureTerms(pack, enableSemantic ? 0 : completedEp);
+      const futureTerms = allTerms.filter(t => t.revealed_at_ep > completedEp).map(ft => {
         const term = normalizeDanmakuText(ft.term).toLowerCase();
         const boundary = /^[a-z0-9_]+$/.test(term)
           ? new RegExp('(?<![a-z0-9_])' + term + '(?![a-z0-9_])') : null;
@@ -222,7 +223,7 @@
       }));
       const useRisk = enableSemantic && riskMode !== "off" && !pack;
       const contextual = useRisk && useContext && positionMs != null ? context.classify(items, safeEp, useHistory) : null;
-      const check = enableSemantic && semantic.createGuard(safeEp, futureTerms, (pack?.events || []).map(rule => ({rule})),
+      const check = enableSemantic && semantic.createGuard(safeEp, allTerms, (pack?.events || []).map(rule => ({rule})),
         positionMs == null ? [] : pack?.facts || [], visible);
       const decisions = [];
       let blockedCount = 0;

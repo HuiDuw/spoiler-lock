@@ -383,7 +383,8 @@ def test_v029_four_more_classic_hub_packs_match_and_protect():
     assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 5, [{ id: '1', text: '大总统是人造人' }], packs).decisions[0].blocked, true);
     assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 14, [{ id: '1', text: '大总统是人造人' }], packs).decisions[0].blocked, false);
     assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 5, [{ id: '1', text: '全国是国土炼成阵' }], packs).decisions[0].blocked, true);
-    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 26, [{ id: '1', text: '全国是国土炼成阵' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 34, [{ id: '1', text: '全国是国土炼成阵' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('fullmetal_alchemist_brotherhood', 35, [{ id: '1', text: '全国是国土炼成阵' }], packs).decisions[0].blocked, false);
 
     // 死亡笔记: EP10 拦截雷姆杀L反转，EP25 解锁放行
     assert.equal(engine.filterBatchStandalone('death_note', 10, [{ id: '1', text: '雷姆杀了L' }], packs).decisions[0].blocked, true);

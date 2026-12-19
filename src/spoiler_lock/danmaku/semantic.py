@@ -87,7 +87,12 @@ class SemanticGuard:
     def __init__(self, episode, terms, events, facts):
         self.episode = episode
         unique = {(_key(t.term), moment(t.revealed_at_ep, t.revealed_at_ms)) for t in terms}
-        self.terms = [(key, _matcher(key), when) for key, when in unique if len(key) >= 2]
+        self.terms = [(key, _matcher(key), when) for key, when in unique
+                      if len(key) >= 2 and when[0] >= episode]
+        self.unlocks = {}
+        for key, when in unique:
+            if len(key) >= 2:
+                self.unlocks[key] = max(when, self.unlocks.get(key, when))
         self.events = [(e, list(_groups(e))) for e in events]
         self.scenes = {}
         for ms, summary, ids in facts:
@@ -105,13 +110,11 @@ class SemanticGuard:
     def check(self, text, at):
         key = _key(text)
         point = moment(self.episode, at)
-        revealed = False
+        revealed = key in self.unlocks and point >= self.unlocks[key]
         if key != text.lower():
             for term, matches, when in self.terms:
                 if point < when and matches(key):
                     return "HARD_SPOILER", "符号分隔的未解锁词条", 0.96
-                if point >= when and key == term:
-                    revealed = True
         clean = _PUNCT.sub("", key)
         scene = self._scene(at) if self.times else None
         uncertain = any(word in clean for word in _DATA["uncertain"])

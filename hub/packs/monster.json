@@ -8,7 +8,7 @@
     "モンスター"
   ],
   "total_episodes": 74,
-  "description": "《怪物 MONSTER》（TV 全 74 集）严格时间切片防剧透知识包，严格封锁 511 金德海姆实验、双胞胎姓名与互换过往、艾伦身份及伦克态度逆转等跨篇核心真相。",
+  "description": "日本电视台动画正片 74 集，不将 EXTRA 回顾篇计入集号。记录各地的调查线索与人物证词。",
   "entities": [
     {
       "id": "tenma",
@@ -16,21 +16,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "天马医生", "revealed_at_ep": 1 },
-        { "alias": "Dr. 天马", "revealed_at_ep": 1 }
+        {
+          "alias": "天马医生",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "德国艾斯勒纪念医院的日本籍天才脑外科医生，出于“所有生命平等”的信念，违抗院长命令救下了头部中弹的小男孩约翰而非市长。"
+          "summary": "在德国工作的日本脑外科医生。"
         },
         {
-          "revealed_at_ep": 5,
-          "summary": "九年后升任外科部长，却发现当年救下的少年早已变成冷酷的连环杀人魔，医院高层连环中毒死亡使自己反遭警方重点怀疑。"
+          "revealed_at_ep": 4,
+          "summary": "亲眼看见九年前的患者持枪杀人。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "离开医院，开始追寻约翰。"
         },
         {
           "revealed_at_ep": 73,
-          "summary": "追迹至卢恩海姆风暴夜，最终在枪口前再度选择救治被醉汉击倒垂危的约翰，贯彻了始终未曾动摇的医生誓言。"
+          "summary": "再次在医生的职责与个人选择之间作出决定。"
         }
       ]
     },
@@ -40,21 +46,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "约翰", "revealed_at_ep": 1 },
-        { "alias": "没有名字的怪物", "revealed_at_ep": 38 }
+        {
+          "alias": "约翰",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "1986 年双亲遇害、头部遭受枪击的冰冷金发少年，经天马贤三手术救活后与妹妹安娜一同神秘消失。"
+          "summary": "因头部枪伤被送往急诊的男孩。"
         },
         {
-          "revealed_at_ep": 12,
-          "summary": "拥有超常洞察力、优雅谈吐与心理操控天赋的青年，游走于战后旧东德地下网络并精准清除知情者。"
+          "revealed_at_ep": 4,
+          "summary": "九年后在天马面前枪杀证人。"
         },
         {
-          "revealed_at_ep": 42,
-          "summary": "曾被送入旧东德孤儿院“511 金德海姆”接受人性改造实验，但凭借自身意志反而诱导整个设施走向自毁与崩溃。"
+          "revealed_at_ep": 11,
+          "summary": "曾在511儿童之家生活。"
+        },
+        {
+          "revealed_at_ep": 74,
+          "summary": "在事件后接受救治，病床最终空了。"
         }
       ]
     },
@@ -62,23 +74,29 @@
       "id": "nina",
       "name": "妮娜·弗多拿",
       "role_type": "character",
-      "revealed_at_ep": 1,
+      "revealed_at_ep": 5,
       "aliases": [
-        { "alias": "安娜·李贝尔特", "revealed_at_ep": 6 },
-        { "alias": "妮娜", "revealed_at_ep": 6 }
+        {
+          "alias": "妮娜",
+          "revealed_at_ep": 5
+        },
+        {
+          "alias": "安娜·李贝尔特",
+          "revealed_at_ep": 7
+        }
       ],
       "profiles": [
         {
-          "revealed_at_ep": 1,
-          "summary": "1986 年李贝尔特家灭门惨案后失神幸存的双胞胎妹妹，不久便被亲切的新养父母收养并抹去痛苦经历。"
+          "revealed_at_ep": 5,
+          "summary": "就读海德堡大学，临近生日时收到陌生邮件。"
         },
         {
           "revealed_at_ep": 7,
-          "summary": "化名妮娜·弗多拿在海德堡法学院就读，收到陌生生日邮件后前往别墅却不幸痛失养父母，踏上寻找并亲手阻止哥哥的旅途。"
+          "summary": "与天马重逢，确认自己就是约翰的双胞胎妹妹。"
         },
         {
-          "revealed_at_ep": 69,
-          "summary": "在布拉格旧宅与老照片重现中找回完整童年碎片：真正曾孤身赴红蔷薇屋敷“三只青蛙”目睹惨剧的人是她自己，而非后来将记忆当成自身经历的哥哥。"
+          "revealed_at_ep": 67,
+          "summary": "在与哥哥的对话中厘清宅邸经历属于谁。"
         }
       ]
     },
@@ -86,80 +104,1833 @@
       "id": "lunge",
       "name": "伦克警部",
       "role_type": "character",
-      "revealed_at_ep": 4,
+      "revealed_at_ep": 3,
       "aliases": [
-        { "alias": "伦克", "revealed_at_ep": 4 }
+        {
+          "alias": "伦克",
+          "revealed_at_ep": 3
+        }
       ],
       "profiles": [
         {
-          "revealed_at_ep": 4,
-          "summary": "联邦调查局极具偏执记忆习惯（手指不断空中打字）的精英警官，深信“约翰只是天马分裂出来的杀人替身人格”，多年执着追捕天马。"
+          "revealed_at_ep": 3,
+          "summary": "参与调查医院命案的德国联邦刑警，习惯用手指模拟打字。"
         },
         {
-          "revealed_at_ep": 67,
-          "summary": "独自潜入布拉格并顺藤摸瓜查明法兰兹·波纳帕达与红蔷薇屋敷铁证后，终于承认约翰是真实存在的怪物并撤回对天马的错误定罪。"
+          "revealed_at_ep": 8,
+          "summary": "把天马列为追查对象。"
+        },
+        {
+          "revealed_at_ep": 50,
+          "summary": "沿着绘本线索寻找作者。"
+        },
+        {
+          "revealed_at_ep": 71,
+          "summary": "在卢恩海姆见到天马并向他道歉。"
+        }
+      ]
+    },
+    {
+      "id": "dieter",
+      "name": "迪特",
+      "role_type": "character",
+      "revealed_at_ep": 12,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 12,
+          "summary": "受哈特曼控制的男孩，被天马带离危险。"
+        }
+      ]
+    },
+    {
+      "id": "eva",
+      "name": "伊娃",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "院长的女儿，天马的未婚妻。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "在天马被降职后解除婚约。"
+        }
+      ]
+    },
+    {
+      "id": "grimmer",
+      "name": "葛利马",
+      "role_type": "character",
+      "revealed_at_ep": 40,
+      "aliases": [
+        {
+          "alias": "格里马",
+          "revealed_at_ep": 40
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 40,
+          "summary": "调查东德孤儿院的自由记者，旅途中结识天马。"
+        },
+        {
+          "revealed_at_ep": 42,
+          "summary": "接手保管箱钥匙后遭到追问。"
+        }
+      ]
+    },
+    {
+      "id": "schuwald",
+      "name": "休瓦特",
+      "role_type": "character",
+      "revealed_at_ep": 25,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 25,
+          "summary": "住在慕尼黑的富豪，雇用学生为自己读书。"
+        }
+      ]
+    },
+    {
+      "id": "reichwein",
+      "name": "赖希魏因",
+      "role_type": "character",
+      "revealed_at_ep": 30,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 30,
+          "summary": "曾为理查德提供咨询，决定追查其死因。"
+        }
+      ]
+    },
+    {
+      "id": "suk",
+      "name": "苏克",
+      "role_type": "character",
+      "revealed_at_ep": 43,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 43,
+          "summary": "追查布拉格连环案件的年轻刑警。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "mn_e1", "source": "tenma", "target": "johan", "relation": "亲手救活却不得不千里追猎的宿敌患者", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "第4集九年后的病房里约翰当着天马的面枪杀嫌疑犯。" },
-    { "id": "mn_e2", "source": "tenma", "target": "nina", "relation": "相互扶持试图阻止约翰暴行的同伴", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第8集逃亡后妮娜决定协助天马追寻真相。" },
-    { "id": "mn_e3", "source": "lunge", "target": "tenma", "relation": "从死盯凶嫌转变为彻查真凶的战友关系", "valid_from_ep": 67, "valid_to_ep": null, "evidence": "第67集伦克掌握了法兰兹·波纳帕达的真实记录。" }
+    {
+      "id": "mn_e1",
+      "source": "tenma",
+      "target": "johan",
+      "relation": "急诊医生与患者",
+      "valid_from_ep": 1,
+      "valid_to_ep": 3,
+      "evidence": "TV 第 1 集"
+    },
+    {
+      "id": "mn_e2",
+      "source": "tenma",
+      "target": "nina",
+      "relation": "共同追查养父母案",
+      "valid_from_ep": 7,
+      "valid_to_ep": null,
+      "evidence": "TV 第 7 集"
+    },
+    {
+      "id": "mn_e3",
+      "source": "lunge",
+      "target": "tenma",
+      "relation": "追查者与嫌疑人",
+      "valid_from_ep": 8,
+      "valid_to_ep": 70,
+      "evidence": "TV 第 8 集"
+    },
+    {
+      "id": "mn_e4",
+      "source": "tenma",
+      "target": "dieter",
+      "relation": "受助者与同行者",
+      "valid_from_ep": 12,
+      "valid_to_ep": null,
+      "evidence": "TV 第 12 集"
+    },
+    {
+      "id": "mn_e5",
+      "source": "tenma",
+      "target": "grimmer",
+      "relation": "调查孤儿院的同行者",
+      "valid_from_ep": 40,
+      "valid_to_ep": null,
+      "evidence": "TV 第 40 集"
+    },
+    {
+      "id": "mn_e6",
+      "source": "nina",
+      "target": "johan",
+      "relation": "双胞胎兄妹",
+      "valid_from_ep": 7,
+      "valid_to_ep": null,
+      "evidence": "TV 第 7 集"
+    },
+    {
+      "id": "mn_e7",
+      "source": "lunge",
+      "target": "tenma",
+      "relation": "在小镇协力救人",
+      "valid_from_ep": 71,
+      "valid_to_ep": null,
+      "evidence": "TV 第 71 集"
+    },
+    {
+      "id": "mn_e8",
+      "source": "tenma",
+      "target": "johan",
+      "relation": "追寻真相的医生与被追踪者",
+      "valid_from_ep": 4,
+      "valid_to_ep": null,
+      "evidence": "TV 第 4 集"
+    },
+    {
+      "id": "mn_e9",
+      "source": "tenma",
+      "target": "eva",
+      "relation": "订婚",
+      "valid_from_ep": 1,
+      "valid_to_ep": 1,
+      "evidence": "TV 第 1 集"
+    }
   ],
   "facts": [
-    { "id": "mnf_01", "revealed_at_ep": 1, "entity_ids": ["tenma", "johan", "nina"], "tags": ["手术选择", "1986夜"], "summary": "天马拒绝向权贵低头，按先来后到原则替头部中枪的少年约翰主刀；手术成功，但院方与高层因市长身亡而疯狂打压天马。" },
-    { "id": "mnf_04", "revealed_at_ep": 4, "entity_ids": ["tenma", "johan", "lunge"], "tags": ["九年重逢", "医院悬案"], "summary": "九年后天马目睹患者容克被长大的约翰冷血处决，伦克警部接手调查并将怀疑锁定在受益晋升的天马身上。" },
-    { "id": "mnf_38", "revealed_at_ep": 38, "entity_ids": ["johan", "nina"], "tags": ["无名怪物", "图书室焚火"], "summary": "慕尼黑大学图书馆火灾夜，约翰读完旧捷克绘本《没有名字的怪物》后在烈焰与惊恐中彻底主导现场，让休瓦特父子陷入噩梦。" },
-    { "id": "mnf_42", "revealed_at_ep": 42, "entity_ids": ["johan"], "tags": ["511金德海姆", "互换装扮"], "summary": "追查至布拉格后逐步浮现当年 511 金德海姆的实验档案与母亲为掩护孩子让兄妹穿着相同少女洋装的秘密。" },
-    { "id": "mnf_69", "revealed_at_ep": 69, "entity_ids": ["nina", "johan"], "tags": ["红蔷薇屋敷", "记忆错位"], "summary": "妮娜直面深埋心底的创伤：当年亲历法兰兹·波纳帕达毒性酒会虐杀并逃回家讲给哥哥听的是自己，而约翰将她的噩梦视作了自己的原罪。" },
-    { "id": "mnf_74", "revealed_at_ep": 74, "entity_ids": ["tenma", "johan"], "tags": ["卢恩海姆", "空病床"], "summary": "卢恩海姆小城陷入自相残杀后，再度被天马救回性命的约翰昏迷数年；大结局病房窗边空无一人，只余下被掀开的洁白床单与天马对母爱抉择的微弱回忆。" }
+    {
+      "id": "mnf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "tenma",
+        "johan",
+        "eva"
+      ],
+      "tags": [
+        "急诊",
+        "选择"
+      ],
+      "summary": "在德国行医的天马贤三面对两名急诊患者，决定先为较早送到的中枪男孩约翰手术。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "mnf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "tenma",
+        "johan",
+        "eva"
+      ],
+      "tags": [
+        "术后",
+        "处分"
+      ],
+      "summary": "约翰的手术成功，另一间手术室里的市长却去世了。天马失去晋升机会，未婚妻伊娃也离开了他。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "mnf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "tenma",
+        "johan",
+        "lunge"
+      ],
+      "tags": [
+        "院方",
+        "失踪"
+      ],
+      "summary": "院长等人离奇死亡，双胞胎从医院消失。伦克警部参与调查，天马重回重要岗位。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "mnf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "tenma",
+        "johan"
+      ],
+      "tags": [
+        "重逢",
+        "证人"
+      ],
+      "summary": "天马跟随逃出病房的容克斯，目睹长大后的约翰向证人开枪，并听到他谈起九年前的事。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "mnf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "海德堡",
+        "来信"
+      ],
+      "summary": "海德堡的大学生妮娜收到陌生人发来的邮件。临近生日，养父母为是否说出她的身世而犹豫。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "mnf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "tenma",
+        "nina"
+      ],
+      "tags": [
+        "寻人",
+        "城堡"
+      ],
+      "summary": "天马从过去的报道寻找双胞胎妹妹的下落。二十岁生日当天，妮娜按照留言前往城堡。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "mnf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "tenma",
+        "nina"
+      ],
+      "tags": [
+        "养父母",
+        "归家"
+      ],
+      "summary": "天马与妮娜相遇。两人返回家中，发现她的养父母和协助查访的记者已经遇害。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "mnf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "tenma",
+        "nina",
+        "lunge"
+      ],
+      "tags": [
+        "证词",
+        "追捕"
+      ],
+      "summary": "妮娜想起自己幼时向哥哥开枪的经过。天马被列为嫌疑人，离开医院去寻找约翰。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "mnf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "训练",
+        "老兵"
+      ],
+      "summary": "天马向退役军人学习使用枪械，也逐渐与老兵收留的女孩建立信任。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "mnf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "旧案",
+        "档案"
+      ],
+      "summary": "天马追查另一对夫妇遇害的案件，从被抹去的生活痕迹寻找凶手与养子的联系。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "mnf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "tenma",
+        "johan"
+      ],
+      "tags": [
+        "柏林",
+        "孤儿院"
+      ],
+      "summary": "天马调查李贝尔特夫妇以前的住址，追踪到约翰曾生活过的511儿童之家。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "mnf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "tenma",
+        "dieter"
+      ],
+      "tags": [
+        "实验",
+        "救助"
+      ],
+      "summary": "天马发现哈特曼试图在男孩迪特身上重现实验，把受伤的孩子带离他的控制。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "mnf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "tenma",
+        "dieter"
+      ],
+      "tags": [
+        "乡村诊所",
+        "手术"
+      ],
+      "summary": "迪特跟随天马来到村庄。天马与当地医生合作，为突发脑出血的老妇人施救。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "mnf_14",
+      "revealed_at_ep": 14,
+      "entity_ids": [
+        "lunge",
+        "eva"
+      ],
+      "tags": [
+        "调查",
+        "重逢"
+      ],
+      "summary": "伦克在另一桩案件和家庭变故间奔波。伊娃与他再度谈起天马的下落。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "mnf_15",
+      "revealed_at_ep": 15,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "法兰克福",
+        "极右组织"
+      ],
+      "summary": "妮娜为打听哥哥的行踪接近当地极右势力，被绰号婴儿的男子带走。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "mnf_16",
+      "revealed_at_ep": 16,
+      "entity_ids": [
+        "tenma",
+        "johan"
+      ],
+      "tags": [
+        "将军",
+        "边境"
+      ],
+      "summary": "沃尔夫将军向天马讲述自己在边境找到双胞胎的经过，以及身边人相继失踪的恐惧。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "mnf_17",
+      "revealed_at_ep": 17,
+      "entity_ids": [
+        "tenma",
+        "nina"
+      ],
+      "tags": [
+        "纵火",
+        "街区"
+      ],
+      "summary": "得知有人打算袭击土耳其人聚居区后，天马和妮娜分别赶去阻止纵火。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          17
+        ]
+      }
+    },
+    {
+      "id": "mnf_18",
+      "revealed_at_ep": 18,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "餐馆",
+        "咖啡"
+      ],
+      "summary": "餐馆老板罗索把妮娜保释出来。熟悉的咖啡习惯让她想起在餐馆工作和学习用枪的日子。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          18
+        ]
+      }
+    },
+    {
+      "id": "mnf_19",
+      "revealed_at_ep": 19,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "犯罪心理",
+        "同窗"
+      ],
+      "summary": "天马向大学同学吉伦求助。吉伦起初把天马本人当作需要分析的对象，随后重新检查案卷。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "mnf_20",
+      "revealed_at_ep": 20,
+      "entity_ids": [
+        "tenma",
+        "dieter"
+      ],
+      "tags": [
+        "搭车",
+        "旅途"
+      ],
+      "summary": "天马和迪特搭上一对老夫妇的车。同行中有关通缉犯的谈话让彼此开始观察对方。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          20
+        ]
+      }
+    },
+    {
+      "id": "mnf_21",
+      "revealed_at_ep": 21,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "尼斯",
+        "电话"
+      ],
+      "summary": "妮娜追踪参与养父母案的前警员米勒，线索指向一通促使他参与行动的电话。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "mnf_22",
+      "revealed_at_ep": 22,
+      "entity_ids": [
+        "lunge",
+        "tenma"
+      ],
+      "tags": [
+        "汉堡",
+        "诱捕"
+      ],
+      "summary": "伦克借汉堡的一起命案设局引天马现身，突发袭击却让天马又一次面对救人的选择。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          22
+        ]
+      }
+    },
+    {
+      "id": "mnf_23",
+      "revealed_at_ep": 23,
+      "entity_ids": [
+        "eva"
+      ],
+      "tags": [
+        "照片",
+        "旧识"
+      ],
+      "summary": "伊娃与一名自称罗伯特的男子接触，自己曾在案发地点附近看见谁成为关键线索。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "mnf_24",
+      "revealed_at_ep": 24,
+      "entity_ids": [
+        "tenma",
+        "eva"
+      ],
+      "tags": [
+        "山庄",
+        "枪"
+      ],
+      "summary": "天马到山庄治疗一名受伤男子。罗伯特把枪交给伊娃，试探她是否真会对天马开枪。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "mnf_25",
+      "revealed_at_ep": 25,
+      "entity_ids": [
+        "schuwald"
+      ],
+      "tags": [
+        "慕尼黑",
+        "朗读"
+      ],
+      "summary": "大富豪休瓦特雇学生为自己读书。卡尔与洛特开始调查每周四前来朗读的青年。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "mnf_26",
+      "revealed_at_ep": 26,
+      "entity_ids": [
+        "johan",
+        "schuwald"
+      ],
+      "tags": [
+        "森林",
+        "儿子"
+      ],
+      "summary": "冒认身份的青年身亡。约翰接近卡尔，带他走进休瓦特熟悉的森林。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          26
+        ]
+      }
+    },
+    {
+      "id": "mnf_27",
+      "revealed_at_ep": 27,
+      "entity_ids": [
+        "schuwald"
+      ],
+      "tags": [
+        "遗物",
+        "身世"
+      ],
+      "summary": "侦探理查德继续核对失散儿子的身份，一件由母亲留下的物品成为父子相认的关键。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          27
+        ]
+      }
+    },
+    {
+      "id": "mnf_28",
+      "revealed_at_ep": 28,
+      "entity_ids": [
+        "tenma",
+        "schuwald"
+      ],
+      "tags": [
+        "旧卷",
+        "关联"
+      ],
+      "summary": "休瓦特要求终止委托，理查德却从昔日未破的案件中发现多条线索与天马案相交。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          28
+        ]
+      }
+    },
+    {
+      "id": "mnf_29",
+      "revealed_at_ep": 29,
+      "entity_ids": [
+        "johan"
+      ],
+      "tags": [
+        "屋顶",
+        "旧伤"
+      ],
+      "summary": "理查德把调查目标转向约翰。约翰却主动谈起理查德当警员时的一次致命枪击。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          29
+        ]
+      }
+    },
+    {
+      "id": "mnf_30",
+      "revealed_at_ep": 30,
+      "entity_ids": [
+        "reichwein"
+      ],
+      "tags": [
+        "咨询",
+        "疑点"
+      ],
+      "summary": "理查德坠楼身亡。曾为他提供心理咨询的赖希魏因不接受简单的自杀解释，开始自行调查。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          30
+        ]
+      }
+    },
+    {
+      "id": "mnf_31",
+      "revealed_at_ep": 31,
+      "entity_ids": [
+        "tenma",
+        "reichwein"
+      ],
+      "tags": [
+        "袭击",
+        "援手"
+      ],
+      "summary": "赖希魏因追查时遭到袭击，被天马及时救下。两人交换了各自掌握的材料。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          31
+        ]
+      }
+    },
+    {
+      "id": "mnf_32",
+      "revealed_at_ep": 32,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "图书馆",
+        "相识"
+      ],
+      "summary": "妮娜到慕尼黑调查休瓦特身边的异常，在大学图书馆认识洛特。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "mnf_33",
+      "revealed_at_ep": 33,
+      "entity_ids": [
+        "reichwein"
+      ],
+      "tags": [
+        "屋顶游戏",
+        "孩子"
+      ],
+      "summary": "赖希魏因接到一位母亲的求助，发现受伤男孩与其他孩子曾在屋顶进行危险游戏。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          33
+        ]
+      }
+    },
+    {
+      "id": "mnf_34",
+      "revealed_at_ep": 34,
+      "entity_ids": [
+        "tenma",
+        "johan"
+      ],
+      "tags": [
+        "来信",
+        "诊所"
+      ],
+      "summary": "约翰收到冒充卡尔母亲者寄来的信。天马则从为无证移民看病的年轻医生处打听线索。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "mnf_35",
+      "revealed_at_ep": 35,
+      "entity_ids": [
+        "lunge",
+        "tenma"
+      ],
+      "tags": [
+        "调查",
+        "日本人"
+      ],
+      "summary": "伦克走访认识天马的在德日本人，试着从社交习惯与个人经历还原天马的想法。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          35
+        ]
+      }
+    },
+    {
+      "id": "mnf_36",
+      "revealed_at_ep": 36,
+      "entity_ids": [
+        "tenma",
+        "schuwald"
+      ],
+      "tags": [
+        "典礼",
+        "埋伏"
+      ],
+      "summary": "休瓦特即将出席大学的捐书仪式。天马提前潜入图书馆，在高处等待目标。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "mnf_37",
+      "revealed_at_ep": 37,
+      "entity_ids": [
+        "nina",
+        "johan"
+      ],
+      "tags": [
+        "绘本",
+        "捷克语"
+      ],
+      "summary": "洛特把使约翰昏倒的捷克语绘本交给妮娜。妮娜能读懂书中文字，还感到异常熟悉。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          37
+        ]
+      }
+    },
+    {
+      "id": "mnf_38",
+      "revealed_at_ep": 38,
+      "entity_ids": [
+        "tenma",
+        "johan",
+        "schuwald"
+      ],
+      "tags": [
+        "图书馆",
+        "火灾"
+      ],
+      "summary": "捐书仪式上图书馆起火，休瓦特被困在人群中。天马在浓烟与火光中对准约翰。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          38
+        ]
+      }
+    },
+    {
+      "id": "mnf_39",
+      "revealed_at_ep": 39,
+      "entity_ids": [
+        "tenma",
+        "nina",
+        "johan"
+      ],
+      "tags": [
+        "火场",
+        "枪声"
+      ],
+      "summary": "火场中向约翰开枪的是妮娜。浓烟阻挡视线，天马转身投入救援。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          39
+        ]
+      }
+    },
+    {
+      "id": "mnf_40",
+      "revealed_at_ep": 40,
+      "entity_ids": [
+        "tenma",
+        "grimmer"
+      ],
+      "tags": [
+        "列车",
+        "记者"
+      ],
+      "summary": "逃往布拉格途中，天马遇见调查东德孤儿院的自由记者葛利马，得到他的帮助。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          40
+        ]
+      }
+    },
+    {
+      "id": "mnf_41",
+      "revealed_at_ep": 41,
+      "entity_ids": [
+        "grimmer"
+      ],
+      "tags": [
+        "前院长",
+        "调查"
+      ],
+      "summary": "葛利马找到曾负责511儿童之家的彼得罗夫，试图弄清旧实验及其留存资料的下落。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          41
+        ]
+      }
+    },
+    {
+      "id": "mnf_42",
+      "revealed_at_ep": 42,
+      "entity_ids": [
+        "grimmer"
+      ],
+      "tags": [
+        "钥匙",
+        "记忆"
+      ],
+      "summary": "彼得罗夫临终交出保管箱钥匙。葛利马遭到逼问，事后却无法完整回想受袭时发生的事。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          42
+        ]
+      }
+    },
+    {
+      "id": "mnf_43",
+      "revealed_at_ep": 43,
+      "entity_ids": [
+        "grimmer",
+        "suk"
+      ],
+      "tags": [
+        "刑警",
+        "目击者"
+      ],
+      "summary": "捷克刑警苏克追查多起命案，注意到曾出现在彼得罗夫案现场的葛利马。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          43
+        ]
+      }
+    },
+    {
+      "id": "mnf_44",
+      "revealed_at_ep": 44,
+      "entity_ids": [
+        "suk"
+      ],
+      "tags": [
+        "警局",
+        "泄密"
+      ],
+      "summary": "苏克查到旧秘密警察与警局内部存在联系，汇报后逐渐意识到自己也处在危险中。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          44
+        ]
+      }
+    },
+    {
+      "id": "mnf_45",
+      "revealed_at_ep": 45,
+      "entity_ids": [
+        "grimmer",
+        "suk"
+      ],
+      "tags": [
+        "录音",
+        "保管箱"
+      ],
+      "summary": "苏克与葛利马追查保管箱中的录音，听到当年一名男孩在实验中留下的话。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          45
+        ]
+      }
+    },
+    {
+      "id": "mnf_46",
+      "revealed_at_ep": 46,
+      "entity_ids": [
+        "grimmer",
+        "suk"
+      ],
+      "tags": [
+        "公寓",
+        "嫌疑人"
+      ],
+      "summary": "苏克住处又发生命案，他从办案人变成嫌疑人，和葛利马一起躲避追踪。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          46
+        ]
+      }
+    },
+    {
+      "id": "mnf_47",
+      "revealed_at_ep": 47,
+      "entity_ids": [
+        "tenma",
+        "nina",
+        "grimmer",
+        "johan"
+      ],
+      "tags": [
+        "布拉格",
+        "交换"
+      ],
+      "summary": "妮娜在街头被陌生人认成安娜，约翰此前曾扮成她的模样。天马与葛利马为救苏克参加谈判。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          47
+        ]
+      }
+    },
+    {
+      "id": "mnf_48",
+      "revealed_at_ep": 48,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "三只青蛙",
+        "旧居"
+      ],
+      "summary": "妮娜找到画有三只青蛙的招牌，发现自己依然熟悉大楼内部和附近的道路。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          48
+        ]
+      }
+    },
+    {
+      "id": "mnf_49",
+      "revealed_at_ep": 49,
+      "entity_ids": [
+        "grimmer"
+      ],
+      "tags": [
+        "孤儿",
+        "寻人"
+      ],
+      "summary": "孩子们想替葛利马洗清嫌疑，主动寻找案发时出现的金发女子，其中一个孩子却独自走进了险境。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          49
+        ]
+      }
+    },
+    {
+      "id": "mnf_50",
+      "revealed_at_ep": 50,
+      "entity_ids": [
+        "lunge"
+      ],
+      "tags": [
+        "绘本",
+        "宅邸"
+      ],
+      "summary": "伦克沿着绘本作者的线索找到红蔷薇屋敷，尝试从旧秘密警察的记录还原宅邸的用途。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          50
+        ]
+      }
+    },
+    {
+      "id": "mnf_51",
+      "revealed_at_ep": 51,
+      "entity_ids": [
+        "tenma",
+        "schuwald"
+      ],
+      "tags": [
+        "身世",
+        "追捕"
+      ],
+      "summary": "休瓦特提供了与双胞胎母亲有关的线索。赖希魏因得知天马已在捷克被捕。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          51
+        ]
+      }
+    },
+    {
+      "id": "mnf_52",
+      "revealed_at_ep": 52,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "律师",
+        "羁押"
+      ],
+      "summary": "天马被押回杜塞尔多夫接受审讯。律师费德曼接手辩护，并着手梳理案件。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          52
+        ]
+      }
+    },
+    {
+      "id": "mnf_53",
+      "revealed_at_ep": 53,
+      "entity_ids": [
+        "tenma",
+        "eva"
+      ],
+      "tags": [
+        "会见",
+        "威胁"
+      ],
+      "summary": "天马准备说出自己掌握的真相，却在会见室遇到罗伯特，得知伊娃可能遭到袭击。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          53
+        ]
+      }
+    },
+    {
+      "id": "mnf_54",
+      "revealed_at_ep": 54,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "押解",
+        "出逃"
+      ],
+      "summary": "天马作出虚假供述后被安排转移，押解途中与另一名在押者米尔希一同脱逃。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          54
+        ]
+      }
+    },
+    {
+      "id": "mnf_55",
+      "revealed_at_ep": 55,
+      "entity_ids": [
+        "tenma",
+        "eva"
+      ],
+      "tags": [
+        "旅馆",
+        "病房"
+      ],
+      "summary": "天马赶往旅馆寻找伊娃，希望在杀手行动前提醒她，却发现她已经离开房间。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          55
+        ]
+      }
+    },
+    {
+      "id": "mnf_56",
+      "revealed_at_ep": 56,
+      "entity_ids": [
+        "nina"
+      ],
+      "tags": [
+        "密室",
+        "旧宅"
+      ],
+      "summary": "妮娜进入红蔷薇屋敷的隐藏房间，眼前浮现出与童年有关的恐怖场景，随即昏倒。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          56
+        ]
+      }
+    },
+    {
+      "id": "mnf_57",
+      "revealed_at_ep": 57,
+      "entity_ids": [
+        "nina",
+        "tenma"
+      ],
+      "tags": [
+        "当夜",
+        "证言"
+      ],
+      "summary": "在人偶师的照顾下，妮娜重新想起开枪那晚家中的访客。天马再度向沃尔夫了解往事。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          57
+        ]
+      }
+    },
+    {
+      "id": "mnf_58",
+      "revealed_at_ep": 58,
+      "entity_ids": [
+        "eva"
+      ],
+      "tags": [
+        "委托",
+        "保镖"
+      ],
+      "summary": "时间回到两个月前。马丁接受护送伊娃去法兰克福的委托，带她离开旅馆。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          58
+        ]
+      }
+    },
+    {
+      "id": "mnf_59",
+      "revealed_at_ep": 59,
+      "entity_ids": [
+        "eva"
+      ],
+      "tags": [
+        "辨认",
+        "宴会"
+      ],
+      "summary": "伊娃在聚会中负责辨认一个人。马丁逐渐察觉委托人对她另有安排，决意保护她。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          59
+        ]
+      }
+    },
+    {
+      "id": "mnf_60",
+      "revealed_at_ep": 60,
+      "entity_ids": [
+        "tenma",
+        "eva"
+      ],
+      "tags": [
+        "逃亡",
+        "托付"
+      ],
+      "summary": "马丁拒绝按命令杀害伊娃，受伤后把自己了解到的幕后人物线索告诉天马。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          60
+        ]
+      }
+    },
+    {
+      "id": "mnf_61",
+      "revealed_at_ep": 61,
+      "entity_ids": [
+        "nina",
+        "dieter"
+      ],
+      "tags": [
+        "记忆",
+        "催眠"
+      ],
+      "summary": "妮娜和迪特在布拉格寻找童年痕迹。为厘清记忆的缺口，妮娜同意接受吉伦的催眠。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          61
+        ]
+      }
+    },
+    {
+      "id": "mnf_62",
+      "revealed_at_ep": 62,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "跟踪",
+        "牙医"
+      ],
+      "summary": "天马监视查佩克时遭遇意外，醒来后发现自己得到一名住在旧街区的牙医帮助。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          62
+        ]
+      }
+    },
+    {
+      "id": "mnf_63",
+      "revealed_at_ep": 63,
+      "entity_ids": [
+        "tenma"
+      ],
+      "tags": [
+        "移送",
+        "偶遇"
+      ],
+      "summary": "负责押送连环杀人犯的老警员从对方口中听到一对双胞胎的往事，联想到天马的案件。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          63
+        ]
+      }
+    },
+    {
+      "id": "mnf_64",
+      "revealed_at_ep": 64,
+      "entity_ids": [
+        "johan"
+      ],
+      "tags": [
+        "组织",
+        "裂痕"
+      ],
+      "summary": "法兰克福极右组织内部出现裂痕，查佩克试图控制约翰的计划逐渐失去主动。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          64
+        ]
+      }
+    },
+    {
+      "id": "mnf_65",
+      "revealed_at_ep": 65,
+      "entity_ids": [
+        "tenma",
+        "nina",
+        "eva"
+      ],
+      "tags": [
+        "公寓",
+        "追问"
+      ],
+      "summary": "妮娜独自前往查佩克的别墅。天马跟踪克里斯托夫，却发现伊娃也在追问约翰的去处。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          65
+        ]
+      }
+    },
+    {
+      "id": "mnf_66",
+      "revealed_at_ep": 66,
+      "entity_ids": [
+        "nina",
+        "johan"
+      ],
+      "tags": [
+        "车程",
+        "重逢"
+      ],
+      "summary": "查佩克开车带妮娜去见哥哥，途中谈到双胞胎的出生背景。兄妹终于再次相见。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          66
+        ]
+      }
+    },
+    {
+      "id": "mnf_67",
+      "revealed_at_ep": 67,
+      "entity_ids": [
+        "nina",
+        "johan"
+      ],
+      "tags": [
+        "红蔷薇屋敷",
+        "记忆错位"
+      ],
+      "summary": "妮娜听约翰叙述宅邸里的惨剧，认出亲历者是自己。她曾把所见告诉留在家中的哥哥。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          67
+        ]
+      }
+    },
+    {
+      "id": "mnf_68",
+      "revealed_at_ep": 68,
+      "entity_ids": [
+        "lunge"
+      ],
+      "tags": [
+        "小镇",
+        "落脚"
+      ],
+      "summary": "伦克来到偏僻的卢恩海姆，走访当地居民，寻找绘本作者在镇上生活的痕迹。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          68
+        ]
+      }
+    },
+    {
+      "id": "mnf_69",
+      "revealed_at_ep": 69,
+      "entity_ids": [
+        "grimmer",
+        "lunge"
+      ],
+      "tags": [
+        "安宁之家",
+        "线索"
+      ],
+      "summary": "葛利马和伦克一起查看小镇的地形。另一边，一幅画的名字也指向卢恩海姆。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          69
+        ]
+      }
+    },
+    {
+      "id": "mnf_70",
+      "revealed_at_ep": 70,
+      "entity_ids": [
+        "lunge",
+        "grimmer"
+      ],
+      "tags": [
+        "暴雨",
+        "隔绝"
+      ],
+      "summary": "暴雨切断小镇对外联络，枪声接连响起，伦克和葛利马试图保护幸存的居民。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          70
+        ]
+      }
+    },
+    {
+      "id": "mnf_71",
+      "revealed_at_ep": 71,
+      "entity_ids": [
+        "tenma",
+        "lunge",
+        "grimmer"
+      ],
+      "tags": [
+        "旅馆",
+        "相遇"
+      ],
+      "summary": "伦克与赶来的天马相遇并道歉。葛利马为保护旅馆里的人挺身而出，身负重伤。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          71
+        ]
+      }
+    },
+    {
+      "id": "mnf_72",
+      "revealed_at_ep": 72,
+      "entity_ids": [
+        "lunge"
+      ],
+      "tags": [
+        "突入",
+        "画像"
+      ],
+      "summary": "伦克闯入罗伯特藏身处与他对峙。另一处房间里，许多双胞胎的画像散落一地。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          72
+        ]
+      }
+    },
+    {
+      "id": "mnf_73",
+      "revealed_at_ep": 73,
+      "entity_ids": [
+        "tenma",
+        "johan"
+      ],
+      "tags": [
+        "对峙",
+        "急救"
+      ],
+      "summary": "约翰逼天马举枪，挟持男孩时被孩子的父亲击中。天马再次为这个病人施救。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          73
+        ]
+      }
+    },
+    {
+      "id": "mnf_74",
+      "revealed_at_ep": 74,
+      "entity_ids": [
+        "tenma",
+        "johan"
+      ],
+      "tags": [
+        "探望",
+        "空病床"
+      ],
+      "summary": "天马洗清嫌疑，探访双胞胎的母亲后去医院看望约翰。镜头最后只留下空着的病床，去向未明。",
+      "evidence": {
+        "source": "日本テレビ MONSTER CHAPTER",
+        "cue_ids": [
+          74
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "mnfs_01",
-      "title": "当年走进红蔷薇屋敷遭遇惨剧的究竟是谁",
-      "planted_ep": 41,
-      "resolved_ep": 69,
-      "planted_desc": "兄妹二人对“三只青蛙”和满地尸体拥有几乎重合却微妙错位的碎片记忆。",
-      "resolved_desc": "实际被母亲交出并被带往红蔷薇屋敷亲历惨案的是妹妹安娜（妮娜），约翰只是在归来听她哭诉后吸收了这段记忆。"
+      "title": "旧宅中出现的记忆属于谁",
+      "planted_ep": 56,
+      "planted_desc": "隐藏房间触发了妮娜的记忆片段。",
+      "resolved_ep": 67,
+      "resolved_desc": "妮娜是宅邸惨剧的亲历者，归来后曾将经历讲给哥哥。"
     },
     {
       "id": "mnfs_02",
-      "title": "伦克警部一直坚信约翰不存在的原因与最终转折",
-      "planted_ep": 5,
-      "resolved_ep": 67,
-      "planted_desc": "伦克执意把所有与约翰相关的线索归结为天马伪造的二重人格。",
-      "resolved_desc": "在追查波纳帕达绘本与捷克秘密警察档案后，伦克亲手推翻了自己的错误推理并前往卢恩海姆向天马致歉。"
+      "title": "伦克如何看待天马的陈述",
+      "planted_ep": 8,
+      "planted_desc": "伦克把天马当作嫌疑人，开始追踪他的行踪。",
+      "resolved_ep": 71,
+      "resolved_desc": "追查绘本和旧档案后，伦克在小镇向天马道歉。"
+    },
+    {
+      "id": "mnfs_03",
+      "title": "兄妹与捷克语绘本的联系",
+      "planted_ep": 37,
+      "planted_desc": "妮娜能够读懂一本似曾相识的书。",
+      "resolved_ep": 50,
+      "resolved_desc": "绘本的作者把调查引向布拉格的红蔷薇屋敷。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "红蔷薇屋敷去的是妮娜", "revealed_at_ep": 69, "category": "identity", "entity_id": "nina" },
-    { "term": "去实验的是安娜", "revealed_at_ep": 69, "category": "identity", "entity_id": "nina" },
-    { "term": "约翰大结局逃走了", "revealed_at_ep": 74, "category": "plot", "entity_id": "johan" },
-    { "term": "天马再次救活约翰", "revealed_at_ep": 73, "category": "plot", "entity_id": "tenma" },
-    { "term": "伦克最后帮天马洗清嫌疑", "revealed_at_ep": 67, "category": "plot", "entity_id": "lunge" }
+    {
+      "term": "红蔷薇屋敷去的是妮娜",
+      "revealed_at_ep": 67,
+      "category": "plot",
+      "entity_id": "nina"
+    },
+    {
+      "term": "去实验的是安娜",
+      "revealed_at_ep": 67,
+      "category": "plot",
+      "entity_id": "nina"
+    },
+    {
+      "term": "约翰大结局逃走了",
+      "revealed_at_ep": 74,
+      "category": "plot",
+      "entity_id": "johan"
+    },
+    {
+      "term": "天马再次救活约翰",
+      "revealed_at_ep": 73,
+      "category": "plot",
+      "entity_id": "tenma"
+    },
+    {
+      "term": "伦克最后帮天马洗清嫌疑",
+      "revealed_at_ep": 74,
+      "category": "plot",
+      "entity_id": "lunge"
+    },
+    {
+      "term": "约翰扮成安娜",
+      "revealed_at_ep": 47,
+      "category": "plot",
+      "entity_id": "johan"
+    },
+    {
+      "term": "天马被捕",
+      "revealed_at_ep": 51,
+      "category": "plot",
+      "entity_id": "tenma"
+    },
+    {
+      "term": "天马越狱",
+      "revealed_at_ep": 54,
+      "category": "plot",
+      "entity_id": "tenma"
+    },
+    {
+      "term": "图书馆起火",
+      "revealed_at_ep": 38,
+      "category": "plot",
+      "entity_id": "schuwald"
+    }
   ],
   "events": [
     {
       "id": "mn_ev_rose",
       "kind": "identity",
-      "revealed_at_ep": 69,
+      "revealed_at_ep": 67,
       "groups": [
-        ["红蔷薇屋敷", "三只青蛙"],
-        ["安娜", "妮娜", "妹妹"]
+        [
+          "红蔷薇屋敷",
+          "红玫瑰宅邸",
+          "红玫瑰屋"
+        ],
+        [
+          "去的是妹妹",
+          "去的是安娜",
+          "去的是妮娜",
+          "是妮娜去的",
+          "是安娜去的",
+          "妮娜才是"
+        ]
       ],
-      "entity_ids": ["nina", "johan"]
+      "entity_ids": [
+        "nina",
+        "johan"
+      ]
     },
     {
       "id": "mn_ev_ending",
       "kind": "plot",
       "revealed_at_ep": 74,
       "groups": [
-        ["病床", "窗户", "床单"],
-        ["空", "逃", "消失", "醒"]
+        [
+          "病床",
+          "床单"
+        ],
+        [
+          "空了",
+          "空着",
+          "消失",
+          "没人",
+          "空无一人"
+        ]
       ],
-      "entity_ids": ["johan"]
+      "entity_ids": [
+        "johan"
+      ]
+    },
+    {
+      "id": "mn_ev_fire",
+      "kind": "plot",
+      "revealed_at_ep": 38,
+      "groups": [
+        [
+          "图书馆",
+          "捐书仪式"
+        ],
+        [
+          "起火",
+          "着火",
+          "放火",
+          "火灾"
+        ]
+      ],
+      "entity_ids": [
+        "schuwald"
+      ]
+    },
+    {
+      "id": "mn_ev_arrest",
+      "kind": "plot",
+      "revealed_at_ep": 51,
+      "groups": [
+        [
+          "天马"
+        ],
+        [
+          "被捕",
+          "遭逮捕",
+          "被抓"
+        ]
+      ],
+      "entity_ids": [
+        "tenma"
+      ]
+    },
+    {
+      "id": "mn_ev_prison",
+      "kind": "plot",
+      "revealed_at_ep": 54,
+      "groups": [
+        [
+          "天马"
+        ],
+        [
+          "逃出监狱",
+          "越狱",
+          "脱逃"
+        ]
+      ],
+      "entity_ids": [
+        "tenma"
+      ]
+    },
+    {
+      "id": "mn_ev_twins",
+      "kind": "identity",
+      "revealed_at_ep": 7,
+      "groups": [
+        [
+          "妮娜"
+        ],
+        [
+          "是安娜",
+          "是妹妹",
+          "是约翰的妹妹"
+        ]
+      ],
+      "entity_ids": [
+        "nina",
+        "johan"
+      ]
+    },
+    {
+      "id": "mn_ev_disguise",
+      "kind": "identity",
+      "revealed_at_ep": 47,
+      "groups": [
+        [
+          "约翰"
+        ],
+        [
+          "扮成安娜",
+          "假扮妮娜",
+          "男扮女装"
+        ]
+      ],
+      "entity_ids": [
+        "johan"
+      ]
+    },
+    {
+      "id": "mn_ev_apology",
+      "kind": "plot",
+      "revealed_at_ep": 71,
+      "groups": [
+        [
+          "伦克",
+          "伦格"
+        ],
+        [
+          "向天马道歉",
+          "给天马道歉"
+        ]
+      ],
+      "entity_ids": [
+        "lunge"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 11,
+  "revision": 13,
   "packs": [
     {
       "id": "angel_beats",
@@ -10,14 +10,14 @@
         "天使的心跳",
         "AB"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6142,
-      "sha256": "fed61dae489e5d1d28d3c8ca5be4169da784788407a621b1901193bf4d21e6a6"
+      "bytes": 6055,
+      "sha256": "aa669b0c848b42ed8afbd62c1fa7e599e02b7d0d6cded3f63436f21723edf241"
     },
     {
       "id": "bocchi_the_rock",
@@ -28,14 +28,14 @@
         "ぼっち・ざ・ろっく！",
         "孤独摇滚!"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6440,
-      "sha256": "86cf729c84c30f903b90bed5b8510e7e132e49d068f73e387ea5d334bd3e8cf3"
+      "bytes": 6352,
+      "sha256": "88a9c489716e8feb4e573dd80e0dd698929f05902b5969f3ff7b13500c11388a"
     },
     {
       "id": "chainsaw_man_s1",
@@ -46,14 +46,14 @@
         "Chainsaw Man",
         "チェンソーマン"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7645,
-      "sha256": "c652639b9fbbd1f3134bb0a73dbf96173e26ae77372f56a5cf4c7c2b959eb20e"
+      "bytes": 7464,
+      "sha256": "180adab27d7114e7242efa945a6214817637a37a52ad7e96ddee13cdbfd73850"
     },
     {
       "id": "clannad_after_story",
@@ -64,14 +64,14 @@
         "团子大家族 第二季",
         "CLANNAD AFTER STORY"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 24 集",
       "episodes": 24,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7991,
-      "sha256": "65f0cb8907ed547f3b162be17178ff3c5516604817cac2d057ea4ae4082e9130"
+      "bytes": 7870,
+      "sha256": "05a26fee912b73158fc2b63cf519b8a6ef6665f822ea81fbea9bf9ee66fb8170"
     },
     {
       "id": "code_geass_s1",
@@ -83,14 +83,14 @@
         "Code Geass 反叛的鲁路修 第一季",
         "鲁路修"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 25 集",
       "episodes": 25,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7308,
-      "sha256": "047d6d8672fba273de8e2c733425fbefedd4d7a56f00a33cef2db50d1aaa3a63"
+      "bytes": 7226,
+      "sha256": "4efb258fcb09db148351e1d93ed51ebaea66ac71dee2e330b3fa8a85280182b9"
     },
     {
       "id": "cyberpunk_edgerunners",
@@ -101,14 +101,14 @@
         "赛博朋克边缘行者",
         "电驭叛客"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "全 10 集完结",
       "episodes": 10,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7033,
-      "sha256": "acbc78a57d7e6c3833d39b84b9242ad1d6d9458a7cde095a7ffb25f4ad36aa3b"
+      "bytes": 6967,
+      "sha256": "f9d7df5edce36c7fc4a4ea038b5ea1a172d4c9df037ca94e2621d8fd15e6e7be"
     },
     {
       "id": "danganronpa_s1",
@@ -118,14 +118,14 @@
         "弹丸论破",
         "Danganronpa"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7701,
-      "sha256": "68e09a013e05c182b26baa9aff665950738abe14fe6bf1d7ee07a88c94d9705a"
+      "bytes": 7586,
+      "sha256": "57d0a0273a847c68eb8db7010155da38fd247ef7781c39d57e4bf754ae0e789b"
     },
     {
       "id": "death_note",
@@ -135,14 +135,14 @@
         "デスノート",
         "小本子"
       ],
-      "version": "1.0.0",
+      "version": "1.1.1",
       "edition": "TV 全 37 集",
       "episodes": 37,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7063,
-      "sha256": "0487aa98113eff318f55c45ef5978421e426e4aa4ea799a3dd1a668cb4ac2991"
+      "bytes": 26782,
+      "sha256": "519733212674e58952361708e183602a26b1f4ca6bed7aa9b1d4a4c6ed45a639"
     },
     {
       "id": "eighty_six_s1",
@@ -153,14 +153,14 @@
         "86 -Eighty Six-",
         "86—不存在的战区—"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 23 集",
       "episodes": 23,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7233,
-      "sha256": "d26fbeaae12fc126f8ffa97d23ee2b79086f3ffb129b2099960662b82560e187"
+      "bytes": 7056,
+      "sha256": "b54f21b6b0339ff153a4a8439e4086e25e4f270a665c2d04fbc46c233dbc84e9"
     },
     {
       "id": "erased",
@@ -171,14 +171,14 @@
         "僕だけがいない街",
         "只有我不存在的街道"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7442,
-      "sha256": "dde4d57576e18f365f440c218e012f16aa0a3be82961ad52d00c895ff10f3582"
+      "bytes": 7352,
+      "sha256": "1de148a4e02816034cfd6eecf20bd20aa9997ab25efca11a55d133960fc98eb2"
     },
     {
       "id": "frieren_s1",
@@ -207,14 +207,14 @@
         "Fullmetal Alchemist: Brotherhood",
         "鋼の錬金術師 FULLMETAL ALCHEMIST"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "edition": "TV 全 64 集 · FA 版",
       "episodes": 64,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8068,
-      "sha256": "1fdaf1029d7bddb3b5eef1cebd95655adecc88e51f9d73e4e9b1e47c7d2bc650"
+      "bytes": 40237,
+      "sha256": "fcb026dc66a9321e534b72ecd0fb7b338d74e12aaf142fe724b4dfe419d44a7a"
     },
     {
       "id": "heavenly_delusion",
@@ -224,14 +224,14 @@
         "Tengoku Daimakyou",
         "天国大魔境 第一季"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7670,
-      "sha256": "b3ddb247c526492cad9007cbe3d0ccc24486873ac7b5177f7d9d477af517f527"
+      "bytes": 7610,
+      "sha256": "6512d4fc7261ecc4fad37acf769664bcd92230b243b4239953987ad70d23525f"
     },
     {
       "id": "jujutsu_kaisen_s2",
@@ -242,14 +242,14 @@
         "咒术回战 涩谷事变",
         "Jujutsu Kaisen Season 2"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第二季 · 23 集",
       "episodes": 23,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8219,
-      "sha256": "fc46da2b3fb1c731993e5c531972936cc6dd2833641c8f4c3029c73c157c3f7d"
+      "bytes": 8083,
+      "sha256": "8d84cea6a3f18a7b389f7a3d43fe2c7899790127a5ea7fa47fe114ced7e808b3"
     },
     {
       "id": "kaguya_sama_s3",
@@ -259,14 +259,14 @@
         "Kaguya-sama: Love Is War -Ultra Romantic-",
         "辉夜大小姐 第三季"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第三季 · 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6862,
-      "sha256": "473b1406f1f98fa28dbb3e3ada9123e61d1b4d6fb29107805f26796050c16c97"
+      "bytes": 6759,
+      "sha256": "3cdb64147f6afd030979e8127a9fefc33f275603a163c1ce9c3177658b1ebf39"
     },
     {
       "id": "link_click_s1",
@@ -276,14 +276,14 @@
         "LINK CLICK",
         "時光代理人"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "国创第一季 · 正片 11 集",
       "episodes": 11,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 9581,
-      "sha256": "127099bb6c0df006a1f00ea86cafde6c04f128ac3e2be4d96dc6e1310df721e8"
+      "bytes": 9550,
+      "sha256": "ce285ff64972d2ac4ca43033279c48fd9676449ef6eeb66ee138ffb7c31b9483"
     },
     {
       "id": "made_in_abyss_s1",
@@ -293,14 +293,14 @@
         "Made in Abyss",
         "メイドインアビス"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6874,
-      "sha256": "4f6ea10edbc0a64870f6b8a88be82493f74067053a1b2aea8ac08e1a1b058dba"
+      "bytes": 6782,
+      "sha256": "cb89a46e06835162e7cda776622fbb7ac262eb1664895275777b2377b7662c11"
     },
     {
       "id": "mob_psycho_100_s1",
@@ -310,14 +310,14 @@
         "灵能百分百",
         "Mob Psycho 100"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6843,
-      "sha256": "432a09ff85c52ddb6ac8e1b2fd3d3da4b4359058d0176d42038dfc63a1a14dd8"
+      "bytes": 6776,
+      "sha256": "5d170b5fda7a91de9f353ff5a1e9bb43a603fd4cb4b32117ee50479601dc5262"
     },
     {
       "id": "monster",
@@ -327,14 +327,14 @@
         "怪物 MONSTER",
         "モンスター"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "edition": "TV 全 74 集",
       "episodes": 74,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8738,
-      "sha256": "de3d0ea21e8e37481eb525d60d92b8c87107003ca80e99a35752be58cfb8a5eb"
+      "bytes": 44477,
+      "sha256": "79110dcf38a56706d3b276d7212551bb080fdbe523b2a77ebe30c0382b41d8fe"
     },
     {
       "id": "mushoku_tensei_s1",
@@ -345,14 +345,14 @@
         "Mushoku Tensei",
         "Mushoku Tensei Season 1"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 23 集",
       "episodes": 23,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7012,
-      "sha256": "fb51199babf0296b2644249bb9b8c024d01c16b1c1c6f7eb1196e7267dd4723c"
+      "bytes": 6806,
+      "sha256": "077f3084ba2524b104bbf8785b2350531ca05a61dfc0ff51d75945b8505369bd"
     },
     {
       "id": "mygo_s1",
@@ -363,14 +363,14 @@
         "It's MyGO!!!!!",
         "BanG Dream! It's MyGO"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 9739,
-      "sha256": "5eb51cd28707c89738d185d0dec2d5e28e46ce4ba694c4e8e95a1c06e5a0c869"
+      "bytes": 9676,
+      "sha256": "d33edbb6f4d71442124853263f333c45a7b2fc9b33b1571631dac1ec1bd7fbab"
     },
     {
       "id": "odd_taxi",
@@ -380,14 +380,14 @@
         "オッドタクシー",
         "ODDTAXI"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8182,
-      "sha256": "0b60bbcdfd529781cb7ed46a234bd3607816273351f42053252d297667fc8bfe"
+      "bytes": 8110,
+      "sha256": "244a5ef293b4cc80d93f72b3747de71e997847aa19a9c49b39b840bfea078fd9"
     },
     {
       "id": "oshinoko_s1",
@@ -398,14 +398,14 @@
         "Oshi no Ko",
         "推しの子"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 11 集",
       "episodes": 11,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7970,
-      "sha256": "2bc9d4ef6fc5891d4bdc881b3be5cfd07b29b08a2ce9bf3e95db5ad8c067aa67"
+      "bytes": 7912,
+      "sha256": "d8d6b12bd4bc50f825705ffd710ba4ece9ecb5f1565183f3c74e1542d76bd44c"
     },
     {
       "id": "parasyte",
@@ -415,14 +415,14 @@
         "Parasyte -the maxim-",
         "寄生獣 セイの格率"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 24 集",
       "episodes": 24,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7022,
-      "sha256": "5293a7d97d413369bd948badc4d123a4d19705d5808386b253b4bfbba309353b"
+      "bytes": 6827,
+      "sha256": "86da173e1c8c3d0128cbae32eb1e4d4fc1bd16f7245b681a85b14dc0219552e3"
     },
     {
       "id": "pluto",
@@ -432,14 +432,14 @@
         "冥王",
         "プルートウ"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "全 8 集完结",
       "episodes": 8,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7465,
-      "sha256": "8171522f19bd7e325f7404badae7f37d62795dd956643e7a380235bdb6123abc"
+      "bytes": 7342,
+      "sha256": "3d6f967ee8e9092cfb37f811656ba66f41af44f708a279305b2783d65eeeba24"
     },
     {
       "id": "promised_neverland_s1",
@@ -450,14 +450,14 @@
         "約束のネバーランド",
         "梦幻岛"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7605,
-      "sha256": "e979b350995d3b4d89437c3f9cacf6588b18f08cf5158e2a377973714ffab7e6"
+      "bytes": 7446,
+      "sha256": "5ab659e551003c5b9a97f56949f80fc8e175e52f07f05fd1ab4f7deac64099f6"
     },
     {
       "id": "psycho_pass_s1",
@@ -468,14 +468,14 @@
         "心理测量者",
         "サイコパス"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 22 集",
       "episodes": 22,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7910,
-      "sha256": "1716f71addc174285daa5d85cf4d89ca1085008cb236066327a3f54109594707"
+      "bytes": 7810,
+      "sha256": "aa6e8664472af03b86c65e65c39b884f69f80ee2db7ef234729966302bc85179"
     },
     {
       "id": "shinsekai_yori",
@@ -485,14 +485,14 @@
         "新世界より",
         "来自新世界 2012"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 25 集",
       "episodes": 25,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8245,
-      "sha256": "25d044d8c9c0a5a9f2eec46a3fcdb5c748a30dc2f293d8f5463a8093b4857fc6"
+      "bytes": 7515,
+      "sha256": "a2d9f7db0a94f9392f073b61751ef8e0d32f702f601a543785296079d8e289b2"
     },
     {
       "id": "summertime_render",
@@ -502,14 +502,14 @@
         "Summer Time Rendering",
         "夏日重現"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 25 集",
       "episodes": 25,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8988,
-      "sha256": "4afa7e40b69a30cf6ae831867d58160294639d0e57406eb7e49590d671e2f206"
+      "bytes": 8943,
+      "sha256": "b58dc83c1c621fce9019eec400d654ff2a8af57f91bf0643d9f9f7e9b7903819"
     },
     {
       "id": "vinland_saga_s1",
@@ -519,14 +519,14 @@
         "冰海战记",
         "VINLAND SAGA"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 24 集",
       "episodes": 24,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7185,
-      "sha256": "94289f9c2883e052871522be4696092461b985a6fd2e9344ed16dc668fcc1974"
+      "bytes": 7106,
+      "sha256": "b6d583101455638d3970132b9eed7d8a54b2fc9450fbdc70d767a3f44a2dd87c"
     },
     {
       "id": "violet_evergarden",
@@ -536,14 +536,14 @@
         "薇尔莉特",
         "京紫"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6725,
-      "sha256": "725305b5f0df2fffcb662ba8e6379de5b36f30919899eeb4097383a59894bf77"
+      "bytes": 6644,
+      "sha256": "d9faca0a79a7fc85940c6c144932a0394b6b67c6a29680c4265ced09895e7877"
     },
     {
       "id": "your_lie_in_april",
@@ -554,14 +554,14 @@
         "四月は君の嘘",
         "四月是你的谎言"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 22 集",
       "episodes": 22,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 5670,
-      "sha256": "fffde141be3527c3d3e60c7b569fdeac12caad3a7d7c077724bc691d79caf1bb"
+      "bytes": 5607,
+      "sha256": "731e6a988b8bf2fc51ebcecddd780796a3dac7fa5317446336105f68ae39acdc"
     },
     {
       "id": "madoka_magica",
@@ -570,14 +570,14 @@
         "Puella Magi Madoka Magica",
         "小圆"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 本篇 · 不含剧场版",
       "episodes": 12,
       "timed": 0,
       "schema": 1,
       "builtin": true,
-      "bytes": 11924,
-      "sha256": "d9b7965b028abef816b3f02ed3e2b7247504e2eaf8497172c3cedbe655a987bf"
+      "bytes": 11912,
+      "sha256": "087ef647ea1e7f38d5056f2d40bd69605a552306d47ef187517078f447a3bd21"
     },
     {
       "id": "re_zero",
@@ -587,14 +587,14 @@
         "Re:Zero",
         "从零开始的异世界生活"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 非新编集版",
       "episodes": 25,
       "timed": 0,
       "schema": 1,
       "builtin": true,
-      "bytes": 15883,
-      "sha256": "217ac25d939116c1b7409a1e369dac3b3a7270c409244ee5680a3b8401a2a6fa"
+      "bytes": 15748,
+      "sha256": "a40ac74a757d6a840586e49c5777b3463235613ba3e61ca5bea2b094d7636aeb"
     },
     {
       "id": "steins_gate",
@@ -604,14 +604,14 @@
         "石头门",
         "シュタインズ・ゲート"
       ],
-      "version": "1.1.0",
+      "version": "1.1.1",
       "edition": "TV 本篇 · 不含续作",
       "episodes": 24,
       "timed": 0,
       "schema": 2,
       "builtin": true,
-      "bytes": 40109,
-      "sha256": "522d851092e7269f7c48ea78bb138017d1cfd9efa97ea4f9337c6c1c0390f85f"
+      "bytes": 40073,
+      "sha256": "859e2feb7bc46b96ffaa294255fad1e2754ec4f64984db2674f4c5c805b4865e"
     },
     {
       "id": "tide_letters",

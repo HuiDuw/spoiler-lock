@@ -8,7 +8,7 @@
     "寄生獣 セイの格率"
   ],
   "total_episodes": 24,
-  "description": "《寄生兽 生命的准则》（TV 全 24 集）严格时间切片防剧透知识包，封锁泉新一心脏遭修补、田宫良子托孤与后藤最终决战等核心情节。",
+  "description": "TV 全 24 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
   "entities": [
     {
       "id": "shinichi",
@@ -97,7 +97,7 @@
   "edges": [
     { "id": "ps_e1", "source": "shinichi", "target": "migi", "relation": "迫于宿命共享身体与性命的反差共生搭档", "valid_from_ep": 1, "valid_to_ep": 24, "evidence": "第1集起寄生右手共生。" },
     { "id": "ps_e2", "source": "satomi", "target": "shinichi", "relation": "察觉剧变却依然维系人类底线的恋人", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "贯穿全篇守护人性记忆。" },
-    { "id": "ps_e3", "source": "reiko", "target": "shinichi", "relation": "由冷酷实验观察者转变为托孤交棒者的同族先驱", "valid_from_ep": 15, "valid_to_ep": 18, "evidence": "第18集最终托付婴儿后去世。" }
+    { "id": "ps_e3", "source": "reiko", "target": "shinichi", "relation": "对新一的状态抱有研究兴趣", "valid_from_ep": 15, "valid_to_ep": 18, "evidence": "双方都在观察对方的选择。" }
   ],
   "facts": [
     { "id": "ps_f02", "revealed_at_ep": 2, "entity_ids": ["shinichi", "migi", "reiko"], "tags": ["校舍遭遇", "物种本能"], "summary": "学校里出现另一名异类女教师，新一初次面对拥有完备社会伪装的高智商狩猎同族危机。" },
@@ -108,10 +108,10 @@
   "foreshadowings": [
     {
       "id": "ps_fs1",
-      "title": "田宫良子为何要和同族产下纯粹的人类婴儿",
+      "title": "田宫良子为何对繁衍感兴趣",
       "planted_ep": 4,
       "resolved_ep": 18,
-      "planted_desc": "面对冷酷食性规律，女教师坚持生下毫无超常力量的普通人类孩子并暗自琢磨人类意义。",
+      "planted_desc": "这位教师试图理解寄生生物如何延续生命。",
       "resolved_desc": "第18集揭示她在养育中领悟了“非我族类亦可托付爱意”，最终舍命保全孩子离开。"
     },
     {

@@ -329,14 +329,16 @@ class DanmakuShield:
         timed = meta is not None and req.position_ms is not None
         completed_ep = max(0, safe_ep - 1) if timed else safe_ep
         # A segment may span multiple reveals. Read once and cache per reveal interval.
-        terms = self.store.get_future_spoiler_terms(pack_id, completed_ep) if meta else []
         use_guard = getattr(self.l2_scorer, "enable_temporal_guard", True)
+        start_ep = 0 if self.enable_semantic and use_guard else completed_ep
+        all_terms = self.store.get_future_spoiler_terms(pack_id, start_ep) if meta else []
+        terms = [t for t in all_terms if t.revealed_at_ep > completed_ep]
         all_events = self.store.get_events(pack_id) if meta and use_guard else []
         events = [e for e in all_events if e.revealed_at_ep > completed_ep]
         semantic = None
         if self.enable_semantic and use_guard:
             scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and all_events else []
-            semantic = SemanticGuard(safe_ep, terms, all_events, scenes)
+            semantic = SemanticGuard(safe_ep, all_terms, all_events, scenes)
         use_risk = req.risk_mode != "off" and semantic is not None and not meta
         contextual = {}
         if use_risk and req.use_context and req.position_ms is not None:

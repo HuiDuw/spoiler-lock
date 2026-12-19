@@ -8,7 +8,7 @@
     "小本子"
   ],
   "total_episodes": 37,
-  "description": "《死亡笔记》（TV 全 37 集）严格时间切片防剧透知识包，严格封锁 L 退场结局、伪造规则反杀与尼亚/梅罗揭穿基拉最终对决等经典智斗剧透。",
+  "description": "电视动画全 37 集，依日本电视台集序记录调查进展与人物在各阶段掌握的信息。",
   "entities": [
     {
       "id": "light",
@@ -16,21 +16,31 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "月", "revealed_at_ep": 1 },
-        { "alias": "基拉", "revealed_at_ep": 2 }
+        {
+          "alias": "基拉",
+          "revealed_at_ep": 2
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "成绩全优的日本天才高中生，在校园拾获死神琉克落下的死亡笔记后决定肃清世界罪犯自诩新世界之神。"
+          "summary": "在校园拾获笔记的高中生，开始以自己的判断选择目标。"
         },
         {
-          "revealed_at_ep": 25,
-          "summary": "通过周密放弃所有权再取回的记忆陷阱，迫使死神雷姆亲手写下 L 的真名，成功肃清最大死敌并接替成为二代 L。"
+          "revealed_at_ep": 16,
+          "summary": "在监禁期间放弃所有权，失去与笔记有关的记忆。"
+        },
+        {
+          "revealed_at_ep": 24,
+          "summary": "重新接触笔记，想起自己为摆脱嫌疑安排的步骤。"
+        },
+        {
+          "revealed_at_ep": 26,
+          "summary": "以第二代L的身份主持调查。"
         },
         {
           "revealed_at_ep": 37,
-          "summary": "在 YB 仓库终局对峙中因魅上照行踪暴露致使笔记被彻底调包，计划惨败遭枪伤并在琉克写下其名字后凄凉死去。"
+          "summary": "仓库计划失败后负伤离开，名字被琉克写进笔记。"
         }
       ]
     },
@@ -40,16 +50,59 @@
       "role_type": "character",
       "revealed_at_ep": 2,
       "aliases": [
-        { "alias": "龙崎", "revealed_at_ep": 8 }
+        {
+          "alias": "龙崎",
+          "revealed_at_ep": 6
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 2,
-          "summary": "从不露面的世界第一神秘侦探，仅凭一则地方台直播诱饵便精准锁定基拉潜伏于日本关东地区。"
+          "summary": "用限定地区的电视直播推断基拉的活动范围。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "以大学同学的身份接触夜神月。"
         },
         {
           "revealed_at_ep": 25,
-          "summary": "即便看穿假规则疑点即将实测验证，仍在暴雨将至前遭死神雷姆介入写入真名心脏麻痹倒在月怀中。"
+          "summary": "试图验证一条可疑规则时被雷姆写下了真名。"
+        }
+      ]
+    },
+    {
+      "id": "ryuk",
+      "name": "琉克",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        {
+          "alias": "硫克",
+          "revealed_at_ep": 1
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "把笔记落在人间的死神，向拾得者解释规则。"
+        }
+      ]
+    },
+    {
+      "id": "soichiro",
+      "name": "夜神总一郎",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [
+        {
+          "alias": "总一郎",
+          "revealed_at_ep": 3
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "夜神月的父亲，在警察系统内负责基拉案。"
         }
       ]
     },
@@ -57,15 +110,42 @@
       "id": "misa",
       "name": "弥海砂",
       "role_type": "character",
-      "revealed_at_ep": 11,
+      "revealed_at_ep": 12,
       "aliases": [
-        { "alias": "海砂", "revealed_at_ep": 11 },
-        { "alias": "第二基拉", "revealed_at_ep": 11 }
+        {
+          "alias": "海砂",
+          "revealed_at_ep": 12
+        },
+        {
+          "alias": "第二基拉",
+          "revealed_at_ep": 12
+        }
       ],
       "profiles": [
         {
-          "revealed_at_ep": 11,
-          "summary": "深爱并盲从基拉的当红人气模特，为月两次执行代价高昂的死神之眼交易。"
+          "revealed_at_ep": 12,
+          "summary": "希望与基拉见面的模特，拥有死神之眼。"
+        },
+        {
+          "revealed_at_ep": 15,
+          "summary": "在拘留中放弃笔记所有权。"
+        },
+        {
+          "revealed_at_ep": 24,
+          "summary": "取回记忆后再次做了眼睛交易。"
+        }
+      ]
+    },
+    {
+      "id": "rem",
+      "name": "雷姆",
+      "role_type": "character",
+      "revealed_at_ep": 14,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 14,
+          "summary": "站在海砂一边的死神，不愿看到她被利用。"
         }
       ]
     },
@@ -73,78 +153,1038 @@
       "id": "near",
       "name": "尼亚",
       "role_type": "character",
-      "revealed_at_ep": 26,
+      "revealed_at_ep": 27,
       "aliases": [
-        { "alias": "N", "revealed_at_ep": 26 }
+        {
+          "alias": "Near",
+          "revealed_at_ep": 27
+        }
       ],
       "profiles": [
         {
-          "revealed_at_ep": 26,
-          "summary": "瓦米之家出身、总爱用玩具与骰子推理的 L 首席继承者，联合另一竞争对手梅罗展开针对二代 L（月）的跨国包围网。"
+          "revealed_at_ep": 27,
+          "summary": "来自瓦米之家的继承候选人，在美国另组调查机构。"
         },
         {
           "revealed_at_ep": 37,
-          "summary": "依靠梅罗赌命绑架引出魅上照真实银行保管箱真迹并暗中替换全部页码，当场揭露全员存活而只余月名字空白，彻底赢下对决。"
+          "summary": "借梅罗行动带来的突破查明了真笔记的去向。"
+        }
+      ]
+    },
+    {
+      "id": "mello",
+      "name": "梅罗",
+      "role_type": "character",
+      "revealed_at_ep": 27,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 27,
+          "summary": "拒绝与尼亚共同继承L，选择独自寻找笔记。"
+        }
+      ]
+    },
+    {
+      "id": "mikami",
+      "name": "魅上照",
+      "role_type": "character",
+      "revealed_at_ep": 31,
+      "aliases": [
+        {
+          "alias": "魅上",
+          "revealed_at_ep": 31
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 31,
+          "summary": "因认同基拉而接手裁决的检察官。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "dn_e1", "source": "light", "target": "l_lawliet", "relation": "相互靠近彼此试探的顶级双雄死敌", "valid_from_ep": 2, "valid_to_ep": 25, "evidence": "第2集起 L 向基拉公开宣战。" },
-    { "id": "dn_e2", "source": "misa", "target": "light", "relation": "甘愿舍命利用死神之眼协助月的恋人及棋子", "valid_from_ep": 13, "valid_to_ep": null, "evidence": "第13~14集海砂找到月并与之联手。" },
-    { "id": "dn_e3", "source": "near", "target": "light", "relation": "接替遗志并在最终仓库将基拉彻底定罪的侦探后继者", "valid_from_ep": 27, "valid_to_ep": null, "evidence": "第27集尼亚成立 SPK 正式直指新任 L 为真凶。" }
+    {
+      "id": "dn_e1",
+      "source": "light",
+      "target": "l_lawliet",
+      "relation": "基拉与负责追查他的侦探",
+      "valid_from_ep": 2,
+      "valid_to_ep": 25,
+      "evidence": "TV 第 2 集"
+    },
+    {
+      "id": "dn_e2",
+      "source": "misa",
+      "target": "light",
+      "relation": "主动上门寻求合作",
+      "valid_from_ep": 13,
+      "valid_to_ep": null,
+      "evidence": "TV 第 13 集"
+    },
+    {
+      "id": "dn_e3",
+      "source": "near",
+      "target": "light",
+      "relation": "就劫持案联络的两支调查队负责人",
+      "valid_from_ep": 28,
+      "valid_to_ep": null,
+      "evidence": "TV 第 28 集"
+    },
+    {
+      "id": "dn_e4",
+      "source": "rem",
+      "target": "misa",
+      "relation": "维护笔记持有人的死神",
+      "valid_from_ep": 14,
+      "valid_to_ep": null,
+      "evidence": "TV 第 14 集"
+    },
+    {
+      "id": "dn_e5",
+      "source": "near",
+      "target": "mello",
+      "relation": "分头行动的继承候选人",
+      "valid_from_ep": 27,
+      "valid_to_ep": null,
+      "evidence": "TV 第 27 集"
+    },
+    {
+      "id": "dn_e6",
+      "source": "light",
+      "target": "mikami",
+      "relation": "委托与代理裁决",
+      "valid_from_ep": 31,
+      "valid_to_ep": null,
+      "evidence": "TV 第 31 集"
+    }
   ],
   "facts": [
-    { "id": "dnf_02", "revealed_at_ep": 2, "entity_ids": ["light", "l_lawliet"], "tags": ["林德·L·泰勒", "关东锁定"], "summary": "L 安排死刑犯假冒自己公开电视宣战，怒杀替身的月瞬间暴露自身所在日本关东地区以及杀人与时间条件。" },
-    { "id": "dnf_17", "revealed_at_ep": 17, "entity_ids": ["light", "l_lawliet", "misa"], "tags": ["放弃所有权", "四叶基拉"], "summary": "月故意请求监禁并按精密计划埋藏笔记放弃所有权从而抹去基拉记忆，以清白之身配合 L 共同调查新基拉势力。" },
-    { "id": "dnf_25", "revealed_at_ep": 25, "entity_ids": ["light", "l_lawliet"], "tags": ["雷姆代杀", "L陨落"], "summary": "雷姆为救即将因规则败露再被判死的弥海砂，在笔记写下 L 与渡的真名令自己化为灰烬，L 死于夜神月阴谋之下。" },
-    { "id": "dnf_37", "revealed_at_ep": 37, "entity_ids": ["light", "near"], "tags": ["YB仓库终局", "笔记调包"], "summary": "决战当晚高调宣称胜利的夜神月未能意识到手下魅上照的银行真迹已被尼亚全面掉包，面对零死亡的众人当场崩溃被捕并迎向死亡。" }
+    {
+      "id": "dnf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "light",
+        "ryuk"
+      ],
+      "tags": [
+        "笔记本",
+        "试验"
+      ],
+      "summary": "高中生夜神月捡到一本笔记，试写姓名后发现规则能生效。死神琉克向他现身。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "dnf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "电视直播",
+        "关东"
+      ],
+      "summary": "L安排替身在关东地区直播。夜神月写下假侦探的姓名，暴露了基拉所在的范围。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "dnf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "light",
+        "ryuk",
+        "l_lawliet",
+        "soichiro"
+      ],
+      "tags": [
+        "跟踪",
+        "交易"
+      ],
+      "summary": "夜神总一郎负责的调查被对方察觉。琉克点醒夜神月有人尾随，并提出交换眼睛。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "dnf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "light"
+      ],
+      "tags": [
+        "巴士劫案"
+      ],
+      "summary": "夜神月预先安排巴士上的骚乱，借机确认了跟踪者的证件和姓名。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "dnf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "light"
+      ],
+      "tags": [
+        "地铁",
+        "FBI"
+      ],
+      "summary": "夜神月利用雷·彭巴联络同事的机会，令赴日的联邦探员接连丧命。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "dnf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "light",
+        "l_lawliet",
+        "soichiro"
+      ],
+      "tags": [
+        "调查组",
+        "证人"
+      ],
+      "summary": "L与留下的调查员面谈，夜神月在警局碰到了要报告巴士线索的女子。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "dnf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "light"
+      ],
+      "tags": [
+        "假名",
+        "证件"
+      ],
+      "summary": "夜神月发现女子给了化名，借邀请她参与调查取得南空直美的证件。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "dnf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "监控",
+        "薯片"
+      ],
+      "summary": "L监控警员家庭。夜神月在薯片袋内藏小电视，边学习边继续写名字。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "dnf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "入学式",
+        "接触"
+      ],
+      "summary": "大学入学式上，与夜神月同为新生代表的青年当面自称是L。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "dnf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "网球",
+        "试探"
+      ],
+      "summary": "L借网球赛与照片推理观察夜神月的反应，试探他是否愿意参与查案。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "dnf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "l_lawliet",
+        "soichiro"
+      ],
+      "tags": [
+        "录像带",
+        "樱花电视台"
+      ],
+      "summary": "电视台收到自称基拉者的录像，夜神总一郎驾车闯入制止播出。L怀疑另有其人。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "dnf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "l_lawliet",
+        "light",
+        "misa"
+      ],
+      "tags": [
+        "第二基拉",
+        "死神之眼"
+      ],
+      "summary": "海砂想与基拉见面。夜神月受邀协助推理，发现对方杀人所需的条件有所不同。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "dnf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "misa",
+        "light"
+      ],
+      "tags": [
+        "青山",
+        "会面"
+      ],
+      "summary": "海砂在青山用死神之眼认出夜神月，来到夜神家表明自己的立场。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "dnf_14",
+      "revealed_at_ep": 14,
+      "entity_ids": [
+        "light",
+        "misa",
+        "rem"
+      ],
+      "tags": [
+        "合作",
+        "威胁"
+      ],
+      "summary": "夜神月想借海砂查到L的名字，雷姆警告他不得伤害海砂。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "dnf_15",
+      "revealed_at_ep": 15,
+      "entity_ids": [
+        "l_lawliet",
+        "misa",
+        "light",
+        "rem"
+      ],
+      "tags": [
+        "手机",
+        "拘留"
+      ],
+      "summary": "L取得海砂的手机并安排拘留。海砂放弃笔记的所有权，失去了相关记忆。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "dnf_16",
+      "revealed_at_ep": 16,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "主动监禁",
+        "失去记忆",
+        "所有权"
+      ],
+      "summary": "夜神月主动要求接受监禁，放弃死亡笔记的所有权后失去相关记忆。外面的裁决再次出现。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "dnf_17",
+      "revealed_at_ep": 17,
+      "entity_ids": [
+        "light",
+        "l_lawliet",
+        "soichiro"
+      ],
+      "tags": [
+        "假处决",
+        "手铐"
+      ],
+      "summary": "夜神总一郎按计划佯装处决儿子。失去记忆的夜神月离开监禁处，在与L相连的手铐约束下查案。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          17
+        ]
+      }
+    },
+    {
+      "id": "dnf_18",
+      "revealed_at_ep": 18,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "企业",
+        "四叶"
+      ],
+      "summary": "夜神月从近期死者与企业利益的关系入手，把新一轮调查指向四叶集团。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          18
+        ]
+      }
+    },
+    {
+      "id": "dnf_19",
+      "revealed_at_ep": 19,
+      "entity_ids": [
+        "l_lawliet"
+      ],
+      "tags": [
+        "潜入",
+        "松田"
+      ],
+      "summary": "松田擅自潜入四叶集团被发现，调查组用一场假事故掩护他脱身。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "dnf_20",
+      "revealed_at_ep": 20,
+      "entity_ids": [
+        "light",
+        "l_lawliet"
+      ],
+      "tags": [
+        "会议",
+        "延期"
+      ],
+      "summary": "监听四叶高层会议后，夜神月冒用L的身份联系奈南川，争取推迟下一次杀人。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          20
+        ]
+      }
+    },
+    {
+      "id": "dnf_21",
+      "revealed_at_ep": 21,
+      "entity_ids": [
+        "misa",
+        "rem"
+      ],
+      "tags": [
+        "录音",
+        "火口"
+      ],
+      "summary": "雷姆向海砂提供线索，海砂利用与火口独处的机会取得一段录音。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "dnf_22",
+      "revealed_at_ep": 22,
+      "entity_ids": [
+        "l_lawliet"
+      ],
+      "tags": [
+        "直播",
+        "诱饵"
+      ],
+      "summary": "L让松田扮演掌握内幕的证人，用电视节目把火口引出公司。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          22
+        ]
+      }
+    },
+    {
+      "id": "dnf_23",
+      "revealed_at_ep": 23,
+      "entity_ids": [
+        "l_lawliet"
+      ],
+      "tags": [
+        "追捕",
+        "公路"
+      ],
+      "summary": "追捕中火口试图赶往电视台，警方设下路障将他拦住并控制车辆。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "dnf_24",
+      "revealed_at_ep": 24,
+      "entity_ids": [
+        "light",
+        "ryuk",
+        "misa"
+      ],
+      "tags": [
+        "恢复记忆",
+        "十三日规则"
+      ],
+      "summary": "夜神月触碰缴获的笔记恢复记忆。回忆显示十三日规则是假的，由琉克按他的要求补写。海砂取回笔记。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "dnf_25",
+      "revealed_at_ep": 25,
+      "entity_ids": [
+        "l_lawliet",
+        "misa",
+        "rem"
+      ],
+      "tags": [
+        "查证",
+        "雷姆"
+      ],
+      "summary": "L准备验证十三日规则。雷姆为保护海砂写下渡和L的名字，自己也随之消散。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "dnf_26",
+      "revealed_at_ep": 26,
+      "entity_ids": [
+        "light"
+      ],
+      "tags": [
+        "继任",
+        "调查总部"
+      ],
+      "summary": "夜神月接手L的工作。数年过去，基拉的影响扩大，孤儿院的两个少年获知噩耗。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          26
+        ]
+      }
+    },
+    {
+      "id": "dnf_27",
+      "revealed_at_ep": 27,
+      "entity_ids": [
+        "near",
+        "mello"
+      ],
+      "tags": [
+        "继承人",
+        "绑架"
+      ],
+      "summary": "尼亚和梅罗选择分头行动。尼亚组织SPK，梅罗试图用人质换取笔记。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          27
+        ]
+      }
+    },
+    {
+      "id": "dnf_28",
+      "revealed_at_ep": 28,
+      "entity_ids": [
+        "soichiro",
+        "near",
+        "mello"
+      ],
+      "tags": [
+        "交换",
+        "人质"
+      ],
+      "summary": "夜神总一郎带着笔记赴美营救女儿，梅罗一方借助复杂的转移路线带走笔记。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          28
+        ]
+      }
+    },
+    {
+      "id": "dnf_29",
+      "revealed_at_ep": 29,
+      "entity_ids": [
+        "soichiro",
+        "mello",
+        "light"
+      ],
+      "tags": [
+        "突入",
+        "父亲"
+      ],
+      "summary": "夜神总一郎用死神之眼看见梅罗的真名，却没能写完。行动后他在医院去世。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          29
+        ]
+      }
+    },
+    {
+      "id": "dnf_30",
+      "revealed_at_ep": 30,
+      "entity_ids": [
+        "near",
+        "mello"
+      ],
+      "tags": [
+        "质疑",
+        "规则"
+      ],
+      "summary": "梅罗把笔记规则里有假条款的消息告诉尼亚，尼亚据此重新审视第二代L。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          30
+        ]
+      }
+    },
+    {
+      "id": "dnf_31",
+      "revealed_at_ep": 31,
+      "entity_ids": [
+        "light",
+        "mikami"
+      ],
+      "tags": [
+        "移交",
+        "魅上"
+      ],
+      "summary": "监视再度收紧，夜神月将代为裁决的职责交给检察官魅上照。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          31
+        ]
+      }
+    },
+    {
+      "id": "dnf_32",
+      "revealed_at_ep": 32,
+      "entity_ids": [
+        "light",
+        "mikami"
+      ],
+      "tags": [
+        "代言人",
+        "高田"
+      ],
+      "summary": "魅上照选定高田清美作为发言人。夜神月通过高田重新建立指令渠道。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "dnf_33",
+      "revealed_at_ep": 33,
+      "entity_ids": [
+        "near",
+        "mikami"
+      ],
+      "tags": [
+        "跟踪",
+        "东京"
+      ],
+      "summary": "尼亚到日本后锁定魅上照，安排杰邦尼跟踪他日常携带的笔记。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          33
+        ]
+      }
+    },
+    {
+      "id": "dnf_34",
+      "revealed_at_ep": 34,
+      "entity_ids": [
+        "near",
+        "light"
+      ],
+      "tags": [
+        "便笺",
+        "监视"
+      ],
+      "summary": "相泽在会面房间里给便笺做记号，发现夜神月与高田可能绕开监听传递消息。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "dnf_35",
+      "revealed_at_ep": 35,
+      "entity_ids": [
+        "mello",
+        "light"
+      ],
+      "tags": [
+        "绑架",
+        "纸片"
+      ],
+      "summary": "梅罗劫走高田。高田用藏起的纸片杀死梅罗，夜神月随后用手表里的纸片写下高田的名字。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          35
+        ]
+      }
+    },
+    {
+      "id": "dnf_36",
+      "revealed_at_ep": 36,
+      "entity_ids": [
+        "near",
+        "light",
+        "mikami"
+      ],
+      "tags": [
+        "仓库",
+        "等待"
+      ],
+      "summary": "双方在仓库碰面。魅上照从门缝观察众人并记录姓名，夜神月开始等待生效时间。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "dnf_37",
+      "revealed_at_ep": 37,
+      "entity_ids": [
+        "near",
+        "light",
+        "mikami",
+        "ryuk"
+      ],
+      "tags": [
+        "调包",
+        "结局"
+      ],
+      "summary": "尼亚揭示真笔记已被替换，只有夜神月的名字缺席。夜神月负伤逃走，琉克写下他的名字。",
+      "evidence": {
+        "source": "日本テレビ DEATH NOTE STORY",
+        "cue_ids": [
+          37
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "dnfs_01",
-      "title": "笔记本末页看似确凿的“十三日连续使用不死即死”规则是否真实",
-      "planted_ep": 23,
-      "resolved_ep": 26,
-      "planted_desc": "该伪造规则暂时成为帮月与海砂脱罪的关键挡箭牌，却引起 L 高度怀疑。",
-      "resolved_desc": "L 离世前后线索证明这只是月提前诱导琉克写下的虚假规则，随后尼亚继续揪住了这点反杀基拉。"
+      "title": "监禁期间为何仍有新的裁决",
+      "planted_ep": 16,
+      "planted_desc": "夜神月行为明显变化，拘留期间仍有罪犯死亡。",
+      "resolved_ep": 24,
+      "resolved_desc": "放弃所有权能让本人失去记忆，再接触笔记则能想起此前的安排。"
     },
     {
       "id": "dnfs_02",
-      "title": "第一集死神琉克随口提到的终局契约将如何兑现",
+      "title": "琉克对笔记持有者的告诫",
       "planted_ep": 1,
+      "planted_desc": "琉克告诉拾得者，最终会由死神记录他的名字。",
       "resolved_ep": 37,
-      "planted_desc": "琉克曾告诫月：“死神不会一直帮人类，最后你的名字也会由我亲手写进我的笔记。”",
-      "resolved_desc": "第37集仓库惨败重伤逃逸时，琉克如约平静地写下夜神月的名字，结束了基拉神话。"
+      "resolved_desc": "夜神月负伤逃离仓库后，琉克履行了最初的告诫。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "L在第25集死了", "revealed_at_ep": 25, "category": "plot", "entity_id": "l_lawliet" },
-    { "term": "雷姆杀了L", "revealed_at_ep": 25, "category": "plot", "entity_id": "l_lawliet" },
-    { "term": "十三日规则是假的", "revealed_at_ep": 25, "category": "plot", "entity_id": "light" },
-    { "term": "尼亚掉包真笔记本", "revealed_at_ep": 37, "category": "plot", "entity_id": "near" },
-    { "term": "琉克写下夜神月名字", "revealed_at_ep": 37, "category": "plot", "entity_id": "light" }
+    {
+      "term": "L在第25集死了",
+      "revealed_at_ep": 25,
+      "category": "plot",
+      "entity_id": "l_lawliet"
+    },
+    {
+      "term": "雷姆杀了L",
+      "revealed_at_ep": 25,
+      "category": "plot",
+      "entity_id": "l_lawliet"
+    },
+    {
+      "term": "十三日规则是假的",
+      "revealed_at_ep": 24,
+      "category": "plot",
+      "entity_id": "light"
+    },
+    {
+      "term": "尼亚掉包真笔记本",
+      "revealed_at_ep": 37,
+      "category": "plot",
+      "entity_id": "near"
+    },
+    {
+      "term": "琉克写下夜神月名字",
+      "revealed_at_ep": 37,
+      "category": "plot",
+      "entity_id": "light"
+    },
+    {
+      "term": "夜神月恢复记忆",
+      "revealed_at_ep": 24,
+      "category": "plot",
+      "entity_id": "light"
+    },
+    {
+      "term": "高田杀了梅罗",
+      "revealed_at_ep": 35,
+      "category": "plot",
+      "entity_id": "mello"
+    },
+    {
+      "term": "夜神总一郎去世",
+      "revealed_at_ep": 29,
+      "category": "plot",
+      "entity_id": "soichiro"
+    }
   ],
   "events": [
     {
       "id": "dn_ev_l_death",
-      "kind": "plot",
+      "kind": "death",
       "revealed_at_ep": 25,
       "groups": [
-        ["L", "龙崎"],
-        ["死", "雷姆", "心脏麻痹", "写下真名"]
+        [
+          "L",
+          "龙崎"
+        ],
+        [
+          "死了",
+          "死亡",
+          "死于",
+          "被杀",
+          "心脏麻痹",
+          "写下真名",
+          "下线",
+          "退场"
+        ]
       ],
-      "entity_ids": ["l_lawliet"]
+      "entity_ids": [
+        "l_lawliet"
+      ]
     },
     {
       "id": "dn_ev_ending",
       "kind": "plot",
       "revealed_at_ep": 37,
       "groups": [
-        ["夜神月", "基拉"],
-        ["输给尼亚", "掉包", "惨败", "被杀"]
+        [
+          "夜神月",
+          "基拉"
+        ],
+        [
+          "输给尼亚",
+          "调包",
+          "掉包",
+          "惨败",
+          "被杀"
+        ]
       ],
-      "entity_ids": ["light", "near"]
+      "entity_ids": [
+        "light",
+        "near"
+      ]
+    },
+    {
+      "id": "dn_ev_rule",
+      "kind": "plot",
+      "revealed_at_ep": 24,
+      "groups": [
+        [
+          "十三日",
+          "13日",
+          "十三天",
+          "13天"
+        ],
+        [
+          "假规则",
+          "假的",
+          "伪造",
+          "编的"
+        ]
+      ],
+      "entity_ids": [
+        "light"
+      ]
+    },
+    {
+      "id": "dn_ev_misa",
+      "kind": "plot",
+      "revealed_at_ep": 15,
+      "groups": [
+        [
+          "海砂"
+        ],
+        [
+          "被拘留",
+          "遭拘留",
+          "被捕",
+          "失忆"
+        ]
+      ],
+      "entity_ids": [
+        "misa"
+      ]
+    },
+    {
+      "id": "dn_ev_memory",
+      "kind": "return",
+      "revealed_at_ep": 24,
+      "groups": [
+        [
+          "夜神月",
+          "月一碰"
+        ],
+        [
+          "恢复记忆",
+          "记忆恢复",
+          "想起来了"
+        ]
+      ],
+      "entity_ids": [
+        "light"
+      ]
+    },
+    {
+      "id": "dn_ev_father",
+      "kind": "death",
+      "revealed_at_ep": 29,
+      "groups": [
+        [
+          "总一郎",
+          "月爸"
+        ],
+        [
+          "死亡",
+          "牺牲",
+          "去世",
+          "死了"
+        ]
+      ],
+      "entity_ids": [
+        "soichiro"
+      ]
+    },
+    {
+      "id": "dn_ev_mello",
+      "kind": "death",
+      "revealed_at_ep": 35,
+      "groups": [
+        [
+          "梅罗"
+        ],
+        [
+          "死亡",
+          "被杀",
+          "死了",
+          "死于"
+        ]
+      ],
+      "entity_ids": [
+        "mello"
+      ]
     }
   ]
 }

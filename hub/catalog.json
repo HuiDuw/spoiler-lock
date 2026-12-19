@@ -1,136 +1,136 @@
 {
-  "revision": 11,
+  "revision": 13,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
       "edition": "TV 第一季 · 单集版"
     },
     "link_click_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "国创第一季 · 正片 11 集"
     },
     "summertime_render": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 25 集"
     },
     "mygo_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集"
     },
     "odd_taxi": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集"
     },
     "code_geass_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 25 集"
     },
     "cyberpunk_edgerunners": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "全 10 集完结"
     },
     "bocchi_the_rock": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 12 集"
     },
     "erased": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 12 集"
     },
     "promised_neverland_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 12 集"
     },
     "your_lie_in_april": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 22 集"
     },
     "angel_beats": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集"
     },
     "monster": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "edition": "TV 全 74 集"
     },
     "psycho_pass_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 22 集"
     },
     "clannad_after_story": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 24 集"
     },
     "shinsekai_yori": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 25 集"
     },
     "fullmetal_alchemist_brotherhood": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "edition": "TV 全 64 集 · FA 版"
     },
     "death_note": {
-      "version": "1.0.0",
+      "version": "1.1.1",
       "edition": "TV 全 37 集"
     },
     "made_in_abyss_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 13 集"
     },
     "pluto": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "全 8 集完结"
     },
     "danganronpa_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集"
     },
     "vinland_saga_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 24 集"
     },
     "parasyte": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 24 集"
     },
     "mob_psycho_100_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 12 集"
     },
     "oshinoko_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 11 集"
     },
     "heavenly_delusion": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集"
     },
     "chainsaw_man_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 12 集"
     },
     "violet_evergarden": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 13 集"
     },
     "jujutsu_kaisen_s2": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第二季 · 23 集"
     },
     "eighty_six_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 全 23 集"
     },
     "mushoku_tensei_s1": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 23 集"
     },
     "kaguya_sama_s3": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第三季 · 13 集"
     },
     "steins_gate": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "edition": "TV 本篇 · 不含续作",
       "aliases": [
         "Steins;Gate",
@@ -139,7 +139,7 @@
       ]
     },
     "madoka_magica": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 本篇 · 不含剧场版",
       "aliases": [
         "Puella Magi Madoka Magica",
@@ -147,7 +147,7 @@
       ]
     },
     "re_zero": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "edition": "TV 第一季 · 非新编集版"
     },
     "tide_letters": {

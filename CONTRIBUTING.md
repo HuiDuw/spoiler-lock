@@ -4,6 +4,8 @@
 
 运行 `spoiler-lock list-packs --gaps` 查看缺少剧情事实的作品和集号，也可以加 `--json` 获取闭区间列表 `missing_fact_ranges`。每集至少有一条 `facts` 即计入。优先补有证据的关键事件，避免为提高数字添加空泛内容。补全后请检查揭晓前一刻、揭晓时刻及后续集数的问答和弹幕表现。
 
+运行 `spoiler-lock review-packs --json` 获取[按字段定位的复核清单](docs/PACK_REVIEW.md)。`scripts/build_hub.py` 会同步生成内置包、目录和覆盖率。作品简介仅填写版本、范围和集序。
+
 ---
 
 ## 一、核心原则：严格按「观众首次得知真相集数」标注

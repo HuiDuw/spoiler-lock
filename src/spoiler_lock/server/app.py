@@ -98,7 +98,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/packs", response_model=list[PackSummary])
     async def list_packs() -> list[PackSummary]:
-        return store.list_packs()
+        # Freeform descriptions are author notes and may name the very twists being protected.
+        return [p.model_copy(update={"description": f"全 {p.total_episodes} 集 · 按观看进度解锁"})
+                for p in store.list_packs()]
 
     @app.get("/api/packs/{pack_id}/graph", response_model=GraphSnapshot)
     async def get_graph(

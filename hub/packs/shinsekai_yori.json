@@ -8,7 +8,7 @@
     "来自新世界 2012"
   ],
   "total_episodes": 25,
-  "description": "《来自新世界》（TV 全 25 集）严格时间切片防剧透知识包，严格封锁拟蓑白揭示的千年文明灭绝史、愧死机制缺陷与斯奎拉（化鼠）真正起源等震撼真相。",
+  "description": "TV 全 25 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
   "entities": [
     {
       "id": "saki",
@@ -63,11 +63,11 @@
       "profiles": [
         {
           "revealed_at_ep": 4,
-          "summary": "卑微恭顺却极富组织智慧的“食虫虻”化鼠部落领袖，帮助流落町外的早季等孩子逃出危险地界并获人类高层赠予神圣名字。"
+          "summary": "生活于町外的化鼠，言语恭顺，善于交涉。"
         },
         {
           "revealed_at_ep": 17,
-          "summary": "趁人类内部松懈联合外部化鼠掀起规模骇人的反叛战争，竟暗中培养能够绕过愧死机制屠杀咒力者的新生武器。"
+          "summary": "部落之间的战事扩大，野狐丸的行动引起町内的警惕。"
         },
         {
           "revealed_at_ep": 25,
@@ -90,20 +90,20 @@
         },
         {
           "revealed_at_ep": 14,
-          "summary": "为了逃离随时会清除“不合格”少年的体制，与恋人瞬逃（后与守）远离町内定居野地，最终将幼年所生孩子遗托失散并死于化鼠之手。"
+          "summary": "为保护守而离开熟悉的生活环境，早季等人试图寻找他们。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "sy_e1", "source": "saki", "target": "satoru_sy", "relation": "共同目睹历史暗面并厮守终生的童年战友与伴侣", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1~4集一同离町遭遇拟蓑白，结尾成婚。" },
-    { "id": "sy_e2", "source": "saki", "target": "maria", "relation": "相互倾慕守护却终究阴阳相隔的至交少女", "valid_from_ep": 1, "valid_to_ep": 15, "evidence": "第14集真理亚与守告别神栖66町再无音讯。" },
-    { "id": "sy_e3", "source": "squealer", "target": "saki", "relation": "由最初的卑微仰望演变为彻底决裂对立的叛乱敌人", "valid_from_ep": 17, "valid_to_ep": null, "evidence": "第17集野狐丸对人类村落发动大规模偷袭。" }
+    { "id": "sy_e1", "source": "saki", "target": "satoru_sy", "relation": "从小一起上课的伙伴", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "同在神栖66町生活。" },
+    { "id": "sy_e2", "source": "saki", "target": "maria", "relation": "互相关心的儿时好友", "valid_from_ep": 1, "valid_to_ep": 15, "evidence": "两人是同组的同学。" },
+    { "id": "sy_e3", "source": "squealer", "target": "saki", "relation": "因部落与村落的冲突而对立", "valid_from_ep": 17, "valid_to_ep": null, "evidence": "野狐丸的部落成为调查对象。" }
   ],
   "facts": [
     { "id": "syf_04", "revealed_at_ep": 4, "entity_ids": ["saki", "satoru_sy", "maria"], "tags": ["拟蓑白", "旧历史"], "summary": "孩子们意外唤醒古老活体图书馆终端“拟蓑白”，首次听说千年前超能力觉醒引发旧科学社会大崩溃、以及被严禁提及的“恶鬼与业魔”概念。" },
     { "id": "syf_10", "revealed_at_ep": 10, "entity_ids": ["saki", "satoru_sy"], "tags": ["瞬", "业魔异化"], "summary": "最天才温和的少年青沼瞬发现自身已步入咒力失控、令四周万物结晶坍塌的“业魔”末期，留信与早季道别并抹去大家部分记忆后孤身消散。" },
-    { "id": "syf_17", "revealed_at_ep": 17, "entity_ids": ["squealer", "maria"], "tags": ["化鼠叛乱", "白发幼子"], "summary": "化鼠军团联合发起惊天偷袭，神栖 66 町遭受重创；其驱动一切的无敌“恶鬼”实乃被野狐丸夺育长大的真理亚与守之亲生子女，因成长于鼠群而不具备人类愧死机制。" },
+    { "id": "syf_17", "revealed_at_ep": 17, "entity_ids": ["squealer"], "tags": ["化鼠叛乱", "庆典遇袭"], "summary": "町内庆典突遭化鼠袭击，混乱中人们开始寻找袭击来源。" },
     { "id": "syf_24", "revealed_at_ep": 24, "entity_ids": ["saki", "satoru_sy"], "tags": ["镜像认知", "愧死反杀"], "summary": "早季利用弥赛亚之子无法对自己同类出手的愧死本能盲区，在惊险万分的情况下让这名由化鼠抚养的少女误以为自身属于人类而触发自戕愧死机制。" },
     { "id": "syf_25", "revealed_at_ep": 25, "entity_ids": ["saki", "satoru_sy", "squealer"], "tags": ["我们是人类", "遗传基因"], "summary": "斯奎拉在庭审上道出震耳欲聋的事实：化鼠祖先当年就是未掌握咒力的普通地球人类，当年被咒力统治者用裸鼹鼠基因强制篡改外貌与身份沦为奴隶。" }
   ],
@@ -120,16 +120,16 @@
       "id": "syfs_02",
       "title": "脱离保护离开町外的真理亚与守究竟遭遇了怎样的下场",
       "planted_ep": 14,
-      "resolved_ep": 17,
-      "planted_desc": "离家后只托人寄回了一封看似平静幸福的遗书及再未现身。",
-      "resolved_desc": "二人在婴儿刚刚落地后便惨遭斯奎拉秘密杀害，遗孤被其抚养成攻击人类的终极人形杀器。"
+      "resolved_ep": 25,
+      "planted_desc": "真理亚与守离开后，同伴想弄清他们的处境。",
+      "resolved_desc": "后续线索把敌方孩子的身世与真理亚和守联系到一起。"
     }
   ],
   "spoiler_lexicon": [
     { "term": "化鼠其实是普通人类", "revealed_at_ep": 25, "category": "identity", "entity_id": "squealer" },
     { "term": "化鼠是没超能力的人类", "revealed_at_ep": 25, "category": "identity", "entity_id": "squealer" },
     { "term": "恶意攻击恶鬼其实是真理亚的孩子", "revealed_at_ep": 18, "category": "identity", "entity_id": "maria" },
-    { "term": "真理亚和守被化鼠杀了", "revealed_at_ep": 17, "category": "plot", "entity_id": "maria" },
+    { "term": "真理亚和守被化鼠杀了", "revealed_at_ep": 25, "category": "plot", "entity_id": "maria" },
     { "term": "斯奎拉最后被处以无间地狱", "revealed_at_ep": 25, "category": "plot", "entity_id": "squealer" }
   ],
   "events": [
@@ -139,7 +139,7 @@
       "revealed_at_ep": 25,
       "groups": [
         ["化鼠", "野狐丸", "斯奎拉"],
-        ["普通人", "人类", "智人", "基因改造"]
+        ["普通人", "就是人类", "其实是人类", "原本是人类", "智人", "基因改造"]
       ],
       "entity_ids": ["squealer"]
     },
@@ -149,7 +149,7 @@
       "revealed_at_ep": 18,
       "groups": [
         ["恶鬼", "白毛", "怪物小孩"],
-        ["真理亚", "守", "孩子", "女儿"]
+        ["真理亚", "守的孩子", "两人的女儿"]
       ],
       "entity_ids": ["maria"]
     }

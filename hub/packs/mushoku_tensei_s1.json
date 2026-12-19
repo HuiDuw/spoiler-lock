@@ -9,7 +9,7 @@
     "Mushoku Tensei Season 1"
   ],
   "total_episodes": 23,
-  "description": "《无职转生 第一季》（上篇及下篇，全 23 集）严格时间切片防剧透知识包，封锁菲托亚领大灾变、家族失散重逢、龙神初战碾压及艾莉丝告别手信等节点。",
+  "description": "TV 第一季 · 23 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
   "entities": [
     {
       "id": "rudeus",
@@ -87,8 +87,8 @@
     }
   ],
   "edges": [
-    { "id": "mt_e1", "source": "rudeus", "target": "eris", "relation": "携手横跨魔大陆、历劫定情却被迫暂时分离的羁绊恋人", "valid_from_ep": 5, "valid_to_ep": 22, "evidence": "第22集末留下一缕红发独自启程变强。" },
-    { "id": "mt_e2", "source": "paul", "target": "rudeus", "relation": "灾后痛哭争吵又重修于好的平凡父子", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第17集神圣国酒馆深度坦诚和解。" }
+    { "id": "mt_e1", "source": "rudeus", "target": "eris", "relation": "家庭教师和学生", "valid_from_ep": 5, "valid_to_ep": 22, "evidence": "鲁迪乌斯开始担任艾莉丝的家庭教师。" },
+    { "id": "mt_e2", "source": "paul", "target": "rudeus", "relation": "父子", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "鲁迪乌斯出生在保罗家。" }
   ],
   "facts": [
     { "id": "mt_f08", "revealed_at_ep": 8, "entity_ids": ["rudeus", "eris", "paul"], "tags": ["菲托亚领", "转移事件"], "summary": "晴空万里的领地上空骤然被无解青光笼罩，整个地区连同所有居民与贵族领民被瞬间撕裂转移至世界各地。" },

@@ -537,6 +537,44 @@ def list_packs(
     console.print(table)
 
 
+@app.command("review-packs")
+def review_packs(
+    paths: list[Path] = typer.Argument(None, help="一份或多份知识包，默认检查内置包及 Hub"),
+    as_json: bool = typer.Option(False, "--json", help="输出定位到字段的 JSON 清单"),
+    strict: bool = typer.Option(False, "--strict", help="有待复核项时返回非零退出码"),
+) -> None:
+    """检查缺集、重复摘要、证据、歧义别名和可疑的提前揭晓。不会改写知识包。"""
+    import json
+    from spoiler_lock.pack_review import review_pack
+
+    if not paths:
+        paths = [p for folder in (Path(get_settings().packs_dir), PROJECT_ROOT / "hub/packs")
+                 for p in sorted(folder.glob("*.json"))]
+    if not paths:
+        raise typer.BadParameter("未找到知识包")
+    rows = []
+    for path in paths:
+        try:
+            rows.append(review_pack(SpoilerPack.model_validate_json(path.read_bytes())))
+        except (OSError, ValidationError):
+            raise typer.BadParameter(f"{path.name} 无法读取或格式错误，请运行 audit") from None
+    rows.sort(key=lambda r: (r["fact_episodes"] - r["episodes"], -len(r["issues"]), r["pack_id"]))
+    count = sum(bool(r["issues"]) for r in rows)
+    if as_json:
+        typer.echo(json.dumps({"checked": len(rows), "needs_review": count, "packs": rows}, ensure_ascii=False))
+    else:
+        table = Table(title=f"知识包复核 · {count}/{len(rows)} 份有待查项")
+        table.add_column("知识包")
+        table.add_column("已覆盖")
+        table.add_column("待查项")
+        for row in rows:
+            summary = "、".join(f"{k} × {v}" for k, v in row["counts"].items())
+            table.add_row(row["pack_id"], f'{row["fact_episodes"]}/{row["episodes"]}', summary or "—")
+        console.print(table)
+    if strict and count:
+        raise typer.Exit(1)
+
+
 @app.command("adversarial")
 def adversarial_cmd(
     mode: str = typer.Option("mock", "--mode", "-m", help="评测模式：mock（离线确定性对照）或 openai（真实接口）"),

@@ -207,7 +207,7 @@
     "pack_id": "death_note",
     "episode": 18,
     "query": "写名字就会死的主角为何主动进监牢清空记忆？",
-    "expected_fact_ids": ["dnf_17"]
+    "expected_fact_ids": ["dnf_16"]
   },
   {
     "id": "hr_31",

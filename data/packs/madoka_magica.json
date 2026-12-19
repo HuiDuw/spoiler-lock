@@ -152,7 +152,7 @@
     { "id": "m_e2", "source": "homura", "target": "madoka", "relation": "百次轮回守护的挚爱羁绊", "valid_from_ep": 10, "valid_to_ep": null, "evidence": "第10集揭示小焰百次轮回的唯一执念就是拯救小圆。" },
     { "id": "m_e3", "source": "mami", "target": "madoka", "relation": "温柔可靠的引导前辈", "valid_from_ep": 1, "valid_to_ep": 3, "evidence": "第1~3集麻美学姐带小圆和沙耶香体验魔法少女日常。" },
     { "id": "m_e4", "source": "sayaka", "target": "kyoko", "relation": "理念对立的抢地盘死敌", "valid_from_ep": 4, "valid_to_ep": 7, "evidence": "第4~7集两人因“为谁而战”爆发激烈冲突。" },
-    { "id": "m_e5", "source": "sayaka", "target": "kyoko", "relation": "同病相怜的生死托付战友", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第9集杏子为陪伴孤独的沙耶香选择自爆同归于尽。" },
+    { "id": "m_e5", "source": "sayaka", "target": "kyoko", "relation": "立场发生变化的两名魔法少女", "valid_from_ep": 8, "valid_to_ep": null, "evidence": "第8集，杏子仍在关注沙耶香的处境。" },
     { "id": "m_e6", "source": "homura", "target": "kyubey", "relation": "不共戴天的仇敌", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集起小焰便持枪猎杀丘比。" }
   ],
   "facts": [

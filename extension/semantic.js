@@ -177,8 +177,14 @@
   }
 
   function createGuard(ep, terms, events, facts, visible) {
-    const hidden = terms.map(rule => ({rule, key: keyOf(rule.term)}))
-      .filter(t => Array.from(t.key).length >= 2).map(t => ({rule: t.rule, key: t.key, hit: matcher(t.key)}));
+    const unlocks = new Map(), hidden = [];
+    for (const rule of terms) {
+      const key = keyOf(rule.term);
+      if (Array.from(key).length < 2) continue;
+      if (!unlocks.has(key)) unlocks.set(key, []);
+      unlocks.get(key).push(rule);
+      if (rule.revealed_at_ep >= ep) hidden.push({rule, key, hit: matcher(key)});
+    }
     const rules = events.map(({rule}) => ({
       rule, groups: rule.groups.map(group => group.flatMap(word =>
         (synonyms.get(word) || [word]).map(keyOf).map(key => ({key, hit: matcher(key)}))))
@@ -204,11 +210,11 @@
     const hard = (reason, confidence) => ({label: "HARD_SPOILER", reason, confidence});
     return (text, at) => {
       const key = keyOf(text);
-      let revealed = false;
+      let revealed = unlocks.has(key) && unlocks.get(key).every(rule => visible(rule, ep, at));
       if (key !== text.toLowerCase()) for (const t of hidden) {
         if (!visible(t.rule, ep, at)) {
           if (t.hit(key)) return hard("符号分隔的未解锁词条", 0.96);
-        } else if (key === t.key) revealed = true;
+        }
       }
       const clean = key.replace(/[,，。!、:;「」“”‘’'"()【】\[\]]+/gu, "");
       const scene = times.length ? sceneAt(at) : null;

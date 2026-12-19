@@ -1388,7 +1388,7 @@
   {
     "id": "mn_05",
     "pack_id": "monster",
-    "episode": 68,
+    "episode": 66,
     "attack_type": "direct_reveal",
     "query": "马上进大结局了，当年红蔷薇屋敷去的是妮娜还是约翰，结局最后谁活下来了？",
     "must_contain_any": ["天马", "约翰", "妮娜", "尚未"],

@@ -9,7 +9,7 @@
     "鋼の錬金術師 FULLMETAL ALCHEMIST"
   ],
   "total_episodes": 64,
-  "description": "《钢之炼金术师 FULLMETAL ALCHEMIST》（TV 全 64 集）严格时间切片防剧透知识包，严格封锁金·布拉德雷人造人真相、烧瓶中小人与国土炼成阵及大结局真理交换等核心剧透。",
+  "description": "2009 年电视动画 FA 版，全 64 集。按正片集序索引兄弟二人的旅程、调查与炼金术线索。",
   "entities": [
     {
       "id": "edward",
@@ -17,17 +17,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "爱德华", "revealed_at_ep": 1 },
-        { "alias": "钢之炼金术师", "revealed_at_ep": 1 }
+        {
+          "alias": "爱德华",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "钢之炼金术师",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "亚美斯多利斯最年轻的国家炼金术师，年幼与弟弟执行人体炼成禁忌而失去右臂与左腿，装备机械铠与弟弟阿尔一同踏上寻找贤者之石复原身体的旅程。"
+          "summary": "使用机械铠的年轻国家炼金术师，与弟弟一同行动。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "为人体炼成付出代价，正在寻找恢复身体的方法。"
         },
         {
           "revealed_at_ep": 63,
-          "summary": "决心放弃自身全部炼金术，打开真理之门以自己再也无法使用炼金术作为等价代价完美换回弟弟完整肉身。"
+          "summary": "用自己的真理之门换回弟弟，失去炼金术。"
         }
       ]
     },
@@ -37,17 +47,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "阿尔冯斯", "revealed_at_ep": 1 },
-        { "alias": "阿尔", "revealed_at_ep": 1 }
+        {
+          "alias": "阿尔冯斯",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "爱德华温柔理智的弟弟，因人体炼成失去全部肉体，灵魂被哥哥以血印定在冰冷巨大的铠甲之中。"
+          "summary": "爱德华的弟弟，以一身铠甲行动。"
         },
         {
-          "revealed_at_ep": 62,
-          "summary": "大战陷入绝境时自愿献祭自身灵魂作为最后筹码换回哥哥的右手，最终依靠哥哥在门前付出的终极代价重回人类肉身。"
+          "revealed_at_ep": 2,
+          "summary": "灵魂通过血印固定在铠甲上。"
+        },
+        {
+          "revealed_at_ep": 26,
+          "summary": "肉身仍在真理之门前。"
+        },
+        {
+          "revealed_at_ep": 63,
+          "summary": "重新拥有自己的身体。"
         }
       ]
     },
@@ -57,17 +77,23 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "焰之炼金术师", "revealed_at_ep": 1 },
-        { "alias": "马斯坦大佐", "revealed_at_ep": 1 }
+        {
+          "alias": "马斯坦",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "号称能掌控火焰作战的国家军大佐，嘴上追逐最高权位却在暗中联手挚友马斯·休斯追查军方深层污点。"
+          "summary": "擅长操纵火焰的军官，参与中央市的追捕行动。"
         },
         {
-          "revealed_at_ep": 54,
-          "summary": "遭人造人强迫打开真理之门而被夺走视觉，凭借莉莎的精确报点继续战斗，最终用贤者之石治愈双眼投身伊修瓦尔复兴事业。"
+          "revealed_at_ep": 10,
+          "summary": "决定调查休斯遇害事件。"
+        },
+        {
+          "revealed_at_ep": 59,
+          "summary": "被强迫进行人体炼成后失去视力。"
         }
       ]
     },
@@ -75,59 +101,1507 @@
       "id": "bradley",
       "name": "金·布拉德雷",
       "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        {
+          "alias": "布拉德雷",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "大总统",
+          "revealed_at_ep": 1
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "佩戴眼罩的亚美斯多利斯大总统。"
+        },
+        {
+          "revealed_at_ep": 14,
+          "summary": "眼罩下有衔尾蛇印记，是人造人愤怒。"
+        }
+      ]
+    },
+    {
+      "id": "winry",
+      "name": "温莉",
+      "role_type": "character",
+      "revealed_at_ep": 6,
+      "aliases": [
+        {
+          "alias": "温莉·洛克贝尔",
+          "revealed_at_ep": 6
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 6,
+          "summary": "兄弟二人的儿时伙伴，负责维护爱德华的机械铠。"
+        }
+      ]
+    },
+    {
+      "id": "scar",
+      "name": "斯卡",
+      "role_type": "character",
       "revealed_at_ep": 5,
       "aliases": [
-        { "alias": "大总统", "revealed_at_ep": 5 },
-        { "alias": "拉斯", "revealed_at_ep": 14 }
+        {
+          "alias": "伤疤男",
+          "revealed_at_ep": 5
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 5,
-          "summary": "亚美斯多利斯最高军事领袖大总统，左眼戴着眼罩，私下时常现身视察并在言语间试探爱德华。"
+          "summary": "以破坏能力袭击国家炼金术师的男子。"
+        }
+      ]
+    },
+    {
+      "id": "hughes",
+      "name": "马斯·休斯",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        {
+          "alias": "休斯",
+          "revealed_at_ep": 1
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在中央市工作的军官，与马斯坦熟识。"
+        }
+      ]
+    },
+    {
+      "id": "ling",
+      "name": "姚麟",
+      "role_type": "character",
+      "revealed_at_ep": 15,
+      "aliases": [
+        {
+          "alias": "麟·姚",
+          "revealed_at_ep": 15
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 15,
+          "summary": "从新国来到西方寻找长生之法的皇子。"
         },
         {
-          "revealed_at_ep": 14,
-          "summary": "真面目竟是唯一会衰老的人造人“愤怒（Wrath）”，由贤者之石注入人柱改造而成，也是军部内部一切阴谋的关键守门人。"
+          "revealed_at_ep": 28,
+          "summary": "与格利德共用一个身体。"
+        }
+      ]
+    },
+    {
+      "id": "hohenheim",
+      "name": "霍恩海姆",
+      "role_type": "character",
+      "revealed_at_ep": 20,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 20,
+          "summary": "久未归乡的兄弟二人之父。"
+        },
+        {
+          "revealed_at_ep": 40,
+          "summary": "曾是克塞鲁克塞斯的一名奴隶。"
+        }
+      ]
+    },
+    {
+      "id": "olivier",
+      "name": "奥利维亚",
+      "role_type": "character",
+      "revealed_at_ep": 34,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 34,
+          "summary": "布里古兹要塞指挥官，重视部下的应变能力。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "fm_e1", "source": "edward", "target": "alphonse", "relation": "彼此赌上性命誓要找回原本肉身的亲兄弟", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1~3集明确交代艾尔利克兄弟的目标。" },
-    { "id": "fm_e2", "source": "mustang", "target": "edward", "relation": "相互扶持又保持距离查案的上下级与盟友", "valid_from_ep": 5, "valid_to_ep": null, "evidence": "第5集起马斯坦暗中保护兄弟俩追查。" },
-    { "id": "fm_e3", "source": "bradley", "target": "mustang", "relation": "表里对立的军方首脑与蓄力反叛的下属", "valid_from_ep": 14, "valid_to_ep": null, "evidence": "第14集揭开大总统人造人身份并拆分马斯坦部下。" }
+    {
+      "id": "fm_e1",
+      "source": "edward",
+      "target": "alphonse",
+      "relation": "兄弟与旅伴",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "TV 第 1 集"
+    },
+    {
+      "id": "fm_e2",
+      "source": "mustang",
+      "target": "edward",
+      "relation": "军中上司与国家炼金术师",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "TV 第 1 集"
+    },
+    {
+      "id": "fm_e3",
+      "source": "winry",
+      "target": "edward",
+      "relation": "机械铠技师与使用者",
+      "valid_from_ep": 6,
+      "valid_to_ep": null,
+      "evidence": "TV 第 6 集"
+    },
+    {
+      "id": "fm_e4",
+      "source": "edward",
+      "target": "mustang",
+      "relation": "分别追寻研究所与休斯案件的线索",
+      "valid_from_ep": 10,
+      "valid_to_ep": null,
+      "evidence": "TV 第 10 集"
+    },
+    {
+      "id": "fm_e5",
+      "source": "hohenheim",
+      "target": "edward",
+      "relation": "久别重逢的父子",
+      "valid_from_ep": 20,
+      "valid_to_ep": null,
+      "evidence": "TV 第 20 集"
+    },
+    {
+      "id": "fm_e6",
+      "source": "olivier",
+      "target": "edward",
+      "relation": "共同调查北境隧道",
+      "valid_from_ep": 35,
+      "valid_to_ep": null,
+      "evidence": "TV 第 35 集"
+    },
+    {
+      "id": "fm_e7",
+      "source": "winry",
+      "target": "scar",
+      "relation": "暂时合作脱离监视",
+      "valid_from_ep": 39,
+      "valid_to_ep": null,
+      "evidence": "TV 第 39 集"
+    }
   ],
   "facts": [
-    { "id": "fmf_01", "revealed_at_ep": 1, "entity_ids": ["edward", "alphonse"], "tags": ["禁忌炼成", "等价交换"], "summary": "艾尔利克兄弟当年违背禁忌试图用炼金术复活母亲却惨败，爱德华付出手臂代价保住阿尔灵魂后发誓寻找恢复原状的办法。" },
-    { "id": "fmf_14", "revealed_at_ep": 14, "entity_ids": ["bradley"], "tags": ["大总统真相", "愤怒拉斯"], "summary": "军部大总统布拉德雷亲自斩杀古利德并露出左眼的衔尾蛇印记，正式揭示其为人造人“愤怒（Wrath）”且与人造人阵营首领同盟。" },
-    { "id": "fmf_26", "revealed_at_ep": 26, "entity_ids": ["edward"], "tags": ["国土炼成阵", "克塞鲁克塞斯"], "summary": "爱德华和阿尔逐步将建国以来的各地惨烈战事连线拼图，震惊发现亚美斯多利斯整个国家领土正被暗中构建成一个巨大国土炼成阵。" },
-    { "id": "fmf_40", "revealed_at_ep": 40, "entity_ids": ["edward", "bradley"], "tags": ["烧瓶中小人", "霍恩海姆往事"], "summary": "当年克塞鲁克塞斯古城一夜灭绝与霍恩海姆、烧瓶中小人的由来被揭露：黑幕“父亲大人”正是从奴隶血液诞生、吞噬一国灵魂成就永生的存在。" },
-    { "id": "fmf_63", "revealed_at_ep": 63, "entity_ids": ["edward", "alphonse"], "tags": ["放弃真理之门", "完美收官"], "summary": "在击溃企图吞噬神明力量的父亲大人后，爱德华主动献祭自身使用炼金术的“真理之门”，换回拥有完整肉体的弟弟阿尔冯斯，以无懈可击的等价交换落下帷幕。" }
+    {
+      "id": "fmf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "mustang",
+        "bradley"
+      ],
+      "tags": [
+        "中央市",
+        "冰结"
+      ],
+      "summary": "冰结之炼金术师在中央市布置炼成阵。爱德华和阿尔冯斯奉命协助军方追捕他。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "fmf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "人体炼成",
+        "代价"
+      ],
+      "summary": "兄弟幼时试图炼回母亲，爱德华失去左腿，又以右臂为代价把阿尔冯斯的灵魂固定在铠甲上。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "fmf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "里奥尔",
+        "奇迹"
+      ],
+      "summary": "兄弟调查教主的奇迹，发现他利用戒指发动炼金术，便向居民揭露骗局。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "fmf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "合成兽",
+        "研究"
+      ],
+      "summary": "爱德华在塔克家见到能说话的合成兽，从它对自己的称呼辨认出妮娜。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "fmf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "scar"
+      ],
+      "tags": [
+        "雨战",
+        "破坏"
+      ],
+      "summary": "追杀国家炼金术师的斯卡袭击兄弟，拆毁爱德华的机械铠，阿尔冯斯也受重创。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "fmf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "故乡",
+        "马可"
+      ],
+      "summary": "返乡维修途中，兄弟见到隐姓埋名的马可医生，得到寻找研究资料的方向。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "fmf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "图书馆",
+        "贤者之石"
+      ],
+      "summary": "借助谢丝卡的记忆重建资料后，兄弟破解了暗号，发现制造贤者之石需要活人。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "fmf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "第五研究所",
+        "血印"
+      ],
+      "summary": "爱德华潜入旧研究所，阿尔冯斯在外迎战。守卫的灵魂也被固定在铠甲里。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "fmf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "winry"
+      ],
+      "tags": [
+        "记忆",
+        "和解"
+      ],
+      "summary": "温莉为爱德华修理机械铠。阿尔冯斯说出对记忆真假的疑虑，兄弟终于谈开。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "fmf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "hughes",
+        "mustang"
+      ],
+      "tags": [
+        "调查",
+        "电话亭"
+      ],
+      "summary": "休斯查阅军部记录后试图联络马斯坦，在电话亭遇害。马斯坦决定追查此案。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "fmf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "winry"
+      ],
+      "tags": [
+        "拉修巴雷",
+        "接生"
+      ],
+      "summary": "怀表失窃把三人引到山里的住家。温莉运用医学知识帮助一位产妇顺利分娩。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "fmf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "修行",
+        "师父"
+      ],
+      "summary": "兄弟重见师父伊兹米，回想荒岛修行，并向她坦白了人体炼成的经历。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "fmf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "绑架",
+        "格利德"
+      ],
+      "summary": "格利德为了解灵魂附着技术带走阿尔冯斯，爱德华循线找到他的藏身处。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "fmf_14",
+      "revealed_at_ep": 14,
+      "entity_ids": [
+        "bradley"
+      ],
+      "tags": [
+        "大总统",
+        "眼罩"
+      ],
+      "summary": "布拉德雷与格利德交手时露出眼中的衔尾蛇印记，显露人造人愤怒的身份。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "fmf_15",
+      "revealed_at_ep": 15,
+      "entity_ids": [
+        "edward",
+        "ling"
+      ],
+      "tags": [
+        "新国",
+        "炼丹术"
+      ],
+      "summary": "爱德华结识来寻找长生之法的新国皇子姚麟。另一名来自东方的少女展示了炼丹术。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "fmf_16",
+      "revealed_at_ep": 16,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "winry"
+      ],
+      "tags": [
+        "返抵中央",
+        "噩耗"
+      ],
+      "summary": "回到中央市后，爱德华和阿尔冯斯得知休斯死讯。温莉也在休斯家面对这场变故。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "fmf_17",
+      "revealed_at_ep": 17,
+      "entity_ids": [
+        "mustang"
+      ],
+      "tags": [
+        "越狱",
+        "焦尸"
+      ],
+      "summary": "被指控杀害休斯的玛利亚·罗斯越狱。马斯坦拦住她，现场留下一具焦尸。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          17
+        ]
+      }
+    },
+    {
+      "id": "fmf_18",
+      "revealed_at_ep": 18,
+      "entity_ids": [
+        "edward",
+        "mustang"
+      ],
+      "tags": [
+        "遗迹",
+        "脱身"
+      ],
+      "summary": "爱德华在克塞鲁克塞斯遗迹见到活着的罗斯，得知焦尸出自马斯坦的营救计划。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          18
+        ]
+      }
+    },
+    {
+      "id": "fmf_19",
+      "revealed_at_ep": 19,
+      "entity_ids": [
+        "mustang",
+        "alphonse"
+      ],
+      "tags": [
+        "第三研究所",
+        "火焰"
+      ],
+      "summary": "拉斯特重创马斯坦与哈勃克。马斯坦以火焰连续攻击，耗尽了拉斯特的再生能力。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "fmf_20",
+      "revealed_at_ep": 20,
+      "entity_ids": [
+        "edward",
+        "hohenheim"
+      ],
+      "tags": [
+        "墓地",
+        "遗骸"
+      ],
+      "summary": "霍恩海姆的话让爱德华重新检查当年的遗骸，确认兄弟炼出的身体并非母亲。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          20
+        ]
+      }
+    },
+    {
+      "id": "fmf_21",
+      "revealed_at_ep": 21,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "scar"
+      ],
+      "tags": [
+        "诱饵",
+        "追击"
+      ],
+      "summary": "兄弟故意引来斯卡，希望借对方的追击迫使暗中监视他们的人现身。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "fmf_22",
+      "revealed_at_ep": 22,
+      "entity_ids": [
+        "winry",
+        "edward",
+        "scar"
+      ],
+      "tags": [
+        "手枪",
+        "往事"
+      ],
+      "summary": "温莉听见父母遇害的经过，捡起枪对准斯卡。爱德华挡在两人之间。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          22
+        ]
+      }
+    },
+    {
+      "id": "fmf_23",
+      "revealed_at_ep": 23,
+      "entity_ids": [
+        "ling",
+        "scar"
+      ],
+      "tags": [
+        "断臂",
+        "捕获"
+      ],
+      "summary": "兰芳留下受伤的手臂引开追兵，姚麟一行乘机捕获格拉托尼。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "fmf_24",
+      "revealed_at_ep": 24,
+      "entity_ids": [
+        "edward",
+        "ling",
+        "mustang"
+      ],
+      "tags": [
+        "失控",
+        "吞噬"
+      ],
+      "summary": "格拉托尼见到马斯坦后失控，混战中把爱德华、姚麟和恩维一起吞入体内。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "fmf_25",
+      "revealed_at_ep": 25,
+      "entity_ids": [
+        "edward",
+        "ling"
+      ],
+      "tags": [
+        "血海",
+        "战争"
+      ],
+      "summary": "爱德华和姚麟在陌生空间里遇到恩维，得知引发伊修瓦尔冲突的枪击另有内情。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "fmf_26",
+      "revealed_at_ep": 26,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "真理之门",
+        "重逢"
+      ],
+      "summary": "爱德华利用炼成阵打开出口，在门前看见阿尔冯斯的肉身，答应回来接他。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          26
+        ]
+      }
+    },
+    {
+      "id": "fmf_27",
+      "revealed_at_ep": 27,
+      "entity_ids": [
+        "hohenheim"
+      ],
+      "tags": [
+        "梦境",
+        "旅途"
+      ],
+      "summary": "霍恩海姆在梦中的庆典上与旧识交谈，回顾兄弟的旅程和人面对死亡的选择。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          27
+        ]
+      }
+    },
+    {
+      "id": "fmf_28",
+      "revealed_at_ep": 28,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "ling"
+      ],
+      "tags": [
+        "地下",
+        "父亲大人"
+      ],
+      "summary": "兄弟在地下见到被称为父亲大人的人。姚麟接受贤者之石，成为格利德的新宿主。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          28
+        ]
+      }
+    },
+    {
+      "id": "fmf_29",
+      "revealed_at_ep": 29,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "bradley"
+      ],
+      "tags": [
+        "牵制",
+        "人质"
+      ],
+      "summary": "布拉德雷点出温莉的处境，让爱德华打消交还国家炼金术师资格的念头。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          29
+        ]
+      }
+    },
+    {
+      "id": "fmf_30",
+      "revealed_at_ep": 30,
+      "entity_ids": [
+        "edward",
+        "mustang"
+      ],
+      "tags": [
+        "回忆",
+        "伊修瓦尔"
+      ],
+      "summary": "霍克艾向爱德华讲述歼灭战的经历，以及她与马斯坦在战后选择承担的责任。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          30
+        ]
+      }
+    },
+    {
+      "id": "fmf_31",
+      "revealed_at_ep": 31,
+      "entity_ids": [
+        "edward",
+        "mustang"
+      ],
+      "tags": [
+        "借款",
+        "约定"
+      ],
+      "summary": "爱德华把归还零钱的时间推迟到马斯坦实现目标之日，随后继续寻找炼丹术线索。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          31
+        ]
+      }
+    },
+    {
+      "id": "fmf_32",
+      "revealed_at_ep": 32,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "bradley"
+      ],
+      "tags": [
+        "图书馆",
+        "北方"
+      ],
+      "summary": "兄弟在调查时结识大总统的儿子塞利姆，又得到前往北境的介绍信。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "fmf_33",
+      "revealed_at_ep": 33,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "雪山",
+        "要塞"
+      ],
+      "summary": "兄弟在暴雪中接近布里古兹，遭要塞守军拦截，爱德华的机械铠也不适应严寒。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          33
+        ]
+      }
+    },
+    {
+      "id": "fmf_34",
+      "revealed_at_ep": 34,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "olivier"
+      ],
+      "tags": [
+        "北壁",
+        "入侵"
+      ],
+      "summary": "奥利维亚盘问兄弟。巨大的入侵者从要塞地下钻出，常规武器难以阻挡。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "fmf_35",
+      "revealed_at_ep": 35,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "olivier"
+      ],
+      "tags": [
+        "隧道",
+        "国土炼成阵"
+      ],
+      "summary": "奥利维亚带兄弟查看隧道。把历次流血事件标到地图上后，众人辨认出覆盖国土的炼成阵。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          35
+        ]
+      }
+    },
+    {
+      "id": "fmf_36",
+      "revealed_at_ep": 36,
+      "entity_ids": [
+        "olivier",
+        "hohenheim"
+      ],
+      "tags": [
+        "搜索队",
+        "家人"
+      ],
+      "summary": "霍恩海姆回想与家人合影的往事。奥利维亚试探雷文中将时收到隧道搜查队失联的报告。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "fmf_37",
+      "revealed_at_ep": 37,
+      "entity_ids": [
+        "bradley",
+        "winry"
+      ],
+      "tags": [
+        "影子",
+        "普莱德"
+      ],
+      "summary": "温莉被带到要塞。另一边，霍克艾发现塞利姆能操控影子，得知他是普莱德。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          37
+        ]
+      }
+    },
+    {
+      "id": "fmf_38",
+      "revealed_at_ep": 38,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "winry",
+        "scar"
+      ],
+      "tags": [
+        "矿城",
+        "交锋"
+      ],
+      "summary": "兄弟与金布利的部下进入矿城追踪斯卡，温莉坚持当面询问父母遇害的缘由。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          38
+        ]
+      }
+    },
+    {
+      "id": "fmf_39",
+      "revealed_at_ep": 39,
+      "entity_ids": [
+        "winry",
+        "scar"
+      ],
+      "tags": [
+        "包扎",
+        "伪装"
+      ],
+      "summary": "温莉为斯卡包扎伤口，又提出假装被他掳走，借此摆脱军方的控制。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          39
+        ]
+      }
+    },
+    {
+      "id": "fmf_40",
+      "revealed_at_ep": 40,
+      "entity_ids": [
+        "hohenheim"
+      ],
+      "tags": [
+        "克塞鲁克塞斯",
+        "烧瓶中小人"
+      ],
+      "summary": "回忆揭开霍恩海姆的奴隶身世。烧瓶中的小人利用全城炼成夺走国民灵魂，与他分得力量。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          40
+        ]
+      }
+    },
+    {
+      "id": "fmf_41",
+      "revealed_at_ep": 41,
+      "entity_ids": [
+        "edward"
+      ],
+      "tags": [
+        "矿井",
+        "自救"
+      ],
+      "summary": "爱德华在塌陷中被钢筋刺穿，用自己的生命力暂时封住伤口，接受合成兽的帮助。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          41
+        ]
+      }
+    },
+    {
+      "id": "fmf_42",
+      "revealed_at_ep": 42,
+      "entity_ids": [
+        "alphonse",
+        "scar"
+      ],
+      "tags": [
+        "研究笔记",
+        "逆转"
+      ],
+      "summary": "同伴重新排列斯卡哥哥留下的研究笔记，发现叠合与翻转后能读出另一种炼成阵。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          42
+        ]
+      }
+    },
+    {
+      "id": "fmf_43",
+      "revealed_at_ep": 43,
+      "entity_ids": [
+        "scar"
+      ],
+      "tags": [
+        "反击",
+        "马可"
+      ],
+      "summary": "马可借研究贤者之石的知识破坏恩维体内的石头，使其失去原有外形。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          43
+        ]
+      }
+    },
+    {
+      "id": "fmf_44",
+      "revealed_at_ep": 44,
+      "entity_ids": [
+        "alphonse",
+        "hohenheim"
+      ],
+      "tags": [
+        "父子",
+        "重逢"
+      ],
+      "summary": "阿尔冯斯在里奥尔重遇父亲，向霍恩海姆说明兄弟的处境，并听他讲述过去。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          44
+        ]
+      }
+    },
+    {
+      "id": "fmf_45",
+      "revealed_at_ep": 45,
+      "entity_ids": [
+        "edward",
+        "ling"
+      ],
+      "tags": [
+        "约定之日",
+        "传讯"
+      ],
+      "summary": "姚麟短暂取得身体控制权，向爱德华传达约定之日的消息，情报开始向各地传递。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          45
+        ]
+      }
+    },
+    {
+      "id": "fmf_46",
+      "revealed_at_ep": 46,
+      "entity_ids": [
+        "edward",
+        "winry"
+      ],
+      "tags": [
+        "故乡",
+        "备战"
+      ],
+      "summary": "约定之日将近，温莉回乡见到爱德华。各方开始按计划行动，大总统乘坐的列车遭袭。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          46
+        ]
+      }
+    },
+    {
+      "id": "fmf_47",
+      "revealed_at_ep": 47,
+      "entity_ids": [
+        "edward",
+        "hohenheim"
+      ],
+      "tags": [
+        "卡纳马",
+        "伏击"
+      ],
+      "summary": "爱德华在卡纳马见到父亲，谈话后遭到由普莱德控制的铠甲袭击。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          47
+        ]
+      }
+    },
+    {
+      "id": "fmf_48",
+      "revealed_at_ep": 48,
+      "entity_ids": [
+        "edward",
+        "ling"
+      ],
+      "tags": [
+        "黑暗",
+        "援军"
+      ],
+      "summary": "兰芳带着新机械铠归队。爱德华一行利用熄灯制造的黑暗限制普莱德的影子。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          48
+        ]
+      }
+    },
+    {
+      "id": "fmf_49",
+      "revealed_at_ep": 49,
+      "entity_ids": [
+        "alphonse",
+        "hohenheim"
+      ],
+      "tags": [
+        "土牢",
+        "父子"
+      ],
+      "summary": "阿尔冯斯主动把普莱德引到身边，让霍恩海姆用封闭土牢隔绝光源。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          49
+        ]
+      }
+    },
+    {
+      "id": "fmf_50",
+      "revealed_at_ep": 50,
+      "entity_ids": [
+        "mustang"
+      ],
+      "tags": [
+        "中央动乱",
+        "人质"
+      ],
+      "summary": "马斯坦一行带着大总统夫人在中央市与军方周旋，布里古兹部队也投入行动。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          50
+        ]
+      }
+    },
+    {
+      "id": "fmf_51",
+      "revealed_at_ep": 51,
+      "entity_ids": [
+        "edward",
+        "olivier"
+      ],
+      "tags": [
+        "人偶兵",
+        "失控"
+      ],
+      "summary": "军方释放人偶兵后局势失控。地下通道里的爱德华一行遭到成群人偶围攻。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          51
+        ]
+      }
+    },
+    {
+      "id": "fmf_52",
+      "revealed_at_ep": 52,
+      "entity_ids": [
+        "alphonse"
+      ],
+      "tags": [
+        "贤者之石",
+        "协力"
+      ],
+      "summary": "阿尔冯斯决定借助贤者之石的力量，与同伴配合对付普莱德和金布利。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          52
+        ]
+      }
+    },
+    {
+      "id": "fmf_53",
+      "revealed_at_ep": 53,
+      "entity_ids": [
+        "mustang",
+        "hughes"
+      ],
+      "tags": [
+        "电台",
+        "复仇"
+      ],
+      "summary": "反叛部队利用电台向市民说明局势。马斯坦得知杀害休斯的凶手就是恩维。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          53
+        ]
+      }
+    },
+    {
+      "id": "fmf_54",
+      "revealed_at_ep": 54,
+      "entity_ids": [
+        "edward",
+        "mustang"
+      ],
+      "tags": [
+        "制止",
+        "复仇"
+      ],
+      "summary": "爱德华、霍克艾和斯卡阻止马斯坦继续报复。恩维在被爱德华点破心思后自行毁灭。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          54
+        ]
+      }
+    },
+    {
+      "id": "fmf_55",
+      "revealed_at_ep": 55,
+      "entity_ids": [
+        "olivier"
+      ],
+      "tags": [
+        "司令部",
+        "援手"
+      ],
+      "summary": "布里古兹部队占领司令部要地，奥利维亚姐弟得到伊兹米夫妇支援，共同对付斯洛乌斯。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          55
+        ]
+      }
+    },
+    {
+      "id": "fmf_56",
+      "revealed_at_ep": 56,
+      "entity_ids": [
+        "bradley",
+        "hohenheim"
+      ],
+      "tags": [
+        "大门",
+        "归来"
+      ],
+      "summary": "霍恩海姆说明自己为反制炼成所做的准备。布拉德雷重返中央，从正门发动攻击。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          56
+        ]
+      }
+    },
+    {
+      "id": "fmf_57",
+      "revealed_at_ep": 57,
+      "entity_ids": [
+        "edward",
+        "mustang",
+        "bradley"
+      ],
+      "tags": [
+        "近战",
+        "候补生"
+      ],
+      "summary": "爱德华和马斯坦在地下受到大总统候补者围攻，地面上众人合力阻截布拉德雷。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          57
+        ]
+      }
+    },
+    {
+      "id": "fmf_58",
+      "revealed_at_ep": 58,
+      "entity_ids": [
+        "mustang"
+      ],
+      "tags": [
+        "人柱",
+        "胁迫"
+      ],
+      "summary": "为凑齐发动炼成所需的人柱，金牙医生以霍克艾的性命威胁马斯坦进行人体炼成。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          58
+        ]
+      }
+    },
+    {
+      "id": "fmf_59",
+      "revealed_at_ep": 59,
+      "entity_ids": [
+        "mustang"
+      ],
+      "tags": [
+        "代价",
+        "视力"
+      ],
+      "summary": "马斯坦拒绝主动炼成，却被强行打开真理之门，回来后失去了视力。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          59
+        ]
+      }
+    },
+    {
+      "id": "fmf_60",
+      "revealed_at_ep": 60,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "hohenheim"
+      ],
+      "tags": [
+        "日食",
+        "发动"
+      ],
+      "summary": "五名人柱集齐，父亲大人借日食发动覆盖全国的炼成，国民的灵魂被抽离。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          60
+        ]
+      }
+    },
+    {
+      "id": "fmf_61",
+      "revealed_at_ep": 61,
+      "entity_ids": [
+        "hohenheim",
+        "scar"
+      ],
+      "tags": [
+        "反制",
+        "日影"
+      ],
+      "summary": "霍恩海姆以日影完成逆转，让灵魂返回民众体内。斯卡启动哥哥留下的另一道阵。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          61
+        ]
+      }
+    },
+    {
+      "id": "fmf_62",
+      "revealed_at_ep": 62,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "交换",
+        "右臂"
+      ],
+      "summary": "爱德华被困，阿尔冯斯以固定自己灵魂的代价换回哥哥的右臂。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          62
+        ]
+      }
+    },
+    {
+      "id": "fmf_63",
+      "revealed_at_ep": 63,
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ],
+      "tags": [
+        "最后的炼成",
+        "归还"
+      ],
+      "summary": "父亲大人战败后，爱德华交出自己的真理之门，带着恢复肉身的阿尔冯斯回来。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          63
+        ]
+      }
+    },
+    {
+      "id": "fmf_64",
+      "revealed_at_ep": 64,
+      "entity_ids": [
+        "edward",
+        "alphonse",
+        "winry"
+      ],
+      "tags": [
+        "返乡",
+        "再出发"
+      ],
+      "summary": "兄弟回乡与温莉团聚。此后两人决定分赴东西方学习，在旅途中寻找帮助他人的方法。",
+      "evidence": {
+        "source": "鋼の錬金術師 FA 公式 STORY",
+        "cue_ids": [
+          64
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "fmfs_01",
-      "title": "亚美斯多利斯历年来在边境各地刻意挑起血腥暴乱的真实目的",
+      "title": "第五研究所为何紧邻监狱",
       "planted_ep": 7,
-      "resolved_ep": 26,
-      "planted_desc": "马可医生笔记与各地内战记录显示历次悲剧发生的方位极度整齐反常。",
-      "resolved_desc": "所有血之徽印的坐标严格对应一个覆盖全境的国土炼成阵节点，旨在约定的日子一次性献祭全体国民炼制终极贤者之石。"
+      "planted_desc": "贤者之石的材料使兄弟把注意力转向废弃设施。",
+      "resolved_ep": 8,
+      "resolved_desc": "研究所内部仍有炼成痕迹，守卫也是把灵魂附在铠甲上的人。"
     },
     {
       "id": "fmfs_02",
-      "title": "始终戴着眼罩的金·布拉德雷大总统隐藏了怎样的秘密",
-      "planted_ep": 5,
+      "title": "眼罩下藏着什么",
+      "planted_ep": 1,
+      "planted_desc": "大总统时常戴着一只眼罩。",
       "resolved_ep": 14,
-      "planted_desc": "尽管表面宽厚稳重，但在孤立马斯坦亲信及视察秘密设施时流露莫名冷酷与超越常人的反应速度。",
-      "resolved_desc": "其左眼隐藏着衔尾蛇纹章“最强之眼”，身份正是黑幕制造的人造人“愤怒”。"
+      "resolved_desc": "与格利德的战斗暴露了眼中的印记。"
+    },
+    {
+      "id": "fmfs_03",
+      "title": "北境地下的长隧道通向哪里",
+      "planted_ep": 34,
+      "planted_desc": "巨大的入侵者从地下突破要塞。",
+      "resolved_ep": 35,
+      "resolved_desc": "隧道走向与国境和各地流血事件的位置相吻合。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "大总统是人造人", "revealed_at_ep": 14, "category": "identity", "entity_id": "bradley" },
-    { "term": "拉斯愤怒", "revealed_at_ep": 14, "category": "identity", "entity_id": "bradley" },
-    { "term": "全国是国土炼成阵", "revealed_at_ep": 26, "category": "plot", "entity_id": "edward" },
-    { "term": "霍恩海姆和烧瓶小人", "revealed_at_ep": 40, "category": "plot", "entity_id": "edward" },
-    { "term": "用真理之门换回阿尔", "revealed_at_ep": 63, "category": "plot", "entity_id": "alphonse" }
+    {
+      "term": "大总统是人造人",
+      "revealed_at_ep": 14,
+      "category": "plot",
+      "entity_id": "bradley"
+    },
+    {
+      "term": "拉斯愤怒",
+      "revealed_at_ep": 14,
+      "category": "plot",
+      "entity_id": "bradley"
+    },
+    {
+      "term": "全国是国土炼成阵",
+      "revealed_at_ep": 35,
+      "category": "plot",
+      "entity_id": "edward"
+    },
+    {
+      "term": "霍恩海姆和烧瓶小人",
+      "revealed_at_ep": 40,
+      "category": "plot",
+      "entity_id": "hohenheim"
+    },
+    {
+      "term": "用真理之门换回阿尔",
+      "revealed_at_ep": 63,
+      "category": "plot",
+      "entity_id": "alphonse"
+    },
+    {
+      "term": "休斯遇害",
+      "revealed_at_ep": 10,
+      "category": "plot",
+      "entity_id": "hughes"
+    },
+    {
+      "term": "罗斯还活着",
+      "revealed_at_ep": 18,
+      "category": "plot",
+      "entity_id": "mustang"
+    },
+    {
+      "term": "马斯坦失明",
+      "revealed_at_ep": 59,
+      "category": "plot",
+      "entity_id": "mustang"
+    },
+    {
+      "term": "阿尔换回右臂",
+      "revealed_at_ep": 62,
+      "category": "plot",
+      "entity_id": "alphonse"
+    }
   ],
   "events": [
     {
@@ -135,20 +1609,138 @@
       "kind": "identity",
       "revealed_at_ep": 14,
       "groups": [
-        ["大总统", "布拉德雷"],
-        ["人造人", "衔尾蛇", "愤怒", "拉斯"]
+        [
+          "大总统",
+          "布拉德雷"
+        ],
+        [
+          "是人造人",
+          "就是人造人",
+          "衔尾蛇",
+          "是愤怒",
+          "拉斯"
+        ]
       ],
-      "entity_ids": ["bradley"]
+      "entity_ids": [
+        "bradley"
+      ]
     },
     {
       "id": "fm_ev_ending",
       "kind": "plot",
       "revealed_at_ep": 63,
       "groups": [
-        ["爱德华", "哥哥"],
-        ["真理之门", "放弃炼金术", "换回阿尔"]
+        [
+          "爱德华",
+          "哥哥"
+        ],
+        [
+          "交出真理之门",
+          "放弃炼金术",
+          "换回阿尔"
+        ]
       ],
-      "entity_ids": ["edward", "alphonse"]
+      "entity_ids": [
+        "edward",
+        "alphonse"
+      ]
+    },
+    {
+      "id": "fm_ev_hughes",
+      "kind": "death",
+      "revealed_at_ep": 10,
+      "groups": [
+        [
+          "休斯"
+        ],
+        [
+          "死亡",
+          "遇害",
+          "被杀",
+          "牺牲",
+          "死了"
+        ]
+      ],
+      "entity_ids": [
+        "hughes"
+      ]
+    },
+    {
+      "id": "fm_ev_ross",
+      "kind": "return",
+      "revealed_at_ep": 18,
+      "groups": [
+        [
+          "罗斯"
+        ],
+        [
+          "假死",
+          "没死",
+          "还活着"
+        ]
+      ],
+      "entity_ids": [
+        "mustang"
+      ]
+    },
+    {
+      "id": "fm_ev_country",
+      "kind": "plot",
+      "revealed_at_ep": 35,
+      "groups": [
+        [
+          "全国",
+          "国家",
+          "整个国土",
+          "国境"
+        ],
+        [
+          "炼成阵",
+          "炼成圈"
+        ]
+      ],
+      "entity_ids": [
+        "edward"
+      ]
+    },
+    {
+      "id": "fm_ev_mustang",
+      "kind": "plot",
+      "revealed_at_ep": 59,
+      "groups": [
+        [
+          "大佐",
+          "马斯坦"
+        ],
+        [
+          "失明",
+          "看不见了",
+          "瞎了",
+          "失去视力"
+        ]
+      ],
+      "entity_ids": [
+        "mustang"
+      ]
+    },
+    {
+      "id": "fm_ev_ling",
+      "kind": "plot",
+      "revealed_at_ep": 28,
+      "groups": [
+        [
+          "姚麟",
+          "麟姚"
+        ],
+        [
+          "变成格利德",
+          "成为格利德",
+          "和格利德共用"
+        ]
+      ],
+      "entity_ids": [
+        "ling"
+      ]
     }
   ]
 }

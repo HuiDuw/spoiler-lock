@@ -9,7 +9,7 @@
     "チェンソーマン"
   ],
   "total_episodes": 12,
-  "description": "《电锯人 第一季》（TV 全 12 集）严格时间切片防剧透知识包，封锁公安特异课遭遇伏击、重要前辈牺牲与高层异能压制等剧情转折。",
+  "description": "TV 第一季 · 12 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
   "entities": [
     {
       "id": "denji",
@@ -96,14 +96,14 @@
       "profiles": [
         {
           "revealed_at_ep": 8,
-          "summary": "向公安特异四课发动联合伏击的武器人，以极速居合拔刀重创团队成员，第12集在电车对决中被电次巧计斩断制伏。"
+          "summary": "向公安特异四课发动联合伏击，利用高速拔刀重创成员。"
         }
       ]
     }
   ],
   "edges": [
     { "id": "csm_e1", "source": "denji", "target": "makima", "relation": "被绝对服从的赏识与掌控着的下属和上司", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集带回公安效力。" },
-    { "id": "csm_e2", "source": "himeno", "target": "aki", "relation": "甘愿拼尽一切守护后生安全的老搭档前辈", "valid_from_ep": 4, "valid_to_ep": 8, "evidence": "第8集为保护秋牺牲自己。" },
+    { "id": "csm_e2", "source": "himeno", "target": "aki", "relation": "共同执行任务的搭档", "valid_from_ep": 4, "valid_to_ep": 8, "evidence": "同属公安的恶魔猎人。" },
     { "id": "csm_e3", "source": "denji", "target": "aki", "relation": "由最初互相嫌弃转变为共同托付伙伴的合租战友", "valid_from_ep": 3, "valid_to_ep": null, "evidence": "经历旅馆围困和特训并肩作战。" }
   ],
   "facts": [
