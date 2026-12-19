@@ -31,6 +31,56 @@ def test_release_parity_and_protected_cues():
     assert json.loads(output) == [release(t) for t in texts]
 
 
+def test_discourse_review_does_not_undo_future_or_event_clues():
+    ordinary = ["她本来就会弹琴呀", "她原本就会跳舞", "哎呀这人真是死脑筋", "以后还有更新吗",
+                "前面和后面画面感觉不一样", "剧透弹幕太多了"]
+    risky = ["她本来就会被杀", "她本来就会死在这里", "剧透弹幕说他会黑化", "我想知道她下集怎么死的",
+             "她本来就会输啊", "她本来就会被淘汰", "笑死原来他才是卧底", "弹幕剧透了真凶",
+             "她本来就会落水", "她本来就会忘记主角", "前面和后面就是两个人", "第七集笑死我了"]
+    texts = ordinary + risky + [s + "🌟" for s in ordinary + risky]
+    assert all(release(text) for text in ordinary)
+    assert all(release(text) is None for text in risky)
+    js = """const api = require('./extension/semantic');
+      const texts = JSON.parse(require('fs').readFileSync(0,'utf8'));
+      process.stdout.write(JSON.stringify(texts.map(t=>api.release(t))));"""
+    output = subprocess.check_output(["node", "-e", js], input=json.dumps(texts).encode(), cwd=PROJECT_ROOT)
+    assert json.loads(output) == [release(t) for t in texts]
+
+
+def test_double_review_is_blind_resumable_and_bound_to_votes(tmp_path, capsys):
+    from training.review_context import adjudicated, review as annotate, status
+    data = [dict(ms=5000, text=f"讨论{i}", work="demo", title="1", history=[], label="critical")
+            for i in range(4)]
+    (tmp_path / "timed.json").write_text(json.dumps(data), encoding="utf8")
+    assert status(tmp_path)["conflicts"] is None
+    annotate(tmp_path, lambda _: "s", reviewer="a", limit=2)
+    assert status(tmp_path)["a"] == 2 and not (tmp_path / "reviewed.json").exists()
+    with pytest.raises(ValueError, match="独立"):
+        annotate(tmp_path, reviewer="resolve")
+    answers = iter(["u", "c", "h", "x"])
+    annotate(tmp_path, lambda _: next(answers), reviewer="a")
+    answers = iter(["s", "x", "h", "c"])
+    annotate(tmp_path, lambda _: next(answers), reviewer="b")
+    assert "critical" not in capsys.readouterr().out
+    assert status(tmp_path)["agreement"] == .5 and status(tmp_path)["kappa"] == .3333
+    annotate(tmp_path, lambda _: "s", reviewer="resolve", limit=1)
+    with pytest.raises(ValueError, match="分歧"):
+        adjudicated(tmp_path)
+    annotate(tmp_path, lambda _: "x", reviewer="resolve")
+    assert status(tmp_path)["ready"]
+    assert [r["label"] for r in adjudicated(tmp_path)] == ["safe", "safe", "hint"]
+    saved = tmp_path / "review_b.json"
+    value = json.loads(saved.read_bytes())
+    value["labels"][1] = "h"
+    saved.write_text(json.dumps(value), encoding="utf8")
+    with pytest.raises(ValueError, match="变动"):
+        adjudicated(tmp_path)
+    value["labels"][1] = "bogus"
+    saved.write_text(json.dumps(value), encoding="utf8")
+    with pytest.raises(ValueError, match="无效"):
+        status(tmp_path)
+
+
 def test_no_release_outside_balanced_textcnn(tmp_path):
     pytest.importorskip("onnxruntime")
     store = TemporalStore(tmp_path / "shield.db")
@@ -49,6 +99,15 @@ def test_no_release_outside_balanced_textcnn(tmp_path):
 
 
 def test_precision_report_and_candidate_gate():
+    current = json.loads((PROJECT_ROOT / "eval/discourse_metrics.json").read_bytes())
+    assert current["timed_labels"] == "AI"
+    assert current["policy_sha256"] == hashlib.sha256(MODEL.with_name("semantic.json").read_bytes()).hexdigest()
+    assert current["sha256"] == hashlib.sha256(MODEL.read_bytes()).hexdigest()
+    assert all(passed(result) for result in current["splits"].values())
+    for engine in ("python", "extension"):
+        timed = current["splits"]["timed"][engine]
+        assert timed["before"]["fp"] > timed["after"]["fp"]
+        assert timed["before"]["tp"] == timed["after"]["tp"]
     report = json.loads((PROJECT_ROOT / "eval/precision_metrics.json").read_bytes())
     assert hashlib.sha256(MODEL.read_bytes()).hexdigest() == report["sha256"]
     model = json.loads(MODEL.read_bytes())

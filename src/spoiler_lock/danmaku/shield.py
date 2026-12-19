@@ -331,12 +331,12 @@ class DanmakuShield:
         # A segment may span multiple reveals. Read once and cache per reveal interval.
         terms = self.store.get_future_spoiler_terms(pack_id, completed_ep) if meta else []
         use_guard = getattr(self.l2_scorer, "enable_temporal_guard", True)
-        events = [e for e in self.store.get_events(pack_id)
-                  if e.revealed_at_ep > completed_ep] if meta and use_guard else []
+        all_events = self.store.get_events(pack_id) if meta and use_guard else []
+        events = [e for e in all_events if e.revealed_at_ep > completed_ep]
         semantic = None
         if self.enable_semantic and use_guard:
-            scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and events else []
-            semantic = SemanticGuard(safe_ep, terms, events, scenes)
+            scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and all_events else []
+            semantic = SemanticGuard(safe_ep, terms, all_events, scenes)
         use_risk = req.risk_mode != "off" and semantic is not None and not meta
         contextual = {}
         if use_risk and req.use_context and req.position_ms is not None:

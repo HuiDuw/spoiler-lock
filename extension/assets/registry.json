@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 10,
+  "revision": 11,
   "packs": [
     {
       "id": "angel_beats",
@@ -604,14 +604,14 @@
         "石头门",
         "シュタインズ・ゲート"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "edition": "TV 本篇 · 不含续作",
       "episodes": 24,
       "timed": 0,
       "schema": 2,
       "builtin": true,
-      "bytes": 39940,
-      "sha256": "f97d0574fb5b854d3c92867ab88fcb2f7886c7d645d13b060d63da57017dc437"
+      "bytes": 40109,
+      "sha256": "522d851092e7269f7c48ea78bb138017d1cfd9efa97ea4f9337c6c1c0390f85f"
     },
     {
       "id": "tide_letters",

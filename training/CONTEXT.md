@@ -85,3 +85,17 @@ python eval/context_report.py --reviewed
 ```
 
 人工复核结果、权重和报告分别保存为 `reviewed.json`、`reviewed_model.json` 和 `reviewed_metrics.json`。CI 只运行离线测试，不下载第三方弹幕。
+
+### 两人独立复核与分歧裁决
+
+由两位复核者在同一份 `timed.json` 上分别选择 `a` 和 `b`。两个文件只含数据摘要和选择序列。独立复核时请勿打开另一人的进度文件。用 `--limit` 分批处理，`u` 可撤销上一条。对无法确定信息是否已公开的条目选 `x`，不依据模型结果猜测。
+
+```bash
+python training/review_context.py --reviewer a --limit 25
+python training/review_context.py --reviewer b --limit 25
+python training/review_context.py --reviewer status
+python training/review_context.py --reviewer resolve
+python eval/precision_report.py --adjudicated
+```
+
+重复各自的命令到两轮全部完成。`status` 报告四类标签的一致率、Cohen's κ 和待裁决数量。`resolve` 只显示分歧样本，隐藏双方选择。数据或任一轮选择变化后旧裁决不可复用。`--adjudicated` 从进度文件重新合并，排除 `x`，按整部留出重训上下文模型并做双端回放。`adjudicated.json`、`adjudicated_metrics.json` 与全部进度均保留在 `eval/private/`，不会改写公共模型。工具无法验证操作者身份，发布结果时需另行说明复核者与样本来源。

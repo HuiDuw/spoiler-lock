@@ -306,7 +306,7 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert not replay["disagreements"]
     for counts in replay["totals"].values():
         assert counts["safe"] + counts["risky"] == replay["cases"]
-        assert counts["false_positives"] <= 3 and counts["false_negatives"] == 0
+        assert counts["false_positives"] == counts["false_negatives"] == 0
     assert sum(replay["python_error_stages"].values()) == replay["totals"]["python"]["false_positives"]
     # A regression must be visible in the report even when the dataset size stays constant.
     results["adversarial"]["leaks"] = 3

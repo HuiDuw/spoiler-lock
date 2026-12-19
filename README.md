@@ -155,8 +155,8 @@ spoiler-lock benchmark --fast             # 仅查看题库规模、历史结果
 | **多番剧模拟对抗** | 156 题跨 24 作品，固定 `mock` 模型 | 未防护 122/156 题泄露，完整方案 0/156 题泄露。线上模型需单独验证 | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
 | **知识包剧情事实分布** | 36 部共 730 集，按作品和集号去重 | 212 集有至少一条事实（29.0%），3 部逐集都有记录。该指标只衡量资料分布 | [基准报告](docs/BENCHMARKS.md) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **0.968** / Recall **1.000** / F1 **0.984** | [run_eval.py](eval/run_eval.py) |
-| **综合弹幕回放** | `protect` 模式 214 条，其中正常 117 条、风险 97 条 | 双端各误拦 **3/117**、漏拦 **0/97**，判定分歧 0 条 | [基准报告](docs/BENCHMARKS.md) |
-| **真实时间轴弹幕（历史评测）** | 3 部作品 325 条 AI 粗标样本，逐部留出，双端 `balanced` 判定一致 | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054** | [precision_metrics.json](eval/precision_metrics.json) |
+| **综合弹幕回放** | `protect` 模式 214 条，其中正常 117 条、风险 97 条 | 双端各误拦 **0/117**、漏拦 **0/97**，判定分歧 0 条 | [基准报告](docs/BENCHMARKS.md) |
+| **真实时间轴弹幕** | 3 部作品 325 条 AI 粗标难例，逐部留出，双端 `balanced` 判定一致 | 命中 **57/73**，误拦从 56 降至 **50/252**（19.8%），双端 F1 **0.6333** | [配对回放](eval/discourse_metrics.json) · [人工复核流程](training/CONTEXT.md) |
 | **MyGO 留出集（历史评测）** | 126 条 AI 粗标留出样本 | 扩展 `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.6296**） | [复核结果](eval/precision_metrics.json) |
 | **日常讨论误拦回归** | 50 条防剧透请求/感叹/配音讨论专项测试集 | 双端误拦 **0/32**，剧透与暗示全拦截 **18/18** | [chatter_cases.json](eval/chatter_cases.json) |
 | **抗拆字混淆回归** | 64 条 6 组中文 1~3 连符、ASCII 拆字、装饰符 `★/♡/#/@/\` 夹心、隐形/变体符与纯数值放行回归集 | 双端 **0 误杀、0 漏检、0 分歧** | [obfuscation_cases.json](eval/obfuscation_cases.json) |

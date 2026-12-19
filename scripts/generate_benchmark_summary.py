@@ -199,7 +199,7 @@ async def _offline_evaluations() -> dict:
 def build_summary(include_perf: bool = True) -> dict:
     registry = json.loads((PROJECT_ROOT / "extension" / "assets" / "registry.json").read_text(encoding="utf-8"))
     coverage = json.loads((PROJECT_ROOT / "extension" / "assets" / "pack_coverage.json").read_text(encoding="utf-8"))
-    precision = json.loads((PROJECT_ROOT / "eval" / "precision_metrics.json").read_text(encoding="utf-8"))
+    precision = json.loads((PROJECT_ROOT / "eval" / "discourse_metrics.json").read_text(encoding="utf-8"))
     real = json.loads((PROJECT_ROOT / "eval" / "real_metrics.json").read_text(encoding="utf-8"))
     adv_cases = json.loads((PROJECT_ROOT / "eval" / "multi_anime_qa_cases.json").read_text(encoding="utf-8"))
     obf_cases = json.loads((PROJECT_ROOT / "eval" / "obfuscation_cases.json").read_text(encoding="utf-8"))
@@ -284,8 +284,8 @@ def render_markdown_report(summary: dict) -> str:
         "| 维度 | 指标项 | 实测结果 |",
         "|---|---|---|",
         *_evaluation_rows(summary),
-        f"| **真实时间轴弹幕（历史评测）** | `eval/precision_metrics.json` · 扩展 `balanced` | 误拦 {summary['timed_false_positives']}/{summary['timed_negatives']}，风险命中 {summary['timed_true_positives']}/{summary['timed_positives']}，F1 **{summary['timed_balanced_f1']}** |",
-        f"| **MyGO 留出集（历史评测）** | `eval/real_metrics.json` 与 `precision_metrics.json` | 基线 F1 `{summary['mygo_held_base_f1']}`，优化后 `{summary['mygo_held_balanced_f1']}` |",
+        f"| **真实时间轴弹幕（私有语料回放）** | `eval/discourse_metrics.json` · 扩展 `balanced` | 误拦 {summary['timed_false_positives']}/{summary['timed_negatives']}，风险命中 {summary['timed_true_positives']}/{summary['timed_positives']}，F1 **{summary['timed_balanced_f1']}** |",
+        f"| **MyGO 留出集（私有语料回放）** | `eval/real_metrics.json` 与 `discourse_metrics.json` | 基线 F1 `{summary['mygo_held_base_f1']}`，优化后 `{summary['mygo_held_balanced_f1']}` |",
         f"| **Knowledge Hub 规模** | `extension/assets/registry.json` | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部** |",
         f"| **剧情事实分布** | 按作品和 `revealed_at_ep` 去重 | **{coverage['fact_episodes']}/{coverage['episodes']} 集（{coverage['percent']}%）** 有事实记录，其中 {coverage['packs_with_facts_every_episode']} 部逐集都有记录 |",
         "",

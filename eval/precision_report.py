@@ -19,6 +19,7 @@ from spoiler_lock.danmaku.context import load_model as context_model
 from spoiler_lock.danmaku.shield import DanmakuShield
 from spoiler_lock.store.temporal_store import TemporalStore
 from scripts.build_semantic import render
+from scripts.build_extension_zip import _should_include
 
 ENGINES = ("python", "extension")
 
@@ -46,7 +47,7 @@ def bundle(model, target):
     folder = ROOT / "extension"
     with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:
         for path in sorted(folder.rglob("*")):
-            if path.is_file():
+            if path.is_file() and _should_include(path.relative_to(folder)):
                 if path.name == "semantic_data.js":
                     archive.writestr(path.name, render(model))
                 else:
@@ -55,16 +56,30 @@ def bundle(model, target):
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", action="store_true", help="Compare local candidate against v0.10")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--candidate", action="store_true", help="Compare local candidate against current policy")
+    group.add_argument("--discourse", action="store_true", help="Compare current policy against v0.10")
+    group.add_argument("--adjudicated", action="store_true", help="Use two independent reviews and adjudication")
     args = parser.parse_args()
+    shield = DanmakuShield(TemporalStore(PRIVATE / "eval.db"))
+    try:
+        await run(shield, args)
+    finally:
+        await shield.llm.aclose()
+
+
+async def run(shield, args):
     packaged = json.loads(MODEL.read_bytes())
     baseline = packaged if args.candidate else None
+    if args.discourse or args.adjudicated:
+        baseline = dict(packaged, legacy=True)
     source = PRIVATE / ("candidate.json" if args.candidate else "precision_model.json")
     if not args.candidate and source.read_bytes() != MODEL.read_bytes():
         raise ValueError("Packaged weights differ from reproduction")
     model = json.loads(source.read_bytes())
+    if baseline is None:
+        model["legacy"] = True
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    shield = DanmakuShield(TemporalStore(PRIVATE / "eval.db"))
     if not getattr(shield.l2_scorer, "available", False):
         raise ValueError("ONNX required")
     results = {}
@@ -78,7 +93,12 @@ async def main():
         return pairs
 
     pooled = [{k: [] for k in ENGINES} for _ in range(2)]
-    for work, train, test in folds(json.loads((TIMED / "timed.json").read_bytes())):
+    if args.adjudicated:
+        from training.review_context import adjudicated, status
+        rows = adjudicated(TIMED)
+    else:
+        rows = json.loads((TIMED / "timed.json").read_bytes())
+    for work, train, test in folds(rows):
         pair = await compare(work, test, fit(train))
         for group, batch in zip(pooled, pair, strict=True):
             for engine in ENGINES:
@@ -100,8 +120,12 @@ async def main():
                 for r in json.loads(raw) if r["label"] != "x"]
         await compare("feedback_training_replay", rows, context_model())
     report = dict(sha256=digest, train=model["train"], hard=model["hard"], reviewed=model["reviewed"],
-                  baseline="0.10.0" if args.candidate else "0.9.0", splits=results)
+                  baseline="0.42.0" if args.candidate else "0.10.0" if baseline else "0.9.0", splits=results)
     output = PRIVATE / ("candidate_metrics.json" if args.candidate else "precision_metrics.json")
+    if args.discourse or args.adjudicated:
+        output = PRIVATE / ("adjudicated_metrics.json" if args.adjudicated else "discourse_metrics.json")
+        report["timed_labels"] = status(TIMED) if args.adjudicated else "AI"
+        report["policy_sha256"] = hashlib.sha256(MODEL.with_name("semantic.json").read_bytes()).hexdigest()
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8", newline="\n")
     if not all(passed(result) for result in results.values()):
         raise ValueError("Regression in replay. Inspect the local report before using this candidate")

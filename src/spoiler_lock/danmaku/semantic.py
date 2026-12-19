@@ -13,6 +13,7 @@ from spoiler_lock.schemas import moment
 _DATA = json.loads(Path(__file__).with_name("semantic.json").read_text(encoding="utf8"))
 # Whole comments only. Patterns share a restricted vocabulary with the browser.
 _CHATTER = re.compile("(?:" + "|".join(_DATA["generic_chatter"].values()) + ")[啊呢呀?!~。…]*", re.I | re.ASCII)
+_SCENE_CHATTER = re.compile("(?:" + _DATA["scene_chatter"] + ")[?]*")
 _WORDS = {word: key for key, words in _DATA["concepts"].items() for word in words}
 _TOKENS = re.compile("|".join(map(re.escape, sorted(_WORDS, key=len, reverse=True))))
 _SYNONYMS = {word: group for group in _DATA["synonyms"] for word in group}
@@ -146,4 +147,6 @@ class SemanticGuard:
                 return "HARD_SPOILER", "结合刚揭晓的场景指向未来事件", 0.9
         if revealed:
             return "SAFE", "仅复述已解锁词条或事件", 0.96
+        if scene and _SCENE_CHATTER.fullmatch(clean):
+            return "SAFE", "当前场景中的物品位置或来源提问", 0.9
         return _retrieve(clean, uncertain)

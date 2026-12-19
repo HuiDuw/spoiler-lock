@@ -612,7 +612,8 @@ def test_v040_four_hub_packs_match_and_protect(tmp_path):
     const { StandaloneEngine } = require('./extension/textcnn_runtime');
     const registry = hub.catalog(require('./extension/assets/registry.json'));
 
-    assert.equal(registry.revision, 10);
+    assert.equal(registry.revision, require('./hub/catalog.json').revision);
+    assert.ok(registry.revision >= 10);
     assert.equal(registry.packs.length, 36);
     assert.equal(hub.match('咒术回战 第二季 第9集', registry.packs).id, 'jujutsu_kaisen_s2');
     assert.equal(hub.match('86 -不存在的战区- 第22集', registry.packs).id, 'eighty_six_s1');

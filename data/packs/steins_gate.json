@@ -1,6 +1,7 @@
 {
   "schema_version": 2,
   "events": [
+    {"id":"identity_12","kind":"identity","revealed_at_ep":12,"groups":[["桐生萌郁","萌郁"],["Rounder"],["闪光的指压师"]],"entity_ids":["moeka","rounder"]},
     {"id":"identity_14","kind":"identity","revealed_at_ep":14,"groups":[["铃羽","打工战士"],["约翰提托","约翰·提托","约翰・提托","John Titor","JohnTitor"]]},
     {"id":"identity_20","kind":"identity","revealed_at_ep":20,"groups":[["店长","天王寺"],["FB"]]}
   ],

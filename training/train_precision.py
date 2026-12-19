@@ -58,7 +58,10 @@ async def main():
     shield = DanmakuShield(TemporalStore(PRIVATE / "train.db"))
     if not getattr(shield.l2_scorer, "available", False):
         raise ValueError("ONNX model required for mining")
-    hard = await mine(shield, pairs)
+    try:
+        hard = await mine(shield, pairs)
+    finally:
+        await shield.llm.aclose()
     feedback = []
     if args.reviewed:
         from training.feedback import reviewed_pairs

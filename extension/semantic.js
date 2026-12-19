@@ -3,6 +3,7 @@
   const node = typeof module !== "undefined" && module.exports;
   const data = node ? require("./semantic_data") : root.SpoilerSemanticData;
   const chatter = new RegExp("^(?:" + Object.values(data.generic_chatter).join("|") + ")[啊呢呀?!~。…]*$", "i");
+  const sceneChatter = new RegExp("^(?:" + data.scene_chatter + ")[?]*$", "u");
   function isChatter(compact) {
     return compact.length <= 48 && chatter.test(compact);
   }
@@ -107,22 +108,44 @@
     throw new Error("Invalid precision model");
   }
 
+  const speech = Object.fromEntries(Object.entries(data.discourse).map(([name, pattern]) =>
+    [name, new RegExp(pattern, name === "ordinary" ? "gu" : "u")]));
+  function ordinary(clean, flags, ctx) {
+    const any = (set, ...names) => names.some(k => set.has(k));
+    if (Array.from(clean).length > 36 || any(flags, "future_ep", "known_ep", "change")) return false;
+    const tail = clean.replace(speech.ordinary, "");
+    if (speech.veto.test(tail) || any(features(tail), "death", "turn", "traitor", "reveal",
+      "payoff", "knowing", "scarce", "last", "reader")) return false;
+    const rest = ctx.describe(tail, 1).flags;
+    if (any(rest, "change", "prediction", "future_ep", "known_ep")) return false;
+    if (rest.has("hint") && (!tail.includes("剧透") || !tail.includes("弹幕")
+      || ctx.describe(tail.replaceAll("剧透", ""), 1).flags.has("hint"))) return false;
+    if (rest.has("ending_event")) {
+      return !any(rest, "ahead", "ending", "hint") && /要是我|换成我|换作我|假如我|如果我/.test(tail)
+        && !/被|真|了|以后/.test(tail);
+    }
+    if (speech.question.test(tail) || speech.commentary.test(tail)) return true;
+    return tail !== clean && !any(rest, "ahead", "ending", "hint");
+  }
+
   function release(text) {
     const n = Array.from(text).length;
     if (!precision || n < 4 || n > 96) return null;
     const ctx = node ? require("./context") : root.SpoilerContext;
     const clean = cleanText(text);
     const {flags} = ctx.describe(clean, 1);
-    if (precision.veto.some(k => flags.has(k)) || precision.preserve.some(w => clean.includes(w))) return null;
-    if ((flags.has("ending") || flags.has("prediction")) &&
-        !["hypothesis", "reaction", "meta", "schedule"].some(k => flags.has(k))) return null;
+    const veto = precision.veto.some(k => flags.has(k)) || precision.preserve.some(w => clean.includes(w))
+      || ((flags.has("ending") || flags.has("prediction")) &&
+        !["hypothesis", "reaction", "meta", "schedule"].some(k => flags.has(k)));
+    const second = !precision.legacy && ordinary(clean, flags, ctx);
+    if (veto && !second) return null;
     const vector = vectorize(text);
-    if (score(text, vector) > precision.risk_ceiling) return null;
+    if (score(text, vector) > (second ? -4 : precision.risk_ceiling)) return null;
     for (const name of ctx.describe(text, 0).flags) vector.set(bucket("cue:" + name), 3);
     if (![...vector.keys()].some(i => precisionWeights[i] < 0 && i !== PAD_START && i !== PAD_END)) return null;
     let total = precision.bias;
     for (const [index, x] of vector) total += precisionWeights[index] * x;
-    if (total > precision.low) return null;
+    if (total > precision.low && !(second && total <= -32)) return null;
     return Number((1 / (1 + Math.exp(total / precision.scale))).toFixed(4));
   }
 
@@ -214,6 +237,8 @@
         if (location || person) return hard("结合刚揭晓的场景指向未来事件", 0.9);
       }
       if (revealed) return {label: "SAFE", reason: "仅复述已解锁词条或事件", confidence: 0.96};
+      if (scene && sceneChatter.test(clean))
+        return {label: "SAFE", reason: "当前场景中的物品位置或来源提问", confidence: 0.9};
       return retrieve(clean, uncertain);
     };
   }

@@ -1,5 +1,5 @@
 {
-  "revision": 10,
+  "revision": 11,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
@@ -130,7 +130,7 @@
       "edition": "TV 第三季 · 13 集"
     },
     "steins_gate": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "edition": "TV 本篇 · 不含续作",
       "aliases": [
         "Steins;Gate",

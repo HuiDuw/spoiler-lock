@@ -90,6 +90,9 @@ def main():
         dest: json.dumps(registry, ensure_ascii=False, indent=2) + "\n",
         ASSETS / "pack_coverage.json": json.dumps(coverage, sort_keys=True, indent=2) + "\n",
         ASSETS / "hub_seed.json": (ROOT / f"hub/packs/{SEED}.json").read_text(encoding="utf8"),
+        ASSETS / "packs_bundle.json": json.dumps({
+            p.stem: json.loads(p.read_bytes()) for p in sorted((ROOT / "data/packs").glob("*.json"))
+        }, ensure_ascii=False),
     }
     if len(outputs[dest].encode("utf-8")) > 1024 * 1024:
         raise ValueError("目录超过浏览器 1 MiB 限制")

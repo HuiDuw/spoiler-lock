@@ -222,7 +222,7 @@
       }));
       const useRisk = enableSemantic && riskMode !== "off" && !pack;
       const contextual = useRisk && useContext && positionMs != null ? context.classify(items, safeEp, useHistory) : null;
-      const check = enableSemantic && semantic.createGuard(safeEp, futureTerms, events,
+      const check = enableSemantic && semantic.createGuard(safeEp, futureTerms, (pack?.events || []).map(rule => ({rule})),
         positionMs == null ? [] : pack?.facts || [], visible);
       const decisions = [];
       let blockedCount = 0;
