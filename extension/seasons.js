@@ -47,7 +47,7 @@
     return preferences(next);
   }
 
-  function genreIndex(snapshot) {
+  function genreIndex(snapshot, supplemented = new Set()) {
     const result = new Map();
     if (!snapshot?.groups || !Array.isArray(snapshot.items)) return result;
     for (const row of snapshot.items) {
@@ -57,6 +57,16 @@
       const tags = genres.filter(tag => Array.isArray(snapshot.groups[tag]) &&
         ids.some(id => Number.isInteger(id) && snapshot.groups[tag].includes(id)));
       if (tags.length) result.set(sid,tags);
+    }
+    const extra = snapshot.supplement?.items;
+    if (Array.isArray(extra)) for (const row of extra) {
+      if (!Array.isArray(row)) continue;
+      const [sid,labels] = row;
+      if (!Number.isInteger(sid) || result.has(sid) || !Array.isArray(labels)) continue;
+      const tags = genres.filter(tag => labels.includes(tag));
+      if (!tags.length || tags.length !== labels.length) continue;
+      result.set(sid,tags);
+      supplemented.add(sid);
     }
     return result;
   }
@@ -127,6 +137,7 @@
     const prefs = preferences(state.preferences);
     const {series,weekdays,favorites,tracked} = profile(catalog,state,prefs);
     const counts = Array(7).fill(0), results = [];
+    const genreCounts = Object.fromEntries(genres.map(tag => [tag,0]));
     const q = norm(query);
     let owned = 0, interests = 0, unknown = 0, available = 0, dismissed = 0, tagged = 0;
     for (const entry of catalog.seasons.get(season) || []) {
@@ -135,6 +146,7 @@
       const vote = prefs.votes[item.id] || null;
       if (saved) owned++;
       if (entry.genres.length) tagged++;
+      for (const tag of entry.genres) genreCounts[tag]++;
       if (hide && saved || q && !names.some(n => n.includes(q)) && q !== String(item.id)) continue;
       if (sort === "match" && !q && vote === "avoid") {
         if (day === null || day === weekday) dismissed++;
@@ -191,7 +203,7 @@
       return a.item.start.localeCompare(b.item.start) || a.item.id-b.item.id;
     });
     return {counts,results:sort === "match" && !q ? diversify(results) : results,
-      owned,available,unknown,interests,dismissed,tagged};
+      owned,available,unknown,interests,dismissed,tagged,genreCounts};
   }
   const api = {quarter,name,prepare,browse,genres,genreIndex,preferences,change,count,pageSize};
   root.WatchSeasons = api;

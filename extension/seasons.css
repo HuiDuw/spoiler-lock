@@ -40,6 +40,9 @@
 .prefChips {display:flex;gap:7px;flex-wrap:wrap}
 .prefChips button {padding:6px 12px;border-radius:18px;color:var(--muted);font-size:13px}
 .prefChips button[aria-pressed=true] {color:white;background:var(--teal);border-color:var(--teal)}
+#prefGenres button {display:inline-flex;align-items:baseline;gap:6px;padding-inline:10px}
+#prefGenres span {font:600 12px/1.2 system-ui;font-variant-numeric:tabular-nums}
+#prefGenres button:not([aria-pressed=true]) span {color:var(--teal)}
 #prefCoverage {margin-top:10px}
 #prefQuery {width:100%;margin-bottom:8px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);font-size:14px}
 #prefPages {margin-top:8px;gap:5px}
@@ -84,6 +87,8 @@
   #seasonDays b {font-size:18px}
 }
 @media(max-width:590px) {
+  #prefGenres {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #prefGenres button {padding-inline:7px;gap:2px;justify-content:space-between}
   .views {justify-content:flex-start;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:2px 8px;margin-bottom:14px}
   .views a {padding:5px 2px;white-space:nowrap}
   .seasonTop {gap:5px}

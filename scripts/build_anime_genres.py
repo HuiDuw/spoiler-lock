@@ -1,10 +1,10 @@
-"""Build a small, auditable genre index from a Wikidata SPARQL JSON result.
+"""Build an offline genre index from Wikidata and separately reviewed program guides.
 
 SELECT DISTINCT ?item ?bangumi ?genre WHERE {
   ?item wdt:P5732 ?bangumi ; wdt:P136 ?genre .
 }
 
-No title matching or online requests. Keep only IDs and approved broad labels.
+No fuzzy matching or online requests. Keep only IDs and approved broad labels.
 """
 import argparse
 import hashlib
@@ -12,10 +12,13 @@ import json
 import re
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
-ASSETS = Path(__file__).resolve().parents[1] / "extension" / "assets"
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "extension" / "assets"
 DEST = ASSETS / "anime_genres.json"
+REVIEWS = ROOT / "data" / "catalog" / "genre_reviews.json"
 GROUPS = {
     "奇幻": (15637301, 752321, 794912, 1188977, 98526245, 1080374, 132311, 326439),
     "科幻": (5366020, 174526, 904447, 1080374, 905770, 1077883, 468478, 24925),
@@ -76,9 +79,51 @@ def build(raw, index):
     }
 
 
+def supplement(index, primary, reviews):
+    """Require both a stable subject ID and an exact title for the reviewed edition."""
+    titles = {row[0]: row[1] for row in index["items"]}
+    known = {row[0] for row in primary["items"]}
+    seen, rows = set(), []
+    for review in reviews:
+        if not isinstance(review, dict) or set(review) != {"id", "title", "source", "basis", "genres"}:
+            raise ValueError("题材补录字段不完整或有额外字段")
+        sid, tags = review["id"], review["genres"]
+        if type(sid) is not int or sid in seen or review["title"] not in titles.get(sid, ()):
+            raise ValueError(f"题材补录条目重复或版本不匹配：{sid}")
+        seen.add(sid)
+        if (not isinstance(tags, list) or not tags or any(not isinstance(g, str) or g not in GROUPS for g in tags)
+                or len(tags) != len(set(tags))):
+            raise ValueError(f"题材补录标签无效：{sid}")
+        basis, source = review["basis"], review["source"]
+        if not isinstance(basis, str) or not basis.strip() or len(basis) > 80:
+            raise ValueError(f"题材补录缺少简短依据：{sid}")
+        url = urlsplit(source) if isinstance(source, str) else None
+        if (not url or url.scheme != "https" or not url.hostname or url.username is not None
+                or url.password is not None or any(c.isspace() for c in source)):
+            raise ValueError(f"题材补录来源地址无效：{sid}")
+        # A later Wikidata snapshot may now cover this ID. Never merge or double count it.
+        if sid not in known:
+            rows.append([sid, [genre for genre in GROUPS if genre in tags]])
+    return {"source": REVIEWS.relative_to(ROOT).as_posix(), "items": sorted(rows)}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("snapshot", type=Path, help="SPARQL JSON results")
-    data = build(parser.parse_args().snapshot.read_bytes(), json.loads((ASSETS / "anime_index.json").read_bytes()))
-    DEST.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf8", newline="\n")
-    print(len(data["items"]), "subjects,", DEST.stat().st_size, "bytes")
+    parser.add_argument("snapshot", nargs="?", type=Path, help="SPARQL JSON results, omit to reuse the bundled Wikidata rows")
+    parser.add_argument("--check", action="store_true", help="Check the generated file without writing")
+    args = parser.parse_args()
+    index = json.loads((ASSETS / "anime_index.json").read_bytes())
+    if args.snapshot:
+        data = build(args.snapshot.read_bytes(), index)
+    else:
+        data = json.loads(DEST.read_bytes())
+        if data["index_sha256"] != index["sha256"] or data["groups"] != {k: list(v) for k, v in GROUPS.items()}:
+            raise SystemExit("番表或题材分组有变动，请提供 SPARQL JSON 重新构建")
+    data["supplement"] = supplement(index, data, json.loads(REVIEWS.read_bytes()))
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+    if args.check:
+        if DEST.read_text(encoding="utf8") != text:
+            raise SystemExit("题材索引已过期，请运行 python scripts/build_anime_genres.py")
+    else:
+        DEST.write_text(text, encoding="utf8", newline="\n")
+    print(len(data["items"]), "Wikidata +", len(data["supplement"]["items"]), "supplemental,", DEST.stat().st_size, "bytes")

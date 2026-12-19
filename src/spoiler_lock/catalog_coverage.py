@@ -19,9 +19,17 @@ def genre_coverage(assets: Path) -> dict:
         works.add(work)
     if not tagged:
         raise ValueError("题材索引为空")
+    wikidata = len(tagged)
+    for sid, labels in genres["supplement"]["items"]:
+        if (sid not in subjects or sid in tagged or not labels or not isinstance(labels, list)
+                or len(labels) != len(set(labels)) or not set(labels) <= genres["groups"].keys()):
+            raise ValueError("题材补录存在重复、未知或无效的编号或标签")
+        tagged.add(sid)
     return {
         "subjects": len(subjects),
         "tagged": len(tagged),
+        "wikidata": wikidata,
+        "supplemented": len(tagged) - wikidata,
         "groups": len(genres["groups"]),
         "percent": round(100 * len(tagged) / len(subjects), 1),
     }

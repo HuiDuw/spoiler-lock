@@ -6,6 +6,7 @@ globalThis.drawSeason = (() => {
   const heading = $("seasonLabel"), grid = $("seasonList"), choose = $("seasonSelect");
   const panel = $("seasonPrefs"), feedback = $("seasonFeedback");
   const markQuery = $("prefQuery"), markList = $("prefVotes"), marksPerPage = 20;
+  const supplemented = new Set();
   let markPage = 0;
   let clearBefore = null, lastVote = null;
   const rating = {like:"感兴趣",avoid:"不感兴趣"};
@@ -77,6 +78,7 @@ globalThis.drawSeason = (() => {
       savePreference({field,id,before,value:!before},`${before ? "已取消" : "已选择"}${label}`);
     });
     el.dataset.option = String(id);
+    if (field === "genres") el.append(node("span","0"));
     return el;
   }
   $("prefDays").append(...[1,2,3,4,5,6,0].map(id => chip("days",id,days[id])));
@@ -189,7 +191,11 @@ globalThis.drawSeason = (() => {
     meta.append(node("strong",date+" 开播"),node("span",time ? days[weekday]+" "+time : "周播时间待定"));
     el.append(meta,node("h2",item.title));
     if (item.original && item.original !== item.title) el.append(node("small",item.original));
-    if (genres.length) el.append(node("small",genres.join(" · "),"seasonGenres"));
+    if (genres.length) {
+      const labels = node("small",genres.join(" · "),"seasonGenres");
+      labels.title = "题材来源 · " + (supplemented.has(item.id) ? "作品资料补录" : "Wikidata");
+      el.append(labels);
+    }
     for (const text of reasons) el.append(node("p",text,"seasonWhy"));
     const foot = node("div",null,"row seasonActions");
     const more = button("资料 #"+item.id,async () => {
@@ -252,14 +258,23 @@ globalThis.drawSeason = (() => {
     $("nextSeason").disabled = pos === 0;
     $("currentSeason").disabled = !catalog.seasons.has(current) || current === season;
     const sort = $("seasonSort").value;
-    const {results,counts,available,owned,interests,unknown,dismissed,tagged} =
+    const {results,counts,available,owned,interests,unknown,dismissed,tagged,genreCounts} =
       seasons.browse(catalog,{rows,sources,statuses,notes,plans,preferences:seasonPreferences},
       {season,day:selectedDay,sort,query:$("seasonQuery").value.trim(),hide:$("seasonHide").checked});
-    const total = catalog.seasons.get(season).length;
+    const entries = catalog.seasons.get(season), total = entries.length;
+    const extra = entries.filter(row => supplemented.has(row.item.id)).length;
     $("seasonIntro").textContent = `收录 ${total} 部 · 已追 ${owned} 部`+
       (!catalog.seasons.has(current) ? " · 本季未收录，显示所选季度" : "");
-    const coverage = `本季 ${total} 部中有 ${tagged} 部收录题材。缺少标签的作品仍会按其他线索推荐。`;
-    $("seasonCoverage").textContent = $("prefCoverage").textContent = coverage;
+    const coverage = `本季 ${total} 部中有 ${tagged} 部收录题材。` +
+      (tagged ? `Wikidata ${tagged-extra} 部，作品资料补录 ${extra} 部。` : "") +
+      (tagged < total ? "缺少标签的作品仍会按其他线索推荐。" : "");
+    $("seasonCoverage").textContent = coverage;
+    $("prefCoverage").textContent = "数字为本季各题材的作品数，可跨季选择。" + coverage;
+    for (const chip of $("prefGenres").children) {
+      const genre = chip.dataset.option;
+      chip.lastElementChild.textContent = genreCounts[genre];
+      chip.setAttribute("aria-label",`${genre}，本季 ${genreCounts[genre]} 部`);
+    }
     renderPreferences();
     $("seasonDays").replaceChildren(renderDay(null,"全部",available),
       ...[1,2,3,4,5,6,0].map(i => renderDay(i,days[i],counts[i])),renderDay(-1,"待定",unknown));
@@ -295,8 +310,8 @@ globalThis.drawSeason = (() => {
   let ready = false, topics;
   const genresReady = fetch("assets/anime_genres.json").then(r => r.json()).catch(() => null);
   Promise.all([catalogReady,genresReady]).then(([digest,data]) => {
-    if (digest && data?.index_sha256 === digest) topics = seasons.genreIndex(data);
-  }).catch(() => { topics = new Map(); }).finally(() => { ready = true; draw(); });
+    if (digest && data?.index_sha256 === digest) topics = seasons.genreIndex(data,supplemented);
+  }).catch(() => { topics = new Map(); supplemented.clear(); }).finally(() => { ready = true; draw(); });
   window.addEventListener("hashchange",() => {
     if ($("seasonView").hidden) { panel.close(); dismissFeedback(); }
   });

@@ -302,7 +302,8 @@ def render_markdown_report(summary: dict) -> str:
         "",
         "有事实记录仅表示该集至少收录一条 `facts`，无法衡量剧情完整度、问答准确率或弹幕保护效果。运行 `spoiler-lock list-packs --gaps` 查看各作品缺少事实的集号。",
         "",
-        "题材覆盖统计随扩展分发的离线番表，不能据此判断推荐是否符合用户兴趣。无标签的作品仍参与排序。详见[数据来源与权限](WATCHLIST.md#数据来源与权限)。",
+        f"题材标签中有 {genres['wikidata']:,} 部来自 Wikidata，另有 {genres['supplemented']} 部依据作品资料补录。"
+        "覆盖率只统计随扩展分发的离线番表，不能据此判断推荐是否符合用户兴趣。无标签的作品仍参与排序。详见[数据来源与权限](WATCHLIST.md#数据来源与权限)。",
         "",
         "---",
         "",
@@ -344,7 +345,7 @@ def render_markdown_report(summary: dict) -> str:
         f"| `extension/assets/registry.json` | {budget.get('registry_json_kb') or '-'} | Hub r{summary['hub_revision']} 全量 {summary['hub_pack_count']} 部目录元数据与校验和 |",
         f"| `extension/assets/pack_coverage.json` | {budget.get('pack_coverage_kb') or '-'} | 按包摘要索引的剧情事实集数 |",
         f"| `extension/assets/anime_index.json` | {budget.get('anime_index_kb') or '-'} | 离线番剧检索索引 |",
-        f"| `extension/assets/anime_genres.json` | {budget.get('anime_genres_kb') or '-'} | 按 Bangumi 编号关联的 Wikidata 题材索引 |",
+        f"| `extension/assets/anime_genres.json` | {budget.get('anime_genres_kb') or '-'} | 按 Bangumi 编号关联的 Wikidata 题材与补录标签 |",
         "",
         "---",
         "",

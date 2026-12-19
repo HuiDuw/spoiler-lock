@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from scripts.build_anime_genres import ALLOWED, ASSETS, DEST, GROUPS, build
+from scripts.build_anime_genres import ALLOWED, ASSETS, DEST, GROUPS, REVIEWS, build, supplement
 from spoiler_lock.catalog_coverage import genre_coverage
 from spoiler_lock.config import PROJECT_ROOT
 
@@ -34,12 +34,43 @@ def test_genres_are_unambiguous_and_use_public_ids_only():
     assert all(g and set(g) <= ALLOWED and g == sorted(set(g)) for g in tags)
 
 
+def test_supplement_is_bound_to_the_exact_edition_and_never_overrides_wikidata():
+    snapshot = json.loads(DEST.read_bytes())
+    index = json.loads((ASSETS / "anime_index.json").read_bytes())
+    reviews = json.loads(REVIEWS.read_bytes())
+    generated = supplement(index, snapshot, reviews)
+    assert snapshot["supplement"] == generated
+    assert len(generated["items"]) >= 100
+    assert all("https://" not in str(item) for item in generated["items"])
+    assert not {s for s, _ in generated["items"]} & {row[0] for row in snapshot["items"]}
+    local = {"items": [[1, ["海岸 第一季", "Coast S1"]], [2, ["海岸 第二季"]]]}
+    row = {"id": 1, "title": "Coast S1", "genres": ["校园"], "basis": "社团活动",
+           "source": "https://example.org/season1"}
+    assert supplement(local, {"items": []}, [row])["items"] == [[1, ["校园"]]]
+    assert supplement(local, {"items": [[1, 5, [100]]]}, [row])["items"] == []
+    for change in ({"id": 2}, {"title": "Coast"}, {"genres": []}, {"genres": ["校园", "校园"]},
+                   {"genres": ["不支持"]}, {"source": "file:///a"}, {"basis": ""}, {"extra": 2}):
+        with pytest.raises(ValueError):
+            supplement(local, {"items": []}, [dict(row, **change)])
+    with pytest.raises(ValueError, match="重复"):
+        supplement(local, {"items": []}, [row, row])
+
+
 def test_coverage_detects_stale_or_ambiguous_genre_assets(tmp_path):
     (tmp_path / "anime_index.json").write_text(json.dumps({"sha256": "v1", "items": [[1], [2]]}))
-    snapshot = {"index_sha256": "v1", "groups": {"音乐": [100]}, "items": [[1, 10, [100]]]}
+    snapshot = {"index_sha256": "v1", "groups": {"音乐": [100]}, "items": [[1, 10, [100]]],
+                "supplement": {"items": []}}
     path = tmp_path / "anime_genres.json"
     path.write_text(json.dumps(snapshot))
-    assert genre_coverage(tmp_path) == {"subjects": 2, "tagged": 1, "groups": 1, "percent": 50.0}
+    assert genre_coverage(tmp_path) == {
+        "subjects": 2, "tagged": 1, "wikidata": 1, "supplemented": 0, "groups": 1, "percent": 50.0,
+    }
+    path.write_text(json.dumps(dict(snapshot, supplement={"items": [[2, ["音乐"]]]})))
+    assert genre_coverage(tmp_path)["percent"] == 100
+    for bad in [[1, ["音乐"]], [2, ["其他"]], [3, ["音乐"]], [2, []]]:
+        path.write_text(json.dumps(dict(snapshot, supplement={"items": [bad]})))
+        with pytest.raises(ValueError, match="补录"):
+            genre_coverage(tmp_path)
     path.write_text(json.dumps(dict(snapshot, index_sha256="v2")))
     with pytest.raises(ValueError, match="不匹配"):
         genre_coverage(tmp_path)
@@ -55,7 +86,20 @@ def test_recommendation_evidence_diversity_and_stale_changes():
     require('./extension/catalog');
     const S = require('./extension/seasons'), raw = require('./extension/assets/anime_genres.json');
     assert.deepEqual(S.genres,Object.keys(raw.groups));
-    assert.equal(S.genreIndex(raw).size,raw.items.length);
+    const added = new Set(), genres = S.genreIndex(raw,added);
+    assert.equal(genres.size,raw.items.length+raw.supplement.items.length);
+    assert.equal(added.size,raw.supplement.items.length);
+    const bundled = S.prepare(AnimeCatalog.index(require('./extension/assets/anime_index.json').items),genres);
+    const autumn = S.browse(bundled,{rows:[],preferences:{genres:["运动"]}},{season:2026*4+3});
+    assert.equal(autumn.tagged,autumn.available);
+    assert.ok(autumn.available>=82);
+    assert.ok(autumn.results[0].reasons.includes("偏好题材 · 运动"));
+    assert.ok(added.has(555605) && genres.get(555605).includes("运动"));
+    assert.equal(autumn.genreCounts["运动"],autumn.results.filter(r=>r.genres.includes("运动")).length);
+    assert.deepEqual(autumn.genreCounts,S.browse(bundled,{rows:[]},{season:2026*4+3,day:1,query:"555605"}).genreCounts);
+    const collision = {groups:{"悬疑":[1]},items:[[1,100,[1]]],
+      supplement:{items:[[1,["运动"]],[2,["其他"]],[3,["日常"]],null]}};
+    assert.deepEqual(S.genreIndex(collision),new Map([[1,["悬疑"]],[3,["日常"]]]));
     assert.deepEqual(S.genreIndex({groups:{"悬疑":[1]},items:[null,[],[1,100,[1]],[2,101,"1"]]}),
       new Map([[1,["悬疑"]]]));
     const now = new Date(2026,0,2), season = S.quarter(now);
@@ -136,7 +180,8 @@ def test_preferences_across_tabs_undo_locate_and_clear(center):
     for tab in (page, other):
         expect(tab.locator(day)).to_have_attribute("aria-pressed", "true")
         expect(tab.locator(topic)).to_have_attribute("aria-pressed", "true")
-        expect(tab.locator("#prefCoverage")).to_contain_text("部收录题材")
+        expect(tab.locator("#prefCoverage")).to_contain_text("作品资料补录")
+        expect(tab.locator('#prefGenres [data-option="运动"] span')).to_have_text("3")
         tab.click("#closeSeasonPrefs")
     card = page.locator(".seasonCard").nth(3)
     subject = card.get_attribute("data-subject")
@@ -233,6 +278,7 @@ def test_unavailable_genre_snapshot_preserves_shelf_and_other_signals(center, tm
     page.select_option("#seasonSelect", str(2026 * 4 + 3))
     page.click("#openSeasonPrefs")
     expect(page.locator("#prefCoverage")).to_contain_text("有 0 部收录题材")
+    expect(page.locator('#prefGenres [data-option="运动"] span')).to_have_text("0")
     page.click('#prefDays [data-option="1"]')
     expect(page.locator('#prefDays [data-option="1"]')).to_have_attribute("aria-pressed", "true")
     page.click("#closeSeasonPrefs")

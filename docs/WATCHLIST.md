@@ -52,7 +52,15 @@
 - **看懂推荐理由**，卡片会说明匹配的题材、星期或相似番名。高分指 8 分及以上。至少两部不同的高分或感兴趣作品有共同题材时，才据此推断兴趣。搁置、弃番、低于 6 分或标为不感兴趣的记录不参与推断。手动排期也会提供星期线索。没有匹配时按开播日距今天的远近排列，前 18 部尽量分散相似番名。同名、续作各有独立编号。
 - **管理偏好**，切换到按日期或番名排序可停用个性化排序。「重置筛选」只重置当前季度的筛选和排序。「推荐偏好 → 清空偏好」确认后才会移除常看星期、喜欢的题材和全部作品标记，保留片单、评分和排期。这些显式偏好只存本机，不进入备份、同步或试用导出。
 
-「推荐依据」和「推荐偏好」显示所选季度的题材覆盖数。当前离线索引有 6,111 部，其中 1,703 部带题材，覆盖 27.9%。各季度差别较大，例如 2026 年秋季 82 部中有 12 部带题材。没有标签的作品仍会参考星期、片单、作品标记和开播日。
+「推荐偏好」里每个题材旁边的数字表示所选季度的作品数，不受搜索、星期筛选和「隐藏已追」影响。一部作品可有多个题材，不能将各项相加计算总数。本季数量为 0 的题材也可选，偏好会保留到其他季度。没有标签的作品仍会参考星期、片单、作品标记和开播日。
+
+「推荐依据」和「推荐偏好」会分别显示两种来源的覆盖数。下表只统计当前离线快照，后续季度会继续增加条目。题材是宽泛的选番参考，系列介绍不一定涵盖每一季的变化。
+
+| 番表范围 | Wikidata | 作品资料补录 | 有标签 / 已收录 |
+| --- | ---: | ---: | ---: |
+| 2026 年秋季 | 12 | 70 | 82 / 82 |
+| 2027 年冬季 | 2 | 31 | 33 / 34 |
+| 全部季度 | 1,703 | 101 | 1,804 / 6,111（29.5%） |
 
 季度按离线索引中的开播日期划分，缺少日期的作品仍可在「搜番追番」中查找。周播时刻按设备时区显示，缺失时归入「待定」。延期、特番和平台上架时间请另行核对。
 
@@ -108,7 +116,7 @@
 
 索引由 [bangumi-data](https://github.com/bangumi-data/bangumi-data) 的 [dist/data.json](https://raw.githubusercontent.com/bangumi-data/bangumi-data/master/dist/data.json) 改编，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。2026-12-13 使用的快照摘要保存在 `extension/assets/anime_index.json` 的 `sha256` 字段。索引筛选有 Bangumi ID 的 TV 和网络动画，按条目合并名称，提取可用的 B 站媒体 ID、开播日期、周播周期和结束日期。维护者可下载快照后运行 `python scripts/build_anime_index.py path/to/data.json` 重建。扩展不在运行时下载索引。
 
-题材使用 [Wikidata 的结构化数据](https://www.wikidata.org/wiki/Wikidata:Licensing)（CC0）。维护者可在 [Wikidata Query Service](https://query.wikidata.org/) 运行下列查询，将结果下载为 SPARQL JSON 后执行 `python scripts/build_anime_genres.py path/to/results.json`。
+题材的第一份来源是 [Wikidata 的结构化数据](https://www.wikidata.org/wiki/Wikidata:Licensing)（CC0）。维护者可在 [Wikidata Query Service](https://query.wikidata.org/) 运行下列查询，将结果下载为 SPARQL JSON 后执行 `python scripts/build_anime_genres.py path/to/results.json`。
 
 ```sparql
 SELECT DISTINCT ?item ?bangumi ?genre WHERE {
@@ -116,7 +124,11 @@ SELECT DISTINCT ?item ?bangumi ?genre WHERE {
 }
 ```
 
-脚本按 Bangumi 编号精确关联，排除结果中一对多和多对一的编号，只将指定的题材编号归入 17 个大类。不会从番名或剧情推测标签。`extension/assets/anime_genres.json` 保留作品和题材的 Wikidata 编号、分组规则、查询结果摘要 `sha256` 和番表来源摘要 `index_sha256`。数据源会更新，重新查询的结果可能不同。刷新番表后请一并重建题材索引，运行 `spoiler-lock doctor --json` 检查 `genre_coverage`。扩展只读随包分发的文件，文件缺失或番表来源摘要不匹配时会跳过题材推荐。
+脚本按 Bangumi 编号精确关联，排除查询结果中一对多和多对一的编号，将指定的题材编号归入 17 个大类。`extension/assets/anime_genres.json` 的 `items`、`source`、`license` 和 `sha256` 对应 Wikidata 数据，`groups` 是项目使用的分组规则，`index_sha256` 指向番表来源摘要。
+
+第二份来源是[作品资料补录清单](../data/catalog/genre_reviews.json)。根据动画官网、播出方、出版社或制作方的公开介绍整理宽泛题材。清单列出每条的 Bangumi 编号、原名、分类依据和出处，部分链接包含剧情。构建时同时核对编号和原名，只将 Wikidata 缺少的条目写入 `supplement.items`，保留编号和题材，不包含介绍正文、来源网址或剧照。后续 Wikidata 已覆盖的条目自动退出补录部分。没有合适类别时可留空，例如美食旅行类作品。
+
+仅修改补录清单时可运行 `python scripts/build_anime_genres.py` 复用已有的 Wikidata 快照。使用 `python scripts/build_anime_genres.py --check` 检查生成结果，用 `spoiler-lock doctor --json` 查看 `genre_coverage`。刷新番表或修改分组后需要提供 SPARQL JSON 重新构建。数据源会更新，重新查询的结果可能不同。扩展只读随包分发的文件，文件缺失或番表来源摘要不匹配时会跳过题材推荐。
 
 联网搜索和补全使用 [Bangumi v0](https://github.com/bangumi/server/blob/master/openapi/v0.yaml)。输入时只查询本地，点击联网查询、刷新或开启自动刷新时才申请 `https://api.bgm.tv/*` 权限。搜索发送输入框中的查询词，补全发送条目 ID 与分页参数，请求不带账号 Cookie、片单或播放历史。定期刷新也只发送已开启作品的条目 ID 及分页参数。扩展只存选定条目的必要字段，不存剧情简介、封面或分集标题。可在浏览器扩展设置中撤销站点访问权限。搜索失败或拒绝授权不影响已保存资料。点击「去 B 站核对」会正常访问对应媒体页面，静态链接可能失效。
 
