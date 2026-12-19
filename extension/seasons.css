@@ -23,6 +23,38 @@
 .seasonSummary summary {cursor:pointer;color:var(--teal);font-weight:600}
 .seasonSummary details[open] {max-width:460px;background:white;padding:10px 14px}
 .seasonSummary details[open] p {margin-top:6px}
+#openSeasonPrefs {color:var(--teal);background:var(--mint);border-color:#badccf}
+#openSeasonPrefs:hover {border-color:var(--teal)}
+#seasonFeedback {
+  position:sticky;top:10px;z-index:2;display:flex;gap:10px;align-items:center;margin:12px 0;
+  padding:9px 14px;border-radius:12px;color:white;background:#173d36;box-shadow:0 5px 18px #143c351f;font-size:14px
+}
+#seasonFeedback span {flex:1;overflow-wrap:anywhere}
+#seasonFeedback button {flex-shrink:0;padding:3px 9px;border:0;color:white;background:transparent}
+#seasonFeedback button:hover {background:#ffffff22}
+#seasonFeedback #undoSeasonVote {color:#ffbe9e}
+#seasonPrefs {width:min(570px,94vw);max-height:88vh;overflow-wrap:anywhere}
+#seasonPrefs::backdrop {background:#0c272559}
+#seasonPrefs>p {margin-top:10px;color:var(--muted);font-size:14px}
+#seasonPrefs h3 {font-size:15px;margin:19px 0 9px}
+.prefChips {display:flex;gap:7px;flex-wrap:wrap}
+.prefChips button {padding:6px 12px;border-radius:18px;color:var(--muted);font-size:13px}
+.prefChips button[aria-pressed=true] {color:white;background:var(--teal);border-color:var(--teal)}
+#prefCoverage {margin-top:10px}
+#prefQuery {width:100%;margin-bottom:8px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);font-size:14px}
+#prefPages {margin-top:8px;gap:5px}
+#prefPages button {font-size:13px;padding:4px 9px;flex-shrink:0}
+#prefPages small {text-align:center;font-variant-numeric:tabular-nums}
+#prefVotes {max-height:22vh;overflow:auto;overscroll-behavior:contain}
+#prefVotes .row {padding:6px 0;border-top:1px solid var(--line);font-size:14px;flex-wrap:nowrap}
+#prefVotes button,#prefVotes small {flex-shrink:0}
+#prefVotes button {padding:4px 9px;font-size:13px}
+#prefVotes span,#prefVotes .locateSeason {flex:1;min-width:0}
+#prefVotes .locateSeason {color:var(--teal);border:0;text-align:left;overflow-wrap:anywhere;padding:4px}
+.prefFooter {margin-top:20px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+#prefStatus {color:var(--teal);font-size:13px;flex:1 1 120px}
+#clearSeasonPrefs {color:#993d23}
+#clearSeasonPrefs:enabled:hover {background:#fff2eb;border-color:#d5967f}
 #seasonList {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
 #seasonList .empty {grid-column:1/-1}
 #seasonList .seasonCard {
@@ -33,6 +65,13 @@
 .seasonCard > div:first-child strong {color:var(--teal)}
 .seasonCard h2 {font-size:18px;line-height:1.45}
 .seasonWhy {font-size:12px;color:var(--teal);background:#ebf7ef;border-radius:6px;padding:4px 7px}
+.seasonCard .seasonGenres {font-weight:600;color:var(--teal)}
+.seasonVotes {border-top:1px solid var(--line);padding-top:8px;display:flex;gap:6px}
+.seasonVotes button {flex:1;font-size:13px;padding:5px 0;color:var(--muted);background:transparent;border-color:transparent}
+.seasonVotes button:hover {background:#f1f6f3}
+.seasonVotes [aria-pressed=true] {color:var(--teal);border-color:#c6e0d4;background:var(--mint)}
+.seasonVotes [data-vote=avoid][aria-pressed=true] {color:#883d24;border-color:#f0c9b5;background:#fff2eb}
+.seasonVotes [aria-pressed=true]::before {content:"✓ "}
 .seasonActions {margin-top:auto;padding-top:12px;flex-wrap:wrap}
 .seasonActions button {padding:7px 11px;font-size:13px}
 .seasonActions button:first-child {color:var(--muted);border:0;padding-inline:0}
@@ -58,6 +97,9 @@
   #seasonList {grid-template-columns:minmax(0,1fr)}
   #seasonQuery {flex-basis:100%}
   .seasonFilters,.seasonTop .row {gap:7px;font-size:14px}
+  .seasonFilters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+  .seasonFilters label {text-align:center}
+  #seasonQuery {grid-column:1/-1;width:100%}
   .seasonTop select,.seasonTop button,.seasonFilters select,.seasonFilters button {padding:6px 8px}
   .seasonHero .row {gap:3px}
   .seasonHero small {font-size:11px}

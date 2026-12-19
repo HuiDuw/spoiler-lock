@@ -215,6 +215,7 @@ def test_cli_recap_and_doctor_commands() -> None:
     assert payload["hub_sha256_ok"] is True
     assert payload["sha256_mismatches"] == []
     assert payload["extension_assets_ok"] is True
+    assert payload["genre_coverage"]["tagged"] >= 1700
     assert payload["int8_ready"] is True
 
 
@@ -282,6 +283,11 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert perf["store_warm_ingest_ms"] > 0
     assert perf["store_warm_speedup"] >= 1.5
     assert summary["bundle_budget"]["textcnn_int8_bin_kb"] > 0
+    assert summary["bundle_budget"]["anime_genres_kb"] > 0
+    genres = summary["genre_coverage"]
+    assert genres["groups"] == 17
+    assert 1700 <= genres["tagged"] <= genres["subjects"]
+    assert genres["percent"] == round(100 * genres["tagged"] / genres["subjects"], 1)
 
     out_md = tmp_path / "BENCHMARKS.md"
     out_md.write_text(mod.render_markdown_report(summary), encoding="utf-8")
@@ -289,6 +295,7 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert "双端同源 INT8 推理延迟与吞吐实测" in text
     assert "TemporalStore" in text
     assert "36 部作品" in text
+    assert f"{genres['tagged']:,}/{genres['subjects']:,} 部（{genres['percent']}%）" in text
     assert "24 作品" in text
     assert "156 题" in text
     assert summary["hybrid_retrieval_cases"] >= 42

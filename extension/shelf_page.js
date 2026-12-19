@@ -267,7 +267,7 @@ if ($("exportMarkdown")) {
   };
 }
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集进度、追番状态、评分笔记、导入参考、自定义屏蔽词、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
+  if (!confirm("备份含作品名、分集进度、追番状态、评分笔记、导入参考、自定义屏蔽词、防护偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长。不含新番推荐偏好、通知与自动刷新权限或时长开关。仅供个人使用，继续导出？")) return;
   let text;
   try {
     text = JSON.stringify(WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords,notes}));

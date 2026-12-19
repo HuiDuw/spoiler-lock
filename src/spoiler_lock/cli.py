@@ -19,6 +19,7 @@ from spoiler_lock.builder.pack_builder import (
     valid_pack_id,
     validate_pack_invariants,
 )
+from spoiler_lock.catalog_coverage import genre_coverage
 from spoiler_lock.config import PROJECT_ROOT, get_settings
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
@@ -288,7 +289,7 @@ def run_eval_cmd() -> None:
 def doctor(
     as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出体检结果"),
 ) -> None:
-    """一键自检知识包前向泄露、Hub 目录摘要与同源 INT8 推理引擎性能。"""
+    """一键自检知识包、Hub 目录摘要、离线题材索引与同源 INT8 推理引擎。"""
     import hashlib
     import json
     import time
@@ -317,11 +318,16 @@ def doctor(
             except Exception as exc:
                 pack_errors.append(f"{p.name}: {exc}")
 
-    registry_path = PROJECT_ROOT / "extension" / "assets" / "registry.json"
+    assets = PROJECT_ROOT / "extension" / "assets"
+    registry_path = assets / "registry.json"
     hub_catalog_path = PROJECT_ROOT / "hub" / "catalog.json"
     registry_ok = registry_path.exists() and hub_catalog_path.exists()
-    extension_assets_ok = all(
-        (PROJECT_ROOT / "extension" / "assets" / name).is_file()
+    try:
+        genres = genre_coverage(assets)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        genres = None
+    extension_assets_ok = genres is not None and all(
+        (assets / name).is_file()
         for name in ("textcnn_int8.bin", "packs_bundle.json", "pack_coverage.json")
     )
     hub_count = 0
@@ -367,6 +373,7 @@ def doctor(
         "hub_sha256_ok": hub_sha256_ok,
         "sha256_mismatches": sha256_mismatches,
         "extension_assets_ok": extension_assets_ok,
+        "genre_coverage": genres,
         "int8_ready": int8_ready,
         "int8_avg_ms": avg_ms,
     }
@@ -380,7 +387,9 @@ def doctor(
         table.add_row("有剧情事实的集数", f"{coverage['fact_episodes']}/{coverage['episodes']} 集（{coverage['percent']}%）")
         table.add_row("Hub 目录一致性", f"r{hub_rev} · {hub_count} 部（{'同步' if registry_ok else '不同步'}）")
         table.add_row("Hub SHA-256 校验", "全量一致" if hub_sha256_ok else f"{len(sha256_mismatches)} 项异常")
-        table.add_row("扩展离线资产", "齐全" if extension_assets_ok else "缺失")
+        table.add_row("扩展离线资产", "齐全" if extension_assets_ok else "缺失或无效")
+        table.add_row("离线题材索引", f"{genres['tagged']}/{genres['subjects']} 部（{genres['percent']}%）"
+                      if genres else "请检查番表与题材索引是否齐全、版本一致")
         table.add_row("同源 INT8 推理", f"{'就绪' if int8_ready else '未就绪'} · 平均 {avg_ms} ms/条")
         console.print(table)
     if not ok:

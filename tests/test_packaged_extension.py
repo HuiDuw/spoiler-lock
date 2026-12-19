@@ -32,6 +32,14 @@ def test_offline_distribution_boot_and_navigation(tmp_path):
         page.goto(base + "/shelf.html#season")
         pw.expect(page.locator("#seasonSelect")).to_be_enabled()
         page.select_option("#seasonSelect", str(2026 * 4 + 3))
+        page.click("#openSeasonPrefs")
+        page.click('#prefGenres [data-option="奇幻"]')
+        pw.expect(page.locator('#prefGenres [data-option="奇幻"]')).to_have_attribute("aria-pressed", "true")
+        page.click("#closeSeasonPrefs")
+        pw.expect(page.locator(".seasonCard").first.locator(".seasonGenres")).to_contain_text("奇幻")
+        page.locator('.seasonCard [data-vote="like"]').first.click()
+        pw.expect(page.locator("#undoSeasonVote")).to_be_visible()
+        assert "watchList" not in worker.evaluate("chrome.storage.local.get(null)")
         page.locator(".seasonCard .cta").first.click()
         pw.expect(page.locator("#notice")).to_contain_text("加入待看")
         page.click('.views a[href="#sync"]')
@@ -44,5 +52,10 @@ def test_offline_distribution_boot_and_navigation(tmp_path):
                 page.click(f'.views a[href="#{view}"]')
                 pw.expect(page.locator(f"#{view}View")).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, view)
+                if view == "season":
+                    page.click("#openSeasonPrefs")
+                    pw.expect(page.locator("#prefVotes .locateSeason")).to_have_count(1)
+                    assert page.locator("#seasonPrefs").evaluate("el => el.scrollWidth <= el.clientWidth")
+                    page.click("#closeSeasonPrefs")
         assert not external
         assert not errors

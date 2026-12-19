@@ -4,6 +4,7 @@ const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
 let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, notes = {}, hubPacks = {}, customPacks = {}, localRegistryPacks = [], offset = 0, selected = null, period = 7, original;
 let currentDay = dateKey(new Date());
+let seasonPreferences = WatchSeasons.preferences();
 
 function display() {
   const route = location.hash.split("/")[0];
@@ -271,7 +272,7 @@ if ($("exportCard")) {
   };
 }
 
-const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},hubPacks:{},customPacks:{},watchMeter:false,watchNoticeFailed:false};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},hubPacks:{},customPacks:{},watchMeter:false,watchNoticeFailed:false,seasonPreferences:null};
 function load(data) {
   try {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
@@ -282,6 +283,7 @@ function load(data) {
     if ("watchStatuses" in data) statuses = data.watchStatuses;
     if ("customKeywords" in data) keywords = data.customKeywords || {global:[],works:{}};
     if ("watchNotes" in data) notes = data.watchNotes || {};
+    if ("seasonPreferences" in data) seasonPreferences = WatchSeasons.preferences(data.seasonPreferences);
     if ("hubPacks" in data) hubPacks = data.hubPacks || {};
     if ("customPacks" in data) customPacks = data.customPacks || {};
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;

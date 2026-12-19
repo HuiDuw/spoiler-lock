@@ -15,6 +15,7 @@ from pathlib import Path
 from rich.console import Console
 
 from spoiler_lock import __version__
+from spoiler_lock.catalog_coverage import genre_coverage
 from spoiler_lock.config import PROJECT_ROOT
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.pack_coverage import coverage_totals
@@ -136,6 +137,7 @@ def _measure_bundle_budget() -> dict:
         "registry_json_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "registry.json"),
         "pack_coverage_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "pack_coverage.json"),
         "anime_index_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "anime_index.json"),
+        "anime_genres_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "anime_genres.json"),
     }
 
 
@@ -212,6 +214,7 @@ def build_summary(include_perf: bool = True) -> dict:
         "hub_revision": registry.get("revision"),
         "hub_pack_count": len(registry.get("packs", [])),
         "coverage": coverage_totals((p["episodes"], coverage[p["sha256"]]) for p in registry["packs"]),
+        "genre_coverage": genre_coverage(PROJECT_ROOT / "extension" / "assets"),
         "adversarial_qa_cases": len(adv_cases),
         "adversarial_qa_packs": len({str(c.get("pack_id", "")) for c in adv_cases if c.get("pack_id")}),
         "obfuscation_cases": len(obf_cases),
@@ -266,6 +269,7 @@ def _evaluation_rows(summary: dict) -> list[str]:
 def render_markdown_report(summary: dict) -> str:
     perf = summary.get("performance", {})
     coverage = summary["coverage"]
+    genres = summary["genre_coverage"]
     budget = summary.get("bundle_budget", {})
     zip_text = (
         f"{budget.get('extension_zip_kb')} KiB / 1024 KiB ({budget.get('zip_budget_pct')}%)"
@@ -288,14 +292,17 @@ def render_markdown_report(summary: dict) -> str:
         f"| **MyGO 留出集（私有语料回放）** | `eval/real_metrics.json` 与 `discourse_metrics.json` | 基线 F1 `{summary['mygo_held_base_f1']}`，优化后 `{summary['mygo_held_balanced_f1']}` |",
         f"| **Knowledge Hub 规模** | `extension/assets/registry.json` | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部** |",
         f"| **剧情事实分布** | 按作品和 `revealed_at_ep` 去重 | **{coverage['fact_episodes']}/{coverage['episodes']} 集（{coverage['percent']}%）** 有事实记录，其中 {coverage['packs_with_facts_every_episode']} 部逐集都有记录 |",
+        f"| **离线题材覆盖** | 番表按 Bangumi 编号去重，共 {genres['groups']} 类题材 | **{genres['tagged']:,}/{genres['subjects']:,} 部（{genres['percent']}%）** 有题材标签，各季度的覆盖数见「新番发现 → 推荐依据」 |",
         "",
-        "模拟问答用固定模型和题库检查防护流程。线上模型的表现需要单独评测。历史数据沿用仓库中的两份 JSON，未在本次运行中重训或回放。"
+        "模拟问答用固定模型和题库检查防护流程。线上模型的表现需要单独评测。汇总脚本直接读取仓库中的两份私有语料统计，重跑配对回放请使用 `python eval/precision_report.py --discourse`。"
         f"三部时间轴作品使用 AI 标注的难例，误拦复核模型使用的人工纠错数为 {summary['reviewed_feedback']}。"
         "详见[样本组成与局限](../training/PRECISION.md)。",
         "",
         "`--strict` 检查两端的判定是否一致。误拦和漏拦分别对照样本标签计算，已揭晓的内容按安全样本计。综合回放包含日常讨论题，不能把两行样本数相加。",
         "",
         "有事实记录仅表示该集至少收录一条 `facts`，无法衡量剧情完整度、问答准确率或弹幕保护效果。运行 `spoiler-lock list-packs --gaps` 查看各作品缺少事实的集号。",
+        "",
+        "题材覆盖统计随扩展分发的离线番表，不能据此判断推荐是否符合用户兴趣。无标签的作品仍参与排序。详见[数据来源与权限](WATCHLIST.md#数据来源与权限)。",
         "",
         "---",
         "",
@@ -337,6 +344,7 @@ def render_markdown_report(summary: dict) -> str:
         f"| `extension/assets/registry.json` | {budget.get('registry_json_kb') or '-'} | Hub r{summary['hub_revision']} 全量 {summary['hub_pack_count']} 部目录元数据与校验和 |",
         f"| `extension/assets/pack_coverage.json` | {budget.get('pack_coverage_kb') or '-'} | 按包摘要索引的剧情事实集数 |",
         f"| `extension/assets/anime_index.json` | {budget.get('anime_index_kb') or '-'} | 离线番剧检索索引 |",
+        f"| `extension/assets/anime_genres.json` | {budget.get('anime_genres_kb') or '-'} | 按 Bangumi 编号关联的 Wikidata 题材索引 |",
         "",
         "---",
         "",

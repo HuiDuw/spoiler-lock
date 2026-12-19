@@ -225,16 +225,44 @@
         <option value="name">番名排序</option>
       </select>
       <label><input type="checkbox" id="seasonHide" checked> 隐藏已追</label>
-      <button id="resetSeason">重置</button>
+      <button id="openSeasonPrefs" aria-haspopup="dialog" disabled>推荐偏好</button>
+      <button id="resetSeason">重置筛选</button>
     </div>
     <div class="row seasonSummary">
       <p id="seasonCount" role="status">加载本地索引…</p>
-      <details><summary>推荐依据</summary><p>仅在本机参考相似番名、片单高分与手动追番日，排除搁置、弃番及低分记录的影响。相似名称只能作为选番参考。切到按日期或名称排序就不再推荐。</p></details>
+      <details><summary>推荐依据</summary>
+        <p>优先显示你标记感兴趣的作品，再参考喜欢的题材、常看星期、片单相似番名和手动排期。两部以上高分或感兴趣的作品有共同题材时，也会推荐同类。</p>
+        <p>搁置、弃番及低分记录不参与推断。首屏尽量分散相似番名。按日期或名称排序可关闭个性化排序，搜索也能找回不感兴趣的作品。</p>
+        <p id="seasonCoverage"></p>
+      </details>
     </div>
+    <div id="seasonFeedback" role="status" hidden></div>
     <div id="seasonList"></div>
     <button id="seasonMore" hidden>显示更多</button>
-    <small>索引来自 <a href="https://github.com/bangumi-data/bangumi-data" target="_blank" rel="noreferrer">bangumi-data</a> · CC BY 4.0 · 离线快照，可能缺少延期与临时调整。</small>
+    <small>番表来自 <a href="https://github.com/bangumi-data/bangumi-data" target="_blank" rel="noreferrer">bangumi-data</a> · CC BY 4.0，部分题材来自 <a href="https://www.wikidata.org/wiki/Property:P136" target="_blank" rel="noreferrer">Wikidata</a> · CC0。离线快照可能缺少延期与临时调整。</small>
   </div>
+  <dialog id="seasonPrefs" aria-labelledby="seasonPrefsTitle">
+    <div class="row"><h2 id="seasonPrefsTitle">推荐偏好</h2><button id="closeSeasonPrefs">完成</button></div>
+    <p>点选后自动保存在本机，再点一次可取消。不会加入片单、设置提醒或同步到其他设备。</p>
+    <h3>常看星期</h3>
+    <div id="prefDays" class="prefChips" role="group" aria-label="常看星期"></div>
+    <h3>喜欢的题材</h3>
+    <div id="prefGenres" class="prefChips" role="group" aria-label="喜欢的题材"></div>
+    <small id="prefCoverage"></small>
+    <h3 id="prefTitles">作品标记</h3>
+    <input id="prefQuery" type="search" placeholder="按番名、别名或编号查找标记" aria-label="查找作品标记" autocomplete="off" hidden>
+    <div id="prefVotes" aria-labelledby="prefTitles"></div>
+    <div id="prefPages" class="row" hidden>
+      <button id="prefPrevious">上一页</button>
+      <small id="prefRange" role="status"></small>
+      <button id="prefNext">下一页</button>
+    </div>
+    <div class="row prefFooter">
+      <span id="prefStatus" role="status"></span>
+      <button id="clearSeasonPrefs">清空偏好</button>
+      <button id="cancelClearPrefs" hidden>取消</button>
+    </div>
+  </dialog>
   <div id="queueView" hidden>
     <div class="row page-title"><h1>今日追番</h1><span id="queueDate"></span></div>
     <nav id="queueTabs" aria-label="今日追番筛选">

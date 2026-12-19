@@ -76,6 +76,13 @@ async function saveWatchList(sender, action) {
     return WatchSync.action(action);
   return watchLock(async () => {
     const {type,key} = action;
+    if (type === "seasonPreference" && fromCenter) {
+      const {seasonPreferences} = await chrome.storage.local.get("seasonPreferences");
+      const next = WatchSeasons.change(seasonPreferences, action);
+      if (WatchSeasons.count(next)) await chrome.storage.local.set({seasonPreferences:next});
+      else await chrome.storage.local.remove("seasonPreferences");
+      return {ok:true};
+    }
     const {watchList} = await chrome.storage.local.get({watchList:[]});
     if (type === "transfer" && fromCenter) return transferShelf(action,watchList);
     if (type === "batchAdd") {

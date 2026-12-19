@@ -9,6 +9,7 @@ const subtitle = item => [item.original !== item.title && item.original,item.sta
 const lookupIndex = id => index.find(entry => entry.item.id === id)?.item;
 const catalogReady = fetch("assets/anime_index.json").then(res => res.json()).then(data => {
   index = AnimeCatalog.index(data.items);
+  return data.sha256;
 }).catch(() => { index = []; });
 
 function cancelLookup() {
