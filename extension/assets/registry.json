@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": 13,
+  "revision": 14,
   "packs": [
     {
       "id": "angel_beats",
@@ -10,14 +10,14 @@
         "天使的心跳",
         "AB"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6055,
-      "sha256": "aa669b0c848b42ed8afbd62c1fa7e599e02b7d0d6cded3f63436f21723edf241"
+      "bytes": 15420,
+      "sha256": "e2cb816890f9078a0ff222045374671c3828ef15a8b65ecc547d7f8d0ffe0ab3"
     },
     {
       "id": "bocchi_the_rock",
@@ -28,14 +28,14 @@
         "ぼっち・ざ・ろっく！",
         "孤独摇滚!"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 6352,
-      "sha256": "88a9c489716e8feb4e573dd80e0dd698929f05902b5969f3ff7b13500c11388a"
+      "bytes": 14530,
+      "sha256": "e3b371f2dc54abe80aa19eceafe6b18197a36569b907478462f7a816ce33b0a1"
     },
     {
       "id": "chainsaw_man_s1",
@@ -46,14 +46,14 @@
         "Chainsaw Man",
         "チェンソーマン"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 第一季 · 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7464,
-      "sha256": "180adab27d7114e7242efa945a6214817637a37a52ad7e96ddee13cdbfd73850"
+      "bytes": 15915,
+      "sha256": "53ff978359dcfcf086c8acca1ff6444e43f911ca74ab1e762196a3fcf445c418"
     },
     {
       "id": "clannad_after_story",
@@ -171,14 +171,14 @@
         "僕だけがいない街",
         "只有我不存在的街道"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 12 集",
       "episodes": 12,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7352,
-      "sha256": "1de148a4e02816034cfd6eecf20bd20aa9997ab25efca11a55d133960fc98eb2"
+      "bytes": 15766,
+      "sha256": "75af3bf5e66e7caf2008bd73944ec3c39ec583d895a530e73795d42eb7c8ad82"
     },
     {
       "id": "frieren_s1",
@@ -276,14 +276,14 @@
         "LINK CLICK",
         "時光代理人"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "国创第一季 · 正片 11 集",
       "episodes": 11,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 9550,
-      "sha256": "ce285ff64972d2ac4ca43033279c48fd9676449ef6eeb66ee138ffb7c31b9483"
+      "bytes": 15746,
+      "sha256": "7b0f874466eb891c1e9ce7205262d87b83ee53c8f0af332bcbf07be7f5de3a55"
     },
     {
       "id": "made_in_abyss_s1",
@@ -363,14 +363,14 @@
         "It's MyGO!!!!!",
         "BanG Dream! It's MyGO"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 9676,
-      "sha256": "d33edbb6f4d71442124853263f333c45a7b2fc9b33b1571631dac1ec1bd7fbab"
+      "bytes": 17069,
+      "sha256": "79a3253a4f561a03b0e7bae29ce0cf7e6661e2beeef57c340b3f45fa7df80fab"
     },
     {
       "id": "odd_taxi",
@@ -380,14 +380,14 @@
         "オッドタクシー",
         "ODDTAXI"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 13 集",
       "episodes": 13,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 8110,
-      "sha256": "244a5ef293b4cc80d93f72b3747de71e997847aa19a9c49b39b840bfea078fd9"
+      "bytes": 17259,
+      "sha256": "a14dbe3320fb59c12c471d7534e0c05bf9751ab027b56ff82724710ce8b85f1d"
     },
     {
       "id": "oshinoko_s1",
@@ -398,14 +398,14 @@
         "Oshi no Ko",
         "推しの子"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 第一季 · 11 集",
       "episodes": 11,
       "timed": 0,
       "schema": 2,
       "builtin": false,
-      "bytes": 7912,
-      "sha256": "d8d6b12bd4bc50f825705ffd710ba4ece9ecb5f1565183f3c74e1542d76bd44c"
+      "bytes": 16366,
+      "sha256": "7104d99e3879dc58c8e76bd8a97963c0a1621939e2eb25aa35e91a66d98ad2f1"
     },
     {
       "id": "parasyte",
@@ -570,14 +570,14 @@
         "Puella Magi Madoka Magica",
         "小圆"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 本篇 · 不含剧场版",
       "episodes": 12,
       "timed": 0,
-      "schema": 1,
+      "schema": 2,
       "builtin": true,
-      "bytes": 11912,
-      "sha256": "087ef647ea1e7f38d5056f2d40bd69605a552306d47ef187517078f447a3bd21"
+      "bytes": 20530,
+      "sha256": "a5adb1e125f5482cd989783bbf0ce0c0cb10cfc6595add861d949201d358577c"
     },
     {
       "id": "re_zero",
@@ -587,14 +587,14 @@
         "Re:Zero",
         "从零开始的异世界生活"
       ],
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 第一季 · 非新编集版",
       "episodes": 25,
       "timed": 0,
-      "schema": 1,
+      "schema": 2,
       "builtin": true,
-      "bytes": 15748,
-      "sha256": "a40ac74a757d6a840586e49c5777b3463235613ba3e61ca5bea2b094d7636aeb"
+      "bytes": 31966,
+      "sha256": "6836b8038ec32e2be973dded08e436846040de07388d7921badb050986286575"
     },
     {
       "id": "steins_gate",

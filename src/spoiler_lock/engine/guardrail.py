@@ -68,6 +68,9 @@ class SpoilerGuardrail:
 
         for item in future_terms:
             if matches_normalized_term(audit_text, answer_lower, item.term):
+                if item.category == "outside_edition":
+                    violations.append("命中本版未揭晓信息")
+                    continue
                 violations.append(
                     f"命中第 {item.revealed_at_ep} 集才揭晓的未来词条「{item.term}」({item.category})"
                 )

@@ -14,6 +14,7 @@ _DATA = json.loads(Path(__file__).with_name("semantic.json").read_text(encoding=
 # Whole comments only. Patterns share a restricted vocabulary with the browser.
 _CHATTER = re.compile("(?:" + "|".join(_DATA["generic_chatter"].values()) + ")[啊呢呀?!~。…]*", re.I | re.ASCII)
 _SCENE_CHATTER = re.compile("(?:" + _DATA["scene_chatter"] + ")[?]*")
+_KNOWN_CHATTER = re.compile(_DATA["known_chatter"])
 _WORDS = {word: key for key, words in _DATA["concepts"].items() for word in words}
 _TOKENS = re.compile("|".join(map(re.escape, sorted(_WORDS, key=len, reverse=True))))
 _SYNONYMS = {word: group for group in _DATA["synonyms"] for word in group}
@@ -90,6 +91,7 @@ class SemanticGuard:
         self.terms = [(key, _matcher(key), when) for key, when in unique
                       if len(key) >= 2 and when[0] >= episode]
         self.unlocks = {}
+        self.cast = {_key(t.term) for t in terms if t.category in ("future_entity", "future_alias")}
         for key, when in unique:
             if len(key) >= 2:
                 self.unlocks[key] = max(when, self.unlocks.get(key, when))
@@ -150,6 +152,12 @@ class SemanticGuard:
                 return "HARD_SPOILER", "结合刚揭晓的场景指向未来事件", 0.9
         if revealed:
             return "SAFE", "仅复述已解锁词条或事件", 0.96
+        if self.cast and len(clean) <= 64 and (match := _KNOWN_CHATTER.fullmatch(clean)):
+            # The entire sentence must be accounted for, including any song title.
+            if match[1] in self.cast and all(
+                word in self.unlocks and point >= self.unlocks[word] for word in match.groups() if word
+            ):
+                return "SAFE", "仅讨论已登场人物和已解锁内容", 0.93
         if scene and _SCENE_CHATTER.fullmatch(clean):
             return "SAFE", "当前场景中的物品位置或来源提问", 0.9
         return _retrieve(clean, uncertain)

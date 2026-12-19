@@ -39,6 +39,8 @@ spoiler-lock build-pack \
 - 随集数演化的关系边（`valid_from_ep` / `valid_to_ep`）；
 - 关键伏笔的 `planted_ep` 与 `resolved_ep`。
 
+本版从未确认、只应过滤的词，在 Studio 的「词条」中勾选「本版未揭晓」。手写 JSON 时使用 `category: "outside_edition"`，`revealed_at_ep` 固定为 `total_episodes + 1`，`revealed_at_ms` 与 `entity_id` 省略或填 `null`。这个数字仅用于存储，不对应实际集号。不要重复登记为已登场角色、别名或普通词条，也不要放入面向观众的简介、标题和档案。普通词条仍须在本版集数以内。参见[分集资料复核](docs/PACK_REVIEW.md)。
+
 ### 第 3 步　通过 Knowledge Hub 提交可选包
 
 将审核后的文件放入 hub/packs/<pack_id>.json，文件名须与包 ID 一致。如果 CLI 在 data/packs 生成了同一包，请将新文件移动到 hub/packs。data/packs 仅用于扩展默认启用的内置包。

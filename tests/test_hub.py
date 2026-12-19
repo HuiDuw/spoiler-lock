@@ -557,9 +557,11 @@ def test_v037_four_hub_packs_match_and_protect(tmp_path):
 
     // 我推的孩子 S1
     assert.equal(engine.filterBatchStandalone('oshinoko_s1', 3, [{ id: '1', text: '神木光' }], packs).decisions[0].blocked, true);
-    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 10, [{ id: '1', text: '神木光' }], packs).decisions[0].blocked, false);
+    // This identity is never disclosed in the first season, including the finale.
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 11, [{ id: '1', text: '神木光' }], packs).decisions[0].blocked, true);
     assert.equal(engine.filterBatchStandalone('oshinoko_s1', 3, [{ id: '1', text: '黑川茜侧写还原星野爱' }], packs).decisions[0].blocked, true);
-    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 6, [{ id: '1', text: '黑川茜侧写还原星野爱' }], packs).decisions[0].blocked, false);
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 6, [{ id: '1', text: '黑川茜侧写还原星野爱' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('oshinoko_s1', 7, [{ id: '1', text: '黑川茜侧写还原星野爱' }], packs).decisions[0].blocked, false);
 
     // 天国大魔境
     assert.equal(engine.filterBatchStandalone('heavenly_delusion', 3, [{ id: '1', text: '竹早春希' }], packs).decisions[0].blocked, true);
@@ -569,6 +571,7 @@ def test_v037_four_hub_packs_match_and_protect(tmp_path):
 
     // 电锯人 S1
     assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 3, [{ id: '1', text: '未来恶魔' }], packs).decisions[0].blocked, true);
+    assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 10, [{ id: '1', text: '未来恶魔' }], packs).decisions[0].blocked, false);
     assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 11, [{ id: '1', text: '未来恶魔' }], packs).decisions[0].blocked, false);
     assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 3, [{ id: '1', text: '玛奇玛中枪复活' }], packs).decisions[0].blocked, true);
     assert.equal(engine.filterBatchStandalone('chainsaw_man_s1', 9, [{ id: '1', text: '玛奇玛中枪复活' }], packs).decisions[0].blocked, false);
@@ -587,9 +590,9 @@ def test_v037_four_hub_packs_match_and_protect(tmp_path):
     store.ingest_from_dir(PROJECT_ROOT / "hub/packs")
     shield = DanmakuShield(store=store)
     cases = [
-        ("oshinoko_s1", 3, 10, "神木光"),
+        ("oshinoko_s1", 6, 7, "黑川茜侧写还原星野爱"),
         ("heavenly_delusion", 3, 8, "竹早春希"),
-        ("chainsaw_man_s1", 3, 11, "未来恶魔"),
+        ("chainsaw_man_s1", 9, 10, "未来恶魔"),
         ("violet_evergarden", 3, 10, "安的母亲"),
     ]
     for pid, ep_early, ep_done, text in cases:

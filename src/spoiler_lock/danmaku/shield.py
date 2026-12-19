@@ -139,6 +139,12 @@ def match_future_terms(
     return matched, max_ep
 
 
+def future_term_reason(matched: list[str], max_ep: int, terms: list[SpoilerTerm]) -> str:
+    if any(t.category == "outside_edition" and t.term.strip() in matched for t in terms):
+        return "命中本版未揭晓信息"
+    return f"命中第 {max_ep} 集才揭晓的未来剧透词: {', '.join(matched[:3])}"
+
+
 # 与扩展共享回归用例。无知识包时只判断措辞，不推断角色或关系已揭晓。
 _GENERIC_HARD = re.compile(
     r"^(?:要?领便当|会死|要下线|会复活|是内鬼|是卧底|会黑化)[!。]*$|(?:后面|接下来|之后|下[一]?集|最终|最后|结局|第\d+[集话]).{0,16}"
@@ -215,7 +221,7 @@ class HeuristicProgressScorer(L2ModelScorer):
             return (
                 "HARD_SPOILER",
                 0.96,
-                f"命中第 {max_revealed_ep} 集才揭晓的未来剧透词: {', '.join(matched_future[:3])}",
+                future_term_reason(matched_future, max_revealed_ep, future_terms),
                 matched_future,
             )
 
@@ -639,7 +645,7 @@ def get_sample_danmakus(pack_id: str, store: TemporalStore | None = None) -> lis
                 for pass_ep in (True, False):
                     for t in ordered:
                         clean_t = t.term.strip()
-                        if not clean_t or clean_t.lower() in seen_terms:
+                        if t.category == "outside_edition" or not clean_t or clean_t.lower() in seen_terms:
                             continue
                         if pass_ep and t.revealed_at_ep in seen_eps:
                             continue

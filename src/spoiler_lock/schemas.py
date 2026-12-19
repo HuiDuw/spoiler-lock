@@ -92,7 +92,7 @@ class SpoilerTerm(RevealTime):
 
     term: str
     revealed_at_ep: int = Field(..., ge=1)
-    category: str = "plot"
+    category: str = Field("plot", description="outside_edition 表示本版永不解锁，集数填总集数加一，毫秒和实体留空")
     entity_id: Optional[str] = None
 
 

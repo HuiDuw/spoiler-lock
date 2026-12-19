@@ -8,7 +8,7 @@
     "ODDTAXI"
   ],
   "total_episodes": 13,
-  "description": "TV 全 13 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
+  "description": "2021 年电视动画正片 13 集，不含广播剧、电影和真人版。",
   "entities": [
     {
       "id": "odokawa",
@@ -16,17 +16,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "小户川", "revealed_at_ep": 1 },
-        { "alias": "海象", "revealed_at_ep": 1 }
+        {
+          "alias": "小户川",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "海象",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "沉默寡言、略显偏执的 41 岁出租车司机，没有亲人也很少社交，日常只与常客及主治医生刚力交谈。"
+          "summary": "在东京独自开出租车，因失眠到刚力的诊所就诊。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "因车上的行车记录仪被持枪男子盯上。"
         },
         {
           "revealed_at_ep": 13,
-          "summary": "幼时坠河后留下的视觉认知后遗症使他把周围人都看作动物；故事结尾接受治疗后视界恢复为真实人类。"
+          "summary": "从落水事故中获救后，看到身边人的模样发生了改变。"
         }
       ]
     },
@@ -36,16 +46,57 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "白川", "revealed_at_ep": 1 }
+        {
+          "alias": "白川",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "在刚力诊所工作的羊驼护士，因为欣赏小户川的坦率而常去坐他的出租车。"
+          "summary": "在刚力的诊所工作的护士，主动与小户川搭话。"
         },
         {
-          "revealed_at_ep": 7,
-          "summary": "因早年债务受制于地下钱庄阴沟，私下学习卡波耶拉并在暗中想夺回关键证据。"
+          "revealed_at_ep": 6,
+          "summary": "说出自己和阴沟之间的债务关系。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "跳入水中救起小户川。"
+        }
+      ]
+    },
+    {
+      "id": "goriki",
+      "name": "刚力",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "小户川的医生，也是常去喝酒的朋友。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "追查病人的旧档案，希望弄清小户川的病史。"
+        }
+      ]
+    },
+    {
+      "id": "kakihana",
+      "name": "柿花",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "小户川的老同学，常通过交友软件寻找约会对象。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "因为约会骗局被困，朋友赶来营救。"
         }
       ]
     },
@@ -53,14 +104,29 @@
       "id": "dobu",
       "name": "阴沟",
       "role_type": "character",
-      "revealed_at_ep": 2,
+      "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "多布", "revealed_at_ep": 2 }
+        {
+          "alias": "多布",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "沟哥",
+          "revealed_at_ep": 3
+        }
       ],
       "profiles": [
         {
-          "revealed_at_ep": 2,
-          "summary": "在街头活动的不法混混，盯上了小户川出租车的行车记录仪以及涉案少女去向。"
+          "revealed_at_ep": 1,
+          "summary": "正在被追查的男子。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "带枪坐进小户川的出租车，想要一段特定日期的影像。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "盯上今井准备取出的奖金，带小户川参与行动。"
         }
       ]
     },
@@ -70,90 +136,471 @@
       "role_type": "character",
       "revealed_at_ep": 4,
       "aliases": [
-        { "alias": "田中", "revealed_at_ep": 4 }
+        {
+          "alias": "田中",
+          "revealed_at_ep": 4
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 4,
-          "summary": "沉迷抽卡手游的普通上班族，幼年曾因擦肩而过的橡皮擦执念在心里埋下长期阴影，后来意外持有左轮手枪。"
+          "summary": "把抽到的稀有游戏角色丢失一事归咎于经过的出租车。"
         }
       ]
     },
     {
-      "id": "mitsuya_fake",
+      "id": "imai",
+      "name": "今井",
+      "role_type": "character",
+      "revealed_at_ep": 5,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "热衷追随偶像组合 Mystery Kiss 的歌迷。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "准备把彩票奖金从银行取出来。"
+        }
+      ]
+    },
+    {
+      "id": "mitsuya",
+      "name": "三矢雪",
+      "role_type": "character",
+      "revealed_at_ep": 5,
+      "aliases": [
+        {
+          "alias": "三矢",
+          "revealed_at_ep": 5
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 5,
+          "summary": "与偶像组合 Mystery Kiss 有关的名字。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "新闻报道河口发现的死者是她。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "二阶堂的回忆揭开了她失踪前后的经过。"
+        }
+      ]
+    },
+    {
+      "id": "wadagaki",
       "name": "和田垣樱",
       "role_type": "character",
       "revealed_at_ep": 11,
       "aliases": [
-        { "alias": "冒牌三矢雪", "revealed_at_ep": 11 },
-        { "alias": "和田垣", "revealed_at_ep": 11 }
-      ],
-      "profiles": [
         {
-          "revealed_at_ep": 11,
-          "summary": "偶像组合 Mystery Kiss 的候补生；第 11–13 集揭晓她为了抢夺 C 位在事务所勒死真正的三矢雪，并假扮黑猫替身混入团队。"
-        }
-      ]
-    },
-    {
-      "id": "mitsuya_real",
-      "name": "三矢雪",
-      "role_type": "character",
-      "revealed_at_ep": 3,
-      "aliases": [
-        { "alias": "三矢", "revealed_at_ep": 3 }
-      ],
-      "profiles": [
-        {
-          "revealed_at_ep": 3,
-          "summary": "偶像团体 Mystery Kiss 中总是戴着面具的黑猫成员，同时牵扯进练马少女失踪案的调查。"
+          "alias": "和田垣",
+          "revealed_at_ep": 11
         },
         {
+          "alias": "冒牌三矢雪",
+          "revealed_at_ep": 11
+        }
+      ],
+      "profiles": [
+        {
           "revealed_at_ep": 11,
-          "summary": "早在出道前夜就已遭遇事务所内部成员暗算遇害，尸体被沉入港湾，之后一直站在舞台上的黑猫成员其实是替身顶包。"
+          "summary": "替代三矢雪登台的候补成员。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "向母亲打过电话后，坐上了小户川的出租车。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "ot_e1", "source": "odokawa", "target": "shirakawa", "relation": "诊所常客与暗生情愫的护士", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集两人深夜同乘交谈。" },
-    { "id": "ot_e2", "source": "dobu", "target": "shirakawa", "relation": "握有债务把柄胁迫配合", "valid_from_ep": 5, "valid_to_ep": null, "evidence": "第5集交代白川曾私自拿诊所药品抵债。" },
-    { "id": "ot_e3", "source": "mitsuya_fake", "target": "mitsuya_real", "relation": "杀害并冒名顶替其偶像席位", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11~13集揭露练马失踪少女的真相。" }
+    {
+      "id": "ot_e1",
+      "source": "odokawa",
+      "target": "goriki",
+      "relation": "医生与老病人",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "ot_e2",
+      "source": "odokawa",
+      "target": "kakihana",
+      "relation": "高中同学",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "ot_e3",
+      "source": "dobu",
+      "target": "odokawa",
+      "relation": "索要行车记录",
+      "valid_from_ep": 3,
+      "valid_to_ep": null,
+      "evidence": "正片第 3 集"
+    },
+    {
+      "id": "ot_e4",
+      "source": "shirakawa",
+      "target": "dobu",
+      "relation": "债务牵连",
+      "valid_from_ep": 5,
+      "valid_to_ep": null,
+      "evidence": "正片第 5 集"
+    },
+    {
+      "id": "ot_e5",
+      "source": "wadagaki",
+      "target": "mitsuya",
+      "relation": "以她的名义登台",
+      "valid_from_ep": 11,
+      "valid_to_ep": null,
+      "evidence": "正片第 11 集"
+    }
   ],
   "facts": [
-    { "id": "otf_01", "revealed_at_ep": 1, "entity_ids": ["odokawa", "shirakawa"], "tags": ["失踪少女", "出租车日常"], "summary": "小户川独自驾驶出租车接送形形色色的乘客，而警方大门口等人都在追查十月初在练马一带失踪的高中女生下落。" },
-    { "id": "otf_04", "revealed_at_ep": 4, "entity_ids": ["tanaka"], "tags": ["抽卡手游", "童年阴影"], "summary": "游戏公司职员田中因没抽中稀有角色和过往自卑陷入极端失控，阴差阳错捡到遗失物，开始追踪曾在街上别过自己的小户川。" },
-    { "id": "otf_09", "revealed_at_ep": 9, "entity_ids": ["odokawa", "dobu"], "tags": ["悬赏追踪", "多线汇合"], "summary": "阴沟联手小户川策划反抢十亿元彩票诈骗黑金的行动，小户川家壁橱里发出声音的“秘密”也引来各路势力聚焦。" },
-    { "id": "otf_11", "revealed_at_ep": 11, "entity_ids": ["mitsuya_real", "mitsuya_fake"], "tags": ["沉尸港口", "顶包替身"], "summary": "警方从港口打捞起真正失踪少女的遗体，确认真正的三矢雪早在十月四日就已遇害；此后舞台上的黑猫一直由候补生假扮。" },
-    { "id": "otf_13", "revealed_at_ep": 13, "entity_ids": ["odokawa", "mitsuya_fake"], "tags": ["人类视角", "尾声反转"], "summary": "小户川坠河获救且视觉障碍康复，原来全剧的动物形象只是他脑中的认知投射；真凶在尾声上了小户川的出租车成为最后悬念。" }
+    {
+      "id": "otf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "odokawa",
+        "goriki",
+        "shirakawa"
+      ],
+      "tags": [
+        "失踪",
+        "出租车",
+        "合照"
+      ],
+      "summary": "海象模样的出租车司机小户川在诊所看失眠，载过想靠网络出名的大学生。练马一名女高中生的失踪，让警方开始打听他的行车记录。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "otf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "odokawa",
+        "kakihana",
+        "shirakawa"
+      ],
+      "tags": [
+        "约会",
+        "交友软件"
+      ],
+      "summary": "白川向小户川提出下班后见面。另一边，老同学柿花向朋友们展示交友软件上的配对，谈起还没见过面的年轻女孩。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "otf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "odokawa",
+        "dobu"
+      ],
+      "tags": [
+        "手枪",
+        "录像"
+      ],
+      "summary": "阴沟带着枪坐上小户川的车，要求他交出失踪案发生当晚的行车记录。小户川只能在威胁下和他谈条件。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "otf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "tanaka",
+        "odokawa"
+      ],
+      "tags": [
+        "抽卡",
+        "渡渡鸟",
+        "手机"
+      ],
+      "summary": "上班族田中为了手游里的稀有角色不断抽卡，好不容易抽中渡渡鸟，却因躲避出租车摔坏手机。数据没能保住，他开始追查那辆车。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "otf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "odokawa",
+        "mitsuya",
+        "shirakawa",
+        "dobu"
+      ],
+      "tags": [
+        "偶像",
+        "车内"
+      ],
+      "summary": "Mystery Kiss 的成员和经纪人坐上小户川的车，经纪人想要行车记录。阴沟证实，白川为了还债把诊所的药卖给他。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "otf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "odokawa",
+        "shirakawa",
+        "dobu"
+      ],
+      "tags": [
+        "夜店",
+        "枪声",
+        "债务"
+      ],
+      "summary": "小户川随乘客来到新宿的夜店，一个蒙面人向店内开枪。白川向小户川说明自己接近他的原因，小户川要求阴沟免除她的债务。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "otf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "odokawa",
+        "dobu"
+      ],
+      "tags": [
+        "万圣节",
+        "涩谷"
+      ],
+      "summary": "万圣节的涩谷挤满了穿奇装异服的人。小户川和阴沟试图借人群找出追踪出租车的枪手，局面却迅速失控。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "otf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "goriki",
+        "odokawa",
+        "imai",
+        "kakihana",
+        "dobu"
+      ],
+      "tags": [
+        "病历",
+        "录音"
+      ],
+      "summary": "刚力追问小户川辨认路人的方法。小户川偷偷录下阴沟计划抢走今井奖金的谈话，又意识到朋友柿花遭人绑架。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "otf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "odokawa",
+        "kakihana",
+        "dobu"
+      ],
+      "tags": [
+        "营救",
+        "追车"
+      ],
+      "summary": "小户川开车甩掉追赶他的田中，和阴沟赶到仓库救出柿花。网络上自称英雄的桦泽也不得不面对阴沟本人。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "otf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "odokawa",
+        "dobu",
+        "shirakawa",
+        "mitsuya"
+      ],
+      "tags": [
+        "乘客",
+        "追踪器",
+        "新闻"
+      ],
+      "summary": "白川救下遭到经纪人袭击的小户川。小户川在后座发现追踪器，又从阴沟那里得知行动计划。新闻确认了河口死者的身份是三矢雪。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "otf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "mitsuya",
+        "wadagaki",
+        "odokawa"
+      ],
+      "tags": [
+        "停车场",
+        "替补"
+      ],
+      "summary": "二阶堂回忆起三矢雪遇害当晚的情况，组合用和田垣樱替补登台的经过也随之揭开。小户川则在为下一步行动寻找停车场。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "otf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "odokawa",
+        "dobu",
+        "imai",
+        "tanaka"
+      ],
+      "tags": [
+        "银行",
+        "奖金"
+      ],
+      "summary": "今井从银行取出彩票奖金，阴沟和另一伙人的计划撞在一起。小户川利用预先安排的车辆转移钱款，田中也追到了现场。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "otf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "odokawa",
+        "shirakawa",
+        "wadagaki"
+      ],
+      "tags": [
+        "落水",
+        "人类视角",
+        "乘客"
+      ],
+      "summary": "白川把落水的小户川救了上来。恢复后，他看到周围人的真实样貌，原本的动物形象来自他自己的感知。和田垣樱最后也上了他的车。",
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          13
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "otfs_01",
-      "title": "小户川眼中的众人为何都是拟人化动物",
+      "title": "小户川为什么能轻易认出路人？",
       "planted_ep": 1,
+      "planted_desc": "他对人物外形的描述常让对话的另一方困惑。",
       "resolved_ep": 13,
-      "planted_desc": "小户川在诊所与街头接触的所有角色均呈现动物形态，且医生偶尔流露欲言又止的神色。",
-      "resolved_desc": "第13集揭露这源自小户川幼年创伤造成的视觉认知障碍，全员其实一直都是普通人类。"
+      "resolved_desc": "小户川眼中不同的人各有动物的外形，因此连背影也容易辨别。"
     },
     {
       "id": "otfs_02",
-      "title": "小户川家壁橱里说话的对象到底是谁",
-      "planted_ep": 2,
-      "resolved_ep": 12,
-      "planted_desc": "小户川每晚回到公寓都会隔着衣橱壁门和某位看不见的“室友”自言自语。",
-      "resolved_desc": "第12集揭示壁橱里只是一只他收养的黑猫，他长期对着宠物倾诉内心的孤独与往事。"
+      "title": "小户川在家里和谁说话？",
+      "planted_ep": 1,
+      "planted_desc": "回家后他总会朝着紧闭的柜门说话。",
+      "resolved_ep": 13,
+      "resolved_desc": "藏在屋里的其实是一只猫。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "人类视角", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
-    { "term": "其实是人类", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
-    { "term": "脸盲症", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
-    { "term": "视觉障碍", "revealed_at_ep": 13, "category": "plot", "entity_id": "odokawa" },
-    { "term": "冒牌三矢雪", "revealed_at_ep": 11, "category": "identity", "entity_id": "mitsuya_fake" },
-    { "term": "和田垣", "revealed_at_ep": 11, "category": "identity", "entity_id": "mitsuya_fake" },
-    { "term": "衣橱里是猫", "revealed_at_ep": 12, "category": "plot", "entity_id": "odokawa" },
-    { "term": "三矢雪死了", "revealed_at_ep": 11, "category": "plot", "entity_id": "mitsuya_real" }
+    {
+      "term": "冒牌三矢雪",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "wadagaki"
+    },
+    {
+      "term": "和田垣",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "wadagaki"
+    },
+    {
+      "term": "三矢雪死了",
+      "revealed_at_ep": 10,
+      "category": "plot",
+      "entity_id": "mitsuya"
+    },
+    {
+      "term": "人类视角",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "odokawa"
+    },
+    {
+      "term": "其实是人类",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "odokawa"
+    },
+    {
+      "term": "脸盲症",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "odokawa"
+    },
+    {
+      "term": "视觉障碍",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "odokawa"
+    },
+    {
+      "term": "衣橱里是猫",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "odokawa"
+    }
   ],
   "events": [
     {
@@ -161,20 +608,107 @@
       "kind": "identity",
       "revealed_at_ep": 13,
       "groups": [
-        ["动物", "海象", "小户川"],
-        ["人类", "幻觉", "脸盲", "视觉障碍"]
+        [
+          "动物",
+          "海象",
+          "小户川"
+        ],
+        [
+          "人类",
+          "幻觉",
+          "脸盲",
+          "视觉障碍"
+        ]
       ],
-      "entity_ids": ["odokawa"]
+      "entity_ids": [
+        "odokawa"
+      ],
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "ot_ev_victim",
+      "kind": "death",
+      "revealed_at_ep": 10,
+      "groups": [
+        [
+          "三矢",
+          "黑猫"
+        ],
+        [
+          "死了",
+          "遗体",
+          "尸体",
+          "死者"
+        ]
+      ],
+      "entity_ids": [
+        "mitsuya"
+      ],
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          10
+        ]
+      }
     },
     {
       "id": "ot_ev_mitsuya",
-      "kind": "death",
+      "kind": "identity",
       "revealed_at_ep": 11,
       "groups": [
-        ["三矢", "黑猫"],
-        ["死了", "沉尸", "冒牌", "替身", "顶包", "杀"]
+        [
+          "三矢",
+          "黑猫"
+        ],
+        [
+          "沉尸",
+          "冒牌",
+          "替身",
+          "顶包",
+          "被杀"
+        ]
       ],
-      "entity_ids": ["mitsuya_real", "mitsuya_fake"]
+      "entity_ids": [
+        "wadagaki",
+        "mitsuya"
+      ],
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "ot_ev_culprit",
+      "kind": "identity",
+      "revealed_at_ep": 13,
+      "groups": [
+        [
+          "和田垣",
+          "替补",
+          "替身"
+        ],
+        [
+          "凶手",
+          "杀了三矢",
+          "真凶"
+        ]
+      ],
+      "entity_ids": [
+        "wadagaki"
+      ],
+      "evidence": {
+        "source": "テレビ東京 オッドタクシー TV エピソード",
+        "cue_ids": [
+          13
+        ]
+      }
     }
   ]
 }

@@ -9,7 +9,7 @@
     "チェンソーマン"
   ],
   "total_episodes": 12,
-  "description": "TV 第一季 · 12 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
+  "description": "2022 年电视动画正片 12 集，不含剧场版。",
   "entities": [
     {
       "id": "denji",
@@ -17,16 +17,41 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "波奇塔宿主", "revealed_at_ep": 1 }
+        {
+          "alias": "波奇塔宿主",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "背负亡父巨债与链锯魔犬波奇塔相依为命的贫困少年，遇害重伤后心脏与波奇塔融合成为公安对魔特异四课恶魔猎人。"
+          "summary": "与波奇塔一起猎杀恶魔还债的少年，接受波奇塔的心脏而复生。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "被编入公安对魔特异四课，搬进早川秋家。"
         },
         {
           "revealed_at_ep": 12,
-          "summary": "学会借用链锯锁链战术击败强敌并逐渐在伙伴共居日常中萌生情感牵绊，却仍在梦境中面对神秘紧闭之门。"
+          "summary": "在列车上再次与武士刀交手。"
+        }
+      ]
+    },
+    {
+      "id": "pochita",
+      "name": "波奇塔",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [
+        {
+          "alias": "电锯恶魔",
+          "revealed_at_ep": 1
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "受伤时与电次相遇，在电次遇害后与他订下契约。"
         }
       ]
     },
@@ -36,16 +61,19 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "神秘操控者", "revealed_at_ep": 9 }
+        {
+          "alias": "玛基玛",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "接手并支配电次生活的内阁直属公安高阶长官，温柔声线下藏着深不可测的威压。"
+          "summary": "在仓库找到电次的公安人员。"
         },
         {
           "revealed_at_ep": 9,
-          "summary": "中弹倒地后安然起身并在京都高山神社以死刑犯为代价远程施展无法阻挡的压扁仪式，恐怖能力震慑全员。"
+          "summary": "在列车遇袭后现身京都，要求准备一处高地和一批囚犯。"
         }
       ]
     },
@@ -55,16 +83,45 @@
       "role_type": "character",
       "revealed_at_ep": 2,
       "aliases": [
-        { "alias": "未来恶魔宿主", "revealed_at_ep": 11 }
+        {
+          "alias": "未来恶魔宿主",
+          "revealed_at_ep": 11
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 2,
-          "summary": "立志复仇的严肃公安前辈，同时负责看管合租公寓里闹腾的电次与血魔帕瓦。"
+          "summary": "负责带电次出勤的公安前辈。"
+        },
+        {
+          "revealed_at_ep": 5,
+          "summary": "家人在枪之恶魔袭击中丧生，一直在追寻它的下落。"
         },
         {
           "revealed_at_ep": 11,
-          "summary": "失去昔日搭档并被大幅削减寿命代价后，同意让新契约者寄宿右眼，却被告知日后自身命运“未来最惨”。"
+          "summary": "让未来恶魔住进右眼，换取预见片刻未来的能力。"
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "name": "帕瓦",
+      "role_type": "character",
+      "revealed_at_ep": 2,
+      "aliases": [
+        {
+          "alias": "血之魔人",
+          "revealed_at_ep": 2
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 2,
+          "summary": "被安排与电次搭档巡逻的魔人。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "为找回被带走的小猫，决定把电次交给蝙蝠恶魔。"
         }
       ]
     },
@@ -72,16 +129,16 @@
       "id": "himeno",
       "name": "姬野",
       "role_type": "character",
-      "revealed_at_ep": 4,
+      "revealed_at_ep": 5,
       "aliases": [],
       "profiles": [
         {
-          "revealed_at_ep": 4,
-          "summary": "戴着眼罩、经验丰富却因连番失去徒弟内心背负痛苦的公安老前辈，与早川秋相伴多年。"
+          "revealed_at_ep": 5,
+          "summary": "与早川秋搭档的恶魔猎人，和幽灵恶魔订有契约。"
         },
         {
           "revealed_at_ep": 8,
-          "summary": "在突发街头暗杀狙击战中为救下重伤的早川秋并唤醒电次，果断献祭全身而化作衣衫消逝在战场。"
+          "summary": "将全部身体交给幽灵恶魔，试图救下受伤的搭档。"
         }
       ]
     },
@@ -91,75 +148,537 @@
       "role_type": "character",
       "revealed_at_ep": 8,
       "aliases": [
-        { "alias": "黑帮孙子", "revealed_at_ep": 8 }
+        {
+          "alias": "刀男",
+          "revealed_at_ep": 8
+        },
+        {
+          "alias": "黑帮孙子",
+          "revealed_at_ep": 8
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 8,
-          "summary": "向公安特异四课发动联合伏击，利用高速拔刀重创成员。"
+          "summary": "在餐馆向电次等人开枪的袭击者，身体可以变成刀刃。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "在列车上的决斗中败给电次。"
+        }
+      ]
+    },
+    {
+      "id": "kishibe",
+      "name": "岸边",
+      "role_type": "character",
+      "revealed_at_ep": 10,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 10,
+          "summary": "玛奇玛请来训练电次和帕瓦的猎人。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "csm_e1", "source": "denji", "target": "makima", "relation": "被绝对服从的赏识与掌控着的下属和上司", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集带回公安效力。" },
-    { "id": "csm_e2", "source": "himeno", "target": "aki", "relation": "共同执行任务的搭档", "valid_from_ep": 4, "valid_to_ep": 8, "evidence": "同属公安的恶魔猎人。" },
-    { "id": "csm_e3", "source": "denji", "target": "aki", "relation": "由最初互相嫌弃转变为共同托付伙伴的合租战友", "valid_from_ep": 3, "valid_to_ep": null, "evidence": "经历旅馆围困和特训并肩作战。" }
+    {
+      "id": "csm_e1",
+      "source": "pochita",
+      "target": "denji",
+      "relation": "契约与心脏",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "csm_e2",
+      "source": "aki",
+      "target": "denji",
+      "relation": "同住的前后辈",
+      "valid_from_ep": 2,
+      "valid_to_ep": null,
+      "evidence": "正片第 2 集"
+    },
+    {
+      "id": "csm_e3",
+      "source": "power",
+      "target": "denji",
+      "relation": "巡逻搭档",
+      "valid_from_ep": 2,
+      "valid_to_ep": null,
+      "evidence": "正片第 2 集"
+    },
+    {
+      "id": "csm_e4",
+      "source": "himeno",
+      "target": "aki",
+      "relation": "公安搭档",
+      "valid_from_ep": 5,
+      "valid_to_ep": 8,
+      "evidence": "正片第 5 集"
+    },
+    {
+      "id": "csm_e5",
+      "source": "kishibe",
+      "target": "denji",
+      "relation": "负责特训",
+      "valid_from_ep": 10,
+      "valid_to_ep": null,
+      "evidence": "正片第 10 集"
+    }
   ],
   "facts": [
-    { "id": "csm_f02", "revealed_at_ep": 2, "entity_ids": ["denji", "makima", "aki"], "tags": ["入队", "特异四课"], "summary": "电次加入公安特异四课并被安排住进早川秋家中开启奇特同居搭档生活。" },
-    { "id": "csm_f08", "revealed_at_ep": 8, "entity_ids": ["himeno", "aki", "denji", "samurai_sword"], "tags": ["街头袭击", "姬野牺牲"], "summary": "多名公安成员遭冷枪伏击损失惨重，为助秋脱困与拉响关键拉环，女前辈耗尽全部存在消逝于当场。" },
-    { "id": "csm_f09", "revealed_at_ep": 9, "entity_ids": ["makima", "samurai_sword"], "tags": ["京都仪式", "远程抹杀"], "summary": "明明被近距离打穿身躯的长官居然无伤撤退至京都高地神社，通过喊出敌方姓氏远程碾压多名武装杀手。" },
-    { "id": "csm_f11", "revealed_at_ep": 11, "entity_ids": ["aki"], "tags": ["新契约", "未来视野"], "summary": "失去原本契约优势的秋冒险入牢签下极其苛刻预知类恶魔，却引来对方大笑感叹他的未来惨烈无比。" },
-    { "id": "csm_f12", "revealed_at_ep": 12, "entity_ids": ["denji", "aki", "samurai_sword"], "tags": ["电车决战", "复仇踢裆"], "summary": "特异四课反攻黑帮据点并由电次智破高速居合攻势生擒对手，秋与电次合力送出一场荒诞的“默哀交响”。" }
+    {
+      "id": "csm_f01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "denji",
+        "pochita",
+        "makima"
+      ],
+      "tags": [
+        "契约",
+        "心脏",
+        "仓库"
+      ],
+      "summary": "电次与电锯恶魔波奇塔靠猎杀恶魔还债，却遭雇主背叛。波奇塔成为他的心脏，电次拉动胸前的绳子，从仓库中杀出重围。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "csm_f02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "denji",
+        "aki",
+        "makima",
+        "power"
+      ],
+      "tags": [
+        "公安",
+        "特异四课",
+        "搭档"
+      ],
+      "summary": "玛奇玛把电次带到东京，安排他加入公安对魔特异四课，住进早川秋家。电次随后和血之魔人帕瓦搭档巡逻。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "csm_f03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "denji",
+        "power"
+      ],
+      "tags": [
+        "蝙蝠恶魔",
+        "小猫"
+      ],
+      "summary": "帕瓦为了换回小猫，把电次交给蝙蝠恶魔。对方却没有依约放猫，电次追上去展开战斗。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "csm_f04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "denji",
+        "power",
+        "aki"
+      ],
+      "tags": [
+        "救援",
+        "同住"
+      ],
+      "summary": "电次在接连作战中体力耗尽，早川秋召来狐狸恶魔解围。出院后，电次发现帕瓦也被安排住进了秋的公寓。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "csm_f05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "denji",
+        "aki",
+        "makima",
+        "himeno"
+      ],
+      "tags": [
+        "枪之恶魔",
+        "肉片",
+        "酒店"
+      ],
+      "summary": "玛奇玛交给电次追查枪之恶魔的任务。特异四课循着肉片的反应进入酒店，却发现走楼梯总会回到八楼。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "csm_f06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "denji",
+        "aki",
+        "himeno"
+      ],
+      "tags": [
+        "八楼",
+        "永恒恶魔"
+      ],
+      "summary": "被困在同一层的队员逐渐耗尽耐心。永恒恶魔提出用电次的命换其他人离开，秋为保护电次受伤，电次主动跳向恶魔。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "csm_f07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "denji",
+        "himeno"
+      ],
+      "tags": [
+        "车轮战",
+        "迎新会"
+      ],
+      "summary": "电次靠吸取对手的血维持电锯运转，迫使永恒恶魔交出弱点。众人脱困后，姬野提议举行新人欢迎会。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "csm_f08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "himeno",
+        "aki",
+        "denji",
+        "samurai_sword",
+        "makima"
+      ],
+      "tags": [
+        "伏击",
+        "幽灵恶魔"
+      ],
+      "summary": "玛奇玛在列车上中枪，电次一行也在餐馆遭到伏击。为救早川秋，姬野把自己的全部交给幽灵恶魔，原地只留下衣物。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "csm_f09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "makima",
+        "denji",
+        "samurai_sword"
+      ],
+      "tags": [
+        "京都",
+        "神社",
+        "远程攻击"
+      ],
+      "summary": "玛奇玛从列车走下，要求在京都的神社准备仪式。随着囚犯念出袭击者的名字，远处押送电次的人接连倒下。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "csm_f10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "aki",
+        "denji",
+        "power",
+        "kishibe"
+      ],
+      "tags": [
+        "特训",
+        "新的契约"
+      ],
+      "summary": "岸边以反复实战的方式训练电次和帕瓦。早川秋在医院得知自己的寿命所剩无几，被带去见关押在地下的未来恶魔。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "csm_f11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "aki",
+        "denji",
+        "power"
+      ],
+      "tags": [
+        "右眼",
+        "反攻"
+      ],
+      "summary": "未来恶魔看过早川秋的未来，提出住进他的右眼。特异四课开始反攻，秋在据点内面对曾与姬野订立契约的幽灵恶魔。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "csm_f12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "aki",
+        "denji",
+        "samurai_sword"
+      ],
+      "tags": [
+        "香烟",
+        "列车",
+        "决斗"
+      ],
+      "summary": "秋从幽灵恶魔手中接过写有留言的香烟，想起姬野的提示。电次在列车上用腿部的电锯出其不意地击败武士刀。",
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          12
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
-      "id": "csm_fs1",
-      "title": "电次梦中那扇反复传出波奇塔警告声的紧锁大门背后藏着什么",
+      "id": "csm_s1",
+      "title": "楼梯为何走不到下一层？",
       "planted_ep": 5,
-      "resolved_ep": 12,
-      "planted_desc": "深层睡梦总会出现一扇木门，忠实伙伴反复叮嘱绝对不能推开那扇门。",
-      "resolved_desc": "第一季结尾门扉依然半掩呼唤着电次去揭破尘封多年的记忆谜团，成为串联后续核心真相的大伏笔。"
+      "planted_desc": "队员走出楼梯却又见到了同伴。",
+      "resolved_ep": 6,
+      "resolved_desc": "永恒恶魔把众人困在与外界隔绝的八楼。"
     },
     {
-      "id": "csm_fs2",
-      "title": "玛奇玛新干线上遭到狙击却几乎没有真实死亡表现的诡异秘密",
+      "id": "csm_s2",
+      "title": "列车上的袭击得手了吗？",
       "planted_ep": 8,
+      "planted_desc": "袭击者向车厢中的玛奇玛开枪。",
       "resolved_ep": 9,
-      "planted_desc": "原本倒在车厢内的公安长官并未现出常规急救反应。",
-      "resolved_desc": "第9集证实她不仅毫发无伤反杀袭警分子，其背后究竟承载何种等级恶魔力量更显深不可测。"
+      "resolved_desc": "玛奇玛站了起来，并在京都组织反击。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "姬野死了", "revealed_at_ep": 8, "category": "plot", "entity_id": "himeno" },
-    { "term": "姬野献祭消失", "revealed_at_ep": 8, "category": "plot", "entity_id": "himeno" },
-    { "term": "玛奇玛中枪复活", "revealed_at_ep": 9, "category": "plot", "entity_id": "makima" },
-    { "term": "京都神社捏死", "revealed_at_ep": 9, "category": "plot", "entity_id": "makima" },
-    { "term": "早川秋未来最惨", "revealed_at_ep": 11, "category": "plot", "entity_id": "aki" },
-    { "term": "未来恶魔", "revealed_at_ep": 11, "category": "entity", "entity_id": "aki" },
-    { "term": "姬野只剩衣服", "revealed_at_ep": 8, "category": "plot", "entity_id": "himeno" }
+    {
+      "term": "姬野死了",
+      "revealed_at_ep": 8,
+      "category": "plot",
+      "entity_id": "himeno"
+    },
+    {
+      "term": "姬野献祭消失",
+      "revealed_at_ep": 8,
+      "category": "plot",
+      "entity_id": "himeno"
+    },
+    {
+      "term": "姬野只剩衣服",
+      "revealed_at_ep": 8,
+      "category": "plot",
+      "entity_id": "himeno"
+    },
+    {
+      "term": "玛奇玛中枪复活",
+      "revealed_at_ep": 9,
+      "category": "plot",
+      "entity_id": "makima"
+    },
+    {
+      "term": "京都神社捏死",
+      "revealed_at_ep": 9,
+      "category": "plot",
+      "entity_id": "makima"
+    },
+    {
+      "term": "未来恶魔",
+      "revealed_at_ep": 10,
+      "category": "plot",
+      "entity_id": "aki"
+    },
+    {
+      "term": "早川秋未来最惨",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "aki"
+    }
   ],
   "events": [
     {
-      "id": "csm_ev_himeno",
+      "id": "csm_shot",
       "kind": "plot",
       "revealed_at_ep": 8,
       "groups": [
-        ["姬野", "前辈"],
-        ["牺牲", "献祭", "消失", "死了", "只剩衣服"]
+        [
+          "玛奇玛",
+          "玛基玛",
+          "坏女人"
+        ],
+        [
+          "中枪",
+          "被枪击"
+        ]
       ],
-      "entity_ids": ["himeno"]
+      "entity_ids": [
+        "makima"
+      ],
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "csm_ev_himeno",
+      "kind": "death",
+      "revealed_at_ep": 8,
+      "groups": [
+        [
+          "姬野",
+          "姬野前辈"
+        ],
+        [
+          "死了",
+          "牺牲",
+          "献祭",
+          "只剩衣服",
+          "消失"
+        ]
+      ],
+      "entity_ids": [
+        "himeno"
+      ],
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          8
+        ]
+      }
     },
     {
       "id": "csm_ev_makima",
-      "kind": "plot",
+      "kind": "return",
       "revealed_at_ep": 9,
       "groups": [
-        ["玛奇玛", "坏女人"],
-        ["中枪", "复活", "捏死", "压扁", "死刑犯"]
+        [
+          "玛奇玛",
+          "玛基玛",
+          "坏女人"
+        ],
+        [
+          "复活",
+          "中枪没死",
+          "神社捏死",
+          "中枪又站起来",
+          "捏死",
+          "压扁",
+          "死刑犯"
+        ]
       ],
-      "entity_ids": ["makima"]
+      "entity_ids": [
+        "makima"
+      ],
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "csm_eye",
+      "kind": "plot",
+      "revealed_at_ep": 11,
+      "groups": [
+        [
+          "未来恶魔住进",
+          "未来恶魔寄宿",
+          "早川秋",
+          "秋的",
+          "未来恶魔"
+        ],
+        [
+          "早川秋的右眼",
+          "秋的右眼",
+          "右眼",
+          "住进眼里",
+          "看见未来"
+        ]
+      ],
+      "entity_ids": [
+        "aki"
+      ],
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "csm_duel",
+      "kind": "plot",
+      "revealed_at_ep": 12,
+      "groups": [
+        [
+          "刀男",
+          "武士刀"
+        ],
+        [
+          "腿上的电锯",
+          "被腰斩",
+          "被电次打败"
+        ]
+      ],
+      "entity_ids": [
+        "samurai_sword",
+        "denji"
+      ],
+      "evidence": {
+        "source": "チェンソーマン TV 公式 EPISODES",
+        "cue_ids": [
+          12
+        ]
+      }
     }
   ]
 }

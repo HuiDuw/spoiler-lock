@@ -50,9 +50,21 @@ function validatePack(pack) {
       check(!later(entAt, point(p)), "角色档案早于本体登场");
     }
   }
-  for (const t of array(pack.spoiler_lexicon ?? [], "词表")) {
+  const lexicon = array(pack.spoiler_lexicon ?? [], "词表");
+  const key = value => value.normalize("NFKC").trim().toLowerCase();
+  const inEdition = new Set([pack.title, ...(pack.aliases ?? []), ...terms.keys()].map(key));
+  for (const t of lexicon) {
+    check(text(t.term), "空词条");
+    if (t.category !== "outside_edition") inEdition.add(key(t.term));
+  }
+  for (const t of lexicon) {
     check(t.entity_id == null || names.has(t.entity_id), "词表引用");
-    register(t.term, point(t));
+    if (t.category === "outside_edition") {
+      check(t.revealed_at_ep === pack.total_episodes + 1 && t.revealed_at_ms == null &&
+        t.entity_id == null, "本版未揭晓词条不能绑定集内时刻或实体");
+      check(!inEdition.has(key(t.term)), "本版未揭晓词条与作品、实体、别名或普通词条冲突");
+      register(t.term, when(t.revealed_at_ep, null, pack.total_episodes + 1));
+    } else register(t.term, point(t));
   }
   function audit(value, at) {
     check(text(value), "内容为空");

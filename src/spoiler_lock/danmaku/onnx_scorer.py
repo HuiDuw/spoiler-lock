@@ -16,6 +16,7 @@ from spoiler_lock.danmaku.shield import (
     L2ModelScorer,
     _CURRENT_REACTION_SAFE_RE,
     _RISK_POINTER_RE,
+    future_term_reason,
     match_future_terms,
     normalize_danmaku_text,
 )
@@ -176,7 +177,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
                 return (
                     "HARD_SPOILER",
                     0.97,
-                    f"命中第 {max_ep} 集才揭晓的未来剧透词: {', '.join(matched_future[:3])}",
+                    future_term_reason(matched_future, max_ep, future_terms),
                     matched_future,
                 )
 

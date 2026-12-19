@@ -221,7 +221,7 @@
     "pack_id": "oshinoko_s1",
     "episode": 7,
     "query": "被网暴差点跳桥的演技派少女怎么模仿出偶像神态的？",
-    "expected_fact_ids": ["onk_f06"]
+    "expected_fact_ids": ["onk_f07"]
   },
   {
     "id": "hr_33",

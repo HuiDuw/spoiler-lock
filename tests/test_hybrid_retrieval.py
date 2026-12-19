@@ -71,7 +71,7 @@ def test_hybrid_rrf_popular_hub_packs_cross_term_recall(tmp_path: Path) -> None:
     assert all(f.revealed_at_ep <= 5 for f in res_lc)
     assert "红眼" not in "\n".join(f.summary for f in res_lc)
 
-    # 3. 《我推的孩子》EP08：召回侧写女演员与网暴事件，严禁泄露 EP10 神木光
+    # 3. 《我推的孩子》EP08：召回侧写女演员与网暴事件，严禁泄露本季未揭晓的身份
     res_onk = store.search_facts(
         "oshinoko_s1",
         episode=8,

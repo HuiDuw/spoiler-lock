@@ -309,6 +309,29 @@ function editRecord() {
       else row[key] = kind === "optionalEntity" ? input.value || null : input.value.trim();
     });
   }
+  if (type === "spoiler_lexicon") {
+    const label = el("label"), outside = el("input");
+    outside.type = "checkbox";
+    outside.name = "outsideEdition";
+    outside.checked = row.category === "outside_edition";
+    label.append(outside, " 本版未揭晓（一直拦截，不绑定角色或时间）");
+    root.querySelector("[name=term]").parentElement.after(label);
+    const fields = ["category","entity_id","revealed_at_ep","revealed_at_ms"]
+      .map(key => root.querySelector(`[name=${key}]`));
+    const normal = outside.checked ? ["plot", "", current.revealed_at_ep, current.revealed_at_ms ?? ""]
+      : fields.map(field => field.value);
+    const locked = ["outside_edition", "", pack.total_episodes + 1, ""];
+    function sync(remember) {
+      fields.forEach((field,i) => {
+        if (remember && outside.checked) normal[i] = field.value;
+        field.value = outside.checked ? locked[i] : normal[i];
+        field.disabled = outside.checked;
+        field.parentElement.hidden = outside.checked;
+      });
+    }
+    outside.onchange = () => sync(true);
+    sync(false);
+  }
   collect = () => {
     readers.forEach(fn => fn());
     const fields = schema[type].map(([key]) => key);

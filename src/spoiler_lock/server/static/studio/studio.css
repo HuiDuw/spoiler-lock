@@ -126,6 +126,9 @@ progress{height:9px;width:110px;accent-color:var(--green)}
 #recordFields{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
 #recordFields label{min-width:0;font-weight:600}
 #recordFields label>*{margin-top:6px}
+#recordFields label[hidden]{display:none}
+#recordFields label:has([name=outsideEdition]){align-self:center}
+#recordFields [name=outsideEdition]{margin:0;width:auto;vertical-align:middle}
 #recordFields>div,#recordFields>button,#recordFields>label:has(textarea){grid-column:1/-1}
 #recordFields>button{justify-self:start}
 .part{margin-top:6px}

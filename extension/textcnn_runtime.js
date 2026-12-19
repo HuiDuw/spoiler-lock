@@ -180,10 +180,10 @@
       if (!pack) return [];
       const terms = [...(pack.spoiler_lexicon || [])];
       for (const ent of pack.entities || []) {
-        terms.push({ term: ent.name, revealed_at_ep: ent.revealed_at_ep, revealed_at_ms: ent.revealed_at_ms });
-        for (const al of ent.aliases || []) terms.push({ ...al, term: al.alias });
+        terms.push({ term: ent.name, category: "future_entity", revealed_at_ep: ent.revealed_at_ep, revealed_at_ms: ent.revealed_at_ms });
+        for (const al of ent.aliases || []) terms.push({ ...al, term: al.alias, category: "future_alias" });
       }
-      return terms.filter(t => t.revealed_at_ep > episode);
+      return terms.filter(t => t.category === "outside_edition" || t.revealed_at_ep > episode);
     }
 
     isL1FastPass(text) {
@@ -260,7 +260,8 @@
             blocked: true,
             stage: "L2_BROWSER_INT8",
             confidence: 0.97,
-            reason: `命中第 ${hitFuture.revealed_at_ep} 集才揭晓的未来剧透词: ${hitFuture.term}`,
+            reason: hitFuture.category === "outside_edition" ? "命中本版未揭晓信息" :
+              `命中第 ${hitFuture.revealed_at_ep} 集才揭晓的未来剧透词: ${hitFuture.term}`,
           });
           continue;
         }

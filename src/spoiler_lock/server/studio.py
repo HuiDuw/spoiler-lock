@@ -142,7 +142,9 @@ def _check_structure(pack: SpoilerPack):
         for part in e.aliases + e.profiles:
             at(part.revealed_at_ep, part.revealed_at_ms)
     for term in pack.spoiler_lexicon:
-        at(term.revealed_at_ep, term.revealed_at_ms)
+        # validate_pack_invariants checks the one-past-the-end boundary for outside_edition.
+        if term.category != "outside_edition":
+            at(term.revealed_at_ep, term.revealed_at_ms)
         require(term.term.strip() and (term.entity_id is None or term.entity_id in entities), "无效词条")
     for edge in pack.edges:
         at(edge.valid_from_ep, edge.valid_from_ms)

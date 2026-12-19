@@ -4,6 +4,7 @@
   const data = node ? require("./semantic_data") : root.SpoilerSemanticData;
   const chatter = new RegExp("^(?:" + Object.values(data.generic_chatter).join("|") + ")[啊呢呀?!~。…]*$", "i");
   const sceneChatter = new RegExp("^(?:" + data.scene_chatter + ")[?]*$", "u");
+  const knownChatter = new RegExp("^(?:" + data.known_chatter + ")$", "u");
   function isChatter(compact) {
     return compact.length <= 48 && chatter.test(compact);
   }
@@ -177,10 +178,11 @@
   }
 
   function createGuard(ep, terms, events, facts, visible) {
-    const unlocks = new Map(), hidden = [];
+    const unlocks = new Map(), hidden = [], cast = new Set();
     for (const rule of terms) {
       const key = keyOf(rule.term);
       if (Array.from(key).length < 2) continue;
+      if (rule.category === "future_entity" || rule.category === "future_alias") cast.add(key);
       if (!unlocks.has(key)) unlocks.set(key, []);
       unlocks.get(key).push(rule);
       if (rule.revealed_at_ep >= ep) hidden.push({rule, key, hit: matcher(key)});
@@ -243,6 +245,12 @@
         if (location || person) return hard("结合刚揭晓的场景指向未来事件", 0.9);
       }
       if (revealed) return {label: "SAFE", reason: "仅复述已解锁词条或事件", confidence: 0.96};
+      if (cast.size && clean.length <= 64) {
+        const match = knownChatter.exec(clean);
+        if (match && cast.has(match[1]) && match.slice(1).every(word =>
+          !word || unlocks.get(word)?.every(rule => visible(rule, ep, at))))
+          return {label: "SAFE", reason: "仅讨论已登场人物和已解锁内容", confidence: 0.93};
+      }
       if (scene && sceneChatter.test(clean))
         return {label: "SAFE", reason: "当前场景中的物品位置或来源提问", confidence: 0.9};
       return retrieve(clean, uncertain);

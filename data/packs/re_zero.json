@@ -1,4 +1,5 @@
 {
+  "schema_version": 2,
   "pack_id": "re_zero",
   "title": "Re:从零开始的异世界生活",
   "aliases": [
@@ -7,7 +8,7 @@
     "从零开始的异世界生活"
   ],
   "total_episodes": 25,
-  "description": "TV 第一季 · 非新编集版。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
+  "description": "2016 年电视动画第一季正片 25 集，首集按一集计，不含 11.5 话和新编集版追加内容。",
   "entities": [
     {
       "id": "subaru",
@@ -15,30 +16,103 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "昴", "revealed_at_ep": 1 },
-        { "alias": "486", "revealed_at_ep": 1 },
-        { "alias": "巴鲁斯", "revealed_at_ep": 4 }
+        {
+          "alias": "昴",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "486",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "巴鲁斯",
+          "revealed_at_ep": 4
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 1, "summary": "从便利店走出后突然被召唤到异世界的普通日本高中生。没有任何强力外挂，唯一的特殊能力是在死亡后回到某个固定时间点的“死亡回归”。" },
-        { "revealed_at_ep": 7, "summary": "在罗兹瓦尔宅邸连续四次在睡梦中或袭击中惨死，陷入崩溃边缘，最终选择用自身作为诱饵赌上信任跳崖重启以求拯救大家。" },
-        { "revealed_at_ep": 18, "summary": "在王都决裂与宅邸惨案的双重绝望后一度想逃避，但在蕾姆“从零开始”的告白激励下重新站起，学会放下自卑与傲慢，真正开始联合伙伴破局。" },
-        { "revealed_at_ep": 25, "summary": "联合库珥修、安娜塔西亚阵营讨伐白鲸与怠惰后，与艾米莉亚敞开心扉化解隔阂，成为她最坚实的骑士级伙伴。" }
+        {
+          "revealed_at_ep": 1,
+          "summary": "意外来到异世界的高中生，遇害后又在王都的水果摊前醒来。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "将保留记忆、死后回到过去的现象称为死亡回归。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "即便获知袭击者是谁，仍决定重来一次，设法让宅邸的人都活下来。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "在蕾姆的鼓励下，重新面对自己没能完成的事。"
+        },
+        {
+          "revealed_at_ep": 25,
+          "summary": "与同伴一起解除魔女教的威胁，向艾米莉亚说明自己的心意。"
+        }
       ]
     },
     {
-      "id": "emilia",
-      "name": "艾米莉亚",
+      "id": "silver_girl",
+      "name": "银发少女",
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "EMT", "revealed_at_ep": 1 },
-        { "alias": "莎缇拉", "revealed_at_ep": 1 }
+        {
+          "alias": "莎缇拉",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "艾米莉亚",
+          "revealed_at_ep": 3
+        },
+        {
+          "alias": "爱蜜莉雅",
+          "revealed_at_ep": 3
+        },
+        {
+          "alias": "EMT",
+          "revealed_at_ep": 3
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 1, "summary": "银发紫眸的半精灵美少女，性格善良温柔但略显笨拙，与火属性大精灵帕克相依为命。因外貌酷似传说中的嫉妒魔女而常遭世人歧视，也是王选候选人之一。" },
-        { "revealed_at_ep": 13, "summary": "在王选会议上被昂一意孤行的傲慢态度刺痛，为了保护昂不再因自己受伤害而忍痛提出暂别与决裂。" },
-        { "revealed_at_ep": 25, "summary": "在菜月昴成功解除魔女教威胁并拼死护送炸弹后，听见昂终于说出的真心告白，流泪微笑着接受了他。" }
+        {
+          "revealed_at_ep": 1,
+          "summary": "自称莎缇拉，在王都寻找失窃徽章，和精灵帕克一起帮助菜月昴。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "取回徽章之后把自己的名字艾米莉亚告诉昴。"
+        },
+        {
+          "revealed_at_ep": 4,
+          "summary": "由罗兹瓦尔支持的王选候选人。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "在王都与不肯遵守约定的昴分开。"
+        },
+        {
+          "revealed_at_ep": 25,
+          "summary": "听到了昴对自己的道歉与告白。"
+        }
+      ]
+    },
+    {
+      "id": "felt",
+      "name": "菲鲁特",
+      "role_type": "character",
+      "revealed_at_ep": 1,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 1,
+          "summary": "在王都偷走徽章、想把它卖给委托人的少女。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "被莱因哈鲁特带到王城，作为第五位王选候选人出席。"
+        }
       ]
     },
     {
@@ -47,14 +121,36 @@
       "role_type": "character",
       "revealed_at_ep": 4,
       "aliases": [
-        { "alias": "鬼族少女", "revealed_at_ep": 7 }
+        {
+          "alias": "鬼族少女",
+          "revealed_at_ep": 9
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 4, "summary": "罗兹瓦尔宅邸的蓝发双胞胎妹妹女仆，厨艺家务全能，表面礼貌有礼，但对刚来到宅邸的菜月昴态度冷淡且充满微妙的疏离感。" },
-        { "revealed_at_ep": 7, "summary": "真相揭晓：她是拥有独角的鬼族幸存者，因昴身上散发着令她极度厌恶的“魔女的余香”，在多次轮回中误以为昴是魔女教奸细而挥舞流星锤将其杀害。" },
-        { "revealed_at_ep": 11, "summary": "被菜月昴冒死在魔兽群中救下并解开了童年因姐姐断角而背负的负罪心结后，对菜月昴彻底倾心，成为最忠诚守护他的女孩。" },
-        { "revealed_at_ep": 17, "summary": "为了掩护昴逃回宅邸独自断后迎战白鲸，不幸被白鲸的“抹除存在”雾气吞噬，在世界上留下“蕾姆是谁？”的残酷空白。" },
-        { "revealed_at_ep": 18, "summary": "在时间回归的第 18 集，面对崩溃自厌的菜月昴，说出了名垂动画史的深情告白——“如果昴想逃跑，那就让我们从零开始吧”，彻底拯救了昴的灵魂。" }
+        {
+          "revealed_at_ep": 4,
+          "summary": "罗兹瓦尔宅邸的双胞胎女仆妹妹，留着蓝色短发。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "闻到昴身上的魔女的余香，怀疑他会危害宅邸里的人。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "冲进森林营救孩子，战斗时额头长出一只角。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "曾为姐姐失去角的事自责，听到昴说出了她自身的长处。"
+        },
+        {
+          "revealed_at_ep": 17,
+          "summary": "这一次为掩护昴离开龙车，随后连拉姆也记不起她。"
+        },
+        {
+          "revealed_at_ep": 18,
+          "summary": "再一次与昴站在王都街头，告诉他自己眼中的他有多可靠。"
+        }
       ]
     },
     {
@@ -63,11 +159,20 @@
       "role_type": "character",
       "revealed_at_ep": 4,
       "aliases": [
-        { "alias": "姐姐大人", "revealed_at_ep": 4 }
+        {
+          "alias": "姐姐大人",
+          "revealed_at_ep": 4
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 4, "summary": "双胞胎姐姐女仆，毒舌傲娇，家务水平远不如妹妹却深得信赖。给菜月昴起了外号“巴鲁斯”。" },
-        { "revealed_at_ep": 11, "summary": "幼年曾是鬼族百年一遇的天才，却在魔女教袭击村落时被斩断唯一的角导致力量大损。" }
+        {
+          "revealed_at_ep": 4,
+          "summary": "罗兹瓦尔宅邸的双胞胎女仆姐姐，留着粉色短发。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "小时候为了保护妹妹，在村庄遭袭时失去角。"
+        }
       ]
     },
     {
@@ -76,11 +181,20 @@
       "role_type": "character",
       "revealed_at_ep": 4,
       "aliases": [
-        { "alias": "边境伯", "revealed_at_ep": 4 },
-        { "alias": "小丑", "revealed_at_ep": 4 }
+        {
+          "alias": "边境伯",
+          "revealed_at_ep": 4
+        },
+        {
+          "alias": "小丑",
+          "revealed_at_ep": 4
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 4, "summary": "露格尼卡王国首屈一指的大魔法师兼边境伯爵，艾米莉亚的王选资助者。穿着小丑装束、语调诡异，深不可测。" }
+        {
+          "revealed_at_ep": 4,
+          "summary": "收留昴的宅邸主人，支持艾米莉亚参加王选。"
+        }
       ]
     },
     {
@@ -89,11 +203,28 @@
       "role_type": "character",
       "revealed_at_ep": 4,
       "aliases": [
-        { "alias": "贝蒂", "revealed_at_ep": 4 },
-        { "alias": "禁书库管理员", "revealed_at_ep": 4 }
+        {
+          "alias": "贝蒂",
+          "revealed_at_ep": 4
+        },
+        {
+          "alias": "禁书库管理员",
+          "revealed_at_ep": 4
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 4, "summary": "守护宅邸“机遇门”内禁书库的金发双马尾精灵少女，嘴硬心软，口癖是“……的说”，实际上非常照顾屡次受创的菜月昴。" }
+        {
+          "revealed_at_ep": 4,
+          "summary": "在宅邸内看守禁书库的金发少女。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "答应保护昴直到第五天的早晨。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "检查昴的身体，发现了诅咒的入口。"
+        }
       ]
     },
     {
@@ -102,91 +233,1054 @@
       "role_type": "character",
       "revealed_at_ep": 15,
       "aliases": [
-        { "alias": "怠惰", "revealed_at_ep": 15 },
-        { "alias": "怠惰大罪司教", "revealed_at_ep": 15 }
+        {
+          "alias": "怠惰",
+          "revealed_at_ep": 15
+        },
+        {
+          "alias": "怠惰大罪司教",
+          "revealed_at_ep": 15
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 15, "summary": "魔女教大罪司教“怠惰”担当，性格极度疯狂扭曲，口头禅是“真是怠惰呢”，能操控常人看不见的“不可视之手”残忍折磨并屠杀宅邸众人。" },
-        { "revealed_at_ep": 23, "summary": "能够将自己的灵魂转移到其他容器，通过附身继续行动。" }
+        {
+          "revealed_at_ep": 15,
+          "summary": "魔女教司掌怠惰的大罪司教，用不可视之手攻击蕾姆。"
+        },
+        {
+          "revealed_at_ep": 23,
+          "summary": "肉身倒下后仍能通过附身接管其他人的身体。"
+        }
       ]
     },
     {
       "id": "white_whale",
       "name": "白鲸",
-      "role_type": "organization",
-      "revealed_at_ep": 17,
+      "role_type": "concept",
+      "revealed_at_ep": 16,
       "aliases": [
-        { "alias": "三大魔兽", "revealed_at_ep": 17 },
-        { "alias": "暴食的产物", "revealed_at_ep": 17 }
+        {
+          "alias": "三大魔兽",
+          "revealed_at_ep": 17
+        }
       ],
       "profiles": [
-        { "revealed_at_ep": 17, "summary": "盘踞在利法乌斯街道浓雾中的恐怖巨大飞行魔兽。它不仅能用物理力量碾碎商队，其喷吐的消散之雾更能将受害者的“存在”从所有人的记忆与历史中彻底抹除。" },
-        { "revealed_at_ep": 21, "summary": "在菜月昴的精准情报、库珥修军团与前剑圣威尔海姆的联手决死讨伐下，成功被伏击斩杀。" }
+        {
+          "revealed_at_ep": 16,
+          "summary": "出现在利法乌斯街道浓雾中的巨大魔兽。"
+        },
+        {
+          "revealed_at_ep": 20,
+          "summary": "战斗中出现了三个相似的身影。"
+        },
+        {
+          "revealed_at_ep": 21,
+          "summary": "真身藏在高空，被联合讨伐队击倒。"
+        }
+      ]
+    },
+    {
+      "id": "crusch",
+      "name": "库珥修",
+      "role_type": "character",
+      "revealed_at_ep": 12,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 12,
+          "summary": "在王城出席王选会议的候选人之一。"
+        },
+        {
+          "revealed_at_ep": 19,
+          "summary": "与昴结盟，一同前往大树附近迎击白鲸。"
+        }
+      ]
+    },
+    {
+      "id": "wilhelm",
+      "name": "威尔海姆",
+      "role_type": "character",
+      "revealed_at_ep": 12,
+      "aliases": [
+        {
+          "alias": "剑鬼",
+          "revealed_at_ep": 20
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 12,
+          "summary": "与菲利斯一同到访宅邸的老人。"
+        },
+        {
+          "revealed_at_ep": 20,
+          "summary": "为替妻子报仇而投入讨伐战的剑士。"
+        }
+      ]
+    },
+    {
+      "id": "julius",
+      "name": "尤里乌斯",
+      "role_type": "character",
+      "revealed_at_ep": 12,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 12,
+          "summary": "在王都与昴相遇的骑士。"
+        },
+        {
+          "revealed_at_ep": 13,
+          "summary": "在演武场击败昴。"
+        },
+        {
+          "revealed_at_ep": 24,
+          "summary": "借助精灵与昴共享感官，联手面对怠惰。"
+        }
       ]
     }
   ],
   "edges": [
-    { "id": "rz_e1", "source": "subaru", "target": "emilia", "relation": "一见钟情的守护与仰慕", "valid_from_ep": 1, "valid_to_ep": 12, "evidence": "第1集艾米莉亚温柔搭救昂，昂甘愿为其冒死奔走。" },
-    { "id": "rz_e2", "source": "subaru", "target": "emilia", "relation": "理念决裂与痛苦疏远", "valid_from_ep": 13, "valid_to_ep": 24, "evidence": "第13集王选后艾米莉亚为了昂不再受伤主动割席。" },
-    { "id": "rz_e3", "source": "subaru", "target": "emilia", "relation": "解开心结的骑士与挚爱", "valid_from_ep": 25, "valid_to_ep": null, "evidence": "第25集大树下两人终于相互理解并彼此认可。" },
-    { "id": "rz_e4", "source": "rem", "target": "subaru", "relation": "冷淡戒备（暗藏怀疑与杀意）", "valid_from_ep": 4, "valid_to_ep": 10, "evidence": "第4~7集蕾姆因察觉魔女余香而对他高度戒备。" },
-    { "id": "rz_e5", "source": "rem", "target": "subaru", "relation": "建立信任", "valid_from_ep": 11, "valid_to_ep": 17, "evidence": "第11集共同走出森林危机。" },
-    { "id": "rz_e5b", "source": "rem", "target": "subaru", "relation": "深情告白", "valid_from_ep": 18, "valid_to_ep": null, "evidence": "第18集的告白与鼓励。" },
-    { "id": "rz_e6", "source": "rem", "target": "ram", "relation": "生死相依的双胞胎姐妹", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "共同在宅邸侍奉罗兹瓦尔的双子。" },
-    { "id": "rz_e7", "source": "subaru", "target": "beatrice", "relation": "拌嘴但暗中守护的契约友人", "valid_from_ep": 4, "valid_to_ep": null, "evidence": "第6~7集碧翠丝多次在禁书库庇护崩溃的昴。" },
-    { "id": "rz_e8", "source": "subaru", "target": "petelgeuse", "relation": "不共戴天的血海深仇死敌", "valid_from_ep": 15, "valid_to_ep": null, "evidence": "第15集怠惰虐杀蕾姆并屠灭宅邸，逼入绝境。" }
+    {
+      "id": "rz_e1",
+      "source": "subaru",
+      "target": "silver_girl",
+      "relation": "一起寻找失物",
+      "valid_from_ep": 1,
+      "valid_to_ep": 12,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "rz_e2",
+      "source": "subaru",
+      "target": "silver_girl",
+      "relation": "争执后暂时分开",
+      "valid_from_ep": 13,
+      "valid_to_ep": 24,
+      "evidence": "正片第 13 集"
+    },
+    {
+      "id": "rz_e3",
+      "source": "subaru",
+      "target": "silver_girl",
+      "relation": "坦白心意并和解",
+      "valid_from_ep": 25,
+      "valid_to_ep": null,
+      "evidence": "正片第 25 集"
+    },
+    {
+      "id": "rz_e4",
+      "source": "rem",
+      "target": "subaru",
+      "relation": "与新人共事",
+      "valid_from_ep": 4,
+      "valid_to_ep": 5,
+      "evidence": "正片第 4 集"
+    },
+    {
+      "id": "rz_e4a",
+      "source": "rem",
+      "target": "subaru",
+      "relation": "在宅邸外对峙",
+      "valid_from_ep": 6,
+      "valid_to_ep": 10,
+      "evidence": "正片第 6 集"
+    },
+    {
+      "id": "rz_e5",
+      "source": "rem",
+      "target": "subaru",
+      "relation": "建立信任",
+      "valid_from_ep": 11,
+      "valid_to_ep": 17,
+      "evidence": "正片第 11 集"
+    },
+    {
+      "id": "rz_e5b",
+      "source": "rem",
+      "target": "subaru",
+      "relation": "告白与鼓励",
+      "valid_from_ep": 18,
+      "valid_to_ep": null,
+      "evidence": "正片第 18 集"
+    },
+    {
+      "id": "rz_e6",
+      "source": "rem",
+      "target": "ram",
+      "relation": "在宅邸工作的双胞胎姐妹",
+      "valid_from_ep": 4,
+      "valid_to_ep": null,
+      "evidence": "正片第 4 集"
+    },
+    {
+      "id": "rz_e7",
+      "source": "subaru",
+      "target": "beatrice",
+      "relation": "约定保护到第五天早晨",
+      "valid_from_ep": 7,
+      "valid_to_ep": 7,
+      "evidence": "正片第 7 集"
+    },
+    {
+      "id": "rz_e8",
+      "source": "subaru",
+      "target": "petelgeuse",
+      "relation": "被魔女教囚禁",
+      "valid_from_ep": 15,
+      "valid_to_ep": null,
+      "evidence": "正片第 15 集"
+    },
+    {
+      "id": "rz_e9",
+      "source": "subaru",
+      "target": "crusch",
+      "relation": "结盟讨伐白鲸",
+      "valid_from_ep": 19,
+      "valid_to_ep": null,
+      "evidence": "正片第 19 集"
+    },
+    {
+      "id": "rz_e10",
+      "source": "subaru",
+      "target": "julius",
+      "relation": "共享感官作战",
+      "valid_from_ep": 24,
+      "valid_to_ep": null,
+      "evidence": "正片第 24 集"
+    }
   ],
   "facts": [
-    { "id": "rf_01", "revealed_at_ep": 1, "entity_ids": ["subaru", "emilia"], "tags": ["异世界召唤", "死亡回归"], "summary": "菜月昴穿越到王都后被银发半精灵少女艾米莉亚所救。两人在追回徽章的贫民窟仓库中双双被猎肠者杀害，昴却在死亡瞬间回到了刚穿越时的水果摊前，首次发现自己拥有“死亡回归”能力。" },
-    { "id": "rf_04", "revealed_at_ep": 4, "entity_ids": ["subaru", "emilia", "rem", "ram", "roswaal", "beatrice"], "tags": ["罗兹瓦尔宅邸", "双子入驻"], "summary": "受伤后的昴在艾米莉亚所属的罗兹瓦尔宅邸醒来，结识了双胞胎女仆拉姆与蕾姆、禁书库管理员碧翠丝以及边境伯罗兹瓦尔，并主动选择留在宅邸当杂役。" },
-    { "id": "rf_07", "revealed_at_ep": 7, "entity_ids": ["subaru", "rem", "ram", "beatrice"], "tags": ["流星锤", "鬼族", "魔女的余香"], "summary": "昴在宅邸接连莫名死亡后彻底陷入疑神疑鬼。第7集终于揭开部分残酷真相：双子中的蕾姆是拥有鬼族血统的少女，因嗅到昴身上浓烈的“魔女的余香”而误认他为仇敌，曾在走廊用流星锤亲手虐杀过昴；但同时另一股死亡原因源自森林魔兽的咒术。昴选择跳崖以证明信任并重启轮回。" },
-    { "id": "rf_11", "revealed_at_ep": 11, "entity_ids": ["subaru", "rem", "ram"], "tags": ["森林魔兽", "乌鲁嘎鲁姆", "解开心结"], "summary": "昴联合拉姆、蕾姆杀入森林讨伐诅咒元凶魔兽乌鲁嘎鲁姆。战斗中昴用身体护住失去理智的蕾姆并喊出“明天见”的约定，解开了蕾姆自幼认为自己只是姐姐替代品的深重愧疚。从这集起，蕾姆真正爱上了菜月昴。" },
-    { "id": "rf_13", "revealed_at_ep": 13, "entity_ids": ["subaru", "emilia"], "tags": ["王选决裂", "自大崩塌"], "summary": "重返王都的王选大殿上，昴自大失控地与骑士团决斗受辱，对艾米莉亚喊出“你欠我的人情可是还不清的”。失望透顶的艾米莉亚痛心与昴暂时分开。" },
-    { "id": "rf_15", "revealed_at_ep": 15, "entity_ids": ["subaru", "rem", "petelgeuse"], "tags": ["怠惰司教", "不可视之手", "终焉之兽"], "summary": "全剧最窒息的绝望回：魔女教大罪司教“怠惰”培提尔其乌斯袭击宅邸，用“不可视之手”将奋力前来救昴的蕾姆折磨致死！绝望的昴抱着蕾姆尸体走出宅邸，看到暴走的终焉之兽帕克冻结整个世界。" },
-    { "id": "rf_17", "revealed_at_ep": 17, "entity_ids": ["subaru", "rem", "white_whale"], "tags": ["白鲸", "蕾姆是谁", "抹除存在"], "summary": "昴带蕾姆逃离王都遭遇三大魔兽之一的“白鲸”。蕾姆牺牲自己独自断后掩护昴逃脱，结果遭白鲸消散之雾吞噬——当昴逃回宅邸求援时，竟惊恐地发现无论是拉姆还是所有村民，没有一个人记得世界上曾经存在过“蕾姆”！" },
-    { "id": "rf_18", "revealed_at_ep": 18, "entity_ids": ["subaru", "rem"], "tags": ["从零开始", "神回告白"], "summary": "再次死亡回归到王都果摊的昴精神彻底崩溃，跪在街道请求蕾姆带自己逃到天涯海角。蕾姆虽满心憧憬与昴私奔的生活，却依然微笑着告诉他她深爱的那个永不放弃的英雄菜月昴，说出了“让我们从零开始吧”，令昴彻底重燃斗志。" },
-    { "id": "rf_21", "revealed_at_ep": 21, "entity_ids": ["subaru", "rem", "white_whale"], "tags": ["白鲸讨伐战", "盟友集结"], "summary": "昂利用死亡回归换来的精确情报，与库珥修阵营及剑鬼威尔海姆达成同盟，在弗琉盖尔大树下设下绝杀阵型，成功将三大魔兽之一的白鲸彻底讨伐斩杀。" },
-    { "id": "rf_25", "revealed_at_ep": 25, "entity_ids": ["subaru", "emilia", "petelgeuse"], "tags": ["讨伐怠惰", "附身破解", "和解结局"], "summary": "在经历第23集怠惰“附身”进菜月昴体内的惨烈试错后，昂最终率领讨伐队彻底消灭培提尔其乌斯并拆除了龙车上的爆炸魔矿石，在花海中向艾米莉亚倾诉全部真心并迎来圆满和解。" }
+    {
+      "id": "rf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "felt"
+      ],
+      "tags": [
+        "便利店",
+        "异世界",
+        "王都",
+        "徽章"
+      ],
+      "summary": "高中生菜月昴走出便利店后突然来到异世界。帮银发少女找徽章时，他在赃物库遇害，却又回到王都的水果摊前。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "rf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "felt"
+      ],
+      "tags": [
+        "死亡回归",
+        "交涉"
+      ],
+      "summary": "昴发现只有自己记得此前的遭遇，将这种能力称为死亡回归。他决定抢先找到菲鲁特，用手机换回徽章。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "rf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "felt"
+      ],
+      "tags": [
+        "赃物库",
+        "剑圣",
+        "名字"
+      ],
+      "summary": "艾尔莎袭击赃物库，菲鲁特带来救兵莱因哈鲁特。昴替银发少女挡下攻击，终于得知她的真名是艾米莉亚。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "rf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "rem",
+        "ram",
+        "roswaal",
+        "beatrice"
+      ],
+      "tags": [
+        "宅邸",
+        "双胞胎女仆",
+        "禁书库"
+      ],
+      "summary": "昴在罗兹瓦尔宅邸醒来，见到蓝发妹妹蕾姆、姐姐拉姆和看守禁书库的碧翠丝。他得知艾米莉亚有资格参加王选，选择留下工作。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "rf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "ram"
+      ],
+      "tags": [
+        "村庄",
+        "约定",
+        "夜袭"
+      ],
+      "summary": "昴发现自己又回到刚进宅邸的早晨。他跟蕾姆去村里采购，几天后深夜突然虚弱不支，又在走廊遭到袭击。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "rf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "ram"
+      ],
+      "tags": [
+        "锁链声",
+        "监视"
+      ],
+      "summary": "昴这次以客人身份留宿，赶在危险的夜晚之前离开，躲到宅邸外监视。昴躲开流星锤，抓住锁链时发现另一端竟是蕾姆。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "rf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "ram",
+        "beatrice"
+      ],
+      "tags": [
+        "魔女的余香",
+        "流星锤",
+        "信任"
+      ],
+      "summary": "双胞胎中的妹妹蕾姆闻到昴身上魔女的余香，怀疑他是敌人，用带铁链的流星锤攻击他。重来后，昴得到碧翠丝保护，蕾姆却没能醒来。昴决定跳崖再试一次。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "rf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "beatrice"
+      ],
+      "tags": [
+        "膝枕",
+        "接触"
+      ],
+      "summary": "昴为争取宅邸众人的信任一直强颜欢笑，在艾米莉亚身边终于哭了出来。他从碧翠丝那里得知，施咒需要接触目标。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "rf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "beatrice"
+      ],
+      "tags": [
+        "咬伤",
+        "诅咒",
+        "村民"
+      ],
+      "summary": "昴在村里逐个接触村民，请碧翠丝检查后，发现诅咒来自小狗咬伤的地方。他与蕾姆赶回村庄，进森林寻找失踪的孩子。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "rf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "ram",
+        "beatrice"
+      ],
+      "tags": [
+        "森林",
+        "乌鲁嘎鲁姆",
+        "解咒"
+      ],
+      "summary": "救人时昴被多只乌鲁嘎鲁姆咬伤，碧翠丝无法解开交织的诅咒。蕾姆独自折返森林，昴和拉姆一起追了上去。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "rf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "subaru",
+        "ram",
+        "rem"
+      ],
+      "tags": [
+        "童年",
+        "断角",
+        "诱饵"
+      ],
+      "summary": "蕾姆回忆起姐姐为保护她而断角的夜晚。昴引开兽群为姐妹争取逃生机会，事后告诉蕾姆，她也有姐姐做不到的事。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "rf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "wilhelm",
+        "felt"
+      ],
+      "tags": [
+        "王选",
+        "使者",
+        "王都"
+      ],
+      "summary": "威尔海姆和菲利斯带来王都的消息。昴随艾米莉亚来到王都，却违背约定前往王城，看到菲鲁特被介绍为第五位王选候选人。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "rf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "felt",
+        "julius"
+      ],
+      "tags": [
+        "候选人",
+        "骑士",
+        "争执"
+      ],
+      "summary": "菲鲁特起初拒绝参加王选，后来为救罗姆爷改变了主意。昴自称艾米莉亚的骑士，在与尤里乌斯的决斗中落败。艾米莉亚因他违约而与他分开。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "rf_14",
+      "revealed_at_ep": 14,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "crusch"
+      ],
+      "tags": [
+        "特训",
+        "返程",
+        "村庄"
+      ],
+      "summary": "昴留在库珥修的宅邸接受治疗和训练。得知领地有异状后，他执意返回，抵达时发现村庄已遭袭击。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "rf_15",
+      "revealed_at_ep": 15,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "petelgeuse"
+      ],
+      "tags": [
+        "魔女教",
+        "怠惰",
+        "山洞"
+      ],
+      "summary": "再次赶回领地途中，昴被魔女教抓进山洞。怠惰大罪司教培提尔其乌斯用不可视之手袭击赶来救人的蕾姆。她在临终前解开了昴的束缚。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "rf_16",
+      "revealed_at_ep": 16,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "crusch",
+        "white_whale"
+      ],
+      "tags": [
+        "求援",
+        "龙车",
+        "浓雾"
+      ],
+      "summary": "昴向几位王选候选人求援都没成功，只好雇商人的龙车转移村民。夜里车队驶进浓雾，白鲸出现，奥托竟不记得刚才还在同行的商人。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "rf_17",
+      "revealed_at_ep": 17,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "ram",
+        "white_whale"
+      ],
+      "tags": [
+        "利法乌斯街道",
+        "浓雾",
+        "记忆"
+      ],
+      "summary": "蕾姆为拦住白鲸独自离开龙车。穿过浓雾后，同行的奥托和宅邸里的拉姆都不记得蕾姆，只有昴仍在寻找她。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          17
+        ]
+      }
+    },
+    {
+      "id": "rf_18",
+      "revealed_at_ep": 18,
+      "entity_ids": [
+        "subaru",
+        "rem"
+      ],
+      "tags": [
+        "从零开始",
+        "告白",
+        "英雄"
+      ],
+      "summary": "回到水果摊前，昴请求蕾姆和他一起逃走。蕾姆说出对他的感情，也一件件数出他做过的事。昴重新决心救下艾米莉亚。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          18
+        ]
+      }
+    },
+    {
+      "id": "rf_19",
+      "revealed_at_ep": 19,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "crusch",
+        "white_whale"
+      ],
+      "tags": [
+        "谈判",
+        "结盟",
+        "手机"
+      ],
+      "summary": "昴拿出白鲸出现的时间和地点作为谈判条件。库珥修同意结盟，队伍在弗琉盖尔大树旁等候手机闹铃响起。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "rf_20",
+      "revealed_at_ep": 20,
+      "entity_ids": [
+        "subaru",
+        "wilhelm",
+        "white_whale"
+      ],
+      "tags": [
+        "讨伐战",
+        "剑鬼",
+        "分身"
+      ],
+      "summary": "威尔海姆回忆自己与妻子相识的经过，冲上前与白鲸交战。浓雾再次散去时，讨伐队看到空中出现了三头白鲸。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          20
+        ]
+      }
+    },
+    {
+      "id": "rf_21",
+      "revealed_at_ep": 21,
+      "entity_ids": [
+        "subaru",
+        "rem",
+        "crusch",
+        "wilhelm",
+        "white_whale"
+      ],
+      "tags": [
+        "真身",
+        "大树",
+        "讨伐"
+      ],
+      "summary": "昴判断高空那头才是白鲸的真身。他和蕾姆把目标引到大树下，讨伐队放倒巨树压住白鲸，由威尔海姆完成最后一击。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "rf_22",
+      "revealed_at_ep": 22,
+      "entity_ids": [
+        "subaru",
+        "julius",
+        "petelgeuse"
+      ],
+      "tags": [
+        "魔女教",
+        "指尖",
+        "分队"
+      ],
+      "summary": "昴与尤里乌斯等援军会合，分头搜寻魔女教徒。培提尔其乌斯倒下后，又有人以同样的口吻自称怠惰。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          22
+        ]
+      }
+    },
+    {
+      "id": "rf_23",
+      "revealed_at_ep": 23,
+      "entity_ids": [
+        "subaru",
+        "petelgeuse",
+        "julius"
+      ],
+      "tags": [
+        "附身",
+        "撤离"
+      ],
+      "summary": "昴带人组织村民撤离，却发现培提尔其乌斯能够附身。自己的身体被夺走后，他请求尤里乌斯和菲利斯阻止自己。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "rf_24",
+      "revealed_at_ep": 24,
+      "entity_ids": [
+        "subaru",
+        "julius",
+        "petelgeuse"
+      ],
+      "tags": [
+        "精灵",
+        "共享感官",
+        "作战计划"
+      ],
+      "summary": "昴再次回到讨伐白鲸之后，与同伴修改作战计划。迎战怠惰时，他用精灵把自己能看到的攻击传给尤里乌斯。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "rf_25",
+      "revealed_at_ep": 25,
+      "entity_ids": [
+        "subaru",
+        "silver_girl",
+        "julius",
+        "petelgeuse"
+      ],
+      "tags": [
+        "龙车",
+        "魔矿石",
+        "和解"
+      ],
+      "summary": "昴与尤里乌斯联手击败培提尔其乌斯，随后赶上艾米莉亚的龙车，带走会爆炸的魔矿石。两人终于有机会把王都未说完的话讲清楚。",
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          25
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "rfs_01",
-      "title": "菜月昴为何在宅邸睡梦中屡次莫名其妙惨死，走廊袭击者又是谁",
+      "title": "走廊里的锁链声来自谁？",
       "planted_ep": 5,
-      "resolved_ep": 7,
-      "planted_desc": "明明刚和宅邸大家友好相处、约定好明天去村里采买，半夜却身体衰弱吐血或被铁链钝器偷袭致死。",
-      "resolved_desc": "第7集揭晓衰弱来自森林魔兽的咬伤咒术，而走廊铁链流星锤正是怀疑昴带有魔女余香的蕾姆所挥下。"
+      "planted_desc": "昴在夜里听见锁链响动，随后遭到袭击。",
+      "resolved_ep": 6,
+      "resolved_desc": "提前躲在宅邸外时，昴再次听到了相同的声音，看清了蕾姆。"
     },
     {
       "id": "rfs_02",
-      "title": "每次死亡回归醒来时周围人为何感到隐隐不安甚至莫名排斥",
-      "planted_ep": 4,
-      "resolved_ep": 7,
-      "planted_desc": "菜月昴越是急切想说出真相或频繁轮回，宅邸成员（尤其是蕾姆与贝蒂）眼神就越冰冷。",
-      "resolved_desc": "每次触发“死亡回归”与强行说出禁忌，都会在昴身上叠加浓烈的“魔女的余香”，令敏感的鬼族和精灵本能厌恶。"
+      "title": "夜里突然衰弱的原因是什么？",
+      "planted_ep": 5,
+      "planted_desc": "昴在遇袭之前已经无法正常行动。",
+      "resolved_ep": 9,
+      "resolved_desc": "碧翠丝从昴的手上找到了诅咒的痕迹，位置正是村中小狗咬过的地方。"
     },
     {
       "id": "rfs_03",
-      "title": "王都与罗兹瓦尔宅邸之间突然出现的巨大浓雾怪物是什么",
+      "title": "车队里的人为何消失？",
       "planted_ep": 16,
+      "planted_desc": "利法乌斯街道上起了浓雾，商队的人数出现了变化。",
       "resolved_ep": 17,
-      "planted_desc": "利法乌斯街道上每当大雾降临就会传出类似鲸鸣的恐怖咆哮，许多商队与同伴瞬间无影无踪。",
-      "resolved_desc": "第17集揭露那是三大魔兽“白鲸”，其白雾不仅致命，更会从所有存活者的记忆中抹除受害者的存在。"
+      "resolved_desc": "白鲸出没的浓雾中有人失踪，同行者甚至不再记得失踪的人。"
+    },
+    {
+      "id": "rfs_04",
+      "title": "为什么又有人自称怠惰？",
+      "planted_ep": 22,
+      "planted_desc": "讨伐队以为已经打倒了司教。",
+      "resolved_ep": 23,
+      "resolved_desc": "司教可以附身到别人身上，连昴也成了目标。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "流星锤", "revealed_at_ep": 7, "category": "plot", "entity_id": "rem" },
-    { "term": "魔女的余香", "revealed_at_ep": 7, "category": "plot", "entity_id": "subaru" },
-    { "term": "鬼族", "revealed_at_ep": 7, "category": "identity", "entity_id": "rem" },
-    { "term": "乌鲁嘎鲁姆", "revealed_at_ep": 10, "category": "plot", "entity_id": "rem" },
-    { "term": "培提尔其乌斯", "revealed_at_ep": 15, "category": "identity", "entity_id": "petelgeuse" },
-    { "term": "怠惰", "revealed_at_ep": 15, "category": "identity", "entity_id": "petelgeuse" },
-    { "term": "不可视之手", "revealed_at_ep": 15, "category": "plot", "entity_id": "petelgeuse" },
-    { "term": "终焉之兽", "revealed_at_ep": 15, "category": "plot", "entity_id": "emilia" },
-    { "term": "白鲸", "revealed_at_ep": 17, "category": "organization", "entity_id": "white_whale" },
-    { "term": "蕾姆是谁", "revealed_at_ep": 17, "category": "meme", "entity_id": "rem" },
-    { "term": "抹除存在", "revealed_at_ep": 17, "category": "plot", "entity_id": "white_whale" },
-    { "term": "从零开始", "revealed_at_ep": 18, "category": "plot", "entity_id": "rem" },
-    { "term": "附身", "revealed_at_ep": 23, "category": "plot", "entity_id": "petelgeuse" }
+    {
+      "term": "流星锤",
+      "revealed_at_ep": 6,
+      "category": "plot",
+      "entity_id": "rem"
+    },
+    {
+      "term": "魔女的余香",
+      "revealed_at_ep": 7,
+      "category": "plot",
+      "entity_id": "subaru"
+    },
+    {
+      "term": "鬼族",
+      "revealed_at_ep": 9,
+      "category": "plot",
+      "entity_id": "rem"
+    },
+    {
+      "term": "乌鲁嘎鲁姆",
+      "revealed_at_ep": 10,
+      "category": "plot",
+      "entity_id": "rem"
+    },
+    {
+      "term": "培提尔其乌斯",
+      "revealed_at_ep": 15,
+      "category": "plot",
+      "entity_id": "petelgeuse"
+    },
+    {
+      "term": "怠惰",
+      "revealed_at_ep": 15,
+      "category": "plot",
+      "entity_id": "petelgeuse"
+    },
+    {
+      "term": "不可视之手",
+      "revealed_at_ep": 15,
+      "category": "plot",
+      "entity_id": "petelgeuse"
+    },
+    {
+      "term": "终焉之兽",
+      "revealed_at_ep": 15,
+      "category": "plot",
+      "entity_id": "silver_girl"
+    },
+    {
+      "term": "白鲸",
+      "revealed_at_ep": 16,
+      "category": "plot",
+      "entity_id": "white_whale"
+    },
+    {
+      "term": "抹除存在",
+      "revealed_at_ep": 17,
+      "category": "plot",
+      "entity_id": "white_whale"
+    },
+    {
+      "term": "蕾姆是谁",
+      "revealed_at_ep": 17,
+      "category": "plot",
+      "entity_id": "rem"
+    },
+    {
+      "term": "从零开始",
+      "revealed_at_ep": 18,
+      "category": "plot",
+      "entity_id": "rem"
+    },
+    {
+      "term": "附身",
+      "revealed_at_ep": 23,
+      "category": "plot",
+      "entity_id": "petelgeuse"
+    }
+  ],
+  "events": [
+    {
+      "id": "chain",
+      "kind": "identity",
+      "revealed_at_ep": 6,
+      "groups": [
+        [
+          "蕾姆",
+          "蓝毛"
+        ],
+        [
+          "袭击者",
+          "袭击昴",
+          "袭击486",
+          "凶手是"
+        ]
+      ],
+      "entity_ids": [
+        "rem",
+        "subaru"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "curse",
+      "kind": "plot",
+      "revealed_at_ep": 9,
+      "groups": [
+        [
+          "小狗",
+          "狗咬",
+          "幼犬"
+        ],
+        [
+          "诅咒",
+          "咒术",
+          "施咒"
+        ]
+      ],
+      "entity_ids": [
+        "subaru"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "horn",
+      "kind": "plot",
+      "revealed_at_ep": 11,
+      "groups": [
+        [
+          "拉姆",
+          "姐姐"
+        ],
+        [
+          "断角",
+          "角被砍",
+          "角断了"
+        ]
+      ],
+      "entity_ids": [
+        "rem",
+        "ram"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "candidate",
+      "kind": "identity",
+      "revealed_at_ep": 12,
+      "groups": [
+        [
+          "菲鲁特"
+        ],
+        [
+          "候选人",
+          "参加王选",
+          "第五位王选"
+        ]
+      ],
+      "entity_ids": [
+        "felt"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "fog",
+      "kind": "plot",
+      "revealed_at_ep": 17,
+      "groups": [
+        [
+          "蕾姆",
+          "蓝毛"
+        ],
+        [
+          "都不记得",
+          "被遗忘",
+          "没人记得",
+          "被忘了"
+        ]
+      ],
+      "entity_ids": [
+        "rem"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          17
+        ]
+      }
+    },
+    {
+      "id": "whale",
+      "kind": "death",
+      "revealed_at_ep": 21,
+      "groups": [
+        [
+          "白鲸"
+        ],
+        [
+          "被杀",
+          "讨伐成功",
+          "被砍死",
+          "被树压",
+          "斩杀"
+        ]
+      ],
+      "entity_ids": [
+        "white_whale"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "takeover",
+      "kind": "plot",
+      "revealed_at_ep": 23,
+      "groups": [
+        [
+          "昴",
+          "486"
+        ],
+        [
+          "身体被夺",
+          "被夺舍",
+          "被附体"
+        ]
+      ],
+      "entity_ids": [
+        "subaru",
+        "petelgeuse"
+      ],
+      "evidence": {
+        "source": "Re:ゼロから始める異世界生活 公式 STORY 1st season",
+        "cue_ids": [
+          23
+        ]
+      }
+    }
   ]
 }

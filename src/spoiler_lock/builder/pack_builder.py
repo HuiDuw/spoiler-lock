@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import unicodedata
 from urllib.parse import urlparse
 import re
 from collections import Counter
@@ -273,10 +274,27 @@ def validate_pack_invariants(pack: SpoilerPack, label: str = "") -> list[str]:
                 errors.append(f"{prefix}事实 {fact.id} 引用了尚未登场的实体 {eid}")
 
     # 5. 词表、伏笔、事件规则时间轴与非空校验
+    # A second entry for the same alias would make the earliest-moment audit
+    # treat a protected name as visible. Check both orders and full-width forms.
+    def key(value: str) -> str:
+        return unicodedata.normalize("NFKC", value).strip().lower()
+
+    in_edition = {key(pack.title), *(key(a) for a in pack.aliases)}
+    in_edition.update(key(e.name) for e in pack.entities)
+    in_edition.update(key(a.alias) for e in pack.entities for a in e.aliases)
+    in_edition.update(key(t.term) for t in pack.spoiler_lexicon if t.category != "outside_edition")
     for term in pack.spoiler_lexicon:
         if not term.term.strip():
             errors.append(f"{prefix}词表存在空词条")
-        if term.revealed_at_ep > pack.total_episodes:
+        # A name only revealed in a sequel is a filter term, never an in-season fact.
+        # Use the same one-past-the-end sentinel as unresolved foreshadowings.
+        if term.category == "outside_edition":
+            if (term.revealed_at_ep != pack.total_episodes + 1 or term.revealed_at_ms is not None
+                    or term.entity_id is not None):
+                errors.append(f"{prefix}本版未揭晓词条必须使用总集数加一，不能绑定毫秒位置或实体")
+            if key(term.term) in in_edition:
+                errors.append(f"{prefix}本版未揭晓词条与作品、实体、别名或普通词条冲突")
+        elif term.revealed_at_ep > pack.total_episodes:
             errors.append(f"{prefix}词条「{term.term}」revealed_at_ep={term.revealed_at_ep} 超出总集数")
         if term.entity_id is not None and term.entity_id not in entity_ids:
             errors.append(f"{prefix}词条「{term.term}」关联了不存在的实体 {term.entity_id}")

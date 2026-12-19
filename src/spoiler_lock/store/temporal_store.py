@@ -217,7 +217,7 @@ class TemporalStore:
 
     def ingest_pack(self, pack: SpoilerPack, *, force: bool = False) -> bool:
         """幂等导入或更新一部番剧的时间切片知识包；内容未变化时跳过重导并保留向量缓存。"""
-        from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor
+        from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, validate_pack_invariants
 
         fingerprint = _compute_pack_fingerprint(pack)
         if not force:
@@ -229,6 +229,9 @@ class TemporalStore:
                 if existing is not None and existing["content_sha256"] == fingerprint:
                     return False
 
+        errors = validate_pack_invariants(pack, pack.pack_id)
+        if errors:
+            raise ValueError(errors[0])
         pack, _ = AntiSpoilerPackAuditor().audit_and_clean(pack.model_copy(deep=True))
         with self._connect() as conn:
             conn.execute("DELETE FROM packs WHERE pack_id = ?", (pack.pack_id,))
@@ -746,14 +749,15 @@ class TemporalStore:
 
         sparse_rank = sorted(sparse_map.keys(), key=lambda fid: sparse_map[fid], reverse=True)
         dense_rank = sorted(dense_map.keys(), key=lambda fid: dense_map[fid], reverse=True)
-        # 结合 Sparse BM25 实体加权与 Dense 概念向量相似度执行 RRF 融合
+        # Smoothly weight each rank relative to this query's best visible hit.
+        # One entity match and a weak cosine match provide the respective floors,
+        # so a tiny lead among unrelated facts cannot dominate the other ranking.
         rrf_scores: dict[str, float] = {}
-        for rank, fid in enumerate(sparse_rank, start=1):
-            w = 1.25 if sparse_map[fid] > 1.5 else 0.75
-            rrf_scores[fid] = rrf_scores.get(fid, 0.0) + w / (60 + rank)
-        for rank, fid in enumerate(dense_rank, start=1):
-            w = 1.25 if dense_map[fid] > 0.2 else 0.6
-            rrf_scores[fid] = rrf_scores.get(fid, 0.0) + w / (60 + rank)
+        for ranking, scores, floor in ((sparse_rank, sparse_map, 4.5), (dense_rank, dense_map, 0.2)):
+            scale = max(0.0, scores[ranking[0]]) + floor
+            for rank, fid in enumerate(ranking, start=1):
+                weight = 0.5 + max(0.0, scores[fid]) / scale
+                rrf_scores[fid] = rrf_scores.get(fid, 0.0) + weight / (60 + rank)
 
         ordered_ids = sorted(
             rrf_scores.keys(),
@@ -833,7 +837,8 @@ class TemporalStore:
             rows = conn.execute(
                 """SELECT term, revealed_at_ep, revealed_at_ms, category, entity_id
                    FROM spoiler_lexicon WHERE pack_id = ?
-                   AND (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) > (?, ?)""",
+                   AND (category = 'outside_edition'
+                        OR (revealed_at_ep, COALESCE(revealed_at_ms, 2147483648)) > (?, ?))""",
                 (pack_id, *cutoff),
             )
             terms = [SpoilerTerm(**dict(row)) for row in rows]

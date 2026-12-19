@@ -1,12 +1,12 @@
 {
-  "revision": 13,
+  "revision": 14,
   "packs": {
     "frieren_s1": {
       "version": "1.0.0",
       "edition": "TV 第一季 · 单集版"
     },
     "link_click_s1": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "国创第一季 · 正片 11 集"
     },
     "summertime_render": {
@@ -14,11 +14,11 @@
       "edition": "TV 全 25 集"
     },
     "mygo_s1": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 13 集"
     },
     "odd_taxi": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 13 集"
     },
     "code_geass_s1": {
@@ -30,11 +30,11 @@
       "edition": "全 10 集完结"
     },
     "bocchi_the_rock": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 12 集"
     },
     "erased": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 12 集"
     },
     "promised_neverland_s1": {
@@ -46,7 +46,7 @@
       "edition": "TV 全 22 集"
     },
     "angel_beats": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 全 13 集"
     },
     "monster": {
@@ -98,7 +98,7 @@
       "edition": "TV 第一季 · 12 集"
     },
     "oshinoko_s1": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 第一季 · 11 集"
     },
     "heavenly_delusion": {
@@ -106,7 +106,7 @@
       "edition": "TV 全 13 集"
     },
     "chainsaw_man_s1": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 第一季 · 12 集"
     },
     "violet_evergarden": {
@@ -139,7 +139,7 @@
       ]
     },
     "madoka_magica": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 本篇 · 不含剧场版",
       "aliases": [
         "Puella Magi Madoka Magica",
@@ -147,7 +147,7 @@
       ]
     },
     "re_zero": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "edition": "TV 第一季 · 非新编集版"
     },
     "tide_letters": {

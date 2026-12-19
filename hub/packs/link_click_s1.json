@@ -8,7 +8,7 @@
     "時光代理人"
   ],
   "total_episodes": 11,
-  "description": "国创第一季 · 正片 11 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
+  "description": "第一季正片 11 集，不计第 5 集后的番外，日版放送序号 7 至 12 对应正片 6 至 11。",
   "entities": [
     {
       "id": "cheng_xiaoshi",
@@ -16,16 +16,23 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "小程", "revealed_at_ep": 1 }
+        {
+          "alias": "小程",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "时光照相馆的店主与行动者，拥有拍手进入照片并附身拍摄者的能力，性格重情重义，常常因共情委托人而在过去冒险。"
+          "summary": "在时光照相馆接委托，能进入照片，借拍摄者的视角行动。"
+        },
+        {
+          "revealed_at_ep": 5,
+          "summary": "从过去回到照相馆后，依然记得那些亲身感受到的情绪。"
         },
         {
           "revealed_at_ep": 11,
-          "summary": "在追查连环案件与面对伙伴重创的危机后，切身理解随意改变过去节点将带来难以预料的残酷连锁代价。"
+          "summary": "再次试着改变艾玛的选择，发现现场还有另一个人的干预。"
         }
       ]
     },
@@ -35,16 +42,23 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "小陆", "revealed_at_ep": 1 }
+        {
+          "alias": "小陆",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "冷静沉稳的指挥者，能在照片中读取拍摄后 12 小时内发生的一切，始终叮嘱程小时无论看到什么都不得改变关键过去节点。"
+          "summary": "可以查看拍照后十二小时内的情况，在照片外指导程小时。"
+        },
+        {
+          "revealed_at_ep": 4,
+          "summary": "在委托中强调必须守住不能改动的时间节点。"
         },
         {
           "revealed_at_ep": 11,
-          "summary": "第一季尾声在暗室中遭到被控制的乔苓突然持刀刺伤，陷入生死未卜的悬念。"
+          "summary": "在照相馆中遭到突然袭击。"
         }
       ]
     },
@@ -54,16 +68,19 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "房东姐姐", "revealed_at_ep": 1 }
+        {
+          "alias": "房东姐姐",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "程小时的青梅竹马兼照相馆房东，爽朗热心，负责对外招揽各种奇特的委托任务。"
+          "summary": "替时光照相馆接洽委托，向程小时催收房租。"
         },
         {
           "revealed_at_ep": 11,
-          "summary": "在第一季最后遭遇红眼神秘力量附身控制，对陆光挥下利刃。"
+          "summary": "在照相馆里出现异常，眼睛变红。"
         }
       ]
     },
@@ -73,32 +90,67 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "Emma", "revealed_at_ep": 1 },
-        { "alias": "吴丽华", "revealed_at_ep": 1 }
+        {
+          "alias": "Emma",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "吴丽华",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "雀德游戏公司财务部员工，被上司刘总压榨而陷入绝望，在程小时进入她照片后的短信安慰下暂时重拾回家勇气。"
+          "summary": "在游戏公司工作的财务助理，远离父母独自打拼。"
         },
         {
-          "revealed_at_ep": 10,
-          "summary": "天桥夜色下原本已平复情绪，却不幸遇到危险并最终传出坠河身亡的噩耗，成为连环悲剧的真正开端。"
+          "revealed_at_ep": 11,
+          "summary": "在桥上遇到试图劝她回头的程小时。"
         }
       ]
     },
     {
-      "id": "chen_bin",
-      "name": "陈彬",
+      "id": "chen_xiao",
+      "name": "陈潇",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "委托照相馆回到高中篮球赛当天，替他把话传给几个人。"
+        }
+      ]
+    },
+    {
+      "id": "doudou",
+      "name": "豆豆",
       "role_type": "character",
       "revealed_at_ep": 6,
-      "aliases": [
-        { "alias": "小陈警官", "revealed_at_ep": 6 }
-      ],
+      "aliases": [],
       "profiles": [
         {
           "revealed_at_ep": 6,
-          "summary": "正直认真的年轻刑警，在调查失踪孩童豆豆与连环悬案时与程小时、陆光多次合作追踪线索。"
+          "summary": "在父母经营的奶茶店附近走失的孩子。"
+        }
+      ]
+    },
+    {
+      "id": "shan",
+      "name": "徐姗姗",
+      "role_type": "character",
+      "revealed_at_ep": 8,
+      "aliases": [
+        {
+          "alias": "姗姗",
+          "revealed_at_ep": 8
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 8,
+          "summary": "照相馆几位伙伴的老同学，想找回聚会上没听清的一句话。"
         }
       ]
     },
@@ -107,98 +159,479 @@
       "name": "刘旻",
       "role_type": "character",
       "revealed_at_ep": 9,
-      "aliases": [
-        { "alias": "刘总公子", "revealed_at_ep": 9 }
-      ],
+      "aliases": [],
       "profiles": [
         {
           "revealed_at_ep": 9,
-          "summary": "雀德游戏刘总截然相反病态阴郁的儿子，卷入连环失踪与谋杀案件调查。"
-        },
+          "summary": "与徐姗姗失联前的行踪有关的男子。"
+        }
+      ]
+    },
+    {
+      "id": "chen_bin",
+      "name": "陈彬",
+      "role_type": "character",
+      "revealed_at_ep": 11,
+      "aliases": [
+        {
+          "alias": "小陈警官",
+          "revealed_at_ep": 11
+        }
+      ],
+      "profiles": [
         {
           "revealed_at_ep": 11,
-          "summary": "其实自身双腿残疾，真正的凶手行为来自能够远距离操控并附身他人的神秘能力者。"
+          "summary": "程小时为了调查艾玛的经历，向他请求调取监控影像。"
         }
       ]
     },
     {
       "id": "red_eyes",
-      "name": "红眼幕后操纵者",
-      "role_type": "organization",
+      "name": "红眼能力者",
+      "role_type": "character",
       "revealed_at_ep": 11,
       "aliases": [
-        { "alias": "红眼能力者", "revealed_at_ep": 11 },
-        { "alias": "红瞳操控者", "revealed_at_ep": 11 }
+        {
+          "alias": "红眼幕后操纵者",
+          "revealed_at_ep": 11
+        },
+        {
+          "alias": "红瞳操控者",
+          "revealed_at_ep": 11
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 11,
-          "summary": "第一季第 11 集揭示的真正幕后威胁，能以猩红双瞳强行附身并操控他人行凶，在季末操控乔苓袭击了陆光。"
+          "summary": "能够干预他人行动的神秘对手，真实身份尚未确认。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "lc_e1", "source": "cheng_xiaoshi", "target": "lu_guang", "relation": "配合进入照片且共同守诺的搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集确立两人读取与行动分工规则。" },
-    { "id": "lc_e2", "source": "qiao_ling", "target": "cheng_xiaoshi", "relation": "帮忙揽客的青梅竹马房东", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集乔苓带来首个游戏公司账目委托。" },
-    { "id": "lc_e3", "source": "red_eyes", "target": "liu_min", "relation": "暗中利用其作为附身傀儡行凶", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11集揭示真凶操控残障的刘旻制造连环命案。" },
-    { "id": "lc_e4", "source": "red_eyes", "target": "qiao_ling", "relation": "季末附身控制并借刀行刺陆光", "valid_from_ep": 11, "valid_to_ep": null, "evidence": "第11集结尾乔苓双目泛红刺向陆光。" }
+    {
+      "id": "lc_e1",
+      "source": "cheng_xiaoshi",
+      "target": "lu_guang",
+      "relation": "配合进入照片执行委托",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "lc_e2",
+      "source": "qiao_ling",
+      "target": "cheng_xiaoshi",
+      "relation": "联系委托与催收房租",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "lc_e3",
+      "source": "chen_xiao",
+      "target": "cheng_xiaoshi",
+      "relation": "委托代为传话",
+      "valid_from_ep": 3,
+      "valid_to_ep": 5,
+      "evidence": "正片第 3 集"
+    },
+    {
+      "id": "lc_e4",
+      "source": "shan",
+      "target": "qiao_ling",
+      "relation": "大学同学",
+      "valid_from_ep": 8,
+      "valid_to_ep": null,
+      "evidence": "正片第 8 集"
+    },
+    {
+      "id": "lc_e5",
+      "source": "red_eyes",
+      "target": "qiao_ling",
+      "relation": "控制行动",
+      "valid_from_ep": 11,
+      "valid_to_ep": null,
+      "evidence": "正片第 11 集"
+    }
   ],
   "facts": [
-    { "id": "lcf_01", "revealed_at_ep": 1, "entity_ids": ["cheng_xiaoshi", "lu_guang", "emma"], "tags": ["穿越照片", "双人能力"], "summary": "程小时和陆光经营时光照相馆，利用照片穿越并查阅未来 12 小时。在受托潜入雀德游戏窃取账目时，程小时代替财务艾玛发短信安抚了想轻生的她；但当晚却意外出现令艾玛陷入绝望的另一条新闻节点。" },
-    { "id": "lcf_03", "revealed_at_ep": 3, "entity_ids": ["cheng_xiaoshi", "lu_guang"], "tags": ["黄金时刻", "篮球赛"], "summary": "程小时进入高校篮球手照片并违背约定想改变绝杀失误结果，却发觉无论如何努力都受限于强硬的因果守恒。" },
-    { "id": "lcf_05", "revealed_at_ep": 5, "entity_ids": ["cheng_xiaoshi", "lu_guang"], "tags": ["地震", "再见妈妈"], "summary": "地震旧照委托让程小时在明知灾难降临的前提下无法强行挽回每一个逝者，只能尽力传达无法说出口的告别与爱。" },
-    { "id": "lcf_08", "revealed_at_ep": 8, "entity_ids": ["cheng_xiaoshi", "lu_guang", "chen_bin"], "tags": ["豆豆", "失踪悬案"], "summary": "陈彬与两位搭档通过老旧监控照片追查儿童拐卖案，一步步逼近隐匿极深的连环受害网。" },
-    { "id": "lcf_10", "revealed_at_ep": 10, "entity_ids": ["emma", "liu_min"], "tags": ["天桥夜色", "坠河噩耗"], "summary": "在追查游戏公司案受害者时确认艾玛已经在天桥遭遇不测并坠河身亡，程小时原本的短信干涉未能改变她的悲惨命运。" },
-    { "id": "lcf_11", "revealed_at_ep": 11, "entity_ids": ["lu_guang", "qiao_ling", "liu_min", "red_eyes"], "tags": ["附身刺杀", "季终悬念"], "summary": "连环案真凶并非单靠刘旻本人，而是拥有附身操控他人能力的红眼神秘人。第 11 集最后，陆光在照相馆内被遭操控的乔苓持刀刺伤，留下巨大悬念。" }
+    {
+      "id": "lcf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "cheng_xiaoshi",
+        "lu_guang",
+        "qiao_ling",
+        "emma"
+      ],
+      "tags": [
+        "拍手",
+        "照片",
+        "十二小时"
+      ],
+      "summary": "为取得游戏公司的财务数据，两人拍手后，程小时进入照片，代替艾玛工作。陆光能查看随后十二小时的情况，程小时却因想起父母，擅自回复了短信。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "lcf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "面馆",
+        "秘方",
+        "搭档"
+      ],
+      "summary": "连锁面馆的委托人想找出招牌面的配方。程小时回到两名创业伙伴一起经营小店的日子，发现味道与她们共同度过的时间有关。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "lcf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "chen_xiao",
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "篮球",
+        "传话"
+      ],
+      "summary": "程小时回到陈潇的高中篮球赛，任务是替他传达没来得及说的话。身处赛场的程小时不愿照原定结果输球，选择继续进攻。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "lcf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "chen_xiao",
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "赛果",
+        "时间节点"
+      ],
+      "summary": "篮球赛的结果变了，程小时仍要找到陈潇想见的人。随着他走过熟悉的街道，照片拍摄当天即将发生的地震逐渐成为焦点。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "lcf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "chen_xiao",
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "地震",
+        "告别"
+      ],
+      "summary": "程小时竭力把陈潇未能亲口说出的话带给同伴和母亲。地震来临时他无法带走所有人，回到照相馆后久久不能平静。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "lcf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "doudou",
+        "qiao_ling",
+        "cheng_xiaoshi"
+      ],
+      "tags": [
+        "奶茶店",
+        "寻人"
+      ],
+      "summary": "奶茶店忙碌时，年幼的豆豆从父母眼前消失。多年后父亲仍在寻找孩子，乔苓也一直记得当时发生的事。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "lcf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "doudou",
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "监控",
+        "线索"
+      ],
+      "summary": "原先的监控没能拍清带走豆豆的人。程小时和陆光尝试借助不同视角重看那段时间，终于找到了追踪孩子去向的线索。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "lcf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "shan",
+        "cheng_xiaoshi",
+        "qiao_ling"
+      ],
+      "tags": [
+        "聚会",
+        "录音"
+      ],
+      "summary": "徐姗姗委托程小时回到聚会当晚，找回董易说过的一句话。追寻这段记忆的过程中，原本简单的委托和另一起事件产生了交集。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "lcf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "shan",
+        "liu_min",
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "电话",
+        "失联"
+      ],
+      "summary": "徐姗姗的手机里传来陌生人的声音，随后再也联系不上她。程小时和陆光追查她最后的行踪，注意到了刘旻。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "lcf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "shan",
+        "cheng_xiaoshi",
+        "lu_guang"
+      ],
+      "tags": [
+        "蒙面人",
+        "陷阱"
+      ],
+      "summary": "等不及警方立案，两人利用照片里的时间差给蒙面人设下圈套。程小时把对方引向照相馆，准备在现实中接住这条线索。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "lcf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "emma",
+        "cheng_xiaoshi",
+        "lu_guang",
+        "qiao_ling",
+        "red_eyes",
+        "chen_bin"
+      ],
+      "tags": [
+        "桥上",
+        "红眼",
+        "照相馆"
+      ],
+      "summary": "程小时回到艾玛身边劝她离开桥边，却看到她突然失去对身体的控制。照相馆里，乔苓的眼睛同样变红，陆光被她持刀刺伤。",
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          11
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "lcfs_01",
-      "title": "第 1 集结束后艾玛究竟遭遇了什么",
+      "title": "额外发出的短信会怎样？",
       "planted_ep": 1,
-      "resolved_ep": 10,
-      "planted_desc": "程小时替艾玛回应了父母信息并以为成功救下她，但结尾夜晚新闻出现了意外转折。",
-      "resolved_desc": "艾玛当晚在天桥遭到操纵者胁迫并最终坠河身亡，证明改变微小节点引发了更恶劣结果。"
+      "planted_desc": "程小时没有完全按陆光的提示行动。",
+      "resolved_ep": 11,
+      "resolved_desc": "程小时再度接触艾玛，才意识到有人也能干预她的行动。"
     },
     {
       "id": "lcfs_02",
-      "title": "连环命案嫌疑人为何能在多处现身却难以抓获",
-      "planted_ep": 8,
-      "resolved_ep": 11,
-      "planted_desc": "警方锁定年轻男性嫌疑线索，却发现其行动轨迹异于常人。",
-      "resolved_desc": "刘旻本身双腿残疾，真正行凶者是能通过红眼附身他人的幕后能力者。"
+      "title": "镜头没有拍到的地方还能追查吗？",
+      "planted_ep": 6,
+      "planted_desc": "父亲找来的监控缺了关键画面。",
+      "resolved_ep": 7,
+      "resolved_desc": "两人利用已有的影像换了一个角度寻找线索。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "刘旻", "revealed_at_ep": 9, "category": "identity", "entity_id": "liu_min" },
-    { "term": "艾玛死了", "revealed_at_ep": 10, "category": "plot", "entity_id": "emma" },
-    { "term": "红眼幕后操纵者", "revealed_at_ep": 11, "category": "identity", "entity_id": "red_eyes" },
-    { "term": "红眼能力者", "revealed_at_ep": 11, "category": "identity", "entity_id": "red_eyes" },
-    { "term": "乔苓被附身", "revealed_at_ep": 11, "category": "plot", "entity_id": "qiao_ling" },
-    { "term": "陆光被刺", "revealed_at_ep": 11, "category": "plot", "entity_id": "lu_guang" },
-    { "term": "陆光死了", "revealed_at_ep": 11, "category": "plot", "entity_id": "lu_guang" }
+    {
+      "term": "刘旻",
+      "revealed_at_ep": 9,
+      "category": "plot",
+      "entity_id": "liu_min"
+    },
+    {
+      "term": "艾玛死了",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "emma"
+    },
+    {
+      "term": "艾玛坠河",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "emma"
+    },
+    {
+      "term": "红眼幕后操纵者",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "red_eyes"
+    },
+    {
+      "term": "红眼能力者",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "red_eyes"
+    },
+    {
+      "term": "乔苓被附身",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "qiao_ling"
+    },
+    {
+      "term": "陆光被刺",
+      "revealed_at_ep": 11,
+      "category": "plot",
+      "entity_id": "lu_guang"
+    },
+    {
+      "term": "陆光死了",
+      "revealed_at_ep": 12,
+      "category": "outside_edition"
+    }
   ],
   "events": [
     {
       "id": "lc_ev_emma",
-      "kind": "death",
-      "revealed_at_ep": 10,
+      "kind": "plot",
+      "revealed_at_ep": 11,
       "groups": [
-        ["艾玛", "emma", "吴丽华"],
-        ["死了", "没了", "坠河", "被杀", "遇害"]
+        [
+          "艾玛",
+          "emma",
+          "吴丽华"
+        ],
+        [
+          "坠河",
+          "跳桥",
+          "被操控",
+          "被控制"
+        ]
       ],
-      "entity_ids": ["emma"]
+      "entity_ids": [
+        "emma"
+      ],
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          11
+        ]
+      }
     },
     {
       "id": "lc_ev_lu_stab",
       "kind": "betrayal",
       "revealed_at_ep": 11,
       "groups": [
-        ["乔苓", "陆光", "房东姐姐"],
-        ["附身", "捅", "刺", "红眼", "控制"]
+        [
+          "乔苓",
+          "陆光",
+          "房东姐姐"
+        ],
+        [
+          "附身",
+          "捅",
+          "刺伤",
+          "被刺",
+          "红眼",
+          "控制"
+        ]
       ],
-      "entity_ids": ["qiao_ling", "lu_guang", "red_eyes"]
+      "entity_ids": [
+        "qiao_ling",
+        "lu_guang"
+      ],
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "lc_ev_quake",
+      "kind": "plot",
+      "revealed_at_ep": 4,
+      "groups": [
+        [
+          "陈潇",
+          "篮球赛"
+        ],
+        [
+          "地震",
+          "震灾"
+        ]
+      ],
+      "entity_ids": [
+        "chen_xiao"
+      ],
+      "evidence": {
+        "source": "時光代理人 -LINK CLICK- 第1期 公式 STORY（正片集序）",
+        "cue_ids": [
+          4
+        ]
+      }
     }
   ]
 }

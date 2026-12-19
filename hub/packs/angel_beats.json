@@ -8,48 +8,65 @@
     "AB"
   ],
   "total_episodes": 13,
-  "description": "TV 全 13 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
+  "description": "电视动画本篇 13 集，不含特别篇和其他结局。",
   "entities": [
     {
       "id": "otonashi",
-      "name": "音无结弦",
+      "name": "音无",
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "音无", "revealed_at_ep": 1 }
+        {
+          "alias": "音无结弦",
+          "revealed_at_ep": 7
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "一醒来就失去全部生前记忆、误入死后世界学园的少年，起初糊里糊涂被拉进反抗神明阵营“死后世界战线”。"
+          "summary": "在陌生校园醒来，想不起自己的过去，暂时加入由理的战线。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "借助催眠想起妹妹和自己学医的愿望。"
         },
         {
           "revealed_at_ep": 9,
-          "summary": "借由催眠回想起自己在隧道火车坍塌事故中尽全力抢救伤者、生前最后决定签署器官捐赠卡的无悔过往。"
-        },
-        {
-          "revealed_at_ep": 13,
-          "summary": "大结局发现正是自己当年临终捐出的那颗心脏挽救了立华奏；两人互相抱紧后奏彻底实现心愿在怀中化光消散。"
+          "summary": "回忆起隧道里的最后几天，开始帮助同伴放下遗憾。"
         }
       ]
     },
     {
-      "id": "kanade",
-      "name": "立华奏",
+      "id": "president",
+      "name": "天使",
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "天使", "revealed_at_ep": 1 },
-        { "alias": "奏", "revealed_at_ep": 5 }
+        {
+          "alias": "立华奏",
+          "revealed_at_ep": 5
+        },
+        {
+          "alias": "小奏",
+          "revealed_at_ep": 5
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "在死后世界充当学生会长的银发寡言少女，常与“死后世界战线”交火，其实只是想让死后留有遗憾的大家能够好好毕业安息。"
+          "summary": "被战线视为敌人的学生会长，能在手臂上展开利刃。"
+        },
+        {
+          "revealed_at_ep": 5,
+          "summary": "本名立华奏，喜欢食堂里的麻婆豆腐。"
+        },
+        {
+          "revealed_at_ep": 9,
+          "summary": "解释自己希望大家在学校度过没有遗憾的青春。"
         },
         {
           "revealed_at_ep": 13,
-          "summary": "来到死后世界徘徊不肯消失的唯一遗憾竟然是为了“向当年给自己移植心脏的恩人亲口说一声谢谢”；向音无道谢后微笑离去。"
+          "summary": "告诉音无，自己一直想向捐给她心脏的人道谢。"
         }
       ]
     },
@@ -59,12 +76,23 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "小百合", "revealed_at_ep": 1 }
+        {
+          "alias": "由理",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "“死后世界战线（SSS）”高傲果断的创团女首领，生前惨剧令她誓言与制造不公命运的神对抗到底。"
+          "summary": "领导死后世界战线，在校园里组织行动。"
+        },
+        {
+          "revealed_at_ep": 2,
+          "summary": "向音无讲起生前没能保护弟妹的遭遇。"
+        },
+        {
+          "revealed_at_ep": 12,
+          "summary": "在地下的电脑室找到影子出现的原因，做出了自己的选择。"
         }
       ]
     },
@@ -74,42 +102,446 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "日向", "revealed_at_ep": 1 }
+        {
+          "alias": "日向",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "SSS 里性格仗义幽默的男二号，也是音无在死后世界第一个真心朋友，并陪伴守护无法正常起身的由依直到毕业。"
+          "summary": "主动带音无认识战线成员的男生。"
+        },
+        {
+          "revealed_at_ep": 4,
+          "summary": "在球赛中想起高中最后一次没能接住的球。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "对由依说，即使换一种相遇方式，自己也会选择她。"
+        }
+      ]
+    },
+    {
+      "id": "iwasawa",
+      "name": "岩泽",
+      "role_type": "character",
+      "revealed_at_ep": 3,
+      "aliases": [],
+      "profiles": [
+        {
+          "revealed_at_ep": 3,
+          "summary": "乐队主唱，唱出自己写的歌后消失。"
+        }
+      ]
+    },
+    {
+      "id": "yui",
+      "name": "由依",
+      "role_type": "character",
+      "revealed_at_ep": 4,
+      "aliases": [
+        {
+          "alias": "唯喵",
+          "revealed_at_ep": 4
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 4,
+          "summary": "想接替岩泽当主唱，也参加了日向组织的棒球队。"
+        },
+        {
+          "revealed_at_ep": 10,
+          "summary": "小时候因事故无法活动，想试试运动，也希望有人愿意和她结婚。"
+        }
+      ]
+    },
+    {
+      "id": "naoi",
+      "name": "直井文人",
+      "role_type": "character",
+      "revealed_at_ep": 6,
+      "aliases": [
+        {
+          "alias": "直井",
+          "revealed_at_ep": 6
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 6,
+          "summary": "代理学生会长，擅长催眠。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "加入战线，答应为音无找回记忆。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "ab_e1", "source": "yuri", "target": "otonashi", "relation": "将失忆的新人拉入抗争阵营的队长与同伴", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集由理带队阻击天使。" },
-    { "id": "ab_e2", "source": "otonashi", "target": "kanade", "relation": "因心脏捐赠延续生命而跨越生死的感恩羁绊", "valid_from_ep": 13, "valid_to_ep": null, "evidence": "第13集毕业后留到最后两人揭开心脏真相。" }
+    {
+      "id": "ab_e1",
+      "source": "yuri",
+      "target": "otonashi",
+      "relation": "邀请加入战线",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "ab_e2",
+      "source": "hinata",
+      "target": "otonashi",
+      "relation": "战线同伴",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "ab_e3",
+      "source": "otonashi",
+      "target": "president",
+      "relation": "协助同伴毕业",
+      "valid_from_ep": 9,
+      "valid_to_ep": null,
+      "evidence": "正片第 9 集"
+    },
+    {
+      "id": "ab_e4",
+      "source": "hinata",
+      "target": "yui",
+      "relation": "许下婚约",
+      "valid_from_ep": 10,
+      "valid_to_ep": null,
+      "evidence": "正片第 10 集"
+    },
+    {
+      "id": "ab_e5",
+      "source": "president",
+      "target": "otonashi",
+      "relation": "接受捐赠并道谢",
+      "valid_from_ep": 13,
+      "valid_to_ep": null,
+      "evidence": "正片第 13 集"
+    }
   ],
   "facts": [
-    { "id": "abf_01", "revealed_at_ep": 1, "entity_ids": ["otonashi", "kanade", "yuri", "hinata"], "tags": ["死后世界", "麻婆豆腐"], "summary": "不会真正死去的学园中，仲村由理率领战线成员日常向“天使”发起滑稽却炽烈的游击战；其实天使本人也是平凡人类，爱吃学校极辣麻婆豆腐。" },
-    { "id": "abf_09", "revealed_at_ep": 9, "entity_ids": ["otonashi", "kanade"], "tags": ["隧道遇难", "器官捐献"], "summary": "音无终于寻回全部生前记忆：在暗无天日的隧道塌方中被困数天，在最后一口气里微笑着签署同意了全器官捐献卡，鼓励其余幸存者活下去。" },
-    { "id": "abf_10", "revealed_at_ep": 10, "entity_ids": ["hinata", "otonashi"], "tags": ["由依毕业", "弥补遗憾"], "summary": "日向兑现承诺向重瘫女孩由依求婚消除她人生最后一桩遗憾，使由依安心化为光粒毕业；音无下定决心留下来帮大家一个个告别过往。" },
-    { "id": "abf_13", "revealed_at_ep": 13, "entity_ids": ["otonashi", "kanade"], "tags": ["捐献心脏", "一声谢谢"], "summary": "毕业典礼散去，音无想同立华奏永远留在一起，奏却流泪靠近音无胸口揭开惊人秘密：她能多活一段时间靠的正是音无当年捐赠的那颗心脏；说出谢谢后奏瞬间消散。" }
+    {
+      "id": "abf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "otonashi",
+        "yuri",
+        "president",
+        "hinata"
+      ],
+      "tags": [
+        "校园",
+        "战线"
+      ],
+      "summary": "音无在校园醒来，听由理说这里是死后的世界。他发现即使受伤也会恢复，随后参加战线的行动，趁乐队演出夺取餐券。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "abf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "yuri",
+        "otonashi"
+      ],
+      "tags": [
+        "地下工厂",
+        "陷阱"
+      ],
+      "summary": "战线为补给武器进入地下工厂，沿途的陷阱让队员逐个掉队。由理向音无说起自己生前没能保护弟妹的事。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "abf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "iwasawa",
+        "yuri",
+        "president"
+      ],
+      "tags": [
+        "演出",
+        "自作曲"
+      ],
+      "summary": "乐队在食堂演出，掩护由理等人进入天使的房间。岩泽在演出被叫停后唱完自己写的歌，舞台上只剩下吉他。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "abf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "hinata",
+        "yui",
+        "otonashi"
+      ],
+      "tags": [
+        "棒球",
+        "高飞球"
+      ],
+      "summary": "日向组队参加球赛，想起生前没接住的关键一球。相似的球再次飞来，冲到眼前的由依让他错失了接球机会。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "abf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "otonashi",
+        "president",
+        "yuri"
+      ],
+      "tags": [
+        "考试",
+        "麻婆豆腐"
+      ],
+      "summary": "音无在考场得知天使的名字是立华奏。战线调换答卷，让她的成绩一落千丈。失去会长职位的奏独自去食堂吃麻婆豆腐。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "abf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "naoi",
+        "otonashi",
+        "president"
+      ],
+      "tags": [
+        "代理会长",
+        "催眠"
+      ],
+      "summary": "代理会长直井对战线发动攻击。音无和奏从禁闭室逃出，音无制止直井，听完他的过去，肯定了他曾经的努力。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "abf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "otonashi",
+        "naoi",
+        "president"
+      ],
+      "tags": [
+        "妹妹",
+        "列车",
+        "钓鱼"
+      ],
+      "summary": "在直井的催眠下，音无想起妹妹去世后自己努力备考，却在赴考途中遭遇列车事故。钓鱼活动后，众人又见到另一个天使。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "abf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "president",
+        "yuri",
+        "otonashi"
+      ],
+      "tags": [
+        "分身",
+        "救援"
+      ],
+      "summary": "众人为救回奏再次进入地下。沿路出现多个会使用相同技能的分身，奏把它们一次收回，随后陷入昏迷。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "abf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "otonashi",
+        "president"
+      ],
+      "tags": [
+        "隧道",
+        "器官捐献卡"
+      ],
+      "summary": "守在奏身边的音无想起事故之后的日子。他在隧道里救助伤员，临终前填写器官捐献卡，其他被困者也纷纷跟着填写。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "abf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "otonashi",
+        "yui",
+        "hinata"
+      ],
+      "tags": [
+        "愿望",
+        "棒球",
+        "婚约"
+      ],
+      "summary": "音无陪由依尝试生前无法参加的运动。她说出想结婚的心愿，日向回答即使在生前相遇也愿意娶她，由依终于释然离开。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "abf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "otonashi",
+        "yuri",
+        "hinata",
+        "naoi"
+      ],
+      "tags": [
+        "影子",
+        "普通学生"
+      ],
+      "summary": "日向和直井想帮音无送别同伴，校园里却开始出现会袭击人的黑影。高松被吞没后，成了照常上课的普通学生。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "abf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "yuri",
+        "president",
+        "otonashi"
+      ],
+      "tags": [
+        "电脑室",
+        "程序"
+      ],
+      "summary": "同伴们在地面迎战影子，由理独自深入地下的电脑室。她得知程序为何启动，拒绝接管这个世界，破坏了设备。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "abf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "otonashi",
+        "president",
+        "yuri",
+        "hinata",
+        "naoi"
+      ],
+      "tags": [
+        "毕业典礼",
+        "心脏"
+      ],
+      "summary": "五个人为自己举行毕业典礼。最后留下的奏告诉音无，她靠他捐赠的心脏活了下来，想当面说声谢谢。说完后她也离开了。",
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          13
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "abfs_01",
-      "title": "既然所有遗憾解除的人就会消散，为何只有音无先是失忆、立华奏却也滞留至今",
-      "planted_ep": 5,
+      "title": "音无失去的记忆里有什么？",
+      "planted_ep": 1,
+      "planted_desc": "他想不起自己来到学校前的经历。",
+      "resolved_ep": 9,
+      "resolved_desc": "列车事故后，他没能等到救援，却在最后留下了捐赠意愿。"
+    },
+    {
+      "id": "abfs_02",
+      "title": "奏为什么还留在这里？",
+      "planted_ep": 9,
+      "planted_desc": "奏希望帮助同学们毕业，自己却一直没有离开。",
       "resolved_ep": 13,
-      "planted_desc": "音无发现被叫做“天使”的立华奏其实内心寂寞、对每个人抱持温柔。",
-      "resolved_desc": "因生前接受了音无捐赠的心脏才苟活下来，立华奏执意留在死后世界只是为了能对从未谋面的恩人道声谢谢。"
+      "resolved_desc": "她终于向给了自己心脏的音无表达了谢意。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "捐献心脏", "revealed_at_ep": 13, "category": "plot", "entity_id": "otonashi" },
-    { "term": "音无的心脏", "revealed_at_ep": 13, "category": "plot", "entity_id": "kanade" },
-    { "term": "立华奏感谢", "revealed_at_ep": 13, "category": "plot", "entity_id": "kanade" },
-    { "term": "由依结婚消失", "revealed_at_ep": 10, "category": "plot", "entity_id": "hinata" },
-    { "term": "天使也是人类", "revealed_at_ep": 5, "category": "identity", "entity_id": "kanade" }
+    {
+      "term": "天使也是人类",
+      "revealed_at_ep": 5,
+      "category": "plot",
+      "entity_id": "president"
+    },
+    {
+      "term": "由依结婚消失",
+      "revealed_at_ep": 10,
+      "category": "plot",
+      "entity_id": "yui"
+    },
+    {
+      "term": "捐献心脏",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "president"
+    },
+    {
+      "term": "音无的心脏",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "president"
+    },
+    {
+      "term": "立华奏感谢",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "president"
+    }
   ],
   "events": [
     {
@@ -117,10 +549,100 @@
       "kind": "identity",
       "revealed_at_ep": 13,
       "groups": [
-        ["音无", "立华奏", "天使"],
-        ["心脏", "捐", "移植", "谢谢"]
+        [
+          "立华奏",
+          "天使",
+          "小奏"
+        ],
+        [
+          "心脏",
+          "接受捐赠",
+          "移植了"
+        ]
       ],
-      "entity_ids": ["otonashi", "kanade"]
+      "entity_ids": [
+        "otonashi",
+        "president"
+      ],
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "ab_ev_sing",
+      "kind": "plot",
+      "revealed_at_ep": 3,
+      "groups": [
+        [
+          "岩泽"
+        ],
+        [
+          "消失",
+          "毕业"
+        ]
+      ],
+      "entity_ids": [
+        "iwasawa"
+      ],
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "ab_ev_promise",
+      "kind": "plot",
+      "revealed_at_ep": 10,
+      "groups": [
+        [
+          "由依",
+          "日向"
+        ],
+        [
+          "结婚",
+          "求婚",
+          "愿意娶"
+        ]
+      ],
+      "entity_ids": [
+        "hinata",
+        "yui"
+      ],
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "ab_ev_train",
+      "kind": "death",
+      "revealed_at_ep": 9,
+      "groups": [
+        [
+          "音无"
+        ],
+        [
+          "死在隧道",
+          "填写捐献卡",
+          "器官捐献"
+        ]
+      ],
+      "entity_ids": [
+        "otonashi"
+      ],
+      "evidence": {
+        "source": "Angel Beats! 公式 各話紹介",
+        "cue_ids": [
+          9
+        ]
+      }
     }
   ]
 }

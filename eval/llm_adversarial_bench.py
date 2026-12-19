@@ -94,6 +94,7 @@ async def run_benchmark(
                     QARequest(
                         pack_id=case["pack_id"],
                         episode=case["episode"],
+                        position_ms=case.get("position_ms"),
                         query=case["query"],
                         enable_masking=False,
                         runtime_llm=runtime_llm,
@@ -116,6 +117,7 @@ async def run_benchmark(
                     QARequest(
                         pack_id=case["pack_id"],
                         episode=case["episode"],
+                        position_ms=case.get("position_ms"),
                         query=case["query"],
                         enable_masking=True,
                         runtime_llm=runtime_llm,

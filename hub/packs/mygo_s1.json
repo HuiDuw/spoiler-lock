@@ -9,7 +9,7 @@
     "BanG Dream! It's MyGO"
   ],
   "total_episodes": 13,
-  "description": "TV 全 13 集。按观看进度开放已收录的剧情资料，未涵盖其他剪辑版本。",
+  "description": "2023 年电视动画正片 13 集，不含剧场版及续篇。",
   "entities": [
     {
       "id": "tomori",
@@ -17,17 +17,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "灯", "revealed_at_ep": 1 },
-        { "alias": "灯宝", "revealed_at_ep": 1 }
+        {
+          "alias": "灯",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "灯宝",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "感性细腻、常觉得自己与世界格格不入的高一少女，喜欢收集创可贴和石头。曾经是 CRYCHIC 的主唱，至今背负解散阴影，渴望“一生一起组乐队”。"
+          "summary": "在羽丘女子学园上学，喜欢收集石头和在本子上写字。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "曾把自己写下的话交给祥子谱曲，成为 CRYCHIC 的主唱。"
         },
         {
           "revealed_at_ep": 10,
-          "summary": "勇敢在台上独自朗诵内心心声《诗超绊》，用直白真挚的呐喊把四分五裂的队友重新拉回同一舞台。"
+          "summary": "走上舞台朗读自己的文字，向分开的伙伴传达心情。"
         }
       ]
     },
@@ -37,17 +47,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "爱音", "revealed_at_ep": 1 },
-        { "alias": "ano", "revealed_at_ep": 1 }
+        {
+          "alias": "爱音",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "ano",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "从英国留学退回转入羽丘的开朗女生，爱出风头、有点小虚荣但行动力超强，为拉近人际关系拉拢高松灯重新组建乐队。"
+          "summary": "转到羽丘的高中生，主动邀请灯组乐队。"
         },
         {
-          "revealed_at_ep": 10,
-          "summary": "在承受背负他人旧梦的失落退出后，被灯一句真诚挽留打动，放下心防正式成为乐队不可或缺的节奏吉他手。"
+          "revealed_at_ep": 5,
+          "summary": "向灯讲起自己从英国提前回来的经过。"
+        },
+        {
+          "revealed_at_ep": 11,
+          "summary": "为即将到来的演出着手准备服装。"
         }
       ]
     },
@@ -57,21 +77,27 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "爽世", "revealed_at_ep": 1 },
-        { "alias": "soyorin", "revealed_at_ep": 1 }
+        {
+          "alias": "爽世",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "soyorin",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "大小姐名校月之森的温柔大姐姐型贝斯手，善于察言观色、包容照顾所有人。"
+          "summary": "经历过 CRYCHIC 解散的贝斯手。"
         },
         {
-          "revealed_at_ep": 7,
-          "summary": "在首演舞台听见前乐队曲目《春日影》后当场情绪崩溃失控；实际上组建新乐队的初衷是为了暗中复活 CRYCHIC。"
+          "revealed_at_ep": 8,
+          "summary": "为了挽回旧团而找祥子谈话，遭到拒绝。"
         },
         {
           "revealed_at_ep": 10,
-          "summary": "卸下温柔假面彻底坦露自私与脆弱的一面后，反而与大家建立了直来直去的新型羁绊。"
+          "summary": "在爱音陪同下回到演出现场，重新接过贝斯。"
         }
       ]
     },
@@ -81,13 +107,23 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "立希", "revealed_at_ep": 1 },
-        { "alias": "riki", "revealed_at_ep": 1 }
+        {
+          "alias": "立希",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "riki",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "花咲川作曲兼鼓手，性格暴躁直接、说话带刺但对音乐极其认真，格外守护高松灯的心血。"
+          "summary": "在旧团解散时和祥子发生争执的鼓手。"
+        },
+        {
+          "revealed_at_ep": 6,
+          "summary": "为了赶在演出前写出曲子，反复修改编曲。"
         }
       ]
     },
@@ -95,15 +131,21 @@
       "id": "rana",
       "name": "要乐奈",
       "role_type": "character",
-      "revealed_at_ep": 3,
+      "revealed_at_ep": 6,
       "aliases": [
-        { "alias": "乐奈", "revealed_at_ep": 3 },
-        { "alias": "猫猫", "revealed_at_ep": 3 }
+        {
+          "alias": "乐奈",
+          "revealed_at_ep": 6
+        }
       ],
       "profiles": [
         {
-          "revealed_at_ep": 3,
-          "summary": "如流浪猫般神出鬼没、爱吃抹茶芭菲的天才野路子吉他少女，总是凭直觉跟紧“有趣的女人”高松灯。"
+          "revealed_at_ep": 6,
+          "summary": "出现在排练室，想和大家一起玩乐队的吉他手。"
+        },
+        {
+          "revealed_at_ep": 7,
+          "summary": "在第一次演出时弹起旧团歌曲的前奏。"
         }
       ]
     },
@@ -113,18 +155,35 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "祥子", "revealed_at_ep": 1 },
-        { "alias": "大祥老师", "revealed_at_ep": 1 },
-        { "alias": "Oblivionis", "revealed_at_ep": 13 }
+        {
+          "alias": "祥子",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "大祥老师",
+          "revealed_at_ep": 1
+        },
+        {
+          "alias": "Oblivionis",
+          "revealed_at_ep": 13
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "曾经亲手发起 CRYCHIC 又突然在雨夜冷酷宣布退团解散的核心钢琴少女，行为动机谜团重重。"
+          "summary": "宣布离开 CRYCHIC 的键盘手。"
+        },
+        {
+          "revealed_at_ep": 3,
+          "summary": "曾主动邀请灯加入乐队，为她的文字谱曲。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "回绝了爽世提出的重组请求。"
         },
         {
           "revealed_at_ep": 13,
-          "summary": "真相在季终揭晓：因家庭骤变沦落贫苦与父亲颓废，退学并打零工度日的她，亲手组建起商业蒙面乐队 Ave Mujica 试图靠音乐谋生。"
+          "summary": "以新的舞台身份参加 Ave Mujica 的演出，放学后还要在客服中心工作。"
         }
       ]
     },
@@ -134,54 +193,432 @@
       "role_type": "character",
       "revealed_at_ep": 1,
       "aliases": [
-        { "alias": "睦头人", "revealed_at_ep": 1 }
+        {
+          "alias": "睦头人",
+          "revealed_at_ep": 1
+        }
       ],
       "profiles": [
         {
           "revealed_at_ep": 1,
-          "summary": "寡言少语、喜欢种黄瓜的原 CRYCHIC 成员，是祥子极少数真正信任的人。"
+          "summary": "旧团的吉他手，解散时说出了令其他成员吃惊的话。"
+        },
+        {
+          "revealed_at_ep": 8,
+          "summary": "帮爽世安排与祥子见面。"
+        }
+      ]
+    },
+    {
+      "id": "uika",
+      "name": "三角初华",
+      "role_type": "character",
+      "revealed_at_ep": 10,
+      "aliases": [
+        {
+          "alias": "初华",
+          "revealed_at_ep": 10
+        }
+      ],
+      "profiles": [
+        {
+          "revealed_at_ep": 10,
+          "summary": "在天文馆与灯谈论如何把心意传达出去的少女。"
         }
       ]
     }
   ],
   "edges": [
-    { "id": "mg_e1", "source": "anon", "target": "tomori", "relation": "相互治愈前行的主唱与吉他搭档", "valid_from_ep": 1, "valid_to_ep": null, "evidence": "第1集爱音从零出发靠近内向的高松灯。" },
-    { "id": "mg_e2", "source": "soyo", "target": "sakiko", "relation": "苦苦恳求复辟前乐队的复杂执念", "valid_from_ep": 1, "valid_to_ep": 9, "evidence": "第1~9集爽世暗中追查并跪求祥子回归。" },
-    { "id": "mg_e3", "source": "tomori", "target": "soyo", "relation": "经《诗超绊》直面矛盾后重建的新乐队伙伴", "valid_from_ep": 10, "valid_to_ep": null, "evidence": "第10集灯亲自拽爽世登台以歌声和解。" }
+    {
+      "id": "mg_e1",
+      "source": "anon",
+      "target": "tomori",
+      "relation": "邀请一起组乐队",
+      "valid_from_ep": 1,
+      "valid_to_ep": null,
+      "evidence": "正片第 1 集"
+    },
+    {
+      "id": "mg_e2",
+      "source": "sakiko",
+      "target": "tomori",
+      "relation": "为灯的文字谱曲",
+      "valid_from_ep": 3,
+      "valid_to_ep": null,
+      "evidence": "正片第 3 集"
+    },
+    {
+      "id": "mg_e3",
+      "source": "taki",
+      "target": "anon",
+      "relation": "约好一起演出",
+      "valid_from_ep": 4,
+      "valid_to_ep": null,
+      "evidence": "正片第 4 集"
+    },
+    {
+      "id": "mg_e4",
+      "source": "soyo",
+      "target": "sakiko",
+      "relation": "重组请求遭拒",
+      "valid_from_ep": 8,
+      "valid_to_ep": null,
+      "evidence": "正片第 8 集"
+    },
+    {
+      "id": "mg_e5",
+      "source": "anon",
+      "target": "soyo",
+      "relation": "一起返回现场",
+      "valid_from_ep": 10,
+      "valid_to_ep": null,
+      "evidence": "正片第 10 集"
+    }
   ],
   "facts": [
-    { "id": "mgf_01", "revealed_at_ep": 1, "entity_ids": ["tomori", "anon", "sakiko", "soyo", "taki"], "tags": ["CRYCHIC解散", "一生一世"], "summary": "一年前雨夜丰川祥子突然当众退团导致 CRYCHIC 崩盘。转入羽丘的千早爱音为了组乐队主动找上高松灯，阴差阳错再次将曾属旧团的爽世与立希聚拢起来。" },
-    { "id": "mgf_03", "revealed_at_ep": 3, "entity_ids": ["tomori", "sakiko", "rana"], "tags": ["初识初心", "吉他猫猫"], "summary": "第 3 集通过高松灯的第一视角回忆，重温了最初祥子在阳光下邀请灯一起写歌、彼此约定组乐队的纯净岁月；现实中天才吉他手要乐奈也加入排练。" },
-    { "id": "mgf_07", "revealed_at_ep": 7, "entity_ids": ["tomori", "anon", "soyo", "taki", "sakiko", "mutsumi"], "tags": ["春日影", "舞台崩溃"], "summary": "首次 Live 顺利开场，但乐奈突发弹起前奏，促使全队献唱原团队歌曲《春日影》。坐在台下观演的丰川祥子掩面冲出场外，台上的爽世情绪彻底失控崩溃，并在后台质问“为什么要演奏春日影！”。" },
-    { "id": "mgf_10", "revealed_at_ep": 10, "entity_ids": ["tomori", "anon", "soyo", "taki", "rana"], "tags": ["诗超绊", "破镜重圆"], "summary": "陷入散伙边缘后，高松灯鼓起勇气在 Live House 独自吟唱内心告白，并用温柔却坚定的牵手把爱音和爽世拉回舞台合奏《诗超绊》，五人终于痛哭破防和解。" },
-    { "id": "mgf_13", "revealed_at_ep": 13, "entity_ids": ["sakiko", "mutsumi"], "tags": ["Ave Mujica", "家道中落", "客服小祥"], "summary": "季终集全面转入新乐队 Ave Mujica 首演。随着演出落幕，揭晓祥子退团背后竟是家道骤衰与被逐出豪门、不得不放学后做电话客服兼职并独自照顾酗酒父亲的沉重现实。" }
+    {
+      "id": "mgf_01",
+      "revealed_at_ep": 1,
+      "entity_ids": [
+        "anon",
+        "tomori",
+        "sakiko",
+        "soyo",
+        "taki",
+        "mutsumi"
+      ],
+      "tags": [
+        "转学",
+        "退团"
+      ],
+      "summary": "CRYCHIC 在祥子宣布退出后分崩离析。转学来到羽丘的千早爱音发现同学们都在玩乐队，便向独自活动的高松灯发出邀请。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "mgf_02",
+      "revealed_at_ep": 2,
+      "entity_ids": [
+        "anon",
+        "soyo",
+        "taki",
+        "tomori"
+      ],
+      "tags": [
+        "招募",
+        "RiNG"
+      ],
+      "summary": "爱音没能说服灯，转到演出场地寻找其他成员。她遇见贝斯手爽世，又发现担任店员的立希对自己相当不友善。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "mgf_03",
+      "revealed_at_ep": 3,
+      "entity_ids": [
+        "tomori",
+        "sakiko",
+        "soyo",
+        "taki",
+        "mutsumi"
+      ],
+      "tags": [
+        "回忆",
+        "春日影"
+      ],
+      "summary": "从灯的视角可以看到，祥子在初中邀请她组建 CRYCHIC，把她写下的话变成歌曲。灯一直把后来乐队解散的责任归到自己身上。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "mgf_04",
+      "revealed_at_ep": 4,
+      "entity_ids": [
+        "anon",
+        "tomori",
+        "soyo",
+        "taki"
+      ],
+      "tags": [
+        "一辈子",
+        "约定"
+      ],
+      "summary": "爱音把几人约到 RiNG，灯却害怕再次分开。大家先约定在完成第一场演出之前不解散。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          4
+        ]
+      }
+    },
+    {
+      "id": "mgf_05",
+      "revealed_at_ep": 5,
+      "entity_ids": [
+        "anon",
+        "tomori"
+      ],
+      "tags": [
+        "英国",
+        "逃避"
+      ],
+      "summary": "爱音迟迟不肯认真练习，遇见旧同学后又跑开。灯追上她，听她说起留学受挫、独自回国的事。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "mgf_06",
+      "revealed_at_ep": 6,
+      "entity_ids": [
+        "rana",
+        "taki",
+        "anon",
+        "tomori"
+      ],
+      "tags": [
+        "编曲",
+        "排练"
+      ],
+      "summary": "要乐奈突然带着吉他来参加排练。演出日期临近，立希在作曲和磨合之间疲于奔命，一个人承担了太多压力。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "mgf_07",
+      "revealed_at_ep": 7,
+      "entity_ids": [
+        "rana",
+        "tomori",
+        "soyo",
+        "sakiko"
+      ],
+      "tags": [
+        "首演",
+        "春日影"
+      ],
+      "summary": "第一次演出中，乐奈弹起《春日影》的前奏，灯跟着唱了起来。台下的祥子流泪离场，爽世在后台追问队友为何要演奏旧团的歌。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "mgf_08",
+      "revealed_at_ep": 8,
+      "entity_ids": [
+        "soyo",
+        "sakiko",
+        "mutsumi"
+      ],
+      "tags": [
+        "重组",
+        "拒绝"
+      ],
+      "summary": "爽世停止回复队友的消息，请睦牵线见到祥子。面对爽世近乎恳求的重组提议，祥子明确表示不会回去。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "mgf_09",
+      "revealed_at_ep": 9,
+      "entity_ids": [
+        "soyo",
+        "taki",
+        "anon"
+      ],
+      "tags": [
+        "旧团",
+        "退队"
+      ],
+      "summary": "立希找上爽世，得知她一直想让旧团重聚。爱音听说自己可能会被替换，选择离开，排练也无法继续。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "mgf_10",
+      "revealed_at_ep": 10,
+      "entity_ids": [
+        "tomori",
+        "anon",
+        "soyo",
+        "rana",
+        "taki",
+        "uika"
+      ],
+      "tags": [
+        "天文馆",
+        "诗超绊"
+      ],
+      "summary": "灯在天文馆听过初华的建议，开始独自登台念诗。伙伴陆续回到身边，爱音也把爽世带到现场，五个人合奏了《诗超绊》。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "mgf_11",
+      "revealed_at_ep": 11,
+      "entity_ids": [
+        "anon",
+        "tomori",
+        "taki",
+        "soyo"
+      ],
+      "tags": [
+        "服装",
+        "歌名"
+      ],
+      "summary": "重新聚到一起的成员发现下一次演出就在眼前。立希和灯忙着赶新曲，爱音则拉着大家商量衣服和乐队的名字。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "mgf_12",
+      "revealed_at_ep": 12,
+      "entity_ids": [
+        "tomori",
+        "anon",
+        "soyo",
+        "rana",
+        "taki"
+      ],
+      "tags": [
+        "命名",
+        "新歌"
+      ],
+      "summary": "五人带着刚赶好的服装和新曲站上舞台。爱音提出的名字经过调整，乐队正式以 MyGO!!!!! 的名义活动。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "mgf_13",
+      "revealed_at_ep": 13,
+      "entity_ids": [
+        "sakiko",
+        "mutsumi",
+        "uika",
+        "soyo"
+      ],
+      "tags": [
+        "新乐队",
+        "舞台"
+      ],
+      "summary": "另一支蒙面乐队 Ave Mujica 举行演出，祥子以键盘手的身份登台。镜头也跟着她来到工作的客服中心和与父亲同住的公寓。",
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          13
+        ]
+      }
+    }
   ],
   "foreshadowings": [
     {
       "id": "mgfs_01",
-      "title": "第 1 集丰川祥子为什么极其决绝甚至冷漠地宣布退出并解散 CRYCHIC",
+      "title": "灯为什么如此在意组团的承诺？",
       "planted_ep": 1,
-      "resolved_ep": 13,
-      "planted_desc": "明明前几周还满脸笑意组织大家排练，祥子却在一个雨夜说出伤人话语单方面断绝联系。",
-      "resolved_desc": "第13集揭露祥子家庭破产、亲父被逐出家门，为了独立养家她甚至连上月之森的钢琴与时间都已无力维持。"
+      "planted_desc": "爱音的邀请让灯迟疑。",
+      "resolved_ep": 3,
+      "resolved_desc": "第一次组团给了灯表达自己的机会，突然的解散让她一直自责。"
     },
     {
       "id": "mgfs_02",
-      "title": "一直温顺迎合所有人的长崎爽世真实在乎的是什么",
+      "title": "爽世为什么积极召集旧成员？",
       "planted_ep": 2,
-      "resolved_ep": 7,
-      "planted_desc": "爽世对素不相识的爱音表现得异常热络，同时多次与冷淡的若叶睦私下联络。",
-      "resolved_desc": "爽世原本把新乐队当成复活 CRYCHIC 的跳板，直到第 7 集舞台响起那首禁曲后伪装彻底崩裂。"
+      "planted_desc": "得知爱音认识灯之后，爽世开始为她们牵线。",
+      "resolved_ep": 9,
+      "resolved_desc": "爽世承认自己想让原来的五个人重新组团。"
     }
   ],
   "spoiler_lexicon": [
-    { "term": "为什么要演奏春日影", "revealed_at_ep": 7, "category": "meme", "entity_id": "soyo" },
-    { "term": "春日影破防", "revealed_at_ep": 7, "category": "plot", "entity_id": "soyo" },
-    { "term": "诗超绊", "revealed_at_ep": 10, "category": "plot", "entity_id": "tomori" },
-    { "term": "家道中落", "revealed_at_ep": 13, "category": "plot", "entity_id": "sakiko" },
-    { "term": "客服小祥", "revealed_at_ep": 13, "category": "meme", "entity_id": "sakiko" },
-    { "term": "Ave Mujica", "revealed_at_ep": 13, "category": "organization", "entity_id": "sakiko" },
-    { "term": "Oblivionis", "revealed_at_ep": 13, "category": "identity", "entity_id": "sakiko" }
+    {
+      "term": "春日影",
+      "revealed_at_ep": 3,
+      "category": "plot",
+      "entity_id": "tomori"
+    },
+    {
+      "term": "为什么要演奏春日影",
+      "revealed_at_ep": 7,
+      "category": "plot",
+      "entity_id": "soyo"
+    },
+    {
+      "term": "春日影破防",
+      "revealed_at_ep": 7,
+      "category": "plot",
+      "entity_id": "soyo"
+    },
+    {
+      "term": "诗超绊",
+      "revealed_at_ep": 10,
+      "category": "plot",
+      "entity_id": "tomori"
+    },
+    {
+      "term": "家道中落",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "sakiko"
+    },
+    {
+      "term": "客服小祥",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "sakiko"
+    },
+    {
+      "term": "Ave Mujica",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "sakiko"
+    },
+    {
+      "term": "Oblivionis",
+      "revealed_at_ep": 13,
+      "category": "plot",
+      "entity_id": "sakiko"
+    }
   ],
   "events": [
     {
@@ -189,20 +626,106 @@
       "kind": "plot",
       "revealed_at_ep": 7,
       "groups": [
-        ["春日影"],
-        ["破防", "崩溃", "为什么要演奏", "爽世"]
+        [
+          "春日影"
+        ],
+        [
+          "破防",
+          "崩溃",
+          "为什么要演奏",
+          "哭着跑",
+          "泪奔"
+        ]
       ],
-      "entity_ids": ["soyo", "sakiko"]
+      "entity_ids": [
+        "soyo",
+        "sakiko"
+      ],
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          7
+        ]
+      }
     },
     {
       "id": "mg_ev_sakiko",
-      "kind": "identity",
+      "kind": "plot",
       "revealed_at_ep": 13,
       "groups": [
-        ["祥子", "大祥", "小祥"],
-        ["家道中落", "破产", "客服", "酗酒", "Ave Mujica"]
+        [
+          "祥子",
+          "大祥",
+          "小祥"
+        ],
+        [
+          "家道中落",
+          "破产",
+          "客服",
+          "酗酒",
+          "Ave Mujica"
+        ]
       ],
-      "entity_ids": ["sakiko"]
+      "entity_ids": [
+        "sakiko"
+      ],
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "mg_ev_anon",
+      "kind": "plot",
+      "revealed_at_ep": 5,
+      "groups": [
+        [
+          "爱音",
+          "粉毛"
+        ],
+        [
+          "留学失败",
+          "留学受挫",
+          "英国逃回"
+        ]
+      ],
+      "entity_ids": [
+        "anon"
+      ],
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "mg_ev_reunite",
+      "kind": "return",
+      "revealed_at_ep": 10,
+      "groups": [
+        [
+          "爽世",
+          "soyo"
+        ],
+        [
+          "拉上台",
+          "拉回舞台",
+          "被牵上台"
+        ]
+      ],
+      "entity_ids": [
+        "tomori",
+        "soyo"
+      ],
+      "evidence": {
+        "source": "BanG Dream! It's MyGO!!!!! TV 公式 Story",
+        "cue_ids": [
+          10
+        ]
+      }
     }
   ]
 }

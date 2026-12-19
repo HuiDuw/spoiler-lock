@@ -143,6 +143,19 @@ def test_studio_to_extension(client, tmp_path, monkeypatch):
         page.fill("[name=groups]", "潮汐，潮水\n潮位")
         page.click("#recordForm .primary")
         playwright.expect(page.locator("#recordMessage")).to_contain_text("已应用")
+        page.select_option("#collection", "spoiler_lexicon")
+        page.click("#newRow")
+        page.fill("[name=term]", "续篇的灯塔管理员")
+        page.fill("#recordFields [name=revealed_at_ms]", "12345")
+        page.check("[name=outsideEdition]")
+        assert page.locator("#recordFields [name=revealed_at_ep]").is_hidden()
+        page.uncheck("[name=outsideEdition]")
+        assert page.input_value("#recordFields [name=revealed_at_ms]") == "12345"
+        page.check("[name=outsideEdition]")
+        page.click("#recordForm .primary")
+        playwright.expect(page.locator("#recordMessage")).to_contain_text("已应用")
+        page.uncheck("[name=outsideEdition]")
+        assert page.input_value("#recordFields [name=revealed_at_ep]") == "1"
         page.click('[data-view="simulator"]')
         page.select_option("#examples", "letter_origin")
         playwright.expect(page.locator("#outcome")).to_contain_text("拦截")
@@ -198,6 +211,9 @@ def test_studio_to_extension(client, tmp_path, monkeypatch):
         download.value.save_as(target)
         result = json.loads(target.read_text(encoding="utf-8"))
         assert result["events"][-1]["groups"] == [["潮汐", "潮水"], ["潮位"]]
+        term = result["spoiler_lexicon"][-1]
+        assert term["category"] == "outside_edition" and term["revealed_at_ep"] == 3
+        assert term.get("revealed_at_ms") is None and term.get("entity_id") is None
         assert result["facts"][0]["summary"] == "灯塔没有亮。"
         assert result["facts"][0]["revealed_at_ms"] == 10125
         page.click("#restart")
