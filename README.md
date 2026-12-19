@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.50.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.51.0-brightgreen)
 
 在 B 站追番时，SpoilerLock 会记住你主动加入的作品每集看到哪里。打开**追番助手**，就能接着看、核对待补正片、查看今天的排期。隔了几周忘了前情？有知识包的作品可以按连续观看进度回顾，跳过的内容仍然保密。扩展默认离线运行，播放时可开启弹幕和页面防剧透保护。
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | **追番助手** | 今日建议、上次位置、按已看范围整理剧情时间线与未解疑问。离线查人物和线索，可选本机 Python 服务进行 AI 问答和回顾 | 扩展弹窗 → 「追番助手」或今日追番 → 「回顾」 |
 | **📺 今日追番** | 按未看完的分集续看，切换分集、标记看完或撤销。已核对待补与预计排期分开显示，搁置、弃番自动静音 | 扩展弹窗 → 「今日追番」 |
-| **新番发现** | 按季度、星期、名称和别名选番。推荐理由来自本机片单和追番日，选中即可加入待看 | 我的追番 → 「新番发现」 |
+| **新番发现** | 不用先建片单，选常看星期和喜欢的题材就能查看推荐。支持标记兴趣、撤销和找回。按季度、名称和别名选番，一键加入待看 | 我的追番 → 「新番发现」→「推荐偏好」 |
 | **片单同步** | 手动浏览器快照、精简文件换设备、只读导入 Bangumi 公开动画收藏。先看差异，再确认写入，外部进度只作参考 | 我的追番 → 「片单同步」 |
 | **📒 我的追番** | 6,111 条离线索引，TXT / MAL XML / CSV / TSV 导入时可核对不同季。支持五态片单、评分短评、按需 Bangumi 补全、每周日历、桌面提醒、30 天观看统计、PNG 战报、Markdown 手账和本机备份 | 扩展弹窗 → 「我的追番」 |
 | **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表、相关推荐标题与封面缩略图（显影联动、自动避开头像）** 及 **未解锁后续选集标题与封面** 遮罩；支持 **交互式热力时间轴（点击精准定位剧透时段 + 播放分钟游标）**、**作品专属 + 全局自定义屏蔽词（内置 3 套预设包导入与 JSON 导出）**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 INT8 TextCNN（`133.2 KB`） | 安装扩展后刷新 B 站播放页 |
@@ -31,6 +31,7 @@
 
 ![追番中心](docs/assets/watchlist.png)
 ![今日追番](docs/assets/watch-queue.png)
+![在本机设置推荐偏好和管理作品标记](docs/assets/season-preferences.png)
 ![手动同步片单](docs/assets/transfer.png)
 ![离线无剧透剧情档案与角色图谱](docs/assets/dossier_graph.png)
 ![离线追番战报卡示例](docs/assets/watch-card.png)
@@ -48,7 +49,8 @@
 
 1. 使用仓库 `main` 分支的 `extension/` 目录体验追番助手、新番发现和片单同步。已发布版本可在 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases) 下载 `spoiler-lock-extension.zip` 并解压。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启**开发者模式**，点击「加载已解压的扩展程序」选择含 `manifest.json` 的目录。
-3. 在扩展弹窗点击「使用指南」试用离线弹幕演示，随后打开 B 站正片播放页，点击右下角护盾即可开启防剧透与「加入追番」。
+3. 从弹窗打开「逛逛新番」，选一部「＋ 待看」，点「查看待看」。打开 B 站正片播放页后，从护盾「加入追番」，再回到片单关联进度。也可以直接从播放页开始。
+4. 想记录哪些步骤好用或费劲，可在「使用指南」开启[七天自评](docs/TRIAL.md)。每项均可跳过、修改或撤销，结果只保存在本机。
 
 > **续看示例**　如果第 2 集停在 8:49，第 3 集已经看完，弹窗会带你回到第 2 集 8:49。批量导入的 `8/12` 保留为参考，不生成播放记录。知识包中心打开的剧情档案只同步能确认的连续进度，遇到缺集即停。播放页问答和弹幕保护仍跟随播放器。详见[本机追番与续看指南](docs/WATCHLIST.md)。
 
@@ -112,6 +114,8 @@ spoiler-lock benchmark --fast             # 仅查看题库规模、历史结果
 
 ## 内置与可选知识包
 
+下表按动画版本列出集数范围，每集的资料量不同。可在知识包中心查看有剧情事实的集数，或查阅[分集资料复核](docs/PACK_REVIEW.md)。使用 r14 目录时请先更新扩展，再安装《我推的孩子》和《时光代理人》的新版知识包，以支持「本版未揭晓」词条。
+
 | ID | 作品 | 覆盖范围 | 来源与粒度 |
 | --- | --- | --- | --- |
 | `steins_gate` | 命运石之门 | 第 1～24 集 | 内置（集级） |
@@ -158,15 +162,16 @@ spoiler-lock benchmark --fast             # 仅查看题库规模、历史结果
 | 评测任务 | 数据集与配置 | 核心实测结果 | 详细报告 |
 |---|---|---|---|
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
-| **多番剧模拟对抗** | 156 题跨 24 作品，固定 `mock` 模型 | 未防护 122/156 题泄露，完整方案 0/156 题泄露。线上模型需单独验证 | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
-| **知识包剧情事实分布** | 36 部共 730 集，按作品和集号去重 | 372 集有至少一条事实（51.0%），6 部逐集都有记录。该指标只衡量资料分布 | [复核清单](docs/PACK_REVIEW.md) |
+| **多番剧模拟对抗** | 156 题跨 24 作品，固定 `mock` 模型 | 未防护 123/156 题泄露，完整方案 0/156 题泄露。线上模型需单独验证 | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
+| **知识包剧情事实分布** | 36 部共 730 集，按作品和集号去重 | 451 集有至少一条事实（61.8%），16 部逐集都有记录。该指标只衡量资料分布 | [复核清单](docs/PACK_REVIEW.md) |
+| **离线题材覆盖** | 6,111 条番表记录，按 Bangumi 编号核对 | 1,703 部收录题材（27.9%）。缺少标签的作品仍参与推荐 | [来源与限制](docs/WATCHLIST.md#挑一部新番) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **1.000** / Recall **1.000** / F1 **1.000** | [run_eval.py](eval/run_eval.py) |
 | **综合弹幕回放** | `protect` 模式 214 条，其中正常 117 条、风险 97 条 | 双端各误拦 **0/117**、漏拦 **0/97**，判定分歧 0 条 | [基准报告](docs/BENCHMARKS.md) |
 | **真实时间轴弹幕** | 3 部作品 325 条 AI 粗标难例，逐部留出，双端 `balanced` 判定一致 | 命中 **57/73**，误拦从 56 降至 **50/252**（19.8%），双端 F1 **0.6333** | [配对回放](eval/discourse_metrics.json) · [人工复核流程](training/CONTEXT.md) |
 | **MyGO 留出集（历史评测）** | 126 条 AI 粗标留出样本 | 扩展 `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.6296**） | [复核结果](eval/precision_metrics.json) |
 | **日常讨论误拦回归** | 50 条防剧透请求/感叹/配音讨论专项测试集 | 双端误拦 **0/32**，剧透与暗示全拦截 **18/18** | [chatter_cases.json](eval/chatter_cases.json) |
 | **抗拆字混淆回归** | 64 条 6 组中文 1~3 连符、ASCII 拆字、装饰符 `★/♡/#/@/\` 夹心、隐形/变体符与纯数值放行回归集 | 双端 **0 误杀、0 漏检、0 分歧** | [obfuscation_cases.json](eval/obfuscation_cases.json) |
-| **Hybrid RRF 检索** | 42 条跨 16 作品事件/角色细粒度口语化查询 | Recall@3 **0.976** · MRR@3 **0.925**（纯 BM25 `0.893`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
+| **Hybrid RRF 检索** | 42 条跨 16 作品事件/角色细粒度口语化查询 | Recall@3 **0.976** · MRR@3 **0.976**（纯 BM25 `0.940`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
 
 > 两端共用 `textcnn_int8.bin`，输出一致仍可能同时误判。历史样本包含 AI 粗标和刻意筛选的难例，不能据此推算全站误拦率。可按[本地纠错与复核指南](training/PRECISION.md) 评估新样本。页面防护覆盖弹幕、评论、推荐和选集区域，暂不处理正片画面。
 

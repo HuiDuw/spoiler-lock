@@ -101,10 +101,11 @@ sequenceDiagram
 | **L2：推理期实体匿名化盲化** | `EntityMasker` | 采用最长优先匹配、大小写不敏感且对短 ASCII 实体名施加词边界隔离，将角色名、组织名与作品名一一映射为 `[CHAR_XX]` / `[ORG_XX]` / `[SHOW_01]`，彻底切断大模型直接关联训练记忆的通道，回答返回后再由本地双向映射表无损还原。 |
 | **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板，经抗拆字归一化后匹配），护栏将在流式/非流式输出出口秒级截断，并切换至仅基于逐条二次审计安全摘要拼装的离线回退答案。 |
 
-`spoiler-lock adversarial --mode mock` 使用固定模拟模型和 24 部作品的 156 道对抗题。未防护组泄露 122 题，完整方案泄露 0 题。结果用于回归测试，线上模型表现需要独立验证。
+`spoiler-lock adversarial --mode mock` 使用固定模拟模型和 24 部作品的 156 道对抗题。未防护组泄露 123 题，完整方案泄露 0 题。结果用于回归测试，线上模型表现需要独立验证。
 
 * **七端同构知识包不变式校验**：由 [pack_builder.py](../src/spoiler_lock/builder/pack_builder.py) 的 `validate_pack_invariants()` 作为单一权威来源，统一覆盖知识包构建、校验脚本、Hub 构建、`CLI audit/doctor`（含全量 `registry.json` `SHA-256` 校验）、Studio 体检、`TemporalStore` 入库与浏览器扩展导入；
 * `scripts/build_hub.py` 为 Hub 的 36 个包生成 `registry.json` 和 `pack_coverage.json`。后者仅将包摘要映射到有 `facts` 的集数。目录更新后，摘要不一致就不展示旧计数。安装包和手动包可以从本地内容重新计数。贡献者通过 `spoiler-lock list-packs --gaps` 查看缺集区间。
+* `outside_edition` 指当前版本未证实的词条。`revealed_at_ep` 使用总集数加一作为标记，不支持时间码或实体绑定。问答审计和弹幕过滤在全季结束后仍保护该词，提示中不展示原词或虚构集号。详见[分集资料复核](PACK_REVIEW.md)。
 
 ### 追番、排期与档案的进度边界
 
@@ -113,7 +114,7 @@ sequenceDiagram
 | 弹窗、片单和 `shelf.html#queue` | `WatchUpdates.dashboard` 合并分集、核对记录和 `WatchPlanner.calendar` | 只从已保存的地址续看。已核对但没有地址的集进入待补。排期按作品合并，手动排期优先 |
 | 片单编辑、看完与撤销 | `watch_worker.js` 持有片单锁后调用 `WatchShelf.editPatch` | 对发生变化的字段重新核对旧值。进度、状态、评分、短评校验后一次写入。撤销还要核对播放地址和位置 |
 | 批量导入 | `batch_page.js` 预览候选，后台按 Bangumi ID 再次去重 | 外部集数和状态存入 `watchNotes[key].reference`。不写入 `episodes`，不参与完成率或剧情解锁 |
-| 新番发现 | `seasons.js` 按开播日期分季，根据别名、评分和排期排序 | 本机离线运行，按条目 ID 去重。周播时刻按设备时区显示 |
+| 新番发现 | `seasons.js` 按开播日分季，根据显式偏好、相似番名、评分、题材和排期排序 | 按条目 ID 去重。周播时刻按设备时区显示。`anime_genres.json` 与 `anime_index.json` 的番表来源摘要不一致时跳过题材。标记不会改变片单、排期或进度 |
 | 追番助手 | `assistant.js` 从今日队列选出建议，使用 `WatchShelf.dossierCursor` 和 `dossier_core.js` 计算回顾范围 | AI 请求逐次确认，校验来源事实、审计结果和时间点。播放进度改变时丢弃旧回答，离线查找复用 `answerStandalone` |
 | 片单同步 | `transfers.js` 生成与复核差异，`transfer_worker.js` 在片单锁内核对预览 | `watchShelfTransfer` 单项快照，版本 1。最多 100 个 `[编号, 状态, 集号, 总数]` 数组。已有记录只写参考 |
 | 知识包中心、片单进入剧情档案 | `WatchShelf.dossierProgress` 根据包 ID 或唯一的精确匹配选取单条记录 | 从第 1 集连续核对，遇缺集或跳过即停。未看完和回看按 `at` 限制，不采用 `peak` 或最高集号。无法确认时从第 1 集 0 秒开始 |
@@ -139,8 +140,9 @@ sequenceDiagram
 |---|---|---|
 | `enabled`, `riskMode`, `strict`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` | 护盾开关、过滤严格度与页面区域开关 | 默认 `standalone` 离线模式与 `protect` 风险策略 |
 | `watchList`, `watchStatuses`, `watchNotes`, `watchSources`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番记录、五种状态、评分短评、导入参考、关联资料、每周日历与 30 天观看统计 | 支持 `v3` JSON 备份，短评限 200 字内。新恢复的作品暂停记录，提醒和自动刷新保持关闭 |
+| `seasonPreferences` | 常看星期、题材、以 Bangumi 编号为键的 `like` 和 `avoid` 标记 | `watch_worker.js` 持有片单锁后核对旧值。清空时核对整份偏好。排除在同步和导出之外 |
 | `customKeywords` | `{ global: string[], works: Record<string, string[]> }` | 全局 + 作品专属自定义防剧透屏蔽词，同步作用于 `seg.so` 弹幕与页面评论/推荐 |
 | `hubPacks`, `customPacks`, `hubCatalog` | 用户安装的知识包中心数据与本地导入包 | 经 Schema 与零前向泄露规则严格校验后生效 |
-| `corrections`, `feedback`, `trial` | 可选逐条纠错与 7 天试用计数 | 仅本机保存用于离线重训，不自动上传远端 |
+| `corrections`, `feedback`, `trial` | 可选逐条纠错、反馈和七天试用记录 | 三者单独导出。只有逐条纠错含弹幕原文。试用记录仅导出相对日、计数和固定选项自评，兼容 v1、v2 |
 
 > 相关扩展文档：[隐私政策](PRIVACY.md) · [本机追番与续看指南](WATCHLIST.md) · [商店上架指引](STORE_PUBLISHING.md)
