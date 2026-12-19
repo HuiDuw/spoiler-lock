@@ -106,5 +106,34 @@
     return {items,changes:total("changes"),added:total("added"),unseen:total("unseen"),
       due:total("due"),pending:rows.filter(r => !statuses?.[r.key] && WatchShelf.pending(r)).length};
   }
-  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,summary};
+
+  // A saved path may resume an episode. A confirmed number alone never becomes a guessed ep URL.
+  function dashboard(rows,sources,states,plans,statuses,now = new Date()) {
+    const report = summary(rows,sources,states,WatchPlanner.dateKey(now),statuses);
+    const resume = [], catchup = [];
+    let missing = 0;
+    for (const item of report.items) {
+      const {row,paused,unseen} = item;
+      if (paused || !unseen.length || WatchShelf.pending(row)) continue;
+      const remaining = new Set(unseen);
+      // Tracking moves the last touched episode to the end. Backups also have an explicit latest.
+      const episodes = row.episodes.filter(ep => remaining.delete(ep.number)).reverse();
+      if (episodes.length) {
+        const episode = episodes.find(ep => ep.number === row.latest) || episodes[0];
+        resume.push({row,episode,episodes});
+      }
+      if (remaining.size) {
+        catchup.push({item,numbers:[...remaining]});
+        missing += remaining.size;
+      }
+    }
+    const agenda = new Map();
+    for (const event of WatchPlanner.calendar(rows,plans,sources,now,1,statuses)) {
+      const {row,plan,record} = event;
+      if (!agenda.has(row.key)) agenda.set(row.key,{row,plan,records:[]});
+      if (record) agenda.get(row.key).records.push(record);
+    }
+    return {report,resume,catchup,missing,agenda:[...agenda.values()]};
+  }
+  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,summary,dashboard};
 })(globalThis);

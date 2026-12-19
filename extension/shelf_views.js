@@ -6,21 +6,30 @@ let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywor
 let currentDay = dateKey(new Date());
 
 function display() {
-  const view = ["#calendar","#stats","#updates"].includes(location.hash) ? location.hash : "#library";
+  const route = location.hash.split("/")[0];
+  const view = ["#calendar","#stats","#updates","#queue"].includes(route) ? route : "#library";
   for (const link of document.querySelectorAll(".views a")) {
     const active = link.hash === view;
     $(link.hash.slice(1)+"View").hidden = !active;
     if (active) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
   }
-  const report = WatchUpdates.summary(rows,sources,updates,dateKey(new Date()),statuses);
+  const now = new Date();
+  const board = view === "#library" || view === "#queue"
+    ? WatchUpdates.dashboard(rows,sources,updates,plans,statuses,now) : null;
+  const report = board?.report || WatchUpdates.summary(rows,sources,updates,dateKey(now),statuses);
   $("updateDot").hidden = !report.changes && !report.added;
   if (view === "#updates") drawUpdates(report);
+  else if (view === "#queue") drawQueue(board,now);
   else if (view === "#calendar") drawWeek();
   else if (view === "#stats") drawStats();
-  else render();
+  else renderLibrary(board);
 }
-window.addEventListener("hashchange",() => { notify(""); display(); });
+window.addEventListener("hashchange",() => {
+  if (location.hash.split("/")[0] !== "#queue") clearQueueFeedback();
+  notify("");
+  display();
+});
 function episodeText(record) {
   if (record.ep && record.sort && record.ep !== record.sort) return "季内第 "+record.ep+" 集 / 累计第 "+record.sort+" 集";
   return "第 "+(record.ep || record.sort)+" 集";
@@ -29,17 +38,7 @@ function drawWeek() {
   const now = new Date();
   const start = day(now,7*offset - (now.getDay()+6)%7);
   const activeRows = rows.filter(r => !statuses[r.key]);
-  const events = WatchPlanner.events(activeRows,plans,start,7);
-  // Never deliver a timed reminder for a date-only record. Manual plans take precedence.
-  const end = day(start,7);
-  for (const row of activeRows) {
-    if (plans[row.key] || stats(row).finished) continue;
-    for (const record of sources[row.key]?.dates || []) {
-      const date = new Date(record.day+"T12:00");
-      if (date >= start && date < end) events.push({row,record,date,at:day(date).getTime()});
-    }
-  }
-  events.sort((a,b) => a.at-b.at);
+  const events = WatchPlanner.calendar(activeRows,plans,sources,start,7);
   $("addPlan").disabled = !rows.length;
   if ($("exportIcs")) {
     const hasScheduled = activeRows.some(r => !!plans[r.key] && !stats(r).finished);
@@ -49,7 +48,7 @@ function drawWeek() {
   $("days").replaceChildren();
   for (let i = 0; i < 7; i++) {
     const date = day(start,i), key = dateKey(date);
-    const n = events.filter(e => dateKey(e.date) === key).length;
+    const n = new Set(events.filter(e => dateKey(e.date) === key).map(e => e.row.key)).size;
     const cell = node("button");
     const today = key === dateKey(now);
     if (today) cell.className = "today";
@@ -160,7 +159,8 @@ function drawStats() {
   const all = rows.map(stats);
   $("metrics").replaceChildren();
   for (const [label,value] of [["近 "+period+" 天观看",duration(total)],["观看天数",active+" 天"],
-      ["累计看完",all.reduce((n,row) => n+row.completed,0)+" 集"],["看完作品",all.filter(r => r.finished).length+" 部"]]) {
+      ["累计看完",all.reduce((n,row) => n+row.completed,0)+" 集"],
+      ["看完作品",rows.filter((r,i) => WatchShelf.statusOf(r,statuses,all[i]) === "done").length+" 部"]]) {
     const cell = node("div");
     cell.append(node("small",label),node("b",value));
     $("metrics").append(cell);

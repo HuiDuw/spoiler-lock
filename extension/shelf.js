@@ -81,6 +81,56 @@
     const completed = row.episodes.filter(e => e.done).length;
     return {highest, completed, finished:row.total > 0 && row.total === completed};
   }
+  // The recording switch is independent of the five viewing states.
+  function statusOf(row, statuses = {}, progress = stats(row)) {
+    const status = statuses?.[row.key];
+    if (validStatuses.has(status)) return status;
+    if (pending(row)) return "pending";
+    return progress.finished ? "done" : "watching";
+  }
+
+  // Only the dossier uses this cursor. Never infer it from the recommendation, confirmed
+  // releases, imported annotations or a union of records with potentially different numbering.
+  function dossierProgress(pack, state, entries = []) {
+    const {watchList,watchSources,watchUpdates,watchStatuses} = state;
+    if (!Array.isArray(watchList) || !pack?.pack_id) return null;
+    const packKey = "pack:" + pack.pack_id;
+    const norm = value => typeof value === "string" ? value.normalize("NFKC").toLowerCase().replace(/\s+/gu,"") : "";
+    const title = norm(pack.title);
+    let candidates = watchList.filter(row => row?.key === packKey);
+    if (!candidates.length) {
+      // The viewer may have installed this pack after starting the series. Require a
+      // unique canonical title and matching season length. An edited label alone is insufficient.
+      const matches = entries.filter(p => [p.title,...(p.aliases || [])].some(name => norm(name) === title));
+      if (!title || matches.length !== 1 || matches[0].id !== pack.pack_id ||
+          matches[0].episodes !== pack.total_episodes || norm(matches[0].title) !== title) return null;
+      candidates = watchList.filter(row => {
+        if (norm(row?.title) !== title) return false;
+        const source = watchSources?.[row.key];
+        if (source && (norm(source.title) !== title || (source.eps && source.eps !== pack.total_episodes))) return false;
+        return row.key === "title:" + title || (source && /^ss:/.test(row.key));
+      });
+    }
+    if (candidates.length !== 1) return null;
+    const row = candidates[0];
+    if (row.total !== pack.total_episodes || watchStatuses?.[row.key]) return null;
+    try { validate([row]); } catch { return null; }
+    const skipped = watchUpdates?.[row.key]?.skipped ?? [];
+    if (!Array.isArray(skipped)) return null;
+    const skip = new Set(skipped);
+    const byNumber = new Map(row.episodes.map(ep => [ep.number,ep]));
+    const {highest} = stats(row);
+    let completed = 0;
+    for (let n = 1; n <= row.total; n++) {
+      const ep = byNumber.get(n);
+      if (!ep || skip.has(n)) break;
+      // Completion is sticky across rewatches. Respect a move back to an earlier point.
+      if (!ep.done || (n === row.latest && (n < highest || ep.at < ep.peak)))
+        return {episode:n, ms:ep.at * 1000};
+      completed = n;
+    }
+    return completed ? {episode:completed, ms:null} : null;
+  }
   function clock(sec) {
     return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2,"0");
   }
@@ -124,7 +174,9 @@
     return validate(data.rows).map(row => ({...row, active:false}));
   }
   const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords", "notes"]);
-  const noteAllowedKeys = new Set(["score", "note", "updatedAt"]);
+  const noteAllowedKeys = new Set(["score", "note", "updatedAt", "reference"]);
+  const referenceKeys = new Set(["status","episode","total"]);
+  const referenceLabels = {watching:"在看",pending:"待看",done:"已看完",hold:"搁置",dropped:"弃番"};
   const planAllowedKeys = new Set(["days", "time", "notify", "lead", "since", "sent"]);
   const updateAllowedKeys = new Set(["confirmed", "skipped", "added", "baseline"]);
   const baselineAllowedKeys = new Set(["day", "ep", "sort", "eid"]);
@@ -159,6 +211,19 @@
       return {day: v.day, ep, sort, eid};
     });
   }
+  // A foreign list may use a different episode order. Preserve its claim only as a private annotation.
+  function cleanReference(raw) {
+    if (raw == null) return null;
+    allowedKeys(raw,referenceKeys);
+    const {status,episode,total} = raw;
+    check(typeof status === "string" && (!status || Object.hasOwn(referenceLabels,status)));
+    check(integer(episode,0,maxEpisode) && integer(total,0,maxEpisode));
+    return episode || status ? {status,episode,total} : null;
+  }
+  function referenceText(ref) {
+    return ["导入参考",referenceLabels[ref.status],
+      ref.episode && (ref.episode+(ref.total ? "/"+ref.total : "")+" 集")].filter(Boolean).join(" · ");
+  }
   function cleanNote(raw) {
     if (raw === undefined || raw === null) return null;
     allowedKeys(raw, noteAllowedKeys, "追番记录格式无效");
@@ -168,8 +233,9 @@
     check(typeof (raw.note ?? "") === "string" && note.length <= 200, "追番记录格式无效");
     const updatedAt = raw.updatedAt === undefined ? 0 : raw.updatedAt;
     check(integer(updatedAt, 0, 1e14), "追番记录格式无效");
-    if (!score && !note) return null;
-    return {score, note, updatedAt};
+    const reference = cleanReference(raw.reference);
+    if (!score && !note && !reference) return null;
+    return reference ? {score,note,updatedAt,reference} : {score,note,updatedAt};
   }
   function cleanNotes(raw, allowWorkKeys = null) {
     if (raw === undefined || raw === null) return {};
@@ -258,22 +324,9 @@
     for (const [k, st] of Object.entries(state?.statuses || {})) {
       if (keys.has(k) && validStatuses.has(st)) cleanStatuses[k] = st;
     }
-    let exportedKeywords = {global: [], works: {}};
-    if (state?.keywords) {
-      try {
-        exportedKeywords = cleanKeywords(state.keywords, keys);
-      } catch {
-        exportedKeywords = {global: [], works: {}};
-      }
-    }
-    let exportedNotes = {};
-    if (state?.notes) {
-      try {
-        exportedNotes = cleanNotes(state.notes, keys);
-      } catch {
-        exportedNotes = {};
-      }
-    }
+    // A broken entry must not silently discard every note or keyword in an export.
+    const exportedKeywords = cleanKeywords(state?.keywords, keys);
+    const exportedNotes = cleanNotes(state?.notes, keys);
     const hasNotes = Object.keys(exportedNotes).length > 0;
     const hasKeywords = exportedKeywords.global.length || Object.keys(exportedKeywords.works).length;
     if (!Object.keys(cleanPlans).length && !Object.keys(cleanSources).length &&
@@ -442,24 +495,66 @@
     }
     // Editing progress is conditional on that episode, never on another episode's position.
     if (action.type === "edit") {
+      const waiting = pending(row);
       const current = episode(row, number);
-      check(current, "记录已变化，请重新打开");
+      check(waiting ? number === 0 : current, "记录已变化，请重新打开");
       const edited = {...row}, changed = {...current};
       // Preserve playback ticks while the user edits an unrelated preference.
-      for (const field of ["title","policy","active","total","at","peak","done"]) {
+      const fields = waiting ? ["title","total"] : ["title","policy","active","total","at","peak","done"];
+      for (const field of fields) {
         const target = ["at","peak","done"].includes(field) ? changed : edited;
         if (action[field] === action.before[field]) continue;
         check(target[field] === action.before[field] || target[field] === action[field],
           "记录已变化，请重新打开后核对");
         target[field] = action[field];
       }
-      check(changed.peak >= changed.at, "最远位置不能早于上次位置");
+      if (!waiting) check(changed.peak >= changed.at, "最远位置不能早于上次位置");
       check(!edited.total || edited.total >= stats(row).highest, "总集数不能小于已记录的最高集号");
-      edited.episodes = row.episodes.map(e => e === current ? changed : e);
+      if (!waiting) edited.episodes = row.episodes.map(e => e === current ? changed : e);
       return validate(rows.map(r => r === row ? edited : r));
     }
     if (action.type === "remove") return rest;
     throw Error("未知的追番操作");
+  }
+  function annotations(key, statuses, notes) {
+    return {status:statuses[key] || "", score:notes[key]?.score || 0, note:notes[key]?.note || "",
+      reference:notes[key]?.reference || null};
+  }
+  // Build the entire edit before writing anything. A rejected total must not save a partial note/status.
+  function editPatch({watchList,watchUpdates,watchStatuses,watchNotes}, action, now) {
+    const {key,before} = action;
+    const next = update(watchList,action);
+    const row = next.find(r => r.key === key);
+    check(!row.total || !watchUpdates[key]?.confirmed?.some(n => n > row.total),
+      "总集数不能小于已核对的正片集号，请先在更新页调整");
+    const current = annotations(key,watchStatuses,watchNotes);
+    const edited = {...current};
+    for (const field of ["status","score","note"]) {
+      if (action[field] === undefined || action[field] === before[field]) continue;
+      check(current[field] === before[field] || current[field] === action[field],
+        "状态、评分或短评已在其他页面修改，请重新打开后核对");
+      edited[field] = action[field];
+    }
+    check(edited.status === "" || validStatuses.has(edited.status), "无效的追番状态");
+    if (edited.status) row.active = false;
+    const patch = {watchList:next};
+    if (edited.status !== current.status) {
+      patch.watchStatuses = {...watchStatuses};
+      if (edited.status) patch.watchStatuses[key] = edited.status;
+      else delete patch.watchStatuses[key];
+    }
+    if (action.clearReference === true) {
+      check(JSON.stringify(current.reference) === JSON.stringify(before.reference),
+        "导入参考已变化，请重新打开后核对");
+      edited.reference = null;
+    }
+    if (edited.score !== current.score || edited.note !== current.note || edited.reference !== current.reference) {
+      const note = cleanNote({score:edited.score,note:edited.note,updatedAt:now,reference:edited.reference});
+      patch.watchNotes = {...watchNotes};
+      if (note) patch.watchNotes[key] = note;
+      else delete patch.watchNotes[key];
+    }
+    return patch;
   }
   // Count only continuous playback. A seek, a stall or a suspended tab is not viewing time.
   function elapsed(prev, next) {
@@ -469,7 +564,9 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,clock,link,update,parse,parseBundle,cleanNote,cleanNotes,validate,format,bundleFormat,maxBytes,maxBundleBytes,validStatuses};
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,dossierProgress,clock,link,update,editPatch,
+    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,validate,format,bundleFormat,
+    maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

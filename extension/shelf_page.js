@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const {episode, stats, clock, link} = WatchShelf;
 let rows = [], filter = "all", editing = null;
+let resumeByKey = new Map();
 const policies = {protect:"保护优先", balanced:"平衡", off:"基础"};
 const statusNames = {hold:"搁置", dropped:"弃番"};
 const notify = text => { $("notice").textContent = text; };
@@ -13,7 +14,7 @@ function node(tag, text, cls) {
 }
 function card(row) {
   const waiting = WatchShelf.pending(row), source = sources[row.key];
-  const ep = episode(row), {completed, highest} = stats(row);
+  const ep = resumeByKey.get(row.key) || episode(row), {completed, highest} = stats(row);
   const article = node("article");
   const num = node("div",waiting ? "待看" : "EP","num");
   num.append(node("b",waiting ? "＋" : String(ep.number).padStart(2,"0")));
@@ -26,6 +27,7 @@ function card(row) {
     statusTag || (row.active ? "记录中" : "已暂停"), policies[row.policy] || "跟随全局", "最远第 " + highest + " 集"
   ].join(" · ")));
   if (source) info.append(node("small","Bangumi · "+source.id+" · "+source.title,"bound"));
+  if (noteObj?.reference) info.append(node("small",WatchShelf.referenceText(noteObj.reference),"reference"));
   if (noteObj?.note) info.append(node("div","“" + noteObj.note + "”","note-line"));
   const meter = node("div", "", "meter");
   if (row.total) {
@@ -43,46 +45,75 @@ function card(row) {
   schedule.onclick = event => { event.preventDefault(); openPlan(row); };
   const bind = node("button",waiting ? "关联进度" : source ? "资料" : "补全");
   bind.onclick = () => openCatalog(row);
+  const manage = node("button","管理");
+  manage.onclick = () => openEditor(row,ep?.number);
   if (waiting) {
-    const remove = node("button","移除");
-    remove.onclick = async () => {
-      if (!confirm("移出《"+row.title+"》并清除排期？")) return;
-      try { await commit({type:"remove",key:row.key}); } catch (err) { notify(err.message); }
-    };
-    actions.append(bind,schedule,remove);
+    actions.append(bind,manage,schedule);
   } else {
-    const resume = node("a",ep.done ? "重看本集" : "继续观看");
+    const skipped = updates[row.key]?.skipped?.includes(ep.number);
+    const resume = node("a",ep.done ? "重看本集" : skipped || statusTag ? "打开本集" : "继续观看");
     resume.href = link(ep,ep.done);
     resume.target = "_blank";
     resume.rel = "noreferrer";
-    const manage = node("button","管理");
-    manage.onclick = () => openEditor(row);
     actions.append(resume,manage,bind,schedule);
   }
   article.append(num,info,meter,actions);
   return article;
 }
-function render() {
-  const first = rows.find(r => !WatchShelf.pending(r) && !statuses[r.key]) || rows.find(r => !WatchShelf.pending(r));
+function renderLibrary(board) {
+  const {resume,catchup,missing,agenda,report} = board;
+  resumeByKey = new Map(resume.map(({row,episode}) => [row.key,episode]));
+  const pick = resume[0];
+  const first = pick?.row || catchup[0]?.item.row || rows.find(r => !WatchShelf.pending(r) && !statuses[r.key]);
+  const manageRow = first || (rows.length === 1 ? rows[0] : null);
   $("empty").hidden = !!rows.length;
-  $("manage").hidden = !first;
+  $("manage").hidden = !manageRow;
+  $("manage").textContent = first ? "管理进度" : "管理作品";
+  $("manage").onclick = () => openEditor(manageRow,pick?.episode.number);
   $("export").disabled = !rows.length;
   if ($("exportMarkdown")) $("exportMarkdown").disabled = !rows.length;
-  if (first) {
-    const ep = episode(first);
-    $("kicker").textContent = "最近观看　/　" + (first.active ? "本机记录" : "记录已暂停");
+  $("queueHint").hidden = !resume.length && !missing && !agenda.length;
+  $("queueDigest").replaceChildren(...[
+    resume.length && `续看 ${resume.length} 部`, missing && `待补 ${missing} 集`,
+    agenda.length && `排期 ${agenda.length} 部`
+  ].filter(Boolean).map(label => node("span",label)));
+  const go = $("continue");
+  go.target = "_self";
+  if (pick) {
+    const ep = pick.episode, latest = episode(first);
+    $("kicker").textContent = "继续观看　/　" + (first.active ? "本机记录" : "记录已暂停");
     $("headline").textContent = first.title;
     $("detail").textContent = `第 ${ep.number} 集　·　上次 ${clock(ep.at)}　·　最远 ${clock(ep.peak)}`;
-    $("continue").href = link(ep,ep.done);
-    $("continue").textContent = ep.done ? "▶　重看本集" : "▶　继续观看";
-    $("manage").onclick = () => openEditor(first);
+    if (ep !== latest) $("detail").append(node("small",
+      `最近播放第 ${latest.number} 集 · ${clock(latest.at)}（${latest.done ? "已看完" : "已跳过"}）`));
+    go.href = link(ep);
+    go.target = "_blank";
+    go.textContent = "▶　继续观看";
+  } else if (missing) {
+    $("kicker").textContent = "已核对待补";
+    $("headline").textContent = first.title;
+    $("detail").textContent = `待补 ${catchup[0].numbers.length} 集，最早为第 ${catchup[0].numbers[0]} 集。请在 B 站核对集号。`;
+    go.href = "#queue/catchup";
+    go.textContent = "查看待补集数 →";
+  } else if (first) {
+    $("kicker").textContent = stats(first).finished ? "已看完" : "暂无待补集数";
+    $("headline").textContent = first.title;
+    $("detail").textContent = `最近播放第 ${first.latest} 集 · ${clock(episode(first).at)}，可在下方片单重看。`;
+    go.href = agenda.length ? "#queue/agenda" : "#updates";
+    go.textContent = agenda.length ? "查看今日排期 →" : "查看追番更新 →";
   } else {
     $("kicker").textContent = "本机追番";
-    $("headline").textContent = rows.length ? "有 "+rows.length+" 部作品待看" : "从喜欢的第一部开始";
-    $("detail").textContent = rows.length ? "在 B 站播放页加入追番后，点击下方「关联进度」以合并记录。" : "点击「搜番追番」加入待看，或从 B 站正片开始记录。";
-    $("continue").href = "https://www.bilibili.com/anime/";
-    $("continue").textContent = "去 B 站找番 ↗";
+    $("headline").textContent = report.pending ? "有 "+report.pending+" 部作品待看" :
+      rows.length ? "暂时没有在追的作品" : "从喜欢的第一部开始";
+    $("detail").textContent = report.pending ? "在 B 站播放页加入追番后，点击下方「关联进度」以合并记录。" :
+      rows.length ? "可以在作品的「管理」中恢复追番。" : "点击「搜番追番」加入待看，或从 B 站正片开始记录。";
+    go.href = "https://www.bilibili.com/anime/";
+    go.target = "_blank";
+    go.textContent = "去 B 站找番 ↗";
   }
+  render();
+}
+function render() {
   const search = $("search").value.trim().toLowerCase();
   const sortBy = $("sortBy")?.value || "recent";
   const visible = rows.filter(row => {
@@ -91,11 +122,8 @@ function render() {
     const noteText = notes[row.key]?.note || "";
     if (![row.title,source?.title,source?.original,noteText].some(name => name?.toLowerCase().includes(search))) return false;
     if (filter === "all") return true;
-    if (filter === "hold" || filter === "dropped") return st === filter;
-    if (WatchShelf.pending(row)) return filter === "pending";
-    if (filter === "paused") return !row.active && !st;
-    if (filter === "done") return stats(row).finished;
-    return filter === "watching" && row.active && !st && !stats(row).finished;
+    if (filter === "paused") return !st && !WatchShelf.pending(row) && !row.active;
+    return filter === WatchShelf.statusOf(row,statuses);
   });
   if (sortBy === "score") {
     visible.sort((a, b) => (notes[b.key]?.score || 0) - (notes[a.key]?.score || 0));
@@ -110,10 +138,10 @@ function render() {
 
 function fields(row, ep) {
   const {title,total,policy,active} = row;
-  return {title,total,policy,active,at:ep.at,peak:ep.peak,done:ep.done};
+  return {title,total,policy,active,at:ep?.at,peak:ep?.peak,done:ep?.done};
 }
 function selectEpisode() {
-  const ep = episode(editing,Number($("ep").value));
+  const ep = episode(editing.row,Number($("ep").value));
   $("at").value = clock(ep.at);
   $("peak").value = clock(ep.peak);
   $("done").checked = ep.done;
@@ -121,20 +149,37 @@ function selectEpisode() {
   $("resume").href = link(ep);
   $("error").textContent = "";
 }
-function openEditor(row) {
-  editing = row;
+function showRecordingState() {
+  const paused = Boolean($("workStatus").value);
+  $("statusHint").hidden = !paused;
+  $("active").disabled = paused;
+  if (paused) $("active").checked = false;
+}
+$("workStatus").onchange = showRecordingState;
+function openEditor(row, number = row.latest) {
+  const waiting = WatchShelf.pending(row);
+  editing = {row,annotations:WatchShelf.annotations(row.key,statuses,notes)};
+  $("editHeading").textContent = waiting ? "管理待看作品" : "管理进度";
+  $("error").textContent = "";
+  $("episodeFields").hidden = $("playerFields").hidden = waiting;
+  $("at").disabled = $("peak").disabled = waiting;
   $("title").value = row.title;
   $("total").value = row.total;
   $("total").disabled = row.key.startsWith("pack:");
   $("active").checked = row.active;
   $("policy").value = row.policy;
   $("workStatus").value = statuses[row.key] || "";
+  showRecordingState();
   $("workScore").value = String(notes[row.key]?.score || 0);
   $("workNote").value = notes[row.key]?.note || "";
+  const reference = editing.annotations.reference;
+  $("referenceBox").hidden = !reference;
+  $("clearReference").checked = false;
+  $("referenceLabel").textContent = reference ? `清除「${WatchShelf.referenceText(reference)}」` : "";
   $("ep").replaceChildren(...[...row.episodes].sort((a,b) => a.number-b.number)
     .map(e => new Option("第 " + e.number + " 集" + (e.done ? " ✓" : ""),String(e.number))));
-  $("ep").value = row.latest;
-  selectEpisode();
+  $("ep").value = number;
+  if (!waiting) selectEpisode();
   $("editor").showModal();
 }
 function seconds(id) {
@@ -149,30 +194,37 @@ async function commit(payload) {
 }
 $("editForm").onsubmit = async event => {
   event.preventDefault();
+  const context = editing;
+  const {row,annotations} = context;
   const number = Number($("ep").value);
-  const before = fields(editing,episode(editing,number));
-  $("save").disabled = true;
+  const before = {...fields(row,episode(row,number)),...annotations};
+  $("save").disabled = $("remove").disabled = true;
   try {
     const workStatus = $("workStatus").value;
-    await commit({type:"edit",key:editing.key,number,before,title:$("title").value.trim(),
-      total:$("total").valueAsNumber,policy:$("policy").value,
-      active:workStatus ? false : $("active").checked,
-      status:workStatus,
-      score:Number($("workScore").value || 0),
-      note:$("workNote").value.trim(),
-      at:seconds("at"),peak:seconds("peak"),done:$("done").checked});
+    const playback = WatchShelf.pending(row) ? {} : {
+      policy:$("policy").value,active:!workStatus && $("active").checked,
+      at:seconds("at"),peak:seconds("peak"),done:$("done").checked
+    };
+    await commit({type:"edit",key:row.key,number,before,title:$("title").value.trim(),
+      total:$("total").valueAsNumber,status:workStatus,score:Number($("workScore").value || 0),
+      note:$("workNote").value.trim(),clearReference:$("clearReference").checked,...playback});
+    if (editing !== context) return;
     $("editor").close();
     notify("修改已保存到本机。");
-  } catch (err) { $("error").textContent = err.message; }
-  finally { $("save").disabled = false; }
+  } catch (err) { if (editing === context) $("error").textContent = err.message; }
+  finally { $("save").disabled = $("remove").disabled = false; }
 };
 $("remove").onclick = async () => {
-  if (!confirm("移出《" + editing.title + "》并删除本机所有分集记录、作品偏好、正片核对、自动刷新、排期和观看时长？")) return;
+  const context = editing;
+  if (!confirm("移出《" + context.row.title + "》并删除本机分集记录、评分短评、作品屏蔽词、偏好、正片核对、自动刷新、排期和观看时长？")) return;
+  $("save").disabled = $("remove").disabled = true;
   try {
-    await commit({type:"remove",key:editing.key});
+    await commit({type:"remove",key:context.row.key});
+    if (editing !== context) return;
     $("editor").close();
     notify("已移出追番并停止记录。");
-  } catch (err) { $("error").textContent = err.message; }
+  } catch (err) { if (editing === context) $("error").textContent = err.message; }
+  finally { $("save").disabled = $("remove").disabled = false; }
 };
 $("close").onclick = () => $("editor").close();
 $("ep").onchange = selectEpisode;
@@ -184,112 +236,6 @@ $("tabs").onclick = event => {
 };
 $("search").oninput = render;
 if ($("sortBy")) $("sortBy").onchange = render;
-let batchCandidates = [];
-function renderBatchEntries(parsed, summaryPrefix = "") {
-  batchCandidates = parsed;
-  const container = $("batchMatches");
-  container.replaceChildren();
-  const existing = new Set(rows.map(r => r.key));
-  let matchedCount = 0;
-  for (let i = 0; i < parsed.length; i++) {
-    const entry = parsed[i];
-    const row = node("label", "", "batch-row");
-    const chk = document.createElement("input");
-    chk.type = "checkbox";
-    chk.dataset.idx = String(i);
-    const already = entry.matched && existing.has("bgm:" + entry.matched.id);
-    chk.disabled = !entry.matched || already;
-    chk.checked = !!(entry.matched && !already);
-    if (chk.checked) matchedCount++;
-    const labelText = entry.matched
-      ? `《${entry.matched.title}》 (${entry.matched.eps || entry.totalHint || "?"}集)`
-      : `未匹配：${entry.line}`;
-    row.append(chk, document.createTextNode(labelText));
-    const extras = [];
-    if (entry.score) extras.push("★" + entry.score);
-    if (entry.status) extras.push(statusNames[entry.status] || entry.status);
-    if (already) extras.push("已在片单");
-    else if (entry.matched) extras.push("Bangumi #" + entry.matched.id);
-    if (extras.length) row.append(node("small", extras.join(" · ")));
-    container.append(row);
-  }
-  $("batchStatus").textContent = parsed.length
-    ? `${summaryPrefix}共 ${parsed.length} 条，可新增 ${matchedCount} 部`
-    : "未解析到有效作品记录。";
-  $("confirmBatch").disabled = matchedCount === 0;
-}
-async function previewBatchImport() {
-  if (typeof catalogReady !== "undefined") await catalogReady;
-  const text = $("batchInput").value;
-  if (!text.trim()) {
-    $("batchMatches").replaceChildren();
-    $("batchStatus").textContent = "请先粘贴至少一行作品名。";
-    $("confirmBatch").disabled = true;
-    return;
-  }
-  const parsed = AnimeCatalog.parseBatchLines(text, typeof index !== "undefined" ? index : []);
-  renderBatchEntries(parsed);
-}
-if ($("batchImport")) {
-  $("batchImport").onclick = () => {
-    batchCandidates = [];
-    $("batchMatches").replaceChildren();
-    $("batchStatus").textContent = "";
-    $("confirmBatch").disabled = true;
-    $("batchDialog").showModal();
-  };
-  $("closeBatch").onclick = $("cancelBatch").onclick = () => $("batchDialog").close();
-  $("previewBatch").onclick = () => previewBatchImport().catch(() => {});
-  if ($("importExternalFile") && $("externalFileInput")) {
-    $("importExternalFile").onclick = () => $("externalFileInput").click();
-    $("externalFileInput").onchange = async () => {
-      const file = $("externalFileInput").files[0];
-      if (!file) return;
-      try {
-        if (typeof catalogReady !== "undefined") await catalogReady;
-        const text = await file.text();
-        const idx = typeof index !== "undefined" ? index : [];
-        const isXml = /\.xml$/i.test(file.name) || text.trimStart().startsWith("<");
-        const parsed = isXml
-          ? AnimeCatalog.parseMalXml(text, idx, 50)
-          : AnimeCatalog.parseCsvWatchlist(text, idx, 50);
-        const prefix = (isXml ? "MAL XML" : "CSV/TSV") + (parsed.truncated ? `（已截取前 50/${parsed.totalParsed} 条）` : " ") ;
-        renderBatchEntries(parsed.entries, prefix);
-      } catch (err) {
-        $("batchStatus").textContent = err.message || "文件解析失败";
-      } finally {
-        $("externalFileInput").value = "";
-      }
-    };
-  }
-  $("batchMatches").onchange = () => {
-    const checked = $("batchMatches").querySelectorAll("input:checked").length;
-    $("confirmBatch").disabled = checked === 0;
-  };
-  $("confirmBatch").onclick = async () => {
-    const picked = [...$("batchMatches").querySelectorAll("input:checked")]
-      .map(el => batchCandidates[Number(el.dataset.idx)])
-      .filter(c => c?.matched)
-      .map(c => ({
-        source: c.matched,
-        totalHint: c.totalHint,
-        status: c.status || "",
-        score: c.score || 0,
-        note: c.note || "",
-      }));
-    if (!picked.length) return;
-    $("confirmBatch").disabled = true;
-    try {
-      const { added, skipped } = await commit({ type: "batchAdd", items: picked });
-      $("batchDialog").close();
-      notify(`批量加番完成：新增 ${added} 部待看` + (skipped ? `，跳过 ${skipped} 部。` : "。"));
-    } catch (err) {
-      $("batchStatus").textContent = err.message;
-    } finally {
-      $("confirmBatch").disabled = false;
-    }
-  };
-}
 if ($("exportMarkdown")) {
   $("exportMarkdown").onclick = () => {
     if (!rows.length) return;
@@ -306,9 +252,16 @@ if ($("exportMarkdown")) {
   };
 }
 $("export").onclick = () => {
-  if (!confirm("备份含作品名、分集进度、追番状态、评分笔记、自定义屏蔽词、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
-  const bundle = WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords,notes});
-  const blob = new Blob([JSON.stringify(bundle)],{type:"application/json"});
+  if (!confirm("备份含作品名、分集进度、追番状态、评分笔记、导入参考、自定义屏蔽词、偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长（不含通知/自动刷新权限与时长开关），仅供个人使用。继续导出？")) return;
+  let text;
+  try {
+    text = JSON.stringify(WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords,notes}));
+    WatchShelf.parseBundle(text);
+  } catch (err) {
+    notify("无法生成可还原的备份，请检查片单数据。" + err.message);
+    return;
+  }
+  const blob = new Blob([text],{type:"application/json"});
   const a = node("a");
   a.href = URL.createObjectURL(blob);
   a.download = "spoilerlock-watchlist.private.json";
@@ -330,7 +283,7 @@ $("file").onchange = async () => {
       Object.keys(bundle.statuses || {}).length || Object.keys(bundle.notes || {}).length ||
       (bundle.keywords?.global?.length || Object.keys(bundle.keywords?.works || {}).length);
     const extraHint = hasExtras
-      ? "将同步恢复新导入作品的排期、关联资料、正片核对与近 30 天时长；桌面提醒、自动刷新与自动记录默认关闭。"
+      ? "新作品会恢复排期、关联资料、正片核对、观看时长、状态、笔记和导入参考。全局屏蔽词会合并去重。桌面提醒、自动刷新与自动记录默认关闭。"
       : "新导入的作品默认暂停记录。";
     if (!confirm(`读取到 ${bundle.rows.length} 部作品。将跳过已有作品，${extraHint}继续？`)) return;
     const {added} = await commit({type:"restore",text});

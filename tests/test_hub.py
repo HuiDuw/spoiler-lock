@@ -95,6 +95,12 @@ def test_hub_in_chromium(tmp_path):
         page.set_viewport_size({"width":1280,"height":960})
         card = page.locator('[data-id="frieren_s1"]')
         pw.expect(card).to_be_visible()
+        pw.expect(card.locator(".factCount")).to_have_text("剧情事实 28/28 集")
+        monster = json.loads((PROJECT_ROOT / "hub/packs/monster.json").read_text(encoding="utf-8"))
+        covered = len({fact["revealed_at_ep"] for fact in monster["facts"]})
+        pw.expect(page.locator('[data-id="monster"] .factCount')).to_have_text(
+            f'剧情事实 {covered}/{monster["total_episodes"]} 集'
+        )
         assert "阿乌拉" not in page.locator("body").inner_text()
         page.screenshot(path=tmp_path / "hub.png", full_page=True)
         page.fill("#query","フリーレン")
@@ -133,6 +139,8 @@ def test_hub_in_chromium(tmp_path):
         pw.expect(page.locator("#status")).to_contain_text("发现 1 个")
         page.click('[data-filter="updates"]')
         pw.expect(page.locator("article")).to_have_count(1)
+        # The new digest has no bundled coverage. Never reuse the old version's counts.
+        pw.expect(card.locator(".factCount")).to_have_count(0)
         card.locator(".primary").click()
         pw.expect(page.locator("#status")).to_contain_text("SHA-256 校验失败")
         assert installed()["entry"]["version"] == "1.0.0"
@@ -140,6 +148,9 @@ def test_hub_in_chromium(tmp_path):
         card.locator(".primary").click()
         pw.expect(page.locator("#status")).to_contain_text("v1.1.0 已校验")
         assert installed()["pack"]["description"] == "revision two"
+        page.click('[data-filter="installed"]')
+        pw.expect(card.locator(".factCount")).to_have_text("剧情事实 28/28 集")
+        page.click('[data-filter="updates"]')
         page.click("#refresh")
         pw.expect(page.locator("#status")).to_contain_text("已核对 GitHub 目录")
         response["registry"] = REGISTRY.read_bytes()
@@ -447,7 +458,11 @@ def test_hub_watch_banner_and_dossier_link_in_chromium(tmp_path):
 
         steins_dossier = page.locator('[data-id="steins_gate"] a.dossier-link')
         pw.expect(steins_dossier).to_be_visible()
-        assert "dossier.html?pack=steins_gate&ep=5" in (steins_dossier.get_attribute("href") or "")
+        pw.expect(steins_dossier).to_have_attribute("href", "dossier.html?pack=steins_gate")
+        steins_dossier.click()
+        pw.expect(page.locator("#lockBadge")).to_contain_text("起点保护")
+        pw.expect(page.locator("#factCount")).to_have_text("0")
+        page.go_back()
 
         # 点击一键安装后应离线完成校验安装（frieren_s1 自带 hub_seed.json 离线包）
         page.click("#installMatched")
@@ -771,7 +786,7 @@ def test_hub_download_content_length_and_worker_safety(tmp_path):
         })""")
         assert bad_fb["ok"] is False
 
-        # 验证追番集数超限时 dossier 链接 ep 参数被安全钳制至知识包总集数
+        # 越界集号不能把档案解锁至大结局。
         worker.evaluate("""() => chrome.storage.local.set({
           watchList: [{
             key: 'pack:steins_gate', title: '命运石之门', total: 24, policy: '', active: true, latest: 99,
@@ -779,7 +794,12 @@ def test_hub_download_content_length_and_worker_safety(tmp_path):
           }],
         })""")
         sg_link = page.locator('.entry[data-id="steins_gate"] a.dossier-link')
-        pw.expect(sg_link).to_have_attribute("href", "dossier.html?pack=steins_gate&ep=24")
+        pw.expect(sg_link).to_have_attribute("href", "dossier.html?pack=steins_gate")
+        sg_link.click()
+        pw.expect(page.locator("#lockBadge")).to_contain_text("EP01")
+        pw.expect(page.locator("#msLabel")).to_contain_text("0.0 秒")
+        pw.expect(page.locator("#factCount")).to_have_text("0")
+        page.go_back()
 
         # 验证本地后端不可达时，开启 offlineFallback 会将 ASK_QA 与 GET_RECAP 安全兜底至离线防剧透引擎
         worker.evaluate("""() => chrome.storage.local.set({

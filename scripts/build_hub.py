@@ -10,13 +10,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from spoiler_lock.builder.pack_builder import AntiSpoilerPackAuditor, valid_pack_id, validate_pack_invariants
+from spoiler_lock.pack_coverage import fact_episodes
 from spoiler_lock.schemas import SpoilerPack
 
 ASSETS = ROOT / "extension/assets"
 SEED = "frieren_s1"
 
 
-def generate():
+def generate(coverage=None):
     catalog = json.loads((ROOT / "hub/catalog.json").read_bytes())
     registry = {"format": 1, "revision": catalog["revision"], "packs": []}
     paths = [*sorted((ROOT / "hub/packs").glob("*.json")), *sorted((ROOT / "data/packs").glob("*.json"))]
@@ -37,13 +38,18 @@ def generate():
         cfg = catalog["packs"][pid]
         if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", cfg["version"]):
             raise ValueError(f"{pid} 版本号错误")
+        digest = hashlib.sha256(body).hexdigest()
         registry["packs"].append({
             "id": pid, "title": pack.title, "aliases": cfg.get("aliases", pack.aliases),
             "version": cfg["version"], "edition": cfg["edition"], "episodes": pack.total_episodes,
             "timed": len({f.revealed_at_ep for f in pack.facts if f.revealed_at_ms is not None}),
             "schema": pack.schema_version, "builtin": path.parent == ROOT / "data/packs",
-            "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(),
+            "bytes": len(body), "sha256": digest,
         })
+        # Keep the wire catalog compatible with existing clients. Remote revisions with
+        # different pack bytes cannot inherit a stale coverage count from this snapshot.
+        if coverage is not None:
+            coverage[digest] = len(fact_episodes(pack))
     return registry
 
 
@@ -69,7 +75,8 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--compare-parent", action="store_true", help="CI checkout must include HEAD^")
     args = parser.parse_args()
-    registry = generate()
+    coverage = {}
+    registry = generate(coverage)
     dest = ASSETS / "registry.json"
     if dest.exists():
         check_versions(json.loads(dest.read_bytes()), registry)
@@ -81,6 +88,7 @@ def main():
             check_versions(json.loads(previous), registry)
     outputs = {
         dest: json.dumps(registry, ensure_ascii=False, indent=2) + "\n",
+        ASSETS / "pack_coverage.json": json.dumps(coverage, sort_keys=True, indent=2) + "\n",
         ASSETS / "hub_seed.json": (ROOT / f"hub/packs/{SEED}.json").read_text(encoding="utf8"),
     }
     if len(outputs[dest].encode("utf-8")) > 1024 * 1024:

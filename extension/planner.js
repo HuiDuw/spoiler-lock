@@ -30,6 +30,26 @@
     return list.sort((a,b) => a.at-b.at || a.row.title.localeCompare(b.row.title,"zh"));
   }
 
+  // Date-only references are display data. Keep them out of reminders and confirmed releases.
+  function calendar(rows, plans, sources, start, count, statuses = {}) {
+    const active = rows.filter(row => !statuses[row.key]);
+    const first = day(start), end = day(start,count);
+    const list = events(active,plans,first,count);
+    for (const row of active) {
+      if (plans[row.key] || WatchShelf.stats(row).finished) continue;
+      const seen = new Set();
+      for (const record of sources[row.key]?.dates || []) {
+        const date = new Date(record.day+"T12:00");
+        const id = `${record.day}/${record.ep}/${record.sort}`;
+        if (date >= first && date < end && !seen.has(id)) {
+          list.push({row,record,date,at:day(date).getTime()});
+          seen.add(id);
+        }
+      }
+    }
+    return list.sort((a,b) => a.at-b.at);
+  }
+
   function reminders(rows, plans, now) {
     const due = [];
     let next = Infinity;
@@ -159,7 +179,7 @@
     return lines.join("\r\n") + "\r\n";
   }
 
-  const api = {weekday,dateKey,day,plan,events,reminders,recent,summary,exportIcs};
+  const api = {weekday,dateKey,day,plan,events,calendar,reminders,recent,summary,exportIcs};
   root.WatchPlanner = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

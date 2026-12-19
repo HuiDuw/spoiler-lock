@@ -12,13 +12,15 @@
     let holdShows = 0;
     let droppedShows = 0;
     let activeShows = 0;
+    let pendingShows = 0;
     for (const row of rows) {
       const st = shelf ? shelf.stats(row) : null;
       if (st) completedEps += st.completed;
-      const status = statuses && statuses[row.key];
+      const status = shelf?.statusOf(row,statuses,st);
       if (status === "dropped") droppedShows++;
       else if (status === "hold") holdShows++;
-      else if (st?.finished) finishedShows++;
+      else if (status === "pending") pendingShows++;
+      else if (status === "done") finishedShows++;
       else activeShows++;
     }
 
@@ -59,6 +61,7 @@
       holdShows,
       droppedShows,
       activeShows,
+      pendingShows,
       ratedCount: scored.length,
       avgScore,
       topWatched,
@@ -116,7 +119,9 @@
     ctx.fillText(`近 ${summary.period} 天观影总览`, 72, 160);
     ctx.fillStyle = "#b5d3cb";
     ctx.font = "24px system-ui, 'Microsoft YaHei', sans-serif";
-    const parts = [`在看 ${summary.activeShows ?? 0}`, `完结 ${summary.finishedShows ?? 0}`];
+    const parts = [`在看 ${summary.activeShows ?? 0}`];
+    if (summary.pendingShows) parts.push(`待看 ${summary.pendingShows}`);
+    parts.push(`已看完 ${summary.finishedShows ?? 0}`);
     if (summary.holdShows) parts.push(`搁置 ${summary.holdShows}`);
     if (summary.droppedShows) parts.push(`弃番 ${summary.droppedShows}`);
     ctx.fillText(
@@ -130,7 +135,7 @@
       ["累计观看时长", formatDuration(summary.totalMs), true],
       ["活跃观影天数", `${summary.activeDays} 天`, false],
       ["累计看完集数", `${summary.completedEps} 集`, false],
-      ["完结 / 均分", `${summary.finishedShows} 部` + (summary.avgScore != null ? ` · ★${summary.avgScore}` : ""), false],
+      ["已看完 / 均分", `${summary.finishedShows} 部` + (summary.avgScore != null ? ` · ★${summary.avgScore}` : ""), false],
     ];
     cards.forEach(([label, val, accent], idx) => {
       const col = idx % 2;

@@ -81,7 +81,7 @@ async function saveWatchList(sender, action) {
       if (!fromCenter) return {ok:false};
       const items = Array.isArray(action.items) ? action.items : [];
       const {watchSources,watchNotes,watchStatuses} = await chrome.storage.local.get({watchSources:{},watchNotes:{},watchStatuses:{}});
-      const existing = new Set(watchList.map(r => r.key));
+      const existing = AnimeCatalog.trackedSubjects(watchList,watchSources);
       const additions = [];
       const nextSources = {...watchSources};
       const nextNotes = {...watchNotes};
@@ -94,11 +94,13 @@ async function saveWatchList(sender, action) {
         try {
           const item = AnimeCatalog.source(raw?.source || raw);
           const pendingKey = "bgm:" + item.id;
-          if (existing.has(pendingKey) || watchList.length + additions.length >= 100) {
+          if (existing.has(item.id) || watchList.length + additions.length >= 100) {
             skipped++;
             continue;
           }
-          existing.add(pendingKey);
+          const reference = WatchShelf.cleanReference(raw?.reference);
+          const entry = WatchShelf.cleanNote({score:raw?.score,note:raw?.note,updatedAt:nowMs,reference});
+          existing.add(item.id);
           additions.push({
             key: pendingKey,
             title: item.title,
@@ -113,12 +115,8 @@ async function saveWatchList(sender, action) {
             nextStatuses[pendingKey] = raw.status;
             statusesChanged = true;
           }
-          const score = Number.isInteger(raw?.score) && raw.score >= 1 && raw.score <= 10 ? raw.score : 0;
-          const note = typeof raw?.note === "string"
-            ? raw.note.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 200)
-            : "";
-          if (score > 0 || note) {
-            nextNotes[pendingKey] = { score, note, updatedAt: nowMs };
+          if (entry) {
+            nextNotes[pendingKey] = entry;
             notesChanged = true;
           }
           added++;
@@ -137,7 +135,24 @@ async function saveWatchList(sender, action) {
       }
       return {ok: true, added, skipped};
     }
-    if (["join","track","edit","restore"].includes(type)) {
+    if (type === "edit" || type === "completion") {
+      const details = await chrome.storage.local.get({watchUpdates:{},watchStatuses:{},watchNotes:{}});
+      let edit = action;
+      if (type === "completion") {
+        const row = watchList.find(r => r.key === key);
+        const ep = row && WatchShelf.episode(row,action.number);
+        if (!ep || details.watchStatuses[key] || details.watchUpdates[key]?.skipped?.includes(ep.number) ||
+            !["path","at","peak","done"].every(field => ep[field] === action.before?.[field]))
+          throw Error("播放记录已变化，请核对后重试");
+        edit = {type:"edit",key,number:ep.number,before:{done:ep.done},done:!ep.done};
+      }
+      const patch = WatchShelf.editPatch({watchList,...details}, edit, Date.now());
+      await chrome.storage.local.set(patch);
+      await reconcileWatch();
+      await WatchSync.schedule();
+      return {ok:true};
+    }
+    if (["join","track","restore"].includes(type)) {
       if (type === "restore") {
         const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,watchNotes} = await chrome.storage.local.get({
           watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},watchNotes:{}
@@ -222,14 +237,12 @@ async function saveWatchList(sender, action) {
                 addedKeywords++;
               }
             }
-            if (addedKeywords) {
-              await chrome.storage.local.set({customKeywords: nextKeywords});
-            }
+            if (addedKeywords) patch.customKeywords = nextKeywords;
+            if (addedRows.length || addedKeywords) await chrome.storage.local.set(patch);
           });
-        }
+        } else if (addedRows.length) await chrome.storage.local.set(patch);
 
         if (addedRows.length) {
-          await chrome.storage.local.set(patch);
           await reconcileWatch();
           await WatchSync.schedule();
         }
@@ -240,53 +253,12 @@ async function saveWatchList(sender, action) {
         };
       }
       const next = WatchShelf.update(watchList,action);
-      if (type === "edit" && (action.score !== undefined || action.note !== undefined)) {
-        const {watchNotes} = await chrome.storage.local.get({watchNotes:{}});
-        const cleaned = WatchShelf.cleanNote({score: action.score ?? 0, note: action.note ?? "", updatedAt: Date.now()});
-        const nextNotes = {...watchNotes};
-        if (cleaned) nextNotes[key] = cleaned;
-        else delete nextNotes[key];
-        await chrome.storage.local.set({watchNotes:nextNotes});
-      }
-      let statusChanged = false;
-      const statusVal = action.status;
-      if (type === "edit" && statusVal !== undefined) {
-        if (statusVal !== "" && !WatchShelf.validStatuses.has(statusVal)) throw Error("无效的追番状态");
-        const {watchStatuses} = await chrome.storage.local.get({watchStatuses:{}});
-        const prevStatus = watchStatuses[key] || "";
-        if (statusVal !== prevStatus) {
-          const nextStatuses = {...watchStatuses};
-          if (statusVal) nextStatuses[key] = statusVal;
-          else delete nextStatuses[key];
-          await chrome.storage.local.set({watchStatuses:nextStatuses});
-          statusChanged = true;
-          if (statusVal && next !== watchList) {
-            const editedRow = next.find(r => r.key === key);
-            if (editedRow) editedRow.active = false;
-          } else if (statusVal) {
-            const targetRow = watchList.find(r => r.key === key);
-            if (targetRow?.active) {
-              const paused = watchList.map(r => r.key === key ? {...r, active:false} : r);
-              await chrome.storage.local.set({watchList:paused});
-            }
-          }
-        }
-      }
       if (next !== watchList) {
-        if (type === "edit" && action.total) {
-          const {watchUpdates} = await chrome.storage.local.get({watchUpdates:{}});
-          const total = next.find(r => r.key === key).total;
-          if (total && watchUpdates[key]?.confirmed?.some(n => n > total))
-            throw Error("总集数不能小于已核对的正片集号，请先在更新页调整");
-        }
         await chrome.storage.local.set({watchList:next});
-        if (type === "edit" || action.ended) {
+        if (action.ended) {
           await reconcileWatch();
           await WatchSync.schedule();
         }
-      } else if (statusChanged) {
-        await reconcileWatch();
-        await WatchSync.schedule();
       }
       return {ok:true,added:next.length-watchList.length};
     }
@@ -329,7 +301,13 @@ async function saveWatchList(sender, action) {
             patch.watchStatuses = watchStatuses;
           }
           if (watchNotes[pendingKey]) {
-            if (!watchNotes[key]) watchNotes[key] = watchNotes[pendingKey];
+            const saved = watchNotes[key], pendingNote = watchNotes[pendingKey];
+            watchNotes[key] = saved ? WatchShelf.cleanNote({
+              score:saved.score || pendingNote.score,
+              note:saved.note || pendingNote.note,
+              reference:saved.reference || pendingNote.reference,
+              updatedAt:Math.max(saved.updatedAt || 0,pendingNote.updatedAt || 0),
+            }) : pendingNote;
             delete watchNotes[pendingKey];
             patch.watchNotes = watchNotes;
           }
@@ -337,6 +315,7 @@ async function saveWatchList(sender, action) {
           delete watchSources[pendingKey];
           patch.watchPlans = watchPlans;
         }
+        if (watchStatuses[key]) next.active = false;
         if (action.fillTotal && !next.total && !key.startsWith("pack:") &&
             item.eps >= WatchShelf.stats(next).highest) {
           const {watchUpdates} = await chrome.storage.local.get({watchUpdates:{}});
@@ -363,14 +342,6 @@ async function saveWatchList(sender, action) {
             delete watchNotes[key];
             patch.watchNotes = watchNotes;
           }
-          await navigator.locks.request("spoilerlock-keywords", async () => {
-            const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
-            if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
-              const nextWorks = {...customKeywords.works};
-              delete nextWorks[key];
-              await chrome.storage.local.set({customKeywords: {global: customKeywords.global || [], works: nextWorks}});
-            }
-          });
           patch.watchPlans = watchPlans;
           patch.watchActivity = WatchPlanner.recent(watchActivity,now,key);
         }
@@ -395,7 +366,16 @@ async function saveWatchList(sender, action) {
       patch.watchPlans = watchPlans;
       patch.watchNoticeFailed = false;
     } else throw Error("未知的追番操作");
-    await chrome.storage.local.set(patch);
+    if (type === "remove") {
+      await navigator.locks.request("spoilerlock-keywords", async () => {
+        const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
+        if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
+          delete customKeywords.works[key];
+          patch.customKeywords = customKeywords;
+        }
+        await chrome.storage.local.set(patch);
+      });
+    } else await chrome.storage.local.set(patch);
     await reconcileWatch();
     if (patch.watchSources) await WatchSync.schedule();
     return {ok:true};

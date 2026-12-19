@@ -42,6 +42,7 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .popup .shelf-link {background:#143e38;color:white;min-width:0}
 .popup .shelf-link a {color:#fff;font-size:15px}
 .popup .shelf-link small {color:#c9e6da}
+.popup #todayHint {font-size:13px;color:#e0f6ed}
 .popup #updatesHint {display:block;font-size:13px;color:#ffe2a9;margin:3px 0}
 .popup #nextPlan {display:block;color:#ffd4b9;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .popup #lastShow {color:#b0f6dd;font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}

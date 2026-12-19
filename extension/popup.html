@@ -20,6 +20,7 @@
   <section class="shelf-link">
     <div class="row"><a href="shelf.html" target="_blank">我的追番 ↗</a><small id="shelfCount">仅在本机</small></div>
     <a id="lastShow" target="_blank" rel="noreferrer" hidden></a>
+    <a id="todayHint" href="shelf.html#queue" target="_blank" hidden></a>
     <a id="updatesHint" href="shelf.html#updates" target="_blank" hidden></a>
     <a id="nextPlan" href="shelf.html#calendar" target="_blank" hidden></a>
     <small id="shelfHint">在播放页护盾点击「加入追番」，下次从这里续看。</small>
@@ -58,7 +59,7 @@
     <div id="apiBaseWrap" hidden>
       <label>本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000"></label>
       <label class="row">服务异常时改用离线模型<input type="checkbox" id="offlineFallback"></label>
-      <small>仅适用于通用弹幕。等待本地服务最多 450 毫秒，下一段自动重试。知识包和问答不切换。</small>
+      <small>通用弹幕最多等待 450 毫秒，下一段会重试。本地服务断连或返回 5xx 时，问答和前情提要可使用本机已有的知识包。知识包弹幕仍需本地服务。</small>
     </div>
     <label>作品识别<select id="protection">
       <option value="auto">自动匹配，未收录时使用通用模式</option>

@@ -138,6 +138,62 @@ def test_dossier_snapshot_unit_zero_forward_leak():
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
 
+def test_dossier_requires_unambiguous_continuous_progress():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const {dossierProgress} = require('./extension/shelf');
+    const D = require('./extension/dossier');
+    const sg = require('./data/packs/steins_gate.json');
+    const entries = require('./extension/assets/registry.json').packs;
+    const ep = (number,done=true,at=1200,peak=at) => ({number,at,peak,done,path:'/bangumi/play/ep'+number});
+    const row = (...episodes) => ({key:'pack:steins_gate',title:sg.title,total:24,policy:'',active:true,
+      latest:episodes.at(-1).number,episodes});
+    const progress = (r,extra={},catalog=entries) => dossierProgress(sg,{watchList:[r],...extra},catalog);
+    const two = row(ep(1),ep(2));
+    assert.deepEqual(progress(two),{episode:2,ms:null});
+    assert.deepEqual(progress(row(ep(1),ep(3))),{episode:1,ms:null});
+    assert.deepEqual(progress(row(ep(1),ep(2,false,5,100),ep(3))),{episode:2,ms:5000});
+    assert.deepEqual(progress(row(ep(1,false,0,200))),{episode:1,ms:0});
+    assert.deepEqual(progress(row(ep(2),ep(1,true,12))),{episode:1,ms:12000});
+    assert.deepEqual(progress(row(ep(1),ep(2,true,8,1200))),{episode:2,ms:8000});
+    assert.equal(progress(row(ep(5))),null);
+    assert.equal(progress(row(ep(1),ep(99))),null);
+    assert.equal(progress(row(ep(1),ep(1))),null);
+    assert.equal(progress({...two,total:12}),null);
+    assert.equal(progress({...two,key:'pack:another_season'}),null);
+    assert.equal(progress(two,{watchStatuses:{[two.key]:'hold'}}),null);
+    assert.equal(progress(two,{watchStatuses:{[two.key]:'dropped'}}),null);
+    assert.deepEqual(progress(two,{watchUpdates:{[two.key]:{skipped:[2],confirmed:[1,2,3,4]}}}),
+      {episode:1,ms:null});
+    assert.equal(progress(row(ep(3)),{watchNotes:{[two.key]:{reference:{status:'done',episode:24,total:24}}}}),null);
+    const titleRow = {...two,key:'title:'+sg.title};
+    assert.deepEqual(progress(titleRow),{episode:2,ms:null});
+    assert.equal(progress({...titleRow,title:sg.title+' 第二季'}),null);
+    assert.equal(progress({...titleRow,title:sg.title+' 第1集'}),null);
+    assert.equal(progress(titleRow,{watchSources:{[titleRow.key]:{title:sg.title+' 0'}}}),null);
+    assert.equal(progress(titleRow,{},[...entries,{id:'other',title:sg.title}]),null);
+    assert.equal(progress(titleRow,{watchList:[titleRow,{...titleRow,key:'ss:1'}],
+      watchSources:{'ss:1':{title:sg.title,eps:24}}}),null);
+    const point = q => D.playerPoint(new URLSearchParams('pack=steins_gate&'+q),sg);
+    assert.deepEqual(point('ep=6&ms=0'),{episode:6,ms:0});
+    assert.deepEqual(point('ep=6&end=1'),{episode:6,ms:null});
+    for (const q of ['ep=99&ms=0','ep=4','ep=4&ms=','ep=4&ms=bad','ep=4&ms=-1','ep=4&ms=604800001',
+      'ep=4&ms=1&end=1','ep=2&ep=6&ms=1','ep=4&end=0','ep=4&pack=other&ms=5','ep=5.5&ms=0'])
+      assert.equal(point(q),null,q);
+    const tl = require('./data/packs/tide_letters.json');
+    const early = D.buildDossierSnapshot(tl,2,16799);
+    const after = D.buildDossierSnapshot(tl,2,16800);
+    assert.equal(early.facts.length,2);
+    assert.equal(after.facts.length,3);
+    const hidden = after.facts[2].summary;
+    assert.equal(D.filterDossierSnapshot(early,{query:hidden}).facts.length,0);
+    assert.equal(D.exportDossierMarkdown(early).includes(hidden),false);
+    assert.ok(D.exportDossierMarkdown(after).includes(hidden));
+    assert.ok(D.buildExportSvgMarkup(early).includes("EP02 · 16.799 秒"));
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
 def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
     pw = pytest.importorskip("playwright.sync_api")
     extension = PROJECT_ROOT / "extension"
@@ -204,6 +260,10 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         # 拖动进度滑块至 EP16，并用步进按钮切换至 EP14 验证本集高亮与摘要条
         dossier.locator("#epSlider").fill("16")
         dossier.locator("#epSlider").dispatch_event("input")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP06")
+        pw.expect(dossier.locator("#revealEpBtn")).to_contain_text("第 16 集末")
+        assert "桶子的女儿" not in dossier.locator("body").inner_text()
+        dossier.click("#revealEpBtn")
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP16")
         dossier.click("#prevEpBtn")
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP15")
@@ -217,6 +277,10 @@ def test_dossier_e2e_from_bilibili_player_drawer(tmp_path):
         pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP15")
         dossier.click('.fs-filter-btn[data-fs-filter="all"]')
         assert int(dossier.locator("#factCount").inner_text()) > 0
+        dossier.click("#resetEpBtn")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("播放器进度")
+        pw.expect(dossier.locator("#lockBadge")).to_contain_text("EP06")
+        pw.expect(dossier.locator("#msLabel")).to_contain_text("0.0 秒")
         assert not errors
 
 
@@ -232,7 +296,10 @@ def test_dossier_watchlist_sync_and_markdown_export(tmp_path):
         ext_id = worker.url.split("/")[2]
         worker.evaluate("""async () => {
           await chrome.storage.local.set({
-            watchList: [{ key: 'sg1', title: '命运石之门', episodes: [{ number: 5 }] }],
+            watchList: [{
+              key: 'pack:steins_gate', title: '命运石之门', total: 24, latest: 5, active: true, policy: '',
+              episodes: [1,2,3,4,5].map(number => ({number,path:'/bangumi/play/ep'+number,at:1200,peak:1200,done:true})),
+            }],
             watchSources: {},
           });
         }""")
@@ -259,4 +326,69 @@ def test_dossier_watchlist_sync_and_markdown_export(tmp_path):
         assert "《命运石之门》无剧透剧情档案（截至 EP05）" in copied
         for bad in ("Rounder", "桶子的女儿", "FB"):
             assert bad not in copied
+        # Removing a watch record in a different tab must also restrict an already open dossier.
+        worker.evaluate("() => chrome.storage.local.remove('watchList')")
+        pw.expect(page.locator("#lockBadge")).to_contain_text("起点保护")
+        pw.expect(page.locator("#factCount")).to_have_text("0")
+        page.click("#copyMdBtn")
+        copied = page.evaluate("window.__copiedDossier")
+        assert "EP01 · 0 秒" in copied and "冈部伦太郎" not in copied
+        assert not errors
+
+
+def test_dossier_partial_episode_search_export_switch_and_bad_links(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(8000)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        url = worker.url.rsplit("/", 1)[0] + "/dossier.html"
+        row = {
+            "key": "pack:tide_letters", "title": "潮汐来信", "total": 2, "policy": "", "active": True, "latest": 2,
+            "episodes": [
+                {"number": 1, "path": "/bangumi/play/ep1", "at": 90, "peak": 90, "done": True},
+                {"number": 2, "path": "/bangumi/play/ep2", "at": 16, "peak": 90, "done": False},
+            ],
+        }
+        store = "row => chrome.storage.local.set({watchList:[row]})"
+        worker.evaluate(store, row)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.goto(url + "?pack=tide_letters")
+        pw.expect(page.locator("#msLabel")).to_contain_text("16.0 秒")
+        pw.expect(page.locator("#factCount")).to_have_text("2")
+        hidden = json.loads((PROJECT_ROOT / "data/packs/tide_letters.json").read_text(encoding="utf-8"))["facts"][2]["summary"]
+        page.fill("#dossierSearch", hidden)
+        pw.expect(page.locator("#factCount")).to_have_text("0")
+        page.click("#clearSearchBtn")
+        with page.expect_download() as download:
+            page.click("#exportMdBtn")
+        md = download.value.path().read_text(encoding="utf-8")
+        assert hidden not in md and "EP02 · 16 秒" in md
+        row["episodes"][1]["at"] = 17
+        worker.evaluate(store, row)
+        pw.expect(page.locator("#factCount")).to_have_text("3")
+        row["episodes"][1]["at"] = 0
+        worker.evaluate(store, row)
+        pw.expect(page.locator("#factCount")).to_have_text("2")
+        page.click("#prevEpBtn")
+        page.click("#nextEpBtn")
+        pw.expect(page.locator("#msLabel")).to_contain_text("0.0 秒")
+        page.click("#revealEpBtn")
+        pw.expect(page.locator("#factCount")).to_have_text("4")
+        assert worker.evaluate("async () => (await chrome.storage.local.get('watchList')).watchList") == [row]
+        page.select_option("#packSelect", "steins_gate")
+        pw.expect(page.locator("#factCount")).to_have_text("0")
+        page.select_option("#packSelect", "tide_letters")
+        pw.expect(page.locator("#factCount")).to_have_text("2")
+        for query in ("pack=tide_letters&ep=2", "pack=tide_letters&ep=99&ms=1000", "pack=tide_letters&ep=2&ms=bad",
+                      "pack=constructor&ep=2&ms=90000", "ep=2&ms=90000"):
+            page.goto(url + "?" + query)
+            pw.expect(page.locator("#lockBadge")).to_contain_text("起点保护")
+            pw.expect(page.locator("#msLabel")).to_contain_text("0.0 秒")
+            pw.expect(page.locator("#factCount")).to_have_text("0")
         assert not errors

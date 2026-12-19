@@ -1,0 +1,378 @@
+"""Local watch-center workflows exercised with an isolated MV3 profile."""
+
+import subprocess
+
+import pytest
+
+from spoiler_lock.config import PROJECT_ROOT
+
+
+def test_dashboard_counts_evidence_and_dates_separately():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const S = require('./extension/shelf'), P = require('./extension/planner');
+    require('./extension/updates');
+    const now = new Date(2026,11,14,23,59), today = P.dateKey(now), tomorrow = P.dateKey(P.day(now,1));
+    const ep = (number,done=false) => ({number,done,at:12,peak:60,path:'/video/BV123?p='+number});
+    const row = (key,latest,...episodes) => ({key,title:key,latest,episodes,active:!!latest,total:0,policy:''});
+    const rows = [
+      {...row('ss:1',2,ep(2,true)),total:0},
+      row('ss:2',6,ep(4),ep(8),ep(6,true),ep(10)),
+      {...row('ss:3',11,ep(11),ep(12)),active:false},
+      row('bgm:4',0),row('ss:5',9,ep(9)),row('ss:6',3,ep(3)),
+      { ...row('ss:7',1,{...ep(1,true),path:'/video/BV1'}),total:1 }
+    ];
+    S.validate(rows);
+    const sources = Object.fromEntries(rows.map(r=>[r.key,{checked:today,dates:[
+      {day:today,ep:13,sort:113},{day:today,ep:13,sort:113},{day:today,ep:14,sort:114},
+      {day:tomorrow,ep:15,sort:115}]}]));
+    const updates = {'ss:2':{confirmed:[2,3,4,5,6,7],skipped:[3,10]},'ss:5':{confirmed:[1,2]}};
+    const statuses = {'ss:5':'hold','ss:6':'dropped'};
+    const plans = {
+      'ss:1':{days:[1],time:'19:15',lead:0},'ss:2':{days:[2],time:'00:01',lead:0}
+    };
+    const initial = structuredClone({rows,sources,updates,plans,statuses});
+    const board = t => WatchUpdates.dashboard(rows,sources,updates,plans,statuses,t);
+    const {report,resume,catchup,missing,agenda} = board(now);
+    assert.deepEqual(resume.map(x=>x.episode.number),[8,11]); // latest completed, skipped and reordered backup
+    assert.equal(S.link(resume[0].episode),'https://www.bilibili.com/video/BV123?p=8&t=12');
+    assert.deepEqual(catchup.map(x=>x.numbers),[[2,5,7]]);
+    assert.equal(missing,3);
+    assert.equal(report.unseen,missing+resume.reduce((sum,x)=>sum+x.episodes.length,0));
+    assert.deepEqual(agenda.map(x=>x.row.key),['ss:3','bgm:4','ss:1']);
+    assert.equal(agenda[0].records.length,2);
+    assert.equal(agenda[2].records.length,0);
+    assert.equal(agenda[2].plan.time,'19:15');
+    assert.equal(report.pending,1);
+    assert.deepEqual(board(P.day(now,1)).agenda.map(x=>x.row.key),['ss:3','bgm:4','ss:2']);
+    assert.deepEqual({rows,sources,updates,plans,statuses},initial);
+    assert.equal(WatchUpdates.dashboard([],{}, {},{}, {},now).resume.length,0);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+@pytest.fixture
+def center(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        timezone_id="Asia/Shanghai", locale="zh-CN",
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        ctx.on("page", lambda p: p.on("pageerror", lambda error: errors.append(str(error))))
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+
+        def open_page(path="shelf.html"):
+            page = ctx.new_page()
+            page.goto(f"{base}/{path}")
+            return page
+
+        yield pw.expect, worker, open_page
+        assert not errors
+
+
+def test_rejected_edit_is_atomic_and_tabs_preserve_unrelated_edits(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[{key:'ss:7',title:'星轨列车',total:12,policy:'',active:true,latest:2,
+        episodes:[{number:2,path:'/bangumi/play/ep402',at:529,peak:550,done:false}]}],
+      watchNotes:{'ss:7':{score:9,note:'等周末再看',updatedAt:1}},
+      watchUpdates:{'ss:7':{confirmed:[1,2,3,4,5]}}
+    })""")
+    page, other = open_page(), open_page()
+    before = worker.evaluate("chrome.storage.local.get(null)")
+    page.click("#manage")
+    page.fill("#total", "4")
+    page.fill("#workNote", "不应保存的短评")
+    page.select_option("#workStatus", "dropped")
+    expect(page.locator("#active")).to_be_disabled()
+    page.click("#save")
+    expect(page.locator("#error")).to_contain_text("总集数不能小于")
+    assert worker.evaluate("chrome.storage.local.get(null)") == before
+    page.click("#close")
+
+    page.click("#manage")
+    other.click("#manage")
+    page.fill("#workNote", "修改过的观后感")
+    page.click("#save")
+    expect(other.locator("#cards")).to_contain_text("修改过的观后感")
+    other.fill("#workNote", "另一份短评")
+    other.click("#save")
+    expect(other.locator("#error")).to_contain_text("其他页面")
+    other.fill("#workNote", "等周末再看")
+    other.select_option("#workScore", "7")
+    other.click("#save")
+    expect(other.locator("#editor")).to_be_hidden()
+    saved = worker.evaluate("chrome.storage.local.get(null)")
+    assert saved["watchNotes"]["ss:7"]["note"] == "修改过的观后感"
+    assert saved["watchNotes"]["ss:7"]["score"] == 7
+    assert saved["watchList"] == before["watchList"]
+
+
+def test_pending_editor_and_merge_respect_pause(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[
+        {key:'bgm:28',title:'海岸来信',total:0,policy:'',active:false,latest:0,episodes:[]},
+        {key:'ss:55',title:'播放记录',total:0,policy:'',active:true,latest:3,
+          episodes:[{number:3,path:'/video/BV31',at:33,peak:66,done:false}]}
+      ],
+      watchSources:{'bgm:28':{id:28,title:'海岸来信',dates:[],checked:'',eps:12}},
+      watchStatuses:{'bgm:28':'dropped'}
+    })""")
+    page = open_page()
+    page.on("dialog", lambda d: d.accept())
+    page.click('[data-filter="pending"]')
+    expect(page.locator("article")).to_have_count(0)
+    page.click('[data-filter="dropped"]')
+    page.locator("article").get_by_role("button", name="管理", exact=True).click()
+    expect(page.locator("#ep")).to_be_hidden()
+    expect(page.locator("#active")).to_be_hidden()
+    page.select_option("#workScore", "9")
+    page.fill("#workNote", "暑假补完")
+    page.select_option("#workStatus", "hold")
+    page.click("#save")
+    expect(page.locator("#editor")).to_be_hidden()
+    page.click('[data-filter="hold"]')
+    expect(page.locator("article")).to_contain_text("暑假补完")
+    assert worker.evaluate("async () => (await chrome.storage.local.get('watchList')).watchList[0].episodes") == []
+    page.get_by_role("button", name="关联进度").click()
+    page.select_option("#attach", "ss:55")
+    page.click("#applySubject")
+    expect(page.locator("#catalog")).to_be_hidden()
+    saved = worker.evaluate("chrome.storage.local.get(null)")
+    assert len(saved["watchList"]) == 1
+    assert saved["watchList"][0]["episodes"][0]["at"] == 33
+    assert saved["watchList"][0]["active"] is False
+    assert saved["watchStatuses"] == {"ss:55": "hold"}
+    assert saved["watchNotes"]["ss:55"]["note"] == "暑假补完"
+    assert "bgm:28" not in saved["watchNotes"]
+
+
+def test_daily_resume_undo_and_stale_player_guard(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => {
+      const ep = (number,at,done=false) => ({number,at,done,peak:at+5,path:'/bangumi/play/ep'+(70+number)});
+      return chrome.storage.local.set({
+        watchList:[
+          {key:'ss:9',title:'一集完结',total:1,policy:'',active:true,latest:1,episodes:[ep(1,300,true)]},
+          {key:'ss:10',title:'星轨列车',total:12,policy:'',active:true,latest:3,
+           episodes:[ep(1,100),ep(2,529),ep(3,1402,true)]}
+        ],
+        watchUpdates:{'ss:10':{confirmed:[2,3,5,6],skipped:[6]}},
+        watchPlans:{'ss:10':{days:[new Date().getDay()],time:'20:00',notify:false,lead:0}},
+        watchSources:{'ss:10':{id:17,checked:WatchPlanner.dateKey(new Date()),
+          dates:[{day:WatchPlanner.dateKey(new Date()),ep:9,sort:109}]}},
+      });
+    }""")
+    initial = worker.evaluate("chrome.storage.local.get(null)")
+    popup, page = open_page("popup.html"), open_page()
+    resume_url = "https://www.bilibili.com/bangumi/play/ep72?t=529"
+    expect(popup.locator("#lastShow")).to_have_attribute("href", resume_url)
+    expect(popup.locator("#todayHint")).to_contain_text("待补 1 集")
+    expect(page.locator("#continue")).to_have_attribute("href", resume_url)
+    expect(page.locator("article", has_text="星轨列车").get_by_text("继续观看")).to_have_attribute("href", resume_url)
+    page.click("#queueHint")
+    expect(page.locator("#resumeList .queuePlay")).to_have_attribute("href", resume_url)
+    expect(page.locator("#catchupList")).to_contain_text("第 5 集")
+    expect(page.locator("#catchupList a")).to_have_attribute("href", "https://www.bilibili.com/bangumi/play/ss10")
+    expect(page.locator("#agendaList")).to_contain_text("20:00")
+    expect(page.locator("#agendaList")).not_to_contain_text("109")
+    expect(page.locator("#agendaCount")).to_have_text("1 部")
+    for width in [320, 360, 768, 1024]:
+        page.set_viewport_size({"width": width, "height": 750})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.select_option("#resumeList select", "1")
+    expect(page.locator("#resumeList .queuePlay")).to_have_attribute(
+        "href", "https://www.bilibili.com/bangumi/play/ep71?t=100")
+    page.locator("#resumeList").get_by_text("管理", exact=True).click()
+    expect(page.locator("#ep")).to_have_value("1")
+    page.click("#close")
+    assert worker.evaluate("chrome.storage.local.get(null)") == initial
+    mark = page.locator("#resumeList").get_by_text("标记看完", exact=True)
+    mark.click()
+    expect(page.locator("#queueMessage")).to_contain_text("第 1 集已标记看完")
+    expect(page.locator("#resumeList select")).to_have_count(0)
+    page.click("#queueMessage button")
+    expect(page.locator("#queueMessage")).to_contain_text("已恢复为未看完")
+    assert worker.evaluate("chrome.storage.local.get(null)") == initial
+    mark.click()
+    expect(page.locator("#queueMessage")).to_contain_text("第 2 集已标记看完")
+    expect(popup.locator("#lastShow")).to_contain_text("第 1 集")
+    worker.evaluate("""async () => {
+      const {watchList} = await chrome.storage.local.get('watchList');
+      watchList[1].episodes[1].at = 10;
+      await chrome.storage.local.set({watchList});
+    }""")
+    page.click("#queueMessage button")
+    expect(page.locator("#queueMessage")).to_contain_text("记录已变化")
+    after = worker.evaluate("chrome.storage.local.get(null)")
+    assert after["watchList"][1]["episodes"][1]["done"] is True
+    assert after["watchList"][1]["episodes"][1]["at"] == 10
+    assert after["watchList"][1]["latest"] == 3
+    assert after["watchUpdates"] == initial["watchUpdates"]
+    mark.click()
+    expect(popup.locator("#lastShow")).to_be_hidden()
+    page.click('a[href="#library"]')
+    expect(page.locator("#continue")).to_have_attribute("href", "#queue/catchup")
+    page.click("#continue")
+    expect(page.locator("#queueMessage")).to_be_empty()
+    expect(page.locator("#agendaGroup")).to_be_hidden()
+    page.locator("#catchupList").get_by_text("核对正片").click()
+    page.fill("#skipped", "5,6")
+    page.click("#saveCheck")
+    expect(page.locator("#queueEmpty")).to_contain_text("暂无已核对的待补正片")
+    expect(popup.locator("#todayHint")).not_to_contain_text("待补")
+
+
+def test_today_all_paused_then_no_records(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[{key:'ss:73',title:'暂停的作品',total:12,policy:'',active:false,latest:4,
+        episodes:[{number:4,path:'/video/BV31',at:33,peak:66,done:false}]}],
+      watchUpdates:{'ss:73':{confirmed:[1,2,3,4,5]}},
+      watchStatuses:{'ss:73':'hold'}
+    })""")
+    page = open_page()
+    expect(page.locator("#headline")).to_have_text("暂时没有在追的作品")
+    expect(page.locator("#queueHint")).to_be_hidden()
+    page.click('.views a[href="#queue"]')
+    expect(page.locator("#queueEmpty")).to_contain_text("今天没有")
+    expect(page.locator("#queueView")).not_to_contain_text("暂停的作品")
+    worker.evaluate("chrome.storage.local.clear()")
+    expect(page.locator("#queueEmpty")).to_contain_text("片单还是空的")
+    page.click("#queueEmpty a")
+    expect(page.locator("#empty")).to_be_visible()
+
+
+def test_import_reference_roundtrip_and_five_statuses():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const S = require('./extension/shelf');
+    require('./extension/catalog');
+    const C = AnimeCatalog;
+    const card = require('./extension/watch_card');
+    const index = C.index([[100,['列车 第一季','列车'],'2020-10-10'],[200,['列车 第二季','列车'],'2022-10-10']]);
+    const [ambiguous,exact] = C.parseBatchLines('列车 1/2\n列车 S02',index);
+    assert.equal(ambiguous.matched,null);
+    assert.equal(ambiguous.candidates.length,2);
+    assert.equal(exact.matched.id,200);
+    const [bad,good] = C.parseCsvWatchlist('标题,进度\n列车,12.5\n列车,第１２集',index).entries;
+    assert.equal(bad.watchedEp,0);
+    assert.equal(good.watchedEp,12);
+    const row = {title:'列车',key:'bgm:100',total:12,latest:0,active:false,policy:'',episodes:[]};
+    const reference = {status:'done',episode:12,total:12};
+    const bundle = S.backupBundle({rows:[row],notes:{'bgm:100':{reference}}});
+    assert.equal(bundle.format,'spoilerlock-watchlist-v3');
+    const restored = S.parseBundle(JSON.stringify(bundle));
+    assert.deepEqual(restored.notes[row.key].reference,reference);
+    assert.deepEqual(restored.rows[0].episodes,[]);
+    assert.equal(S.statusOf(restored.rows[0]),'pending');
+    const text = C.exportWatchlistMarkdown(restored.rows,{},restored.notes);
+    assert.ok(text.includes('## 待看（1 部）') && text.includes('导入参考 · 已看完 · 12/12 集'));
+    for (const change of [{episode:-1},{episode:10000},{episode:1.5},{total:'12'},{url:'x'},{status:'other'}]) {
+      const invalid = structuredClone(bundle);
+      Object.assign(invalid.notes[row.key].reference,change);
+      assert.throws(()=>S.parseBundle(JSON.stringify(invalid)));
+      assert.throws(()=>S.backupBundle(invalid));
+    }
+    const played = (key,done) => ({...row,key,total:1,latest:1,episodes:[{number:1,done}]});
+    const rows = [row,played('ss:1',true),played('ss:2',false),played('ss:3',true),played('ss:4',false)];
+    const statuses = {'ss:3':'hold','ss:4':'dropped'};
+    const s = card.buildSummary({rows,statuses});
+    assert.deepEqual([s.pendingShows,s.finishedShows,s.activeShows,s.holdShows,s.droppedShows],[1,1,1,1,1]);
+    assert.equal(s.completedEps,2);
+    assert.deepEqual(rows.map(r=>S.statusOf(r,statuses)),['pending','done','watching','hold','dropped']);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_batch_season_choice_dedup_and_private_reference(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[{key:'ss:10',title:'已追作品',total:0,policy:'',active:true,latest:3,
+        episodes:[{number:3,path:'/video/BV123',at:90,peak:100,done:false}]}],
+      watchSources:{'ss:10':{id:10380,title:'命运石之门',checked:'',dates:[]}},
+      watchNotes:{'ss:10':{note:'原短评',score:9,updatedAt:1}}
+    })""")
+    page = open_page()
+    page.set_viewport_size({"width": 360, "height": 740})
+    page.on("dialog", lambda d: d.accept())
+    page.click("#batchImport")
+    page.fill("#batchInput", "芙莉莲 8/28\n命运石之门\n孤独摇滚 3/12\n孤独摇滚！")
+    page.click("#previewBatch")
+    status = page.locator("#batchStatus")
+    expect(status).to_contain_text("可新增 1 部，待选择 1 条")
+    expect(page.locator("#batchMatches")).to_contain_text("本次重复")
+    expect(page.locator("#batchMatches")).to_contain_text("已在片单")
+    expect(page.locator(".batch-row").first.locator("select")).to_have_value("")
+    page.locator(".batch-row").first.locator("select").select_option("400602")
+    expect(status).to_contain_text("可新增 2 部")
+    assert page.locator("#batchDialog").evaluate("d=>d.scrollWidth <= d.clientWidth")
+    page.fill("#batchInput", "芙莉莲 8/28")
+    expect(page.locator("#confirmBatch")).to_be_disabled()
+    page.click("#previewBatch")
+    page.select_option(".batch-row select", "400602")
+    page.click("#confirmBatch")
+    expect(page.locator("#notice")).to_contain_text("新增 1 部")
+    records = worker.evaluate("chrome.storage.local.get(null)")
+    assert [r["key"] for r in records["watchList"]] == ["ss:10", "bgm:400602"]
+    assert records["watchNotes"]["bgm:400602"]["reference"] == {"episode": 8, "total": 28, "status": ""}
+    assert records["watchList"][1]["episodes"] == []
+    expect(page.locator("#cards")).to_contain_text("导入参考 · 8/28 集")
+    page.get_by_text("关联进度", exact=True).click()
+    page.select_option("#attach", "ss:10")
+    page.click("#applySubject")
+    expect(page.locator("#catalog")).to_be_hidden()
+    expect(page.locator("article")).to_have_count(1)
+    expect(page.locator("#cards")).to_contain_text("导入参考 · 8/28 集")
+    page.click("#manage")
+    page.select_option("#workScore", "7")
+    page.click("#save")
+    expect(page.locator("#editor")).to_be_hidden()
+    stored = worker.evaluate("chrome.storage.local.get(null)")
+    saved = stored["watchNotes"]["ss:10"]
+    assert saved["reference"]["episode"] == 8 and saved["note"] == "原短评" and saved["score"] == 7
+    assert stored["watchList"][0]["episodes"] == records["watchList"][0]["episodes"]
+    assert "bgm:400602" not in stored["watchNotes"]
+    page.click("#manage")
+    page.check("#clearReference")
+    page.click("#save")
+    expect(page.locator("#cards")).not_to_contain_text("导入参考")
+    assert "reference" not in worker.evaluate("chrome.storage.local.get('watchNotes')")["watchNotes"]["ss:10"]
+
+
+def test_batch_file_preview_limits_and_late_duplicate(center):
+    expect, worker, open_page = center
+    page = open_page()
+    page.click("#batchImport")
+
+    def upload(name, data):
+        page.set_input_files("#externalFileInput", {"name": name, "mimeType": "text/plain", "buffer": data.encode()})
+
+    upload("shows.txt", "孤独摇滚 第8集\n奇巧计程车")
+    expect(page.locator("#batchStatus")).to_contain_text("可新增 2 部")
+    upload("large.csv", "a" * 2_000_001)
+    expect(page.locator("#batchStatus")).to_contain_text("文件过大")
+    expect(page.locator("#confirmBatch")).to_be_disabled()
+    upload("shows.csv", "标题,状态,进度,短评\n孤独摇滚,已看完,12/12,暂存评论\n奇巧计程车,在看,3/13,试试")
+    expect(page.locator("#batchStatus")).to_contain_text("可新增 2 部")
+    expect(page.locator("#batchMatches")).to_contain_text("已看完 · 12/12 集")
+    # Binding in a different tab after preview must also be respected by the worker.
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[{key:'ss:15',title:'已关联',total:0,policy:'',active:true,latest:3,
+        episodes:[{number:3,path:'/video/BV123',at:90,peak:100,done:false}]}],
+      watchSources:{'ss:15':{id:325285,title:'奇巧计程车',checked:'',dates:[]}}
+    })""")
+    page.click("#confirmBatch")
+    expect(page.locator("#notice")).to_contain_text("新增 1 部待看，跳过 1 部")
+    data = worker.evaluate("chrome.storage.local.get(null)")
+    assert [row["key"] for row in data["watchList"]] == ["ss:15", "bgm:328609"]
+    assert data["watchNotes"]["bgm:328609"]["reference"]["status"] == "done"
+    assert data["watchNotes"]["bgm:328609"]["note"] == "暂存评论"
+    assert data["watchList"][1]["latest"] == 0 and not data["watchList"][1]["episodes"]
+    assert "watchUpdates" not in data

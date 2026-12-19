@@ -33,16 +33,32 @@
       names:names.map(norm)
     }));
   }
-  function search(list,query) {
+  function searchGroups(list,query) {
     const q = norm(query);
-    if (!q) return [];
     const groups = [[],[],[]];
+    if (!q) return groups;
     for (const {item,names} of list) {
       if (String(item.id) === q || names.includes(q)) groups[0].push(item);
       else if (names.some(s => s.startsWith(q))) groups[1].push(item);
       else if (names.some(s => s.includes(q))) groups[2].push(item);
     }
-    return groups.flat().slice(0,30);
+    return groups;
+  }
+  function search(list,query) {
+    return searchGroups(list,query).flat().slice(0,30);
+  }
+  function importMatch(list,query) {
+    const groups = searchGroups(list,query);
+    // The order of a substring search is not evidence of a season or edition.
+    return {matched:groups[0].length === 1 ? groups[0][0] : null,candidates:groups.flat().slice(0,30)};
+  }
+  function trackedSubjects(rows,sources) {
+    const ids = new Set();
+    for (const row of rows) {
+      if (row.key.startsWith("bgm:")) ids.add(Number(row.key.slice(4)));
+      if (sources[row.key]?.id) ids.add(sources[row.key].id);
+    }
+    return ids;
   }
   async function fetchJSON(path,signal,body) {
     const response = await fetch(origin+path,{signal,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
@@ -105,6 +121,7 @@
    */
   function parseBatchLines(text, indexEntries) {
     if (typeof text !== "string" || !Array.isArray(indexEntries)) return [];
+    if (new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) throw Error("导入文件过大（上限 2 MB）");
     const lines = text.split(/\r?\n/u).map(s => clean(s)).filter(Boolean).slice(0, 50);
     const results = [];
     for (const line of lines) {
@@ -124,11 +141,10 @@
         }
       }
       query = query.replace(/^《(.+)》$/u, "$1").trim();
-      const hits = query ? search(indexEntries, query) : [];
       results.push({
         line,
         query,
-        matched: hits[0] || null,
+        ...importMatch(indexEntries,query),
         epHint,
         totalHint,
       });
@@ -137,6 +153,10 @@
   }
 
   const MAX_IMPORT_BYTES = 2_000_000;
+  const episodeCount = raw => {
+    const m = /^(?:第\s*|ep?\.?\s*)?(\d{1,4})(?:\s*[话話集])?$/iu.exec(String(raw || "").trim().normalize("NFKC"));
+    return m ? count(Number(m[1])) : 0;
+  };
   const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
   const decodeXml = s => String(s || "")
     .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/u, "$1")
@@ -184,18 +204,15 @@
       const block = m[1];
       const rawTitle = tagVal(block, "series_title");
       if (!rawTitle) continue;
-      const watchedRaw = Number(tagVal(block, "my_watched_episodes"));
-      const totalRaw = Number(tagVal(block, "series_episodes"));
-      const watchedEp = Number.isFinite(watchedRaw) && watchedRaw > 0 ? Math.min(9999, Math.round(watchedRaw)) : 0;
-      const totalHint = Number.isFinite(totalRaw) && totalRaw > 0 ? Math.min(9999, Math.round(totalRaw)) : 0;
+      const watchedEp = episodeCount(tagVal(block, "my_watched_episodes"));
+      const totalHint = episodeCount(tagVal(block, "series_episodes"));
       const score = normScore(tagVal(block, "my_score"));
       const status = mapImportStatus(tagVal(block, "my_status"));
       const note = cleanNote(tagVal(block, "my_comments"));
-      const hits = search(indexEntries, rawTitle);
       entries.push({
         line: rawTitle,
         rawTitle,
-        matched: hits[0] || null,
+        ...importMatch(indexEntries,rawTitle),
         watchedEp,
         totalHint,
         score,
@@ -266,7 +283,7 @@
     let statusCol = findCol(/^(?:状态|status)$/u);
     let noteCol = findCol(/^(?:短评|笔记|备注|评价|note|comment|comments)$/u);
 
-    const hasHeader = titleCol >= 0 || epCol >= 0 || scoreCol >= 0 || statusCol >= 0 || noteCol >= 0;
+    const hasHeader = titleCol >= 0 || epCol >= 0 || totalCol >= 0 || scoreCol >= 0 || statusCol >= 0 || noteCol >= 0;
     const dataRows = hasHeader ? rawRows.slice(1) : rawRows;
     if (!hasHeader) {
       titleCol = 0;
@@ -284,24 +301,20 @@
       const rawTitle = clean(r[titleCol] || "").replace(/^《(.+)》$/u, "$1").trim();
       if (!rawTitle) continue;
       let watchedEp = 0;
-      let totalHint = totalCol >= 0 ? Math.min(9999, Math.max(0, Math.round(Number(r[totalCol]) || 0))) : 0;
-      const epRaw = epCol >= 0 ? String(r[epCol] || "").trim() : "";
+      let totalHint = totalCol >= 0 ? episodeCount(r[totalCol]) : 0;
+      const epRaw = epCol >= 0 ? String(r[epCol] || "").trim().normalize("NFKC") : "";
       const ratio = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(epRaw);
       if (ratio) {
         watchedEp = Math.min(9999, Number(ratio[1]) || 0);
         if (!totalHint) totalHint = Math.min(9999, Number(ratio[2]) || 0);
-      } else if (epRaw) {
-        const n = Math.round(Number(epRaw.replace(/[^\d]/g, "")));
-        if (Number.isInteger(n) && n > 0) watchedEp = Math.min(9999, n);
-      }
+      } else watchedEp = episodeCount(epRaw);
       const score = scoreCol >= 0 ? normScore(r[scoreCol]) : 0;
       const status = statusCol >= 0 ? mapImportStatus(r[statusCol]) : "";
       const note = noteCol >= 0 ? cleanNote(r[noteCol]) : "";
-      const hits = search(indexEntries, rawTitle);
       entries.push({
         line: rawTitle,
         rawTitle,
-        matched: hits[0] || null,
+        ...importMatch(indexEntries,rawTitle),
         watchedEp,
         totalHint,
         score,
@@ -316,6 +329,7 @@
    * 将本机追番记录、五态状态、评分与短评导出为干净的 Markdown 追番手账。
    */
   function exportWatchlistMarkdown(rows, statuses = {}, notes = {}, now = new Date()) {
+    const shelf = root.WatchShelf || require("./shelf");
     const safeRows = Array.isArray(rows) ? rows : [];
     const safeStatuses = statuses && typeof statuses === "object" ? statuses : {};
     const safeNotes = notes && typeof notes === "object" ? notes : {};
@@ -325,21 +339,14 @@
     let scoredCount = 0, scoreSum = 0;
     for (const row of safeRows) {
       if (!row || !row.key) continue;
-      const st = safeStatuses[row.key];
-      const eps = Array.isArray(row.episodes) ? row.episodes : [];
-      const doneEps = eps.filter(e => e.done).length;
-      const pending = /^bgm:[1-9]\d{0,8}$/.test(row.key);
-      const finished = row.total > 0 && row.total === doneEps;
+      const progress = shelf.stats(row);
+      const st = shelf.statusOf(row,safeStatuses,progress);
       const noteEntry = safeNotes[row.key];
       if (noteEntry?.score) {
         scoredCount++;
         scoreSum += noteEntry.score;
       }
-      const item = { row, doneEps, noteEntry };
-      if (st === "hold" || st === "dropped") groups[st].push(item);
-      else if (pending) groups.pending.push(item);
-      else if (finished) groups.done.push(item);
-      else groups.watching.push(item);
+      groups[st].push({row,doneEps:progress.completed,noteEntry});
     }
 
     const avgText = scoredCount ? (scoreSum / scoredCount).toFixed(1) : "暂无";
@@ -364,6 +371,7 @@
         const progress = row.total ? `${doneEps} / ${row.total} 集` : `已看完 ${doneEps} 集`;
         const scorePart = noteEntry?.score ? ` · ★ ${noteEntry.score}/10` : "";
         out.push(`- **《${row.title}》** — 进度：${progress}${scorePart}`);
+        if (noteEntry?.reference) out.push(`  > ${shelf.referenceText(noteEntry.reference)}`);
         if (noteEntry?.note) out.push(`  > ${cleanNote(noteEntry.note)}`);
       }
       out.push("");
@@ -374,6 +382,6 @@
 
   root.AnimeCatalog = {
     source, index, search, online, details, suggestion, parseBatchLines,
-    parseMalXml, parseCsvWatchlist, exportWatchlistMarkdown, origin,
+    parseMalXml, parseCsvWatchlist, exportWatchlistMarkdown, trackedSubjects, MAX_IMPORT_BYTES, origin,
   };
 })(globalThis);

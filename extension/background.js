@@ -146,6 +146,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const params = new URLSearchParams({ pack: message.pack_id });
       if (Number.isInteger(message.ep) && message.ep >= 1) params.set("ep", String(message.ep));
       if (Number.isInteger(message.ms) && message.ms >= 0) params.set("ms", String(message.ms));
+      else if (message.fullEpisode === true) params.set("end", "1");
       await chrome.tabs.create({url:chrome.runtime.getURL("dossier.html") + "?" + params.toString()});
       sendResponse({ok:true});
       return;

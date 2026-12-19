@@ -949,6 +949,7 @@
           pack_id: ctx.pack.pack_id,
           ep,
           ms: ctx.position_ms ?? undefined,
+          fullEpisode: manualEpisode !== null && ctx.position_ms == null,
         }).catch(() => {});
       };
     }

@@ -61,7 +61,9 @@ select {
   padding: 8px 10px;
   font: inherit;
 }
-.slider-wrap { display: grid; gap: 6px; }
+.slider-wrap { display: grid; gap: 6px; min-width: 0; }
+.scope-row { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; color: var(--muted); }
+#revealEpBtn { color: var(--amber); }
 .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; flex-wrap: wrap; gap: 8px; }
 .slider-head strong { color: var(--mint); font-size: 15px; }
 .lock-pill {
@@ -194,6 +196,8 @@ input[type="range"] { width: 100%; accent-color: var(--mint); cursor: pointer; }
   font-weight: 600;
 }
 @media (max-width: 900px) {
-  .toolbar { grid-template-columns: 1fr; }
-  .grid { grid-template-columns: 1fr; }
+  .toolbar, .grid { grid-template-columns: minmax(0, 1fr); }
+  .field, select { min-width: 0; max-width: 100%; }
+  .panel-head { flex-wrap: wrap; }
+  .card { overflow-wrap: anywhere; }
 }

@@ -17,6 +17,10 @@ SpoilerLock 采用**本机优先（Local-First）与零服务器追踪**架构�
 3. **可选安装的知识包（`hubPacks`, `customPacks`, `hubCatalog`）**：您从知识包中心或本地 JSON 文件安装的时间切片规则数据。
 4. **可选反馈与纠错记录（`feedback`, `corrections`, `trial`）**：仅当您主动点击「反馈误拦/漏拦」或显式开启「通用模式 · 逐条纠错」并在预览确认后才保存在本机，永不自动上传至任何远程模型训练服务器。
 
+「批量加番」在本机解析 TXT、MAL XML、CSV 和 TSV，使用随扩展提供的索引预览。确认添加后会保留选中的条目信息（`watchSources`）、评分、短评和外部状态及进度参考（`watchNotes.reference`）。原文件不会写入扩展存储。可在「管理」中清除参考或移出作品。「今日追番」和剧情档案直接读取本机记录，不会为生成列表或同步进度额外请求网络。
+
+JSON 备份和 Markdown 手账可能包含您的观看历史、短评与导入参考。清除本机记录或卸载扩展不会删除已下载的文件。
+
 ### 2. 网络请求与权限边界（最小权限与按需授权）
 * **B 站页面（`https://www.bilibili.com/bangumi/play/*`, `https://www.bilibili.com/video/*`）**：内容脚本仅在浏览器本地内存中读取并过滤当前播放分段的 `seg.so` 弹幕、评论区及推荐标题 DOM；**不会读取 B 站登录 Cookie，不会查询 B 站个人追番/历史接口，也不会上传任何网页原文**。
 * **Bangumi 番组计划（`https://api.bgm.tv/*` — 可选权限 `optional_host_permissions`，默认关闭）**：仅当您主动点击「联网搜索 / 联网补全 / 立即刷新」或为特定作品手动开启每 6 小时自动刷新并授权该域名后发起匿名请求（`credentials: "omit"`, `redirect: "error"`），请求仅包含您输入的检索词或对应公开条目 ID 与分页参数，不携带任何身份凭据或播放历史。
@@ -38,7 +42,8 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
 **Effective Date**: December 16, 2026  
 **Extension**: SpoilerLock (`https://github.com/HuiDuw/spoiler-lock`)
 
-1. **No Personal Data Collection & Local-First Storage**: SpoilerLock does not collect, sell, rent, or transmit user account details, browsing history, cookies, or telemetry to any remote server. All watchlists, episode resume timestamps, local ratings/notes (`watchNotes`), custom filter keywords (`customKeywords`), weekly schedules, optional 30-day viewing durations, extension preferences, and optional installed spoiler packs are stored exclusively inside your browser's `chrome.storage.local`.
+1. **Local storage**. SpoilerLock stores watchlists, episode positions, ratings, notes, keywords, schedules, optional 30-day viewing totals, preferences, and installed packs in `chrome.storage.local`. It does not send account details, browsing history, cookies, or telemetry to a remote server.
+   TXT, MAL XML, CSV, and TSV imports are previewed on device using the bundled index. Only confirmed entries are saved, including selected catalog metadata (`watchSources`), ratings, notes and imported progress or status (`watchNotes.reference`). The original file is not stored. You can clear the reference or remove the entry. The daily queue and dossier use local records. Exported JSON and Markdown files may contain private notes and viewing history and remain on disk after removal.
 2. **Bilibili Page Processing**: Content scripts process Bilibili danmaku (`seg.so`), comment threads, and recommendation titles strictly inside your local browser memory using bundled rules and the built-in `136 KB` INT8 TextCNN model. No Bilibili cookies are accessed and no page content is uploaded.
 3. **Optional Network Permissions (Opt-In Only)**:
    * `https://api.bgm.tv/*` (`optional_host_permissions`): Requested only when you explicitly click online search/enrichment or enable per-title schedule refresh. Requests use `credentials: "omit"` and contain only search terms or public subject IDs. Descriptions, cover URLs, and episode titles are never persisted.

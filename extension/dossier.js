@@ -10,6 +10,23 @@
     return item.revealed_at_ms != null && item.revealed_at_ms <= positionMs;
   }
 
+  // Old Hub links included the highest episode without a time. Only a matching
+  // player point or a deliberately confirmed end-of-episode can override local progress.
+  function playerPoint(params, pack) {
+    if (params.get("pack") !== pack.pack_id || !["pack","ep","ms","end"].every(k => params.getAll(k).length <= 1))
+      return null;
+    const episode = Number(params.get("ep"));
+    if (!/^[1-9]\d*$/.test(params.get("ep")) || episode > pack.total_episodes) return null;
+    if (params.has("end")) return params.get("end") === "1" && !params.has("ms") ? {episode,ms:null} : null;
+    const ms = params.get("ms");
+    return /^\d+$/.test(ms) && Number(ms) <= 604800000 ? {episode,ms:Number(ms)} : null;
+  }
+
+  function scopeLabel(snap) {
+    return `EP${String(snap.episode || 1).padStart(2, "0")}` +
+      (snap.position_ms == null ? "" : ` · ${snap.position_ms / 1000} 秒`);
+  }
+
   /**
    * 构造严格锁定到 (episode, positionMs) 的无剧透图谱、事实与伏笔快照。
    */
@@ -97,6 +114,7 @@
       pack_id: pack.pack_id,
       title: pack.title,
       episode: safeEp,
+      position_ms: positionMs,
       total_episodes: pack.total_episodes,
       nodes,
       edges,
@@ -268,7 +286,7 @@
     const focusSet = new Set(viewSnap.focusNeighborIds || []);
     const focusEdgeSet = new Set(viewSnap.focusEdgeIds || []);
     const hasFocus = Boolean(viewSnap.focusNodeId);
-    const epTag = `EP${String(viewSnap.episode || 1).padStart(2, "0")}`;
+    const epTag = scopeLabel(viewSnap);
     const headerTitle = `《${viewSnap.title || "未命名作品"}》 · ${epTag} 无剧透角色关系图 · SpoilerLock`;
     const subStats = `已解锁 ${viewSnap.nodes.length} 角色 · ${(viewSnap.edges || []).length} 条关系 · ${(viewSnap.facts || []).length} 条安全事实（已严格剔除后续剧透）`;
 
@@ -324,7 +342,7 @@
    */
   function exportDossierMarkdown(snapshot) {
     if (!snapshot || !snapshot.pack_id) return "";
-    const epTag = `EP${String(snapshot.episode || 1).padStart(2, "0")}`;
+    const epTag = scopeLabel(snapshot);
     const lines = [
       `# 《${snapshot.title || "未命名作品"}》无剧透剧情档案（截至 ${epTag}）`,
       "",
@@ -397,7 +415,7 @@
     return { episode: ep, newNodeIds, newAliases, newEdgeIds, newFactIds, resolvedFsIds };
   }
 
-  const api = { isVisible, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup, exportDossierMarkdown, computeEpisodeDelta };
+  const api = { isVisible, playerPoint, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup, exportDossierMarkdown, computeEpisodeDelta };
   root.SpoilerDossier = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -405,16 +423,14 @@
 
   const $ = id => document.getElementById(id);
   const SVG_NS = "http://www.w3.org/2000/svg";
+  const scopeNames = {start:"起点保护",watch:"已同步追番",player:"播放器进度",manual:"手动查看"};
   let packs = {};
   let currentPackId = "";
-  let currentEp = 1;
-  let currentMs = null;
+  let limit, requestedEp = 1;
   let selectedNodeId = null;
   let lastViewSnap = null;
   let searchQuery = "";
   let fsFilter = "all";
-  let watchedEpMap = new Map();
-  let isSyncedFromWatch = false;
 
   function renderGraph(viewSnap) {
     const svg = $("graphSvg");
@@ -658,14 +674,23 @@
     const totalEps = pack.total_episodes || 1;
     const slider = $("epSlider");
     slider.max = String(totalEps);
-    currentEp = Math.max(1, Math.min(currentEp, totalEps));
-    slider.value = String(currentEp);
-    if ($("prevEpBtn")) $("prevEpBtn").disabled = currentEp <= 1;
-    if ($("nextEpBtn")) $("nextEpBtn").disabled = currentEp >= totalEps;
+    requestedEp = Math.max(1, Math.min(requestedEp, totalEps));
+    slider.value = String(requestedEp);
+    // Moving the slider or pressing an arrow may preview a target, never new content.
+    const currentEp = Math.min(requestedEp, limit.episode);
+    const currentMs = currentEp === limit.episode ? limit.ms : null;
+    const pending = requestedEp > currentEp;
+    $("prevEpBtn").disabled = requestedEp <= 1;
+    $("nextEpBtn").disabled = requestedEp >= totalEps;
     $("epLabel").textContent = `EP${String(currentEp).padStart(2, "0")} / ${pack.total_episodes}`;
-    $("msLabel").textContent = currentMs != null ? `· ${(currentMs / 1000).toFixed(1)} 秒进度锁死` : "";
-    const lockPrefix = isSyncedFromWatch ? "已同步追番 · " : "进度安全锁定 · ";
-    $("lockBadge").textContent = `${lockPrefix}《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
+    $("msLabel").textContent = currentMs != null ? `· ${(currentMs / 1000).toFixed(1)} 秒` : "· 集末";
+    $("lockBadge").textContent = `${scopeNames[limit.source]} · 《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
+    $("progressHint").textContent = pending ? `选中第 ${requestedEp} 集，确认后将显示后续剧情。` :
+      limit.source === "start" ? "暂无可确认的连续进度，从第 1 集 0 秒开始。" :
+      currentMs != null ? "本集仅展示已到时间点的内容。" : "调整档案范围不会修改片单。";
+    $("revealEpBtn").hidden = !pending && currentMs == null;
+    $("revealEpBtn").textContent = `显示至第 ${requestedEp} 集末`;
+    $("resetEpBtn").hidden = limit.source !== "manual" && requestedEp === limit.episode;
 
     const delta = computeEpisodeDelta(pack, currentEp, currentMs);
     if ($("deltaSummary")) {
@@ -700,18 +725,14 @@
   }
 
   async function init() {
-    const [stored, registry, builtIn] = await Promise.all([
-      chrome.storage.local.get(["customPacks", "hubPacks", "watchList", "watchSources"]),
+    const watchKeys = ["watchList", "watchSources", "watchStatuses", "watchUpdates"];
+    const [registry, builtIn] = await Promise.all([
       fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
       fetch(chrome.runtime.getURL("assets/packs_bundle.json")).then(r => r.json()).catch(() => ({})),
     ]);
+    const stored = await chrome.storage.local.get(["customPacks", "hubPacks", "hubCatalog", ...watchKeys]);
     packs = SpoilerHub.merge(builtIn, stored, registry);
-    watchedEpMap = new Map();
-    if (typeof SpoilerHub?.matchWatchList === "function") {
-      for (const m of SpoilerHub.matchWatchList(stored.watchList || [], registry.packs || [], stored.watchSources || {})) {
-        if (m.highestEp > 0) watchedEpMap.set(m.entry.id, m.highestEp);
-      }
-    }
+    const entries = SpoilerHub.latest(registry, stored.hubCatalog).packs;
     const list = Object.values(packs);
     if (!list.length) {
       $("statusMsg").hidden = false;
@@ -720,46 +741,62 @@
     }
     const params = new URLSearchParams(location.search);
     const reqPack = params.get("pack") || "";
-    const reqEp = Number(params.get("ep"));
-    const reqMs = params.get("ms");
-    currentPackId = packs[reqPack] ? reqPack : list[0].pack_id;
-    if (Number.isInteger(reqEp) && reqEp >= 1) {
-      currentEp = reqEp;
-      isSyncedFromWatch = false;
-    } else if (watchedEpMap.get(currentPackId) > 0) {
-      currentEp = watchedEpMap.get(currentPackId);
-      isSyncedFromWatch = true;
-    } else {
-      currentEp = 1;
-      isSyncedFromWatch = false;
+    currentPackId = Object.hasOwn(packs,reqPack) ? reqPack : list[0].pack_id;
+    const start = {episode:1,ms:0,source:"start"};
+    let unconfirmedPack = (params.has("pack") && !Object.hasOwn(packs,reqPack)) ||
+      (!reqPack && ["ep","ms","end"].some(k => params.has(k))) || params.getAll("pack").length > 1;
+    function initialLimit() {
+      if (unconfirmedPack) return start;
+      const pack = packs[currentPackId];
+      if (currentPackId === reqPack && ["ep","ms","end"].some(k => params.has(k))) {
+        const point = playerPoint(params,pack);
+        return point ? {...point,source:"player"} : start;
+      }
+      const point = WatchShelf.dossierProgress(pack,stored,entries);
+      return point ? {...point,source:"watch"} : start;
     }
-    currentMs = reqMs != null && /^\d+$/.test(reqMs) ? Number(reqMs) : null;
+    if (unconfirmedPack) {
+      $("statusMsg").hidden = false;
+      $("statusMsg").textContent = "未能确认链接中的作品，请在上方重新选择。";
+    }
+    limit = initialLimit();
+    requestedEp = limit.episode;
 
     $("packSelect").replaceChildren(...list.map(p => new Option(`${p.title} (${p.total_episodes}集)`, p.pack_id)));
     $("packSelect").value = currentPackId;
-    $("packSelect").onchange = () => {
-      currentPackId = $("packSelect").value;
-      const watched = watchedEpMap.get(currentPackId) || 0;
-      currentEp = watched > 0 ? watched : 1;
-      isSyncedFromWatch = watched > 0;
-      currentMs = null;
+    function resetLimit() {
+      limit = initialLimit();
+      requestedEp = limit.episode;
       selectedNodeId = null;
       renderCurrent();
+    }
+    $("packSelect").onchange = () => {
+      currentPackId = $("packSelect").value;
+      unconfirmedPack = false;
+      $("statusMsg").hidden = true;
+      resetLimit();
     };
+    $("resetEpBtn").onclick = resetLimit;
+    $("revealEpBtn").onclick = () => {
+      limit = {episode:requestedEp, ms:null, source:"manual"};
+      renderCurrent();
+    };
+    chrome.storage.onChanged.addListener((changes,area) => {
+      if (area !== "local" || !watchKeys.some(key => changes[key])) return;
+      for (const key of watchKeys) if (changes[key]) stored[key] = changes[key].newValue;
+      if (limit.source === "player" || limit.source === "manual") return;
+      const next = initialLimit();
+      if (next.episode === limit.episode && next.ms === limit.ms && next.source === limit.source) return;
+      requestedEp = requestedEp === limit.episode ? next.episode : Math.min(requestedEp,next.episode);
+      limit = next;
+      renderCurrent();
+    });
     $("epSlider").oninput = () => {
-      currentEp = Number($("epSlider").value) || 1;
-      isSyncedFromWatch = false;
-      currentMs = null;
+      requestedEp = Number($("epSlider").value) || 1;
       renderCurrent();
     };
     const stepEpisode = deltaEp => {
-      const pack = packs[currentPackId];
-      if (!pack) return;
-      const next = Math.max(1, Math.min(pack.total_episodes || 1, currentEp + deltaEp));
-      if (next === currentEp) return;
-      currentEp = next;
-      isSyncedFromWatch = false;
-      currentMs = null;
+      requestedEp += deltaEp;
       renderCurrent();
     };
     if ($("prevEpBtn")) $("prevEpBtn").onclick = () => stepEpisode(-1);

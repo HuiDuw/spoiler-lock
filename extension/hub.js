@@ -10,6 +10,7 @@ const hub = SpoilerHub;
 const storage = chrome.storage.local;
 const keys = ["hubCatalog","hubPacks","customPacks","hubChecked","watchList","watchSources","watchStatuses"];
 let local, registry, saved, filter = "all", sortOrder = "default", busy = false;
+let coverage = {};
 const focusId = () => location.hash.slice(1);
 const message = (value, error = false) => {
   $("status").hidden = !value;
@@ -39,6 +40,19 @@ function sourceFor(id, state) {
   const active = !installed || (base && hub.compare(base.version,installed.version) >= 0) ? base : installed;
   return {base,installed,active,custom:Object.hasOwn(state.customPacks || {},id)};
 }
+function factCount(row) {
+  const {p,custom,installed} = row;
+  // Never apply an older snapshot's count to an updated catalog entry or a custom override.
+  const pack = custom ? saved.customPacks[p.id] :
+    installed?.sha256 === p.sha256 ? saved.hubPacks[p.id].pack : null;
+  if (pack && Array.isArray(pack.facts)) {
+    const total = pack.total_episodes;
+    const count = new Set(pack.facts.map(f => f.revealed_at_ep).filter(n => Number.isInteger(n) && n > 0 && n <= total)).size;
+    return {count,total};
+  }
+  const count = coverage[p.sha256];
+  return !custom && Number.isInteger(count) && count >= 0 && count <= p.episodes ? {count,total:p.episodes} : null;
+}
 function rows() {
   const entries = new Map(registry.packs.map(p => [p.id,p]));
   for (const p of local.packs) if (p.builtin && !entries.has(p.id)) entries.set(p.id,p);
@@ -62,7 +76,6 @@ function rows() {
 function render() {
   const data = rows();
   const matchedList = hub.matchWatchList(saved.watchList || [], registry.packs, saved.watchSources || {});
-  const matchedMap = new Map(matchedList.map(m => [m.entry.id, m]));
   const missingMatched = matchedList.filter(
     m => saved.watchStatuses?.[m.rowKey] !== "dropped" && !sourceFor(m.entry.id, saved).active && !sourceFor(m.entry.id, saved).custom
   );
@@ -109,6 +122,12 @@ function render() {
     const detail = el("details");
     const timing = p.timed === 0 ? "按集解锁" : p.timed === p.episodes ? "秒级解锁" : p.timed+" 集有时间轴";
     info.append(el("span",p.edition),el("span",p.episodes+" 集"),el("span",timing,p.timed ? "timed" : ""));
+    const facts = factCount(row);
+    if (facts) {
+      const label = el("span",`${custom ? "手动包" : update ? "新版" : ""}剧情事实 ${facts.count}/${facts.total} 集`,"factCount");
+      label.title = "每集至少一条剧情事实即计入。有助于了解问答和前情提要可用的资料量。";
+      info.append(label);
+    }
     detail.append(el("summary","v"+p.version+"　·　"+(p.bytes/1024).toFixed(1)+" KB　·　校验信息"),
       el("p",p.id+" · SpoilerPack "+p.schema+" · SHA-256 "+p.sha256));
     body.append(el("h2",p.title),info,detail);
@@ -132,10 +151,9 @@ function render() {
     }
     if (installed) button(base ? "恢复内置" : "移除",() => remove(p,installed),"secondary");
     if (active || custom) {
-      const matched = matchedMap.get(p.id);
-      const safeEp = Math.min(p.episodes || 1, Math.max(1, matched?.highestEp || 1));
       const link = el("a", "剧情档案 ↗", "dossier-link");
-      link.href = `dossier.html?pack=${encodeURIComponent(p.id)}&ep=${safeEp}`;
+      // A recommendation can use fuzzy titles. Only the dossier may resolve viewing progress.
+      link.href = `dossier.html?pack=${encodeURIComponent(p.id)}`;
       actions.append(link);
     }
     item.append(cover(p.id),body,actions);
@@ -241,7 +259,11 @@ async function remove(p,previous) {
 }
 
 async function init() {
-  const regResp = await fetch("assets/registry.json");
+  const [regResp,counts] = await Promise.all([
+    fetch("assets/registry.json"),
+    fetch("assets/pack_coverage.json").then(resp => resp.json()).catch(() => null)
+  ]);
+  coverage = counts || {};
   if (!regResp.ok) throw Error("目录加载失败 (HTTP " + regResp.status + ")");
   local = hub.catalog(await regResp.json());
   await reload();

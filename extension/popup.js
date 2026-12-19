@@ -108,24 +108,27 @@ async function init() {
 
 function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates,watchStatuses = {}}) {
   const activeRows = rows.filter(r => !watchStatuses?.[r.key]);
-  const report = WatchUpdates.summary(rows,watchSources,watchUpdates,WatchPlanner.dateKey(new Date()),watchStatuses);
+  const now = new Date();
+  const {report,resume,missing,agenda} = WatchUpdates.dashboard(rows,watchSources,watchUpdates,plans,watchStatuses,now);
+  const today = el("todayHint");
+  today.hidden = !resume.length && !missing && !agenda.length;
+  today.textContent = ["今日追番",resume.length && `续看 ${resume.length} 部`,missing && `待补 ${missing} 集`,
+    agenda.length && `排期 ${agenda.length} 部`].filter(Boolean).join(" · ")+" ↗";
   const updates = el("updatesHint");
   updates.hidden = !rows.length;
   updates.textContent = [
     report.added && "新增 "+report.added+" 集", report.unseen && "未看完 "+report.unseen+" 集",
-    report.pending && "待看 "+report.pending+" 部", report.changes && "排期变动 "+report.changes,
-    report.due && "今日预计 "+report.due+" 集"
+    report.pending && "待看 "+report.pending+" 部", report.changes && "排期变动 "+report.changes
   ].filter(Boolean).join(" · ") || "查看追番更新 ↗";
-  const now = new Date();
   const next = WatchPlanner.events(activeRows,plans,now,8).find(e => e.at >= now.getTime());
   const hint = el("nextPlan");
   hint.hidden = !rows.length;
   hint.textContent = next ? "预计 " + WatchPlanner.weekday(next.date) + " " + next.plan.time + " · " + next.row.title :
     "设置追番日历和更新提醒 ↗";
-  const first = activeRows.find(r => !WatchShelf.pending(r));
+  const first = resume[0];
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
-  el("shelfHint").hidden = !!first;
-  el("shelfHint").textContent = rows.length ? "活跃追番暂无播放进度，可在追番中心管理。" : "在播放页护盾点击「加入追番」，下次从这里续看。";
+  el("shelfHint").hidden = !!first || !!missing;
+  el("shelfHint").textContent = rows.length ? "暂无可续看的集数，可在追番中心管理。" : "在播放页护盾点击「加入追番」，下次从这里续看。";
   const link = el("lastShow");
   link.hidden = !first;
   if (!first) {
@@ -133,10 +136,10 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
     link.removeAttribute("href");
     return;
   }
-  const ep = WatchShelf.episode(first);
-  link.href = WatchShelf.link(ep,ep.done);
-  link.textContent = (ep.done ? "重看" : "续看") + " · " + first.title +
-    "　" + ep.number + " 集 " + WatchShelf.clock(ep.at);
+  const {row,episode:ep} = first;
+  link.href = WatchShelf.link(ep);
+  link.textContent = `续看 · ${row.title}　第 ${ep.number} 集 ${WatchShelf.clock(ep.at)}`;
+  link.title = link.textContent;
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -167,7 +170,7 @@ function ping() {
         statusEl.textContent = `本地后端正常 (${res.data?.llm_mode || "ok"})`;
       }
     } else if (res?.offlineFallback) {
-      statusEl.textContent = "本地服务不可用。通用弹幕将尝试离线检测，知识包和问答请先启动服务。";
+      statusEl.textContent = "本地服务不可用。通用弹幕将尝试离线检测，问答和前情提要可使用本机已有的知识包。";
     } else {
       statusEl.style.color = "#ac2434";
       statusEl.textContent = "引擎不可用。离线模式请重新加载扩展，本地模式请先启动服务。";

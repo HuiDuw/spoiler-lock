@@ -14,8 +14,10 @@
 <script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
 <script defer src="updates_page.js"></script>
+<script defer src="queue_page.js"></script>
 <script defer src="shelf_views.js"></script>
 <script defer src="catalog_page.js"></script>
+<script defer src="batch_page.js"></script>
 </head>
 <body>
 <header class="bar"><div class="wrap row">
@@ -24,7 +26,7 @@
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
-    <a href="#library">我的追番</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
+    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
   </nav>
   <div role="status" id="notice"></div>
   <div id="libraryView">
@@ -47,6 +49,7 @@
       </div>
     </div>
   </section>
+  <a id="queueHint" class="row" href="#queue" hidden><strong>今日追番</strong><span id="queueDigest"></span><span aria-hidden="true">→</span></a>
   <div class="row filters">
     <div id="tabs" class="row" aria-label="按进度筛选">
       <button data-filter="all" aria-pressed="true">全部</button>
@@ -75,7 +78,33 @@
       <div><b>03　自由调整</b><p>可以修正进度、设置作品偏好，或暂停和删除本地记录。</p></div>
     </div>
   </section>
-  <p class="fine">记录只保存在当前浏览器。续看将打开对应 B 站页面，若播放器没有自动定位，可在护盾中点击「跳到」。追番进度不会自动解锁后续剧情。</p>
+  <p class="fine">记录只保存在当前浏览器。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
+  </div>
+  <div id="queueView" hidden>
+    <div class="row page-title"><h1>今日追番</h1><span id="queueDate"></span></div>
+    <nav id="queueTabs" aria-label="今日追番筛选">
+      <a href="#queue">全部</a>
+      <a href="#queue/resume">可续看 <b id="resumeCount"></b></a>
+      <a href="#queue/catchup">待补 <b id="catchupCount"></b></a>
+      <a href="#queue/agenda">今日排期 <b id="agendaCount"></b></a>
+    </nav>
+    <div id="queueMessage" role="status"></div>
+    <div id="resumeGroup" class="queueGroup">
+      <h2>继续观看</h2>
+      <div id="resumeList" class="queueList"></div>
+    </div>
+    <div id="catchupGroup" class="queueGroup">
+      <h2>已核对待补</h2>
+      <p>已核对上线，还没有本机播放位置。请在 B 站核对集号和观看权限。</p>
+      <div id="catchupList" class="queueList"></div>
+    </div>
+    <div id="agendaGroup" class="queueGroup">
+      <h2>今日排期</h2>
+      <p>手动排期优先，全天日期来自 Bangumi。实际上线时间以 B 站为准。</p>
+      <div id="agendaList" class="queueList"></div>
+    </div>
+    <section id="queueEmpty" hidden></section>
+    <p class="fine">搁置与弃番作品已隐藏。暂停记录的作品仍可手动续看。标记看完会影响剧情档案的展示范围。</p>
   </div>
   <div id="updatesView" hidden>
     <div class="row page-title"><h1>追番更新</h1><button id="onlyChanges" aria-pressed="false">只看变动</button></div>
@@ -119,7 +148,7 @@
     <section class="privacy">
       <div class="row"><label><input type="checkbox" id="meter"> 在本机统计观看时长</label><button id="clearTime">清空时长</button></div>
       <p class="fine">只累计开启后、已加入追番且未暂停记录的作品在前台播放的时间，按天保留最近 30 天。快进、手动修改进度不会增加时长。关闭后保留已有统计。</p>
-      <p class="fine">看完集数和完结作品按当前片单中的全部记录计算，包括手动标记和导入的进度。</p>
+      <p class="fine">累计集数按分集看完标记计算，包含手动修改和备份恢复。看完作品按片单的「已看完」状态统计。导入参考不参与计算。</p>
     </section>
   </div>
 </main>
@@ -179,18 +208,21 @@
     <div class="row"><h2 id="editHeading">管理进度</h2><button type="button" id="close" aria-label="关闭">×</button></div>
     <label>显示名称<input id="title" type="text" maxlength="120" required></label>
     <label>总集数（未知填 0）<input type="number" min="0" max="9999" id="total" required></label>
-    <div class="row"><label>已记录的集数<select id="ep"></select></label>
-      <a id="replay" target="_blank" rel="noreferrer">从头重看 ↗</a>
-      <a id="resume" target="_blank" rel="noreferrer">续看本集 ↗</a>
+    <div id="episodeFields">
+      <div class="row"><label>已记录的集数<select id="ep"></select></label>
+        <a id="replay" target="_blank" rel="noreferrer">从头重看 ↗</a>
+        <a id="resume" target="_blank" rel="noreferrer">续看本集 ↗</a>
+      </div>
+      <div class="row positions">
+        <label>上次位置（分:秒）<input id="at" type="text" placeholder="12:30" required></label>
+        <label>最远位置（分:秒）<input id="peak" type="text" placeholder="18:05" required></label>
+      </div>
+      <label class="check"><input type="checkbox" id="done">这一集已看完</label>
     </div>
-    <div class="row positions">
-      <label>上次位置（分:秒）<input id="at" type="text" placeholder="12:30" required></label>
-      <label>最远位置（分:秒）<input id="peak" type="text" placeholder="18:05" required></label>
-    </div>
-    <label class="check"><input type="checkbox" id="done">这一集已看完</label>
     <label>追番状态<select id="workStatus">
       <option value="">正常追番（自动判断）</option><option value="hold">搁置</option><option value="dropped">弃番</option>
     </select></label>
+    <small id="statusHint" hidden>保存后暂停播放记录、排期提醒和自动刷新。恢复追番时可重新勾选自动记录。</small>
     <label>本机评分<select id="workScore">
       <option value="0">未评分</option>
       <option value="10">10 分 · 神作必看</option>
@@ -205,26 +237,29 @@
       <option value="1">1 分 · 极差</option>
     </select></label>
     <label>私密短评（仅存本机）<textarea id="workNote" rows="2" maxlength="200" placeholder="写下只给自己看的观后感或避坑记录…"></textarea></label>
-    <label>通用弹幕防护<select id="policy">
-      <option value="">跟随全局策略</option><option value="protect">保护优先</option>
-      <option value="balanced">平衡</option><option value="off">基础</option>
-    </select></label>
-    <small>播放页临时策略优先。使用知识包时仍按剧情进度保护。</small>
-    <label class="check"><input type="checkbox" id="active">自动记录这部作品的播放进度</label>
+    <label class="check" id="referenceBox" hidden><input type="checkbox" id="clearReference"><span id="referenceLabel"></span></label>
+    <div id="playerFields">
+      <label>通用弹幕防护<select id="policy">
+        <option value="">跟随全局策略</option><option value="protect">保护优先</option>
+        <option value="balanced">平衡</option><option value="off">基础</option>
+      </select></label>
+      <small>播放页临时策略优先。使用知识包时仍按剧情进度保护。</small>
+      <label class="check"><input type="checkbox" id="active">自动记录这部作品的播放进度</label>
+    </div>
     <p id="error" role="alert"></p>
     <div class="row"><button id="remove" type="button">移出追番</button><button class="cta" id="save">保存修改</button></div>
   </form>
 </dialog>
 <dialog id="batchDialog" aria-labelledby="batchTitle">
-  <div class="row"><h2 id="batchTitle">批量文本加番（离线）</h2><button type="button" id="closeBatch" aria-label="关闭">×</button></div>
-  <p class="suggestion">每行一部作品名（可附带如“孤独摇滚 8/12”或《番名》，最多 50 行）。纯离线匹配本地 6,111 条番剧库，不发送网络请求。</p>
+  <div class="row"><h2 id="batchTitle">离线批量加番</h2><button type="button" id="closeBatch" aria-label="关闭">×</button></div>
+  <p class="suggestion">每行一部，最多预览 50 条。请核对季数和年份。导入进度仅作参考，不会标记看完或解锁剧情。搁置和弃番会同步静音。</p>
   <textarea id="batchInput" rows="6" placeholder="例如：&#10;命运石之门&#10;《葬送的芙莉莲》 12/28&#10;孤独摇滚 第5集"></textarea>
-  <div class="row" style="margin:10px 0">
+  <div class="row batchTools">
     <button type="button" id="previewBatch">离线匹配预览</button>
     <input type="file" id="externalFileInput" accept=".xml,.csv,.tsv,.txt" hidden>
-    <button type="button" id="importExternalFile">从文件导入 MAL XML / CSV</button>
-    <small id="batchStatus"></small>
+    <button type="button" id="importExternalFile">选择 MAL XML / CSV / TSV / TXT</button>
   </div>
+  <small id="batchStatus" role="status"></small>
   <div id="batchMatches"></div>
   <div class="row" style="margin-top:12px">
     <button type="button" id="cancelBatch">取消</button>
