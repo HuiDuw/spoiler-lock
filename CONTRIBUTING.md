@@ -1,6 +1,8 @@
 # 贡献新番剧时间切片知识包指南（Contributing SpoilerPacks）
 
-欢迎为 **SpoilerLock** 贡献新的番剧时间切片防剧透知识包！只需几分钟即可让所有 B 站与二次元观众零剧透追番。
+欢迎为 **SpoilerLock** 补全现有作品或贡献新的番剧知识包。
+
+运行 `spoiler-lock list-packs --gaps` 查看缺少剧情事实的作品和集号，也可以加 `--json` 获取闭区间列表 `missing_fact_ranges`。每集至少有一条 `facts` 即计入。优先补有证据的关键事件，避免为提高数字添加空泛内容。补全后请检查揭晓前一刻、揭晓时刻及后续集数的问答和弹幕表现。
 
 ---
 
@@ -47,14 +49,18 @@ spoiler-lock build-pack \
     python scripts/build_hub.py --check
     python scripts/validate_packs.py
     spoiler-lock audit hub/packs/<pack_id>.json
-    spoiler-lock list-packs
+    spoiler-lock list-packs --gaps
     pytest -q
 
-提交源数据、hub/catalog.json、生成的 extension/assets/registry.json 和有变动的离线样本。提交 PR 时注明集序依据、时间轴版本和测试结果，剧透内容折叠标记。CI 会运行 Python 与扩展校验器，并与父提交比较版本。合并到 main 后，用户点击「检查更新」即可发现条目，GitHub 缓存可能短暂延迟。修订已发布的错误包时递增版本并重新发布，旧版本不会覆盖已安装的新包。
+提交源数据、`hub/catalog.json`、生成的 `extension/assets/registry.json`、`extension/assets/pack_coverage.json` 和有变动的离线样本。覆盖集数按包的 SHA-256 摘要索引，请随目录一起生成。提交 PR 时注明集序依据、时间轴版本和测试结果，剧透内容折叠标记。CI 会运行 Python 与扩展校验器，并与父提交比较版本。合并到 main 后，用户点击「检查更新」即可发现条目，GitHub 缓存可能短暂延迟。修订已发布的错误包时递增版本并重新发布，旧版本不会覆盖已安装的新包。
 
 若专门维护内置包，先同步 extension/assets/packs_bundle.json，再执行上方检查。变更浏览器默认离线包还需要更新扩展发行文件。
 
 ---
+
+## 三、复核评测
+
+生成完整报告前先运行 `python scripts/build_extension_zip.py`，再运行 `spoiler-lock benchmark --write-doc docs/BENCHMARKS.md`。`--fast` 仅查看已有数据，跳过评测和测速。模拟问答、固定题库回放、历史真实样本应分开解释。`python eval/spoilerbench.py run --strict` 校验双端一致性，另请查看 `totals` 中的误拦和漏拦，并用 `python_error_stages` 定位问题。不要把私有纠错原文加入公共仓库。
 
 ## 四、版本管理与发版节奏
 

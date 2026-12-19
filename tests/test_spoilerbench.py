@@ -1,11 +1,19 @@
 import json
 import asyncio
 
-from eval.spoilerbench import evaluate, fixtures, ingest, load, save
+from eval.spoilerbench import Case, error_counts, evaluate, fixtures, ingest, load, save
 from spoiler_lock.builder.pack_builder import parse_sources
 from spoiler_lock.config import PROJECT_ROOT
 from spoiler_lock.schemas import SpoilerPack
 from spoiler_lock.server.studio import _evidence, _index
+
+
+def test_error_counts_separate_wrong_agreement_from_accuracy():
+    rows = [Case(work="sample", episode=1, label=label, text="private")
+            for label in ("safe", "revealed", "critical", "blocked", "hint")]
+    assert error_counts(rows, [False, True, False, True, False]) == {
+        "safe": 2, "risky": 3, "false_positives": 1, "false_negatives": 2,
+    }
 
 
 def test_annotation_and_timing(tmp_path):

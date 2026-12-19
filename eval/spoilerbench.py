@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal
 
@@ -93,28 +93,47 @@ def metrics(rows, predictions):
                        if block != (row.label not in {"safe", "revealed"})]}
 
 
+def error_counts(rows, predictions):
+    """Compare decisions with labels separately from cross-engine agreement."""
+    safe = risky = fp = fn = 0
+    for row, block in zip(rows, predictions, strict=True):
+        if row.label in {"safe", "revealed"}:
+            safe += 1
+            fp += int(block)
+        else:
+            risky += 1
+            fn += int(not block)
+    return {"safe": safe, "risky": risky, "false_positives": fp, "false_negatives": fn}
+
+
 async def evaluate(rows, db, *, semantic=True, risk_mode="protect", use_context=True, use_history=False, legacy=False):
     if not rows or any(r.label is None for r in rows):
         raise ValueError("需要非空且已全部标注的评测集")
     store = TemporalStore(db)
     store.ingest_from_dir(ROOT / "data/packs")
-    shield = DanmakuShield(store=store, enable_semantic=semantic)
     groups = defaultdict(list)
     for i, r in enumerate(rows):
         if r.pack_id != "generic" and r.episode > store.get_pack_meta(r.pack_id).total_episodes:
             raise ValueError("集号越界")
         groups[r.source, r.work, r.pack_id, r.episode, r.position_ms is not None].append(i)
     batches, py, js = [], [None] * len(rows), [None] * len(rows)
-    for (_, _, pid, ep, timed), ids in groups.items():
-        batch = dict(use_context=use_context, use_history=use_history, risk_mode=risk_mode,
-                     pack_id=pid, episode=ep, position_ms=0 if timed else None,
-                     items=[dict(text=rows[i].text, video_time_sec=rows[i].position_ms / 1000 if timed else None)
-                            for i in ids])
-        batches.append(batch)
-        with patch("spoiler_lock.danmaku.precision.load_model", return_value=None) if legacy else nullcontext():
-            response = await shield.filter_batch(DanmakuFilterRequest(**batch))
-        for i, d in zip(ids, response.decisions, strict=True):
-            py[i] = d.blocked
+    error_stages = Counter()
+    shield = DanmakuShield(store=store, enable_semantic=semantic)
+    try:
+        for (_, _, pid, ep, timed), ids in groups.items():
+            batch = dict(use_context=use_context, use_history=use_history, risk_mode=risk_mode,
+                         pack_id=pid, episode=ep, position_ms=0 if timed else None,
+                         items=[dict(text=rows[i].text, video_time_sec=rows[i].position_ms / 1000 if timed else None)
+                                for i in ids])
+            batches.append(batch)
+            with patch("spoiler_lock.danmaku.precision.load_model", return_value=None) if legacy else nullcontext():
+                response = await shield.filter_batch(DanmakuFilterRequest(**batch))
+            for i, d in zip(ids, response.decisions, strict=True):
+                py[i] = d.blocked
+                if d.blocked != (rows[i].label not in {"safe", "revealed"}):
+                    error_stages[d.stage] += 1
+    finally:
+        await shield.llm.aclose()
     command = ["node", "eval/replay.js"] + ([] if semantic else ["--no-semantic"])
     proc = subprocess.run(command, cwd=ROOT, capture_output=True, check=True,
                           input=json.dumps(dict(batches=batches, precision=None) if legacy else batches).encode())
@@ -128,6 +147,8 @@ async def evaluate(rows, db, *, semantic=True, risk_mode="protect", use_context=
             engine: metrics([rows[i] for i in ids], [pred[i] for i in ids])
             for engine, pred in [("python", py), ("extension", js)]}
     return {"by_work": by_work, "mismatch_rows": [i+1 for i in range(len(rows)) if py[i] != js[i]],
+            "totals": {"python": error_counts(rows, py), "extension": error_counts(rows, js)},
+            "python_error_stages": dict(error_stages),
             "python_scorer": type(shield.l2_scorer).__name__}
 
 

@@ -295,6 +295,33 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert summary["hybrid_retrieval_packs"] >= 16
     assert "Hybrid RRF 时间切片检索" in text
     assert "抗拆字混淆回归" in text
+    results = summary["evaluations"]
+    assert results["run_eval_passed"] is True
+    assert results["adversarial"]["mode"] == "mock"
+    assert results["adversarial"]["cases"] == summary["adversarial_qa_cases"]
+    assert results["retrieval"]["cases"] == summary["hybrid_retrieval_cases"]
+    assert results["obfuscation"]["cases"] == summary["obfuscation_cases"]
+    assert results["chatter"]["risk_mode"] == "balanced"
+    replay = results["fixtures"]
+    assert not replay["disagreements"]
+    for counts in replay["totals"].values():
+        assert counts["safe"] + counts["risky"] == replay["cases"]
+        assert counts["false_positives"] <= 3 and counts["false_negatives"] == 0
+    assert sum(replay["python_error_stages"].values()) == replay["totals"]["python"]["false_positives"]
+    # A regression must be visible in the report even when the dataset size stays constant.
+    results["adversarial"]["leaks"] = 3
+    results["retrieval"]["hybrid_mrr"] = 0.333
+    results["chatter"]["totals"]["extension"]["false_positives"] = 4
+    results["fixtures"]["totals"]["python"]["false_negatives"] = 2
+    results["run_eval_passed"] = False
+    changed = mod.render_markdown_report(summary)
+    assert "泄露 **3 题**" in changed and "MRR@3 **0.333**" in changed
+    assert "扩展误拦 4 条" in changed and "漏拦 2 条" in changed
+    assert "未通过" in changed
+    quick = mod.build_summary(include_perf=False)
+    assert "evaluations" not in quick
+    quick_doc = mod.render_markdown_report(quick)
+    assert "本次未执行" in quick_doc and "1.0x" not in quick_doc and "-x" not in quick_doc
 
 
 def test_hybrid_concept_matcher_host_validation_and_qa_recap_hardening(tmp_path: Path, monkeypatch) -> None:

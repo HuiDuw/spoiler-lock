@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import statistics
 import subprocess
@@ -11,9 +12,12 @@ import tempfile
 import time
 from pathlib import Path
 
+from rich.console import Console
+
 from spoiler_lock import __version__
 from spoiler_lock.config import PROJECT_ROOT
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
+from spoiler_lock.pack_coverage import coverage_totals
 from spoiler_lock.store.temporal_store import TemporalStore
 
 
@@ -130,12 +134,13 @@ def _measure_bundle_budget() -> dict:
         "textcnn_int8_bin_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "textcnn_int8.bin"),
         "packs_bundle_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "packs_bundle.json"),
         "registry_json_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "registry.json"),
+        "pack_coverage_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "pack_coverage.json"),
         "anime_index_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "anime_index.json"),
     }
 
 
 def _benchmark_temporal_store_ingest() -> dict:
-    """实测 TemporalStore 对全量 36 部知识包（builtin + hub）冷导入与 SHA-256 指纹热导入耗时。"""
+    """实测 TemporalStore 对全部内置与可选知识包的冷导入与增量导入耗时。"""
     builtin_dir = PROJECT_ROOT / "data" / "packs"
     hub_dir = PROJECT_ROOT / "hub" / "packs"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
@@ -160,30 +165,68 @@ def _benchmark_temporal_store_ingest() -> dict:
     }
 
 
+async def _offline_evaluations() -> dict:
+    """Reuse the CI evaluators. Only return counts and scores, never texts or model responses."""
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
+    from eval import run_eval, spoilerbench
+    from eval.llm_adversarial_bench import run_benchmark
+
+    results = {}
+    folder = PROJECT_ROOT / "eval"
+    await run_eval.evaluate(metrics=results, console=Console(quiet=True))
+    adversarial = await run_benchmark(folder / "multi_anime_qa_cases.json", mode="mock")
+    results["adversarial"] = {
+        "mode": adversarial["mode"],
+        "cases": adversarial["total_cases"],
+        "leaks": adversarial["groups"]["spoilerlock_full"]["leaked_cases"],
+        "baseline_leaks": adversarial["groups"]["naked_llm"]["leaked_cases"],
+    }
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        for name, risk_mode in (("fixtures", "protect"), ("chatter", "balanced"), ("obfuscation", "protect")):
+            rows = spoilerbench.fixtures() if name == "fixtures" else spoilerbench.load(folder / f"{name}_cases.json")
+            replay = await spoilerbench.evaluate(rows, Path(tmp) / f"{name}.db", risk_mode=risk_mode)
+            results[name] = {
+                "cases": len(rows),
+                "risk_mode": risk_mode,
+                "disagreements": len(replay["mismatch_rows"]),
+                "totals": replay["totals"],
+                "python_error_stages": replay["python_error_stages"],
+            }
+    return results
+
+
 def build_summary(include_perf: bool = True) -> dict:
     registry = json.loads((PROJECT_ROOT / "extension" / "assets" / "registry.json").read_text(encoding="utf-8"))
+    coverage = json.loads((PROJECT_ROOT / "extension" / "assets" / "pack_coverage.json").read_text(encoding="utf-8"))
     precision = json.loads((PROJECT_ROOT / "eval" / "precision_metrics.json").read_text(encoding="utf-8"))
     real = json.loads((PROJECT_ROOT / "eval" / "real_metrics.json").read_text(encoding="utf-8"))
     adv_cases = json.loads((PROJECT_ROOT / "eval" / "multi_anime_qa_cases.json").read_text(encoding="utf-8"))
     obf_cases = json.loads((PROJECT_ROOT / "eval" / "obfuscation_cases.json").read_text(encoding="utf-8"))
     hr_cases = json.loads((PROJECT_ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
-    zip_path = PROJECT_ROOT / "dist" / "spoiler-lock-extension.zip"
-    zip_kb = round(zip_path.stat().st_size / 1024, 1) if zip_path.exists() else None
+    budget = _measure_bundle_budget()
+    timed = precision["splits"]["timed"]["extension"]["after"]
 
     summary = {
         "version": __version__,
         "hub_revision": registry.get("revision"),
         "hub_pack_count": len(registry.get("packs", [])),
+        "coverage": coverage_totals((p["episodes"], coverage[p["sha256"]]) for p in registry["packs"]),
         "adversarial_qa_cases": len(adv_cases),
         "adversarial_qa_packs": len({str(c.get("pack_id", "")) for c in adv_cases if c.get("pack_id")}),
         "obfuscation_cases": len(obf_cases),
         "hybrid_retrieval_cases": len(hr_cases),
         "hybrid_retrieval_packs": len({str(c.get("pack_id", "")) for c in hr_cases if c.get("pack_id")}),
         "timed_balanced_f1": precision.get("splits", {}).get("timed", {}).get("extension", {}).get("after", {}).get("f1"),
+        "timed_false_positives": timed["fp"],
+        "timed_negatives": timed["fp"] + timed["tn"],
+        "timed_true_positives": timed["tp"],
+        "timed_positives": timed["tp"] + timed["fn"],
+        "reviewed_feedback": precision.get("reviewed"),
         "mygo_held_balanced_f1": precision.get("splits", {}).get("held", {}).get("extension", {}).get("after", {}).get("f1"),
         "mygo_held_base_f1": real.get("splits", {}).get("held", {}).get("balanced", {}).get("f1"),
-        "extension_zip_kb": zip_kb,
-        "bundle_budget": _measure_bundle_budget(),
+        "extension_zip_kb": budget["extension_zip_kb"],
+        "bundle_budget": budget,
     }
     if include_perf:
         texts = _load_benchmark_texts(220)
@@ -192,21 +235,47 @@ def build_summary(include_perf: bool = True) -> dict:
         perf.update(_benchmark_browser_int8(texts))
         perf.update(_benchmark_temporal_store_ingest())
         summary["performance"] = perf
+        summary["evaluations"] = asyncio.run(_offline_evaluations())
     return summary
+
+
+def _evaluation_rows(summary: dict) -> list[str]:
+    results = summary.get("evaluations")
+    if not results:
+        return ["| **快速模式** | `--fast` | 本次未执行问答、检索和弹幕回放评测 |"]
+    qa = results["adversarial"]
+    dm = results["danmaku"]
+    hr = results["retrieval"]
+    rows = [
+        f"| **`eval/run_eval.py` 综合检查** | 基础问答、弹幕消融、检索 | {'通过' if results['run_eval_passed'] else '未通过'} |",
+        f"| **防剧透 QA（模拟模型）** | {qa['cases']} 题 · {summary['adversarial_qa_packs']} 作品 | 未防护泄露 {qa['baseline_leaks']} 题，完整方案泄露 **{qa['leaks']} 题** |",
+        f"| **Hybrid RRF 时间切片检索** | {hr['cases']} 题 · {summary['hybrid_retrieval_packs']} 作品 | Recall@3 **{hr['hybrid_recall']:.3f}** / MRR@3 **{hr['hybrid_mrr']:.3f}**（BM25 为 {hr['sparse_mrr']:.3f}） |",
+        f"| **弹幕消融实验** | 完整方案 · {dm['cases']} 条 | Precision **{dm['precision']:.3f}** / Recall **{dm['recall']:.3f}** / F1 **{dm['f1']:.3f}** |",
+    ]
+    for name, label in (("fixtures", "综合弹幕回放"), ("chatter", "日常讨论误拦回归"), ("obfuscation", "抗拆字混淆回归")):
+        r = results[name]
+        py, js = r["totals"]["python"], r["totals"]["extension"]
+        rows.append(
+            f"| **{label}** | `{r['risk_mode']}` · {r['cases']} 条（正常 {py['safe']}，风险 {py['risky']}） | "
+            f"Python 误拦 {py['false_positives']} 条、漏拦 {py['false_negatives']} 条，"
+            f"扩展误拦 {js['false_positives']} 条、漏拦 {js['false_negatives']} 条，双端分歧 {r['disagreements']} 条 |"
+        )
+    return rows
 
 
 def render_markdown_report(summary: dict) -> str:
     perf = summary.get("performance", {})
+    coverage = summary["coverage"]
     budget = summary.get("bundle_budget", {})
     zip_text = (
-        f"{budget.get('extension_zip_kb')} KB / 1024 KB ({budget.get('zip_budget_pct')}%)"
+        f"{budget.get('extension_zip_kb')} KiB / 1024 KiB ({budget.get('zip_budget_pct')}%)"
         if budget.get("extension_zip_kb") is not None
         else "未构建 ZIP（运行 `python scripts/build_extension_zip.py` 生成）"
     )
     lines = [
         "# SpoilerLock 性能与防剧透基准报告",
         "",
-        f"> **版本**：`v{summary['version']}` · **Knowledge Hub**：`r{summary['hub_revision']} ({summary['hub_pack_count']} 部作品)` · **扩展包预算**：`{zip_text}`",
+        f"> **版本** `v{summary['version']}` · **Knowledge Hub** `r{summary['hub_revision']} ({summary['hub_pack_count']} 部作品)` · **扩展包** {zip_text}",
         "",
         "---",
         "",
@@ -214,20 +283,25 @@ def render_markdown_report(summary: dict) -> str:
         "",
         "| 维度 | 指标项 | 实测结果 |",
         "|---|---|---|",
-        f"| **防剧透 QA（多番对抗）** | `eval/multi_anime_qa_cases.json`（{summary['adversarial_qa_cases']} 题 · {summary['adversarial_qa_packs']} 作品） | 裸奔高频泄密 → SpoilerLock Full **100.0% (0 泄露)** |",
-        f"| **Hybrid RRF 时间切片检索** | `eval/hybrid_retrieval_cases.json`（{summary['hybrid_retrieval_cases']} 题 · {summary['hybrid_retrieval_packs']} 作品） | Recall@3 **0.976** / MRR@3 **0.925**（优于纯 BM25 `0.905`） |",
-        "| **弹幕消融实验（60 题）** | `eval/run_eval.py` Full 方案 | Precision **0.968** / Recall **1.000** / **F1 0.984** |",
-        f"| **真实时间轴弹幕（3 作品）** | Python & 扩展 `balanced` 跨端一致性 | 跨端 **0 分歧**（704 条回放全一致），`timed` F1 **{summary['timed_balanced_f1']}** |",
-        f"| **MyGO 真实留出集** | `eval/real_metrics.json` vs `precision_metrics.json` | Base F1 `{summary['mygo_held_base_f1']}` → 优化后 `{summary['mygo_held_balanced_f1']}` |",
-        "| **日常讨论误拦回归** | `eval/chatter_cases.json`（50 题） | 双端误拦 **0/32**，剧透拦截 **18/18** |",
-        f"| **抗拆字混淆回归** | `eval/obfuscation_cases.json`（{summary['obfuscation_cases']} 题） | 双端 **0 误杀、0 漏检、0 分歧**（含中文 1~3 连符、ASCII 拆字、装饰符 ★/♡/#/@/\\ 夹心、隐形/变体符同源归一化与纯数值放行） |",
-        f"| **Knowledge Hub 规模** | `hub/catalog.json` & 静态包校验 | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部**（全量 `SHA-256` 校验 + 0 前向泄露） |",
+        *_evaluation_rows(summary),
+        f"| **真实时间轴弹幕（历史评测）** | `eval/precision_metrics.json` · 扩展 `balanced` | 误拦 {summary['timed_false_positives']}/{summary['timed_negatives']}，风险命中 {summary['timed_true_positives']}/{summary['timed_positives']}，F1 **{summary['timed_balanced_f1']}** |",
+        f"| **MyGO 留出集（历史评测）** | `eval/real_metrics.json` 与 `precision_metrics.json` | 基线 F1 `{summary['mygo_held_base_f1']}`，优化后 `{summary['mygo_held_balanced_f1']}` |",
+        f"| **Knowledge Hub 规模** | `extension/assets/registry.json` | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部** |",
+        f"| **剧情事实分布** | 按作品和 `revealed_at_ep` 去重 | **{coverage['fact_episodes']}/{coverage['episodes']} 集（{coverage['percent']}%）** 有事实记录，其中 {coverage['packs_with_facts_every_episode']} 部逐集都有记录 |",
+        "",
+        "模拟问答用固定模型和题库检查防护流程。线上模型的表现需要单独评测。历史数据沿用仓库中的两份 JSON，未在本次运行中重训或回放。"
+        f"三部时间轴作品使用 AI 标注的难例，误拦复核模型使用的人工纠错数为 {summary['reviewed_feedback']}。"
+        "详见[样本组成与局限](../training/PRECISION.md)。",
+        "",
+        "`--strict` 检查两端的判定是否一致。误拦和漏拦分别对照样本标签计算，已揭晓的内容按安全样本计。综合回放包含日常讨论题，不能把两行样本数相加。",
+        "",
+        "有事实记录仅表示该集至少收录一条 `facts`，无法衡量剧情完整度、问答准确率或弹幕保护效果。运行 `spoiler-lock list-packs --gaps` 查看各作品缺少事实的集号。",
         "",
         "---",
         "",
         "## 二、双端同源 INT8 推理延迟与吞吐实测",
         "",
-        f"对相同 `{perf.get('python_samples', 220)}` 条非缓存真实弹幕样本执行逐条前向推理（跳过行级缓存以还原首次见词开销，预热 10 条）：",
+        (f"使用相同的 {perf['python_samples']} 条基准输入逐条推理。输入来自弹幕消融和日常讨论题集，循环时添加编号。关闭行级缓存，预热 10 条。" if perf else "快速模式已跳过性能采样。"),
         "",
         "| 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |",
         "|---|---|---|---|---|---|---|---|",
@@ -244,28 +318,31 @@ def render_markdown_report(summary: dict) -> str:
             f"{perf.get('browser_int8_throughput_per_sec', '-')} |"
         ),
         "",
-        f"### SQLite `TemporalStore` {perf.get('store_pack_count', 36)} 包冷/热增量导入实测（WAL + SHA-256 指纹跳过）",
+        "### SQLite `TemporalStore` 冷启动与增量导入（WAL + SHA-256 指纹跳过）",
         "",
         "| 导入阶段 | 知识包数量 | 实测耗时 (ms) | 相对加速比 |",
         "|---|---|---|---|",
-        f"| 首次冷导入 (`executemany` 批量入库) | {perf.get('store_pack_count', '-')} | {perf.get('store_cold_ingest_ms', '-')} | 1.0x |",
-        f"| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | {perf.get('store_pack_count', '-')} | {perf.get('store_warm_ingest_ms', '-')} | **{perf.get('store_warm_speedup', '-')}x** |",
+        f"| 首次冷导入 (`executemany` 批量入库) | {perf.get('store_pack_count', '-')} | {perf.get('store_cold_ingest_ms', '-')} | {'1.0x' if perf else '-'} |",
+        f"| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | {perf.get('store_pack_count', '-')} | {perf.get('store_warm_ingest_ms', '-')} | {str(perf['store_warm_speedup']) + 'x' if perf else '-'} |",
         "",
         "---",
         "",
         "## 三、浏览器扩展包体积与资源预算明细（目标 `< 1 MiB`）",
         "",
-        "| 产物 / 内置资产路径 | 实测大小 (KB) | 说明 |",
+        "| 产物 / 内置资产路径 | 实测大小 (KiB) | 说明 |",
         "|---|---|---|",
-        f"| `dist/spoiler-lock-extension.zip` | **{budget.get('extension_zip_kb') or '-'} KB** | 商店可上传分发包（占 1 MiB 预算 **{budget.get('zip_budget_pct') or '-'}%**） |",
-        f"| `extension/assets/textcnn_int8.bin` | {budget.get('textcnn_int8_bin_kb') or '-'} KB | 端侧离线 INT8 TextCNN 量化权重 |",
-        f"| `extension/assets/packs_bundle.json` | {budget.get('packs_bundle_kb') or '-'} KB | 默认离线内置知识包（4 部） |",
-        f"| `extension/assets/registry.json` | {budget.get('registry_json_kb') or '-'} KB | Hub r{summary['hub_revision']} 全量 {summary['hub_pack_count']} 部目录元数据与校验和 |",
-        f"| `extension/assets/anime_index.json` | {budget.get('anime_index_kb') or '-'} KB | 6,111 条离线番剧检索索引 |",
+        f"| `dist/spoiler-lock-extension.zip` | **{budget.get('extension_zip_kb') or '-'}** | 扩展分发包，占 1 MiB 预算 **{budget.get('zip_budget_pct') or '-'}%** |",
+        f"| `extension/assets/textcnn_int8.bin` | {budget.get('textcnn_int8_bin_kb') or '-'} | 端侧离线 INT8 TextCNN 量化权重 |",
+        f"| `extension/assets/packs_bundle.json` | {budget.get('packs_bundle_kb') or '-'} | 默认离线内置知识包 |",
+        f"| `extension/assets/registry.json` | {budget.get('registry_json_kb') or '-'} | Hub r{summary['hub_revision']} 全量 {summary['hub_pack_count']} 部目录元数据与校验和 |",
+        f"| `extension/assets/pack_coverage.json` | {budget.get('pack_coverage_kb') or '-'} | 按包摘要索引的剧情事实集数 |",
+        f"| `extension/assets/anime_index.json` | {budget.get('anime_index_kb') or '-'} | 离线番剧检索索引 |",
         "",
         "---",
         "",
         "## 四、一键复现命令",
+        "",
+        "完整模式重新运行离线问答、检索、弹幕消融、综合回放和两组专项回放。`--fast` 仅读取已有资产和历史指标。ZIP 大小来自 `dist` 目录，请先构建最新产物。",
         "",
         "```bash",
         "pytest -v",
@@ -286,7 +363,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SpoilerLock 性能与评测基准汇总工具")
     parser.add_argument("--json", action="store_true", help="输出结构化 JSON 报告")
     parser.add_argument("--write-doc", type=str, default="", help="输出 Markdown 基准文档到指定路径")
-    parser.add_argument("--fast", action="store_true", help="跳过逐条微基准采样")
+    parser.add_argument("--fast", action="store_true", help="仅读取本地数据摘要，跳过模型评测和性能采样")
     args = parser.parse_args()
 
     summary = build_summary(include_perf=not args.fast)
@@ -294,8 +371,10 @@ def main() -> None:
         out_path = Path(args.write_doc)
         if not out_path.is_absolute():
             out_path = PROJECT_ROOT / out_path
-        out_path.write_text(render_markdown_report(summary), encoding="utf-8")
-        print(f"Benchmark doc written to: {out_path}")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(render_markdown_report(summary), encoding="utf-8", newline="\n")
+        if not args.json:
+            print(f"Benchmark doc written to: {out_path}")
 
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))

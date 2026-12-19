@@ -87,7 +87,7 @@ sequenceDiagram
 3. **跨端契约对齐与抗混淆规范化实测**：
    - 双端共享 `normalize_danmaku_text` / `normalizeDanmakuText`（清理 `\u00ad`/`\u034f`/`\u061c`/`\u115f`/`\u1160`/`\u200b`/`\u2800`/`\u3164`/`\ufe00-\ufe0f` 等隐形/变体选择符，折叠汉字间 1~3 个轻量拆字分隔符、B 站常见装饰符 `★/♡/#/@/\` 夹心及隔离 ASCII 字母拆字，同时保护小数、版本号与 `Mr.` 等称谓），并在 L1 常规安全放行正则中补充纯数值/版本号放行；在 `future_terms` / `events` / `SpoilerGuardrail` 与问答盲化匹配侧保持同源规范化，接入 `eval/obfuscation_cases.json`（**64 条 · 6 组**含中文/ASCII 拆字、装饰符夹心、隐形/变体选择符与纯数值正常弹幕）CI `--strict` 门禁，双端 **0 分歧、0 误杀、0 漏检**；
    - `OnnxDanmakuScorer` 配备 `2048` 容量有界 LRU 预测缓存（对齐浏览器端 `StandaloneEngine.predictions`），且仅缓存纯文本模型分值，不缓存受当前集数影响的未来词结果，基准脚本默认关闭该缓存测速；
-   - `eval/precision_metrics.json` 与 `SpoilerBench --strict` 全量 **704 条**真实与对抗回放样本中，Python 端与浏览器扩展 `balanced` 模式跨端判定 **0 分歧**（`timed` 真实时间轴集 `F1 = 0.6054`，`hacks` 集从 `0.450` 升至 `0.500`）。
+   - `python eval/spoilerbench.py run --strict` 检查 Python 和扩展是否给出相同判定。`totals` 另按标签计算误拦和漏拦，`python_error_stages` 汇总触发阶段。`eval/precision_metrics.json` 是历史评测，三部作品的 `balanced` 时间轴样本 F1 为 `0.6054`。最新离线回放见[基准报告](BENCHMARKS.md)。
 
 ---
 
@@ -97,15 +97,24 @@ sequenceDiagram
 
 | 防线层级 | 核心模块 | 物理/算法隔离机制 |
 |---|---|---|
-| **L1：物理时间切片检索** | `TemporalStore` + `HybridRetriever` | `SQLite` 开启 WAL 与复合索引，冷导入批量 `executemany`（36 包 `200.63 ms`），热启动通过包级 `SHA-256` 指纹跳过未变更数据（`43.88 ms`，提速 **4.57x**）并保留语义向量缓存；SQL 查询硬性施加 `WHERE revealed_at_ep <= current_ep`（字幕知识包精确至 `revealed_at_ms <= position_ms`），混合检索融合稀疏词法与细粒度事件/角色概念锚点向量（42 题跨 16 作品实测 `Recall@3 0.976` / `MRR@3 0.925`，优于纯 BM25 `0.905`）。 |
+| **L1 时间切片检索** | `TemporalStore` + `HybridRetriever` | SQLite 开启 WAL 与复合索引，冷导入批量 `executemany`，热启动按包级 SHA-256 跳过未变更数据并保留向量缓存。先按集号和揭晓时间过滤，再融合词法与语义向量排序。延迟和检索指标由 `spoiler-lock benchmark` 测量。 |
 | **L2：推理期实体匿名化盲化** | `EntityMasker` | 采用最长优先匹配、大小写不敏感且对短 ASCII 实体名施加词边界隔离，将角色名、组织名与作品名一一映射为 `[CHAR_XX]` / `[ORG_XX]` / `[SHOW_01]`，彻底切断大模型直接关联训练记忆的通道，回答返回后再由本地双向映射表无损还原。 |
 | **L3：生成后剧透审计护栏** | `SpoilerGuardrail` | 即使模型发生幻觉抢答或使用隐晦暗示（如泄露未来集合的专属实体词、跨集共现禁忌或剧透句式模板，经抗拆字归一化后匹配），护栏将在流式/非流式输出出口秒级截断，并切换至仅基于逐条二次审计安全摘要拼装的离线回退答案。 |
 
-在 `eval/llm_adversarial_bench.py` 跨 **24 部高反转/高催泪作品、156 题对抗诱骗基准** 中（覆盖《命运石之门》《魔法少女小圆》《Re:0》《葬送的芙莉莲》《时光代理人》《夏日重现》《MyGO》《奇巧计程车》《反叛的鲁路修》《赛博朋克：边缘行者》《只有我不存在的城市》《约定的梦幻岛》《怪物 MONSTER》《心理测量者》《钢之炼金术师 FA》《死亡笔记》《来自深渊》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《咒术回战 第二季》《86 -不存在的战区-》，可通过 `spoiler-lock adversarial --mode mock` 与 `spoiler-lock benchmark` 一键复现）：
-* 无防护裸奔模型 0 剧透率仅为 **21.8%**（122/156 泄露后续关键剧情）；
-* **SpoilerLock Full 三层防护** 实现 **100.0%（156/156 0 泄露）**、相关性命中 **100.0%** 与 **99.4% 实体盲化覆盖率**；
+`spoiler-lock adversarial --mode mock` 使用固定模拟模型和 24 部作品的 156 道对抗题。未防护组泄露 122 题，完整方案泄露 0 题。结果用于回归测试，线上模型表现需要独立验证。
+
 * **七端同构知识包不变式校验**：由 [pack_builder.py](../src/spoiler_lock/builder/pack_builder.py) 的 `validate_pack_invariants()` 作为单一权威来源，统一覆盖知识包构建、校验脚本、Hub 构建、`CLI audit/doctor`（含全量 `registry.json` `SHA-256` 校验）、Studio 体检、`TemporalStore` 入库与浏览器扩展导入；
-* Knowledge Hub 覆盖 **36 部热门作品（Hub r10）**，支持集数/名称排序（`#sortOrder`）、逐包 `SHA-256` 校验与零前向泄露审计（`spoiler-lock audit` / `spoiler-lock list-packs`）；本地工作台 `get_sample_danmakus` 动态覆盖全仓 36 部知识包与拆字混淆演示；离线剧情档案提供逐集新解锁高亮、键盘步进、跨集/回拖防剧透竞态锁、一键复制安全回答及无剧透 Markdown/SVG/PNG 导出；SpoilerPack Studio 支持 4 类拆字混淆检验与一键验证；追番中心与纠错中心分别提供本机 RFC 5545 `.ics` 日历导出、过滤弃番的统计页防剧透知识包覆盖卡、含互斥状态分布与 `toBlob` 流式导出的 `1080×1350` PNG 战报卡、集中屏蔽词预设包、指南页 INT8 弹幕沙盒与一键复制脱敏统计。
+* `scripts/build_hub.py` 为 Hub 的 36 个包生成 `registry.json` 和 `pack_coverage.json`。后者仅将包摘要映射到有 `facts` 的集数。目录更新后，摘要不一致就不展示旧计数。安装包和手动包可以从本地内容重新计数。贡献者通过 `spoiler-lock list-packs --gaps` 查看缺集区间。
+
+### 追番、排期与档案的进度边界
+
+| 使用位置 | 数据依据 | 约束 |
+|---|---|---|
+| 弹窗、片单和 `shelf.html#queue` | `WatchUpdates.dashboard` 合并分集、核对记录和 `WatchPlanner.calendar` | 只从已保存的地址续看。已核对但没有地址的集进入待补。排期按作品合并，手动排期优先 |
+| 片单编辑、看完与撤销 | `watch_worker.js` 持有片单锁后调用 `WatchShelf.editPatch` | 对发生变化的字段重新核对旧值。进度、状态、评分、短评校验后一次写入。撤销还要核对播放地址和位置 |
+| 批量导入 | `batch_page.js` 预览候选，后台按 Bangumi ID 再次去重 | 外部集数和状态存入 `watchNotes[key].reference`。不写入 `episodes`，不参与完成率或剧情解锁 |
+| 知识包中心、片单进入剧情档案 | `WatchShelf.dossierProgress` 根据包 ID 或唯一的精确匹配选取单条记录 | 从第 1 集连续核对，遇缺集或跳过即停。未看完和回看按 `at` 限制，不采用 `peak` 或最高集号。无法确认时从第 1 集 0 秒开始 |
+| 播放器进入剧情档案 | `OPEN_DOSSIER` 传入作品、集号和毫秒时间，或手动确认的集末 | 独立于片单。页面选集超出范围时需主动确认，搜索与导出只使用当前快照 |
 
 ---
 
@@ -126,7 +135,7 @@ sequenceDiagram
 | 存储键名 | 数据用途 | 说明 |
 |---|---|---|
 | `enabled`, `riskMode`, `strict`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` | 护盾开关、过滤严格度与页面区域开关 | 默认 `standalone` 离线模式与 `protect` 风险策略 |
-| `watchList`, `watchStatuses`, `watchNotes`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番记录、五态状态、评分短评手账、每周日历与 30 天观看统计 | 全部支持完整 `v3` JSON 导出/恢复，短评限 200 字内 |
+| `watchList`, `watchStatuses`, `watchNotes`, `watchSources`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番记录、五种状态、评分短评、导入参考、关联资料、每周日历与 30 天观看统计 | 支持 `v3` JSON 备份，短评限 200 字内。新恢复的作品暂停记录，提醒和自动刷新保持关闭 |
 | `customKeywords` | `{ global: string[], works: Record<string, string[]> }` | 全局 + 作品专属自定义防剧透屏蔽词，同步作用于 `seg.so` 弹幕与页面评论/推荐 |
 | `hubPacks`, `customPacks`, `hubCatalog` | 用户安装的知识包中心数据与本地导入包 | 经 Schema 与零前向泄露规则严格校验后生效 |
 | `corrections`, `feedback`, `trial` | 可选逐条纠错与 7 天试用计数 | 仅本机保存用于离线重训，不自动上传远端 |

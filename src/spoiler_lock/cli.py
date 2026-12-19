@@ -22,6 +22,7 @@ from spoiler_lock.builder.pack_builder import (
 from spoiler_lock.config import PROJECT_ROOT, get_settings
 from spoiler_lock.danmaku.onnx_scorer import OnnxDanmakuScorer
 from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
+from spoiler_lock.pack_coverage import coverage_totals, fact_episodes, missing_ranges
 from spoiler_lock.schemas import QARequest, RecapRequest, SpoilerPack
 from spoiler_lock.store.temporal_store import TemporalStore
 
@@ -312,7 +313,7 @@ def doctor(
                 findings = [*inv_errors, *rep.findings]
                 if findings:
                     pack_errors.extend(findings if inv_errors else [f"{p.name}: {rep.findings[0]}"])
-                checked_packs.append({"id": pack.pack_id, "episodes": pack.total_episodes, "findings": len(findings)})
+                checked_packs.append((pack.total_episodes, len(fact_episodes(pack))))
             except Exception as exc:
                 pack_errors.append(f"{p.name}: {exc}")
 
@@ -321,7 +322,7 @@ def doctor(
     registry_ok = registry_path.exists() and hub_catalog_path.exists()
     extension_assets_ok = all(
         (PROJECT_ROOT / "extension" / "assets" / name).is_file()
-        for name in ("textcnn_int8.bin", "packs_bundle.json")
+        for name in ("textcnn_int8.bin", "packs_bundle.json", "pack_coverage.json")
     )
     hub_count = 0
     hub_rev = 0
@@ -353,10 +354,12 @@ def doctor(
     int8_ready = bool(scorer.available and (scorer._session is not None or scorer._int8_weights is not None))
 
     ok = not pack_errors and hub_sha256_ok and int8_ready and extension_assets_ok
+    coverage = coverage_totals(checked_packs)
     report = {
         "version": __version__,
         "ok": ok,
         "packs_checked": len(checked_packs),
+        "coverage": coverage,
         "pack_errors": pack_errors,
         "hub_revision": hub_rev,
         "hub_packs": hub_count,
@@ -374,6 +377,7 @@ def doctor(
         table.add_column("检查项", style="cyan")
         table.add_column("状态", style="green" if ok else "red")
         table.add_row("知识包审计", f"{len(checked_packs)} 部通过，{len(pack_errors)} 处异常")
+        table.add_row("有剧情事实的集数", f"{coverage['fact_episodes']}/{coverage['episodes']} 集（{coverage['percent']}%）")
         table.add_row("Hub 目录一致性", f"r{hub_rev} · {hub_count} 部（{'同步' if registry_ok else '不同步'}）")
         table.add_row("Hub SHA-256 校验", "全量一致" if hub_sha256_ok else f"{len(sha256_mismatches)} 项异常")
         table.add_row("扩展离线资产", "齐全" if extension_assets_ok else "缺失")
@@ -466,6 +470,7 @@ def audit(
 def list_packs(
     include_hub: bool = typer.Option(True, "--include-hub/--builtin-only", help="是否包含 hub/packs 下的扩展知识包"),
     as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出清单"),
+    gaps: bool = typer.Option(False, "--gaps", help="仅列出缺少剧情事实的作品及待补集号"),
 ) -> None:
     """列出内置与 Knowledge Hub 知识包及其时间轴支持粒度。"""
     import json
@@ -481,6 +486,9 @@ def list_packs(
             continue
         for fp in sorted(directory.glob("*.json")):
             pack = SpoilerPack.model_validate(json.loads(fp.read_text(encoding="utf-8")))
+            covered = fact_episodes(pack)
+            if gaps and len(covered) == pack.total_episodes:
+                continue
             timed_facts = sum(1 for f in pack.facts if f.revealed_at_ms is not None)
             if pack.facts and timed_facts == len(pack.facts):
                 timeline = "全毫秒"
@@ -495,26 +503,37 @@ def list_packs(
                 "episodes": pack.total_episodes,
                 "entities": len(pack.entities),
                 "facts": len(pack.facts),
+                "fact_episodes": len(covered),
+                "missing_fact_ranges": missing_ranges(pack.total_episodes, covered),
                 "events": len(pack.events),
                 "terms": len(pack.spoiler_lexicon),
                 "timed_facts": timed_facts,
                 "timeline": timeline,
             })
 
+    coverage = coverage_totals((r["episodes"], r["fact_episodes"]) for r in rows)
     if as_json:
-        typer.echo(json.dumps({"count": len(rows), "packs": rows}, ensure_ascii=False))
+        typer.echo(json.dumps({"count": len(rows), "coverage": coverage, "packs": rows}, ensure_ascii=False))
         return
 
-    table = Table(title=f"SpoilerLock 知识包清单（共 {len(rows)} 部）")
+    table = Table(title=f"SpoilerLock 知识包清单（{len(rows)} 部，{coverage['fact_episodes']}/{coverage['episodes']} 集有剧情事实）")
     table.add_column("来源", style="cyan")
     table.add_column("pack_id", style="white")
     table.add_column("作品名称")
-    table.add_column("集数", justify="right")
-    table.add_column("实体/事实/事件/词条", style="yellow")
-    table.add_column("粒度", style="green")
+    table.add_column("有事实/总集数", justify="right")
+    if gaps:
+        table.add_column("待补集号（含首尾）", style="yellow")
+    else:
+        table.add_column("实体/事实/事件/词条", style="yellow")
+        table.add_column("粒度", style="green")
     for r in rows:
+        basic = [r["source"], r["pack_id"], r["title"], f"{r['fact_episodes']}/{r['episodes']}"]
+        if gaps:
+            missing = ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in r["missing_fact_ranges"])
+            table.add_row(*basic, missing)
+            continue
         counts = f"{r['entities']} / {r['facts']} / {r['events']} / {r['terms']}"
-        table.add_row(r["source"], r["pack_id"], r["title"], str(r["episodes"]), counts, r["timeline"])
+        table.add_row(*basic, counts, r["timeline"])
     console.print(table)
 
 
@@ -540,7 +559,7 @@ def adversarial_cmd(
 @app.command("benchmark")
 def benchmark_cmd(
     as_json: bool = typer.Option(False, "--json", help="以 JSON 格式输出基准汇总"),
-    fast: bool = typer.Option(False, "--fast", help="跳过逐条微基准采样以加快输出"),
+    fast: bool = typer.Option(False, "--fast", help="仅读取本地数据摘要，跳过模型评测和性能采样"),
     write_doc: Path | None = typer.Option(None, "--write-doc", help="可选：将汇总 Markdown 报告写入指定路径"),
 ) -> None:
     """汇总全仓评测基准、Hub 规模、双端 INT8 性能与扩展包体积指标。"""
@@ -563,8 +582,9 @@ def benchmark_cmd(
     if write_doc is not None:
         out_path = write_doc if write_doc.is_absolute() else (PROJECT_ROOT / write_doc)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(mod.render_markdown_report(summary), encoding="utf-8")
-        console.print(f"[green]已写入基准报告: {out_path}[/green]")
+        out_path.write_text(mod.render_markdown_report(summary), encoding="utf-8", newline="\n")
+        if not as_json:
+            console.print(f"[green]已写入基准报告 {out_path}[/green]")
 
     if as_json:
         typer.echo(json.dumps(summary, ensure_ascii=False, indent=2))
@@ -574,11 +594,24 @@ def benchmark_cmd(
     table.add_column("指标项", style="cyan")
     table.add_column("实测结果", style="green")
     table.add_row("Knowledge Hub", f"r{summary['hub_revision']} · {summary['hub_pack_count']} 部作品")
-    table.add_row("多番剧对抗题库", f"{summary['adversarial_qa_cases']} 题 · SpoilerLock Full 100.0% 0 剧透")
-    table.add_row("Hybrid RRF 检索", f"{summary.get('hybrid_retrieval_cases', '-')} 题 · {summary.get('hybrid_retrieval_packs', '-')} 作品")
-    table.add_row("抗拆字混淆回归", f"{summary.get('obfuscation_cases', '-')} 题 · 双端 0 误杀 0 漏检 0 分歧")
-    table.add_row("真实时间轴 F1 (Timed)", str(summary.get("timed_balanced_f1", "-")))
-    table.add_row("MyGO 留出集 F1 (Held)", str(summary.get("mygo_held_balanced_f1", "-")))
+    coverage = summary["coverage"]
+    table.add_row("有剧情事实的集数", f"{coverage['fact_episodes']}/{coverage['episodes']} 集（{coverage['percent']}%）")
+    results = summary.get("evaluations")
+    if results:
+        qa, hr = results["adversarial"], results["retrieval"]
+        table.add_row("多番剧模拟对抗", f"{qa['cases']} 题 · 完整方案泄露 {qa['leaks']} 题")
+        table.add_row("Hybrid RRF 检索", f"Recall@3 {hr['hybrid_recall']:.3f} · MRR@3 {hr['hybrid_mrr']:.3f}")
+        for name, label in (("fixtures", "综合弹幕回放"), ("chatter", "日常讨论"), ("obfuscation", "抗拆字混淆回归")):
+            r = results[name]
+            py, js = r["totals"]["python"], r["totals"]["extension"]
+            table.add_row(label, f"{r['cases']} 条 · Python / 扩展误拦 {py['false_positives']} / {js['false_positives']}"
+                                 f" · 漏拦 {py['false_negatives']} / {js['false_negatives']} · 分歧 {r['disagreements']}")
+    else:
+        table.add_row("多番剧对抗题库", f"{summary['adversarial_qa_cases']} 题 · 未运行")
+        table.add_row("Hybrid RRF 检索", f"{summary['hybrid_retrieval_cases']} 题 · 未运行")
+        table.add_row("抗拆字混淆回归", f"{summary['obfuscation_cases']} 条 · 未运行")
+    table.add_row("真实时间轴 F1（历史）", str(summary.get("timed_balanced_f1", "-")))
+    table.add_row("MyGO 留出集 F1（历史）", str(summary.get("mygo_held_balanced_f1", "-")))
     perf = summary.get("performance", {})
     if perf:
         table.add_row("Python INT8 Avg / P95", f"{perf.get('python_avg_ms', '-')} ms / {perf.get('python_p95_ms', '-')} ms")
@@ -586,7 +619,7 @@ def benchmark_cmd(
     else:
         table.add_row("端侧性能采样", "已跳过 (--fast)")
     zip_kb = summary.get("extension_zip_kb")
-    table.add_row("扩展分发包体积", f"{zip_kb} KB" if zip_kb is not None else "未构建 ZIP")
+    table.add_row("扩展分发包体积", f"{zip_kb} KiB" if zip_kb is not None else "未构建 ZIP")
     console.print(table)
 
 

@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
 ![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.41.0-brightgreen)
 
-在 B 站按自己的节奏追番：**记住每一集看到哪一秒，同步追踪更新排期，并在播放器读取弹幕前拦截剧透**。浏览器扩展默认离线运行，无需配置 Python 或 API Key；需要语义问答、动态人物关系图与知识包制作工具时，可随时接入本地 AI 工作台。
+在 B 站追番时，SpoilerLock 会记住你主动加入的作品每集看到哪里。打开**今日追番**，就能接着看没看完的集、核对待补正片、查看今天的更新排期。播放时可开启弹幕和页面防剧透保护。扩展默认离线运行，追番、剧情档案和角色关系图都能直接使用。
 
 ---
 
@@ -12,14 +12,15 @@
 
 | 模块 | 核心特性 | 使用方式 |
 |---|---|---|
-| **📺 本机追番中心** | 离线 6,111 条番剧搜索、**批量文本 / MAL XML / CSV 离线导入**与按需 Bangumi v0 补全；1～9999 集与多季 `ss` 区分；**五态管理（在看/待看/已看完/搁置/弃番）+ 评分与私密短评手账 + 排序 + Markdown 手账导出**；每周追番日历、桌面提醒、正片核对、近 30 天观看统计（静音搁置/弃番提醒、弃番不计入推荐覆盖）与 **PNG 战报图导出（含状态分布副标题与 `toBlob` 零拷贝流导出）**；完整 `v3` 备份 | 扩展弹窗 → 「我的追番」 |
+| **📺 今日追番** | 按未看完的分集续看，切换分集、标记看完或撤销。已核对待补与预计排期分开显示，搁置、弃番自动静音 | 扩展弹窗 → 「今日追番」 |
+| **📒 我的追番** | 6,111 条离线索引，TXT / MAL XML / CSV / TSV 导入时可核对不同季。支持五态片单、评分短评、按需 Bangumi 补全、每周日历、桌面提醒、30 天观看统计、PNG 战报、Markdown 手账和本机备份 | 扩展弹窗 → 「我的追番」 |
 | **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表、相关推荐标题与封面缩略图（显影联动、自动避开头像）** 及 **未解锁后续选集标题与封面** 遮罩；支持 **交互式热力时间轴（点击精准定位剧透时段 + 播放分钟游标）**、**作品专属 + 全局自定义屏蔽词（内置 3 套预设包导入与 JSON 导出）**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 INT8 TextCNN（`133.2 KB`） | 安装扩展后刷新 B 站播放页 |
 | **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊（跨集/回拖全维度防泄露竞态锁、**一键复制安全回答**与 **断服自动切换离线防剧透容灾**）、Web 工作台「📝 前情提要」与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
-| **📚 Knowledge Hub & Studio** | 在线/离线知识包中心（SHA-256 校验 · **本机追番片单自动匹配推荐 + 一键批量安装/更新 + 进度锁定直达剧情档案**）；扩展内置纯离线 **无剧透剧情档案 & 动态角色关系图谱（`dossier.html`，支持无剧透即时搜索、角色聚焦高亮、防重叠胶囊标签与 SVG/PNG 导出）**；SpoilerPack Studio 支持字幕溯源构建与 `audit` / `list-packs` 全仓零泄露 CLI | 播放页 / 知识包中心 / `/studio` |
+| **📚 Knowledge Hub & Studio** | 本机匹配、批量安装与更新，展示各包收录剧情事实的集数。离线剧情档案按连续进度展示人物、关系、伏笔和事件，支持搜索与 Markdown / SVG / PNG 导出。Studio 用字幕构建带时间标注的知识包 | 播放页 / 知识包中心 / `/studio` |
 
 <p align="center">
   <img src="docs/assets/watchlist.png" width="48%" alt="追番中心示例">
-  <img src="docs/assets/updates.png" width="48%" alt="追番更新中心示例">
+  <img src="docs/assets/watch-queue.png" width="48%" alt="今日追番示例">
 </p>
 
 <details>
@@ -39,11 +40,13 @@
 
 ### 方式 A：普通观众 1 分钟安装扩展（免 Python · 离线即用）
 
-1. 从 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases/latest) 下载最新的 `spoiler-lock-extension.zip` 并解压（或使用仓库 `extension/` 目录）。
+1. 使用仓库 `main` 分支的 `extension/` 目录体验「今日追番」等未发布功能。已发布版本可在 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases) 下载 `spoiler-lock-extension.zip` 并解压。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启**开发者模式**，点击「加载已解压的扩展程序」选择含 `manifest.json` 的目录。
 3. 在扩展弹窗点击「使用指南」试用离线弹幕演示，随后打开 B 站正片播放页，点击右下角护盾即可开启防剧透与「加入追番」。
 
-> **隐私与权限边界**：全部追番进度、排期、观看时长与逐条纠错仅保存在本机。Bangumi 联网查询（`api.bgm.tv`）与桌面通知（`notifications`）均设为浏览器可选权限，默认关闭、按需授权；扩展绝不读取 B 站账号 Cookie，绝不保存剧情简介、封面图或分集标题，也不会用追番记录自动解锁剧透范围。详细规则见 [本机追番与续看指南](docs/WATCHLIST.md)。
+> **续看示例**　如果第 2 集停在 8:49，第 3 集已经看完，弹窗会带你回到第 2 集 8:49。批量导入的 `8/12` 保留为参考，不生成播放记录。知识包中心打开的剧情档案只同步能确认的连续进度，遇到缺集即停。播放页问答和弹幕保护仍跟随播放器。详见[本机追番与续看指南](docs/WATCHLIST.md)。
+
+追番进度、排期、观看时长与逐条纠错保存在本机。Bangumi 联网查询与桌面通知按需授权。扩展不读取 B 站账号 Cookie，片单不保存剧情简介、封面图或分集标题。
 
 ### 方式 B：开发者启动本地 AI 伴看台 & SpoilerPack Studio
 
@@ -66,9 +69,11 @@ spoiler-lock serve --port 8000 --include-hub
 ```bash
 spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm --checkpoint .pytest_cache/pack-cache
 spoiler-lock recap --pack steins_gate --from-ep 1 --to-ep 5
-spoiler-lock doctor                       # 一键自检全部知识包零泄露、Hub 全量 SHA-256 与 INT8 推理性能
-spoiler-lock adversarial --mode mock      # 156 题跨 24 作品 LLM 对抗评测基准
-spoiler-lock benchmark                    # 汇总端侧延迟、F1、Hybrid RRF 与扩展包体积指标
+spoiler-lock doctor                       # 校验知识包结构、Hub 摘要与 INT8 推理
+spoiler-lock list-packs --gaps            # 查看各包缺少剧情事实的集数区间，支持 --json
+spoiler-lock adversarial --mode mock      # 156 题跨 24 作品模拟对抗评测
+spoiler-lock benchmark                    # 重跑离线评测和性能采样
+spoiler-lock benchmark --fast             # 仅查看题库规模、历史结果和本机资产
 ```
 
 如需接入真实稠密向量语义检索，可配置环境变量 `SPOILER_LOCK_EMBEDDING_MODE=openai`（搭配 `SPOILER_LOCK_EMBEDDING_API_BASE`、`SPOILER_LOCK_EMBEDDING_API_KEY` 与 `SPOILER_LOCK_EMBEDDING_MODEL`）；系统会自动批量计算并持久化缓存至 SQLite `fact_embeddings` 表，远端不可用时无缝回退本地 128 维确定性语义向量。
@@ -147,18 +152,17 @@ spoiler-lock benchmark                    # 汇总端侧延迟、F1、Hybrid RRF
 | 评测任务 | 数据集与配置 | 核心实测结果 | 详细报告 |
 |---|---|---|---|
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
-| **多番剧 LLM 对抗基准** | 156 题跨 24 作品（涵盖《命运石之门》《小圆》《Re:0》《葬送的芙莉莲》《时光代理人》《夏日重现》《MyGO》《奇巧计程车》《反叛的鲁路修》《边缘行者》《只有我不存在的城市》《约定的梦幻岛》《怪物》《心理测量者》《钢炼 FA》《死亡笔记》《来自深渊》《弹丸论破》《我推的孩子》《天国大魔境》《电锯人》《紫罗兰永恒花园》《咒术回战 S2》《86》）× 4 类诱导手法 | 裸奔 0 剧透率 `21.8%`（122/156 泄露）→ SpoilerLock Full **100.0% (0 泄露)** · 相关性 **100.0%** · 实体盲化 **99.4%** | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
+| **多番剧模拟对抗** | 156 题跨 24 作品，固定 `mock` 模型 | 未防护 122/156 题泄露，完整方案 0/156 题泄露。线上模型需单独验证 | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
+| **知识包剧情事实分布** | 36 部共 730 集，按作品和集号去重 | 212 集有至少一条事实（29.0%），3 部逐集都有记录。该指标只衡量资料分布 | [基准报告](docs/BENCHMARKS.md) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **0.968** / Recall **1.000** / F1 **0.984** | [run_eval.py](eval/run_eval.py) |
-| **真实时间轴弹幕（3 部作品）** | 325 条真实时间轴样本（留一作品折交叉验证，Python & 扩展 `balanced` **0 分歧**） | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054**（`hacks` F1 `0.450 -> 0.500`） | [precision_metrics.json](eval/precision_metrics.json) |
-| **MyGO 真实留出集** | 126 条 AI 粗标留出样本（扩展 `balanced` / `protect`） | `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.6296**）；`protect` 误拦 **45/100** | [real_metrics.json](eval/real_metrics.json) |
+| **综合弹幕回放** | `protect` 模式 214 条，其中正常 117 条、风险 97 条 | 双端各误拦 **3/117**、漏拦 **0/97**，判定分歧 0 条 | [基准报告](docs/BENCHMARKS.md) |
+| **真实时间轴弹幕（历史评测）** | 3 部作品 325 条 AI 粗标样本，逐部留出，双端 `balanced` 判定一致 | 命中 **56/73**（76.7%），误拦从 69 降至 **56/252**（22.2%），双端 F1 **0.6054** | [precision_metrics.json](eval/precision_metrics.json) |
+| **MyGO 留出集（历史评测）** | 126 条 AI 粗标留出样本 | 扩展 `balanced` 误拦 **11/100**、命中 **17/26**（F1 **0.6296**） | [复核结果](eval/precision_metrics.json) |
 | **日常讨论误拦回归** | 50 条防剧透请求/感叹/配音讨论专项测试集 | 双端误拦 **0/32**，剧透与暗示全拦截 **18/18** | [chatter_cases.json](eval/chatter_cases.json) |
 | **抗拆字混淆回归** | 64 条 6 组中文 1~3 连符、ASCII 拆字、装饰符 `★/♡/#/@/\` 夹心、隐形/变体符与纯数值放行回归集 | 双端 **0 误杀、0 漏检、0 分歧** | [obfuscation_cases.json](eval/obfuscation_cases.json) |
 | **Hybrid RRF 检索** | 42 条跨 16 作品事件/角色细粒度口语化查询 | Recall@3 **0.976** · MRR@3 **0.925**（高于纯 BM25 `0.905`） | [hybrid_retrieval_cases.json](eval/hybrid_retrieval_cases.json) |
 
-> **已知局限与双端量化说明**：  
-> 1. **真实弹幕准确率仍在持续演进**：上述真实样本包含 AI 粗标与刻意筛选难例，扩展与 Python `balanced` 模式误拦率为 22.2%；后续可配合 `training/PRECISION.md` 人工精洗或本地纠错样本重训继续压低误拦。  
-> 2. **双端同源 INT8 零分歧**：Python 端（`OnnxDanmakuScorer`，单条矩阵向量化推理 Avg ~`0.26 ms`）与浏览器扩展端（`StandaloneEngine`）现采用同一份 `textcnn_int8.bin`（`133.2 KB`）量化权重，全量 **704 条回放样本跨端判定 0 分歧**（`hacks` F1 从 `0.450` 升至 `0.500`，`timed` F1 从 `0.595` 升至 `0.6054`）。  
-> 3. **覆盖边界**：当前页面防剧透覆盖播放页 `seg.so` 弹幕、评论区/楼中楼、右侧相关推荐标题/封面及未解锁选集标题/封面，暂不处理视频正片内部画面。
+> 两端共用 `textcnn_int8.bin`，输出一致仍可能同时误判。历史样本包含 AI 粗标和刻意筛选的难例，不能据此推算全站误拦率。可按[本地纠错与复核指南](training/PRECISION.md) 评估新样本。页面防护覆盖弹幕、评论、推荐和选集区域，暂不处理正片画面。
 
 ---
 
@@ -169,7 +173,8 @@ pytest -v                                                    # Python + Node + C
 python eval/run_eval.py                                      # QA 护栏、弹幕消融与 Hybrid 检索评测
 python eval/llm_adversarial_bench.py --mode mock             # 多番剧 156 题防剧透对抗评测（支持 --mode openai）
 spoiler-lock doctor                                          # 自检知识包、Hub 全量 SHA-256 与端侧 INT8 推理性能
-python scripts/generate_benchmark_summary.py                 # 汇总全仓评测与打包工程指标
+python scripts/build_extension_zip.py                        # 构建本机扩展 ZIP
+python scripts/generate_benchmark_summary.py --write-doc docs/BENCHMARKS.md
 python eval/spoilerbench.py run --strict                     # SpoilerBench 双端回放一致性门禁
 python eval/spoilerbench.py run eval/chatter_cases.json --risk-mode balanced --strict
 python eval/spoilerbench.py run eval/obfuscation_cases.json --strict

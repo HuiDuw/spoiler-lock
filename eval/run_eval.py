@@ -66,7 +66,7 @@ async def _eval_danmaku_system(
     return precision, recall, f1, avg_ms, l1_pass_total, errors
 
 
-async def evaluate() -> int:
+async def evaluate(*, metrics: dict | None = None, console: Console = console) -> int:
     qa_cases = json.loads((ROOT / "eval" / "qa_spoiler_cases.json").read_text(encoding="utf-8"))
     dm_cases = json.loads((ROOT / "eval" / "danmaku_cases.json").read_text(encoding="utf-8"))
 
@@ -227,6 +227,15 @@ async def evaluate() -> int:
                 and (hybrid_hits / len(hr_cases) >= 0.90)
                 and (hybrid_rr >= sparse_rr)
             )
+            if metrics is not None:
+                metrics.update({
+                    "qa": {"cases": len(qa_cases), "zero_leak": qa_zero_leak, "relevant": qa_relevance_hit,
+                           "blocked": leaky_intercepted, "probes": leaky_total},
+                    "danmaku": {"cases": len(dm_cases), "precision": r_full[0], "recall": r_full[1], "f1": r_full[2]},
+                    "retrieval": {"cases": len(hr_cases), "hybrid_recall": hybrid_hits / len(hr_cases),
+                                  "hybrid_mrr": hybrid_rr / len(hr_cases), "sparse_mrr": sparse_rr / len(hr_cases)},
+                    "run_eval_passed": passed_all,
+                })
             return 0 if passed_all else 1
         finally:
             await qa_engine.llm.aclose()
