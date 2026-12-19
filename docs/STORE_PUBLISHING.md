@@ -17,10 +17,10 @@
 
 | Manifest 字段 / 权限 | 用途说明（中文） | English Justification (For Reviewer) |
 |---|---|---|
-| `storage` | 将追番片单、五态进度、每周排期、可选观看时长、用户偏好设置及已安装的 Knowledge Hub 知识包保存在本机 `chrome.storage.local` 中。 | Stores the user's local watchlist, episode bookmarks, weekly schedules, optional viewing-duration stats, extension preferences, and locally installed JSON spoiler packs in `chrome.storage.local`. |
+| `storage` | 片单、排期、时长、偏好和知识包存入 `chrome.storage.local`。用户确认后可将快照时间、条目编号、状态和集数写入 `chrome.storage.sync`。 | Stores the watchlist, schedules, activity, preferences and packs locally. On confirmation, saves a timestamp and selected subject IDs, statuses and episode counts to browser sync storage. |
 | `alarms` | 用于按用户设置的每周追番日历触发本机定时提醒、跨日自动清理超期 30 天观看时长统计，以及对用户显式启用自动刷新的条目调度低频资料检查。 | Schedules one-shot local alarms for user-configured weekly episode reminders, daily expiration of >30-day local activity stats, and opt-in metadata refreshes. |
 | `notifications` *(optional)* | 仅在用户主动为特定番剧开启「桌面提醒」或「排期变动通知」时按需请求，用于弹出开播/改档提醒。 | Requested on-demand only when the user explicitly opts into desktop reminders or schedule-change alerts for tracked anime. |
-| `https://api.bgm.tv/*` *(optional_host)* | 仅在用户点击「联网搜索 / 联网补全 / 刷新」时按需请求，用于查询公开 Bangumi 条目与分集放送日期（不带 Cookie）。 | Requested on-demand only when the user initiates anime metadata search/enrichment against the public Bangumi v0 API (`credentials: "omit"`). |
+| `https://api.bgm.tv/*` *(optional_host)* | 按需检索、补全、刷新条目或按用户输入的用户名读取公开动画收藏，不带 Cookie。 | Optional metadata lookup, per-title refresh and public collection previews with the supplied username. Credentials are omitted. |
 | `https://raw.githubusercontent.com/*` | 仅当用户在「知识包中心」主动点击「检查更新」或安装在线知识包时，从固定仓库 `HuiDuw/spoiler-lock` 拉取经 SHA-256 校验的纯 JSON 知识包数据。 | Accessed only when the user clicks "Check for updates" or "Install" in Knowledge Hub to fetch static, SHA-256-verified JSON spoiler packs from the fixed `HuiDuw/spoiler-lock` repository. |
 | `http://127.0.0.1/*`, `http://localhost/*` | 可选供开发者连接自部署本地 Python 伴看引擎（扩展默认运行于纯浏览器离线模式，不发本机请求）。 | Optional host access strictly for developers who manually switch from the default offline mode to a self-hosted local SpoilerLock backend on loopback addresses. |
 | `content_scripts` (`bilibili.com/bangumi/play/*`, `/video/*`) | `MAIN` world 在播放器读取前拦截并过滤 `seg.so` 剧透弹幕；`ISOLATED` world 运行端侧推理、评论区与推荐标题防剧透遮罩，以及提供右下角进度核对与追番入口。 | `MAIN` world script filters prefetched `seg.so` protobuf danmaku streams before player rendering; `ISOLATED` world coordinates local classification, comment/recommendation blur masks, and watch-progress controls on Bilibili playback pages. |
@@ -57,7 +57,7 @@
 
 4. 🔒 隐私与本地优先承诺
    - 默认纯离线运行，无需 Python、无需 API Key、零遥测埋点。
-   - 绝不读取 B 站账号 Cookie，绝不上传弹幕原文或个人观看记录。
+   - 不读取 B 站账号 Cookie。片单默认保存在本机，可手动确认将条目编号、状态和集数写入浏览器同步存储，或只导出精简文件。
 ```
 
 ### 建议类目与隐私政策链接

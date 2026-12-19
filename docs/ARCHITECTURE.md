@@ -113,6 +113,8 @@ sequenceDiagram
 | 弹窗、片单和 `shelf.html#queue` | `WatchUpdates.dashboard` 合并分集、核对记录和 `WatchPlanner.calendar` | 只从已保存的地址续看。已核对但没有地址的集进入待补。排期按作品合并，手动排期优先 |
 | 片单编辑、看完与撤销 | `watch_worker.js` 持有片单锁后调用 `WatchShelf.editPatch` | 对发生变化的字段重新核对旧值。进度、状态、评分、短评校验后一次写入。撤销还要核对播放地址和位置 |
 | 批量导入 | `batch_page.js` 预览候选，后台按 Bangumi ID 再次去重 | 外部集数和状态存入 `watchNotes[key].reference`。不写入 `episodes`，不参与完成率或剧情解锁 |
+| 新番发现 | `seasons.js` 按开播日期分季，根据别名、评分和排期排序 | 本机离线运行，按条目 ID 去重。周播时刻按设备时区显示 |
+| 片单同步 | `transfers.js` 生成与复核差异，`transfer_worker.js` 在片单锁内核对预览 | `watchShelfTransfer` 单项快照，版本 1。最多 100 个 `[编号, 状态, 集号, 总数]` 数组。已有记录只写参考 |
 | 知识包中心、片单进入剧情档案 | `WatchShelf.dossierProgress` 根据包 ID 或唯一的精确匹配选取单条记录 | 从第 1 集连续核对，遇缺集或跳过即停。未看完和回看按 `at` 限制，不采用 `peak` 或最高集号。无法确认时从第 1 集 0 秒开始 |
 | 播放器进入剧情档案 | `OPEN_DOSSIER` 传入作品、集号和毫秒时间，或手动确认的集末 | 独立于片单。页面选集超出范围时需主动确认，搜索与导出只使用当前快照 |
 
@@ -124,9 +126,9 @@ sequenceDiagram
 
 | 权限类别 | 声明字段 | 最小用途与安全边界 |
 |---|---|---|
-| 必需扩展权限 | `storage`, `alarms` | 仅用于 `chrome.storage.local` 持久化本机数据，以及 `alarms` 定时核对本机追番日历。 |
+| 必需扩展权限 | `storage`, `alarms` | `chrome.storage.local` 保存本机数据，`alarms` 定时核对日历。手动快照使用限制在扩展可信上下文的 `chrome.storage.sync` |
 | 可选扩展权限 | `notifications`（默认关闭） | 仅用户显式开启桌面开播/更新提醒并授权后弹窗。 |
-| 可选宿主权限 | `https://api.bgm.tv/*`（默认关闭） | 仅主动点击 Bangumi 联网检索/补全时匿名发起（`credentials: "omit"`），不保存简介、封面图或分集标题。 |
+| 可选宿主权限 | `https://api.bgm.tv/*`（默认关闭） | 按需检索、补全、按作品刷新，或手动按用户名读取公开动画收藏。省略凭据，不保存用户名、简介、封面图或分集标题 |
 | 静态内容脚本域 | `https://www.bilibili.com/bangumi/play/*`, `https://www.bilibili.com/video/*` | 仅在用户主动播放的 B 站视频/番剧页内存内拦截 `seg.so` 与页面 DOM，**绝不读取 Cookie 或个人账号接口**。 |
 | 知识包更新与本地引擎域 | `https://raw.githubusercontent.com/*`, `http://127.0.0.1/*`, `http://localhost/*` | Hub 仅在用户点击「检查更新/安装」时拉取公开静态 JSON 并校验 `SHA-256`；本地端口仅在切换为「连接本地 Python 引擎」后访问。 |
 

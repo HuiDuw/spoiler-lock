@@ -1,0 +1,44 @@
+.syncSources {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.syncSources section {display:flex;flex-direction:column;gap:12px}
+.syncSources section:first-child {background:#123c36;border-color:#123c36;color:white}
+.syncSources section:first-child small {color:#bde5d5}
+.syncSources .row {justify-content:flex-start;margin-top:auto}
+.syncSources #previewSave {color:#173732;background:#ffa078;border-color:#ffa078}
+#removeSnapshot {background:transparent;color:white;border-color:#ffffff66}
+#syncView .row {flex-wrap:wrap;gap:8px}
+#syncView button,#syncView select,#syncView input {font-size:14px;padding:7px 10px}
+#collectionForm {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-top:auto}
+#collectionUser {min-width:0;cursor:text}
+.syncIntro,#transferHint {color:var(--muted);font-size:14px;margin-top:8px}
+.syncProgress {margin-top:16px;color:var(--teal)}
+.syncFiles {margin-top:14px;padding:12px 16px;font-size:14px}
+.syncFiles summary {cursor:pointer;color:var(--teal);font-weight:600}
+.syncFiles p {margin:9px 0;color:var(--muted)}
+.syncFiles .row {justify-content:flex-start}
+#transferStatus {overflow-wrap:anywhere}
+#transferStatus[data-error=true] {color:#a62f42}
+#syncPreview {margin-top:14px}
+.syncTools {margin:14px 0;font-size:14px}
+.syncTools label {margin-right:auto;cursor:pointer}
+.transferLine {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
+  padding:11px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere;cursor:pointer}
+.transferLine:has(:checked) {background:#eff9f2}
+.transferLine:has(:disabled) {cursor:default}
+.transferLine small {margin-top:2px;font-size:13px}
+.transferLine b {color:var(--teal);background:var(--mint);border-radius:8px;font-size:13px;padding:4px 8px}
+.transferLine[data-kind=conflict] b {color:#8c4b31;background:#ffeddf}
+.transferLine:is([data-kind=same],[data-kind=ambiguous]) b {color:var(--muted);background:var(--paper)}
+#collectionPager {margin-top:16px;font-size:14px}
+@media(max-width:860px) {
+  .syncSources {grid-template-columns:minmax(0,1fr)}
+  .syncSources section,#syncPreview {padding:16px}
+}
+@media(max-width:590px) {
+  .syncSources section {gap:8px;font-size:14px}
+  #collectionForm {grid-template-columns:minmax(0,1fr) auto}
+  #collectionUser {grid-column:1/-1;width:100%}
+  #syncView :is(button,input,select) {padding:6px 8px;font-size:13px}
+  #syncView h2 {font-size:17px}
+  .transferLine {padding:10px 0;gap:6px}
+  .transferLine small {font-size:12px}
+}

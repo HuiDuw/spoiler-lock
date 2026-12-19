@@ -77,6 +77,7 @@ async function saveWatchList(sender, action) {
   return watchLock(async () => {
     const {type,key} = action;
     const {watchList} = await chrome.storage.local.get({watchList:[]});
+    if (type === "transfer" && fromCenter) return transferShelf(action,watchList);
     if (type === "batchAdd") {
       if (!fromCenter) return {ok:false};
       const items = Array.isArray(action.items) ? action.items : [];

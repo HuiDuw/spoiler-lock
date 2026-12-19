@@ -45,7 +45,7 @@
   #seasonDays b {font-size:18px}
 }
 @media(max-width:590px) {
-  .views {justify-content:flex-start;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:2px 8px;margin-bottom:14px}
+  .views {justify-content:flex-start;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:2px 8px;margin-bottom:14px}
   .views a {padding:5px 2px;white-space:nowrap}
   .seasonTop {gap:5px}
   .seasonHero {padding:12px 14px;margin:12px 0 14px}

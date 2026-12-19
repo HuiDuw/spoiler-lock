@@ -7,12 +7,14 @@
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="shelf.css">
 <link rel="stylesheet" href="seasons.css">
+<link rel="stylesheet" href="transfer.css">
 <script defer src="shelf.js"></script>
 <script defer src="hub_core.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="updates.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="seasons.js"></script>
+<script defer src="transfers.js"></script>
 <script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
 <script defer src="updates_page.js"></script>
@@ -20,6 +22,7 @@
 <script defer src="shelf_views.js"></script>
 <script defer src="catalog_page.js"></script>
 <script defer src="seasons_page.js"></script>
+<script defer src="transfer_page.js"></script>
 <script defer src="batch_page.js"></script>
 </head>
 <body>
@@ -29,7 +32,7 @@
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
-    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
+    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a><a href="#sync">片单同步</a>
   </nav>
   <div role="status" id="notice"></div>
   <div id="libraryView">
@@ -81,7 +84,60 @@
       <div><b>03　自由调整</b><p>可以修正进度、设置作品偏好，或暂停和删除本地记录。</p></div>
     </div>
   </section>
-  <p class="fine">记录只保存在当前浏览器。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
+  <p class="fine">记录默认保存在当前浏览器。可手动<a href="#sync">同步片单</a>。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
+  </div>
+  <div id="syncView" hidden>
+    <h1>片单同步</h1>
+    <p class="syncIntro">手动预览，逐条选择。外部进度只作参考，不会解锁剧情或覆盖播放位置。</p>
+    <div class="syncSources">
+      <section>
+        <h2>浏览器快照</h2>
+        <p>在相同浏览器账号和扩展 ID 下传递片单。需要启用浏览器的扩展同步，未启用时仅存于本机。</p>
+        <small>仅写入时间、条目编号、状态和集号与总集数。可据此识别观看偏好。短评、评分、秒数和地址留在本机。</small>
+        <div class="row">
+          <button class="cta" id="previewSave">预览写入</button>
+          <button id="previewRead">读取快照</button>
+          <button id="removeSnapshot">清除快照</button>
+        </div>
+      </section>
+      <section>
+        <h2>Bangumi 公开收藏</h2>
+        <p>只读公开动画收藏。联网时会发送下方用户名、筛选和分页参数。每页最多 50 部。</p>
+        <form id="collectionForm" autocomplete="off">
+          <input id="collectionUser" type="text" maxlength="64" required placeholder="用户名或数字 UID" aria-label="Bangumi 用户名或数字 UID">
+          <select id="collectionType" aria-label="收藏类型">
+            <option value="0">全部状态</option><option value="3">在看</option><option value="1">想看</option>
+            <option value="2">看过</option><option value="4">搁置</option><option value="5">抛弃</option>
+          </select>
+          <button class="cta" id="fetchCollection">联网预览</button>
+        </form>
+        <small>设置用户名后请使用用户名。无需登录，不保存用户名、评论或评分。</small>
+      </section>
+    </div>
+    <details class="syncFiles">
+      <summary>设备之间无法同步？通过精简文件传递片单</summary>
+      <p>适合从源码加载或扩展 ID 不同的设备。文件字段与快照相同，仍包含私人观看偏好，请妥善保管。</p>
+      <div class="row">
+        <button id="exportLite">预览导出</button>
+        <button id="importLite">选择精简文件</button>
+        <input id="liteFile" type="file" accept=".json" hidden>
+      </div>
+    </details>
+    <div class="row syncProgress"><p id="transferStatus" role="status"></p><button id="cancelTransfer" hidden>取消读取</button></div>
+    <section id="syncPreview" hidden>
+      <div class="row"><h2 id="transferTitle"></h2><button id="discardTransfer">关闭预览</button></div>
+      <p id="transferHint"></p>
+      <div class="row syncTools">
+        <label><input type="checkbox" id="transferAll"> <span id="allLabel">选择本页新增</span></label>
+        <span id="transferCount" role="status"></span>
+        <button class="cta" id="applyTransfer" disabled>确认导入</button>
+      </div>
+      <div id="transferItems"></div>
+      <div class="row" id="collectionPager" hidden>
+        <button id="collectionPrev">上一页</button><span id="collectionPage"></span><button id="collectionNext">下一页</button>
+      </div>
+    </section>
+    <p class="fine">快照按已关联的 Bangumi 编号匹配。完整迁移播放地址、笔记、统计和分集进度，请在<a href="#library">我的追番</a>中导出并妥善保管本机备份。</p>
   </div>
   <div id="seasonView" hidden>
     <div class="row seasonTop">

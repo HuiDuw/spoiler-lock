@@ -84,6 +84,37 @@
     return json.data.filter(v => v?.type === 2 && !v.nsfw && idOK(v.id) && (clean(v.name_cn) || clean(v.name)))
       .slice(0,15).map(v => subject(v,list.find(r => r.item.id === v.id)?.item));
   }
+  // One explicit GET per page. Never keep the account name, comments, tags or cover URLs.
+  function collectionPath(username,type,offset) {
+    if (typeof username !== "string" || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(username))
+      throw Error("请填写 Bangumi 用户名或尚未设置用户名时的数字 UID");
+    if (![0,1,2,3,4,5].includes(type) || !Number.isSafeInteger(offset) || offset < 0)
+      throw Error("收藏筛选条件无效");
+    return `/v0/users/${encodeURIComponent(username)}/collections?subject_type=2&limit=50&offset=${offset}`+
+      (type ? "&type="+type : "");
+  }
+  async function collections(username,type,offset,lookup,signal) {
+    const json = await fetchJSON(collectionPath(username,type,offset),signal);
+    if (!Array.isArray(json?.data) || json.data.length > 50 || !Number.isSafeInteger(json.total) ||
+        json.total < 0 || json.offset !== offset) throw Error("收藏分页格式变化，请重新读取");
+    const items = [], seen = new Set();
+    for (const row of json.data) {
+      if (row?.private !== false || row.subject_type !== 2 || !idOK(row.subject_id) ||
+          ![1,2,3,4,5].includes(row.type) || (type && row.type !== type) ||
+          !Number.isInteger(row.ep_status) || row.ep_status < 0 || row.ep_status > 9999 ||
+          seen.has(row.subject_id)) continue;
+      const id = row.subject_id, local = lookup(id);
+      const raw = row.subject;
+      if (raw && (raw.id !== id || raw.type !== 2 || raw.nsfw)) continue;
+      if (!local && !(clean(raw?.name_cn) || clean(raw?.name))) continue;
+      const detail = raw && (clean(raw.name_cn) || clean(raw.name)) ? subject(raw,local) : local;
+      items.push({item:[id,row.type,row.ep_status,detail.eps],source:detail});
+      seen.add(id);
+    }
+    const end = offset+json.data.length;
+    return {items,skipped:json.data.length-items.length,total:json.total,offset,end,
+      next:json.data.length && end < json.total ? end : null};
+  }
   async function details(item,today,signal) {
     const raw = await fetchJSON("/v0/subjects/"+item.id,signal);
     if (raw?.id !== item.id) throw Error("返回条目不匹配");
@@ -381,7 +412,7 @@
   }
 
   root.AnimeCatalog = {
-    source, index, search, norm, online, details, suggestion, parseBatchLines,
+    source, index, search, norm, online, details, suggestion, parseBatchLines, collectionPath, collections,
     parseMalXml, parseCsvWatchlist, exportWatchlistMarkdown, trackedSubjects, MAX_IMPORT_BYTES, origin,
   };
 })(globalThis);

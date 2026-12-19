@@ -8,9 +8,9 @@
 
 ## 一、核心隐私原则（中文版）
 
-SpoilerLock 采用**本机优先（Local-First）与零服务器追踪**架构设计，不设账号体系、不含广告或分析埋点，也不向任何第三方出售或共享您的个人数据。
+SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析埋点，不出售个人数据。您可以按需启用下列外部服务。
 
-### 1. 本机存储的数据（仅保存于 `chrome.storage.local`）
+### 1. 本机存储的数据（`chrome.storage.local`）
 为实现追番记录与离线防剧透护盾，扩展仅在您的当前浏览器本地存储以下数据，您可随时在「我的追番」「设置弹窗」或「逐条纠错管理」中查看、导出 `v3` 备份、清空或卸载扩展彻底删除：
 1. **追番列表、评分手账与自定义屏蔽词（`watchList`, `watchStatuses`, `watchNotes`, `customKeywords`, `watchPlans`, `watchActivity`, `watchUpdates`）**：您**主动**加入追番的作品识别键、自定显示名、当前集号、播放秒数、观看状态（在看/待看/已看完/搁置/弃番）、本机评分与 200 字内私密短评、自定义作品/全局防剧透屏蔽词、每周日历排期、正片核对记录以及可选开启的近 30 天本机播放时长统计。仅保留受支持的 B 站播放路径及分 P 参数，绝不存储 B 站账号信息、剧透简介、封面 URL 或分集标题。
 2. **扩展偏好设置（`enabled`, `riskMode`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` 等）**：护盾界面与过滤策略选项。
@@ -23,7 +23,8 @@ SpoilerLock 采用**本机优先（Local-First）与零服务器追踪**架构�
 
 ### 2. 网络请求与权限边界（最小权限与按需授权）
 * **B 站页面（`https://www.bilibili.com/bangumi/play/*`, `https://www.bilibili.com/video/*`）**：内容脚本仅在浏览器本地内存中读取并过滤当前播放分段的 `seg.so` 弹幕、评论区及推荐标题 DOM；**不会读取 B 站登录 Cookie，不会查询 B 站个人追番/历史接口，也不会上传任何网页原文**。
-* **Bangumi 番组计划（`https://api.bgm.tv/*` — 可选权限 `optional_host_permissions`，默认关闭）**：仅当您主动点击「联网搜索 / 联网补全 / 立即刷新」或为特定作品手动开启每 6 小时自动刷新并授权该域名后发起匿名请求（`credentials: "omit"`, `redirect: "error"`），请求仅包含您输入的检索词或对应公开条目 ID 与分页参数，不携带任何身份凭据或播放历史。
+* **浏览器同步存储** `chrome.storage.sync` 仅在您主动确认写入快照后保存快照时间、所选 Bangumi 编号、状态、上次集号及总集数。这些数据可反映个人观看偏好。浏览器同步服务可能将其传送到同一账号和扩展 ID 的其他设备，取决于浏览器设置，包括日后开启同步。移除本机作品不会清除已有快照。请在「片单同步」中单独清除。精简文件包含相同字段，文件传递不使用浏览器同步服务。
+* **Bangumi 番组计划** `https://api.bgm.tv/*` 为可选权限。联网检索、补全和刷新发送搜索词或条目 ID 与分页参数。按作品开启自动刷新后约每 6 小时检查一次。手动预览公开收藏时会向 Bangumi 发送所填用户名或数字 UID、筛选和分页参数。扩展不保存用户名、收藏评论、评分或标签，只保存您确认的条目资料和状态、集数参考。请求使用 `credentials: "omit"` 和 `redirect: "error"`，不提交登录凭据或本机片单。
 * **桌面通知（`notifications` — 可选权限，默认关闭）**：仅在您主动开启某部作品的开播提醒或排期变动通知并授权后触发本机提醒弹窗。
 * **Knowledge Hub 知识包更新（`https://raw.githubusercontent.com/HuiDuw/spoiler-lock/*`）**：内置 4 部知识包与种子包均离线打包；仅当您手动在「知识包中心」点击「检查更新」或「安装在线包」时，才从固定仓库 `HuiDuw/spoiler-lock` 的 `main` 分支拉取公开知识包 JSON 并校验 SHA-256 哈希，请求不含您的浏览历史、搜索词或观看进度。
 * **本地 Python 引擎（`http://127.0.0.1/*`, `http://localhost/*`）**：默认完全关闭（扩展默认运行于纯浏览器离线模式）；仅当您手动切换为「连接本地 Python 引擎」时才与您本机运行的服务通信。
@@ -47,7 +48,8 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
    Seasonal discovery ranks the bundled index on device using titles, ratings, watch statuses and scheduled weekdays. Searches and ranking preferences stay local.
 2. **Bilibili Page Processing**: Content scripts process Bilibili danmaku (`seg.so`), comment threads, and recommendation titles strictly inside your local browser memory using bundled rules and the built-in `136 KB` INT8 TextCNN model. No Bilibili cookies are accessed and no page content is uploaded.
 3. **Optional Network Permissions (Opt-In Only)**:
-   * `https://api.bgm.tv/*` (`optional_host_permissions`): Requested only when you explicitly click online search/enrichment or enable per-title schedule refresh. Requests use `credentials: "omit"` and contain only search terms or public subject IDs. Descriptions, cover URLs, and episode titles are never persisted.
+   * Browser sync is optional. Confirming a snapshot stores its timestamp and selected Bangumi IDs, statuses, episode numbers and totals in `chrome.storage.sync`. The browser may transfer this viewing information to other devices when sync is enabled, even later. Remove the snapshot separately in the sync view. A portable file with the same fields is available without browser sync.
+   * `https://api.bgm.tv/*` is optional. Search and per-title refresh send queries, IDs and pagination parameters. Public collection previews send the entered username or UID, filters and pagination parameters on request. Requests omit credentials. The extension keeps only confirmed metadata and status or progress references. Usernames, collection comments, ratings and tags are discarded.
    * `notifications` (`optional_permissions`): Requested only when enabling local anime calendar or schedule-change reminders.
    * `https://raw.githubusercontent.com/HuiDuw/spoiler-lock/*`: Accessed only on explicit user action in Knowledge Hub ("Check updates" / "Install") to fetch SHA-256-verified, static JSON spoiler-pack data (never executable code).
    * `http://127.0.0.1/*` & `http://localhost/*`: Used only if a developer manually switches from the default offline mode to a self-hosted local Python backend.
