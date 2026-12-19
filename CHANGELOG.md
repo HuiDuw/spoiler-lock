@@ -6,7 +6,7 @@
 
 ---
 
-## [Unreleased · main]（基于 `v0.41.0`）
+## [0.50.0] · main 预览
 
 ### v0.50 · 追番助手
 
@@ -46,6 +46,7 @@
 
 ### 评测与基础设施
 
+- 扩展 ZIP 固定归档时间和文件权限，排除误放的个人片单、纠错与试用导出文件，方便逐文件核对本地和 CI 产物。
 - `eval/multi_anime_qa_cases.json` 扩充至 **24 作品 / 156 题**，模拟对抗中完整方案泄露 0 题。`eval/hybrid_retrieval_cases.json` 扩至 **16 作品 / 42 题**，`Recall@3 = 0.976`，`MRR@3 = 0.925`（纯 BM25 为 `0.893`），纳入 `eval/run_eval.py` 与 `pytest` 检查。
 - **三端装饰符反混淆对齐与 64 题回归**：`shield.py`、`textcnn_runtime.js`、`page_shield.js`、`eval/obfuscation_cases.json`（扩至 **64 题 6 组**）与 Studio 工具台同步新增 B 站装饰符 `★/♡/#/@/\` 夹心剥离（4/4 演示样本全一致）与 0 分歧门禁；`subtitles.py` 补充标签清洗后 `html.unescape()` 实体解码。
 - 播放页在跨集、切换作品或回拖时清除过期回答，支持问答和前情提要一键复制。开启 `offlineFallback` 后，本地服务断开或返回 5xx 时自动切换离线引擎。档案支持 Markdown 复制。片单增加 3 套屏蔽词预设、JSON 导出和 `canvas.toBlob` PNG 战报导出。

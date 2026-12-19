@@ -94,3 +94,25 @@ console.log('BROWSER_INT8_VERIFIED');
     zip_file = build_zip(tmp_path / "ext.zip")
     assert zip_file.exists()
     assert zip_file.stat().st_size < 1024 * 1024
+
+
+def test_extension_zip_is_repeatable_and_excludes_personal_exports(tmp_path):
+    import os
+    import zipfile
+
+    from scripts.build_extension_zip import build_zip
+
+    source = tmp_path / "extension"
+    source.mkdir()
+    file = source / "manifest.json"
+    file.write_bytes(b"{}")
+    for name in ("spoilerlock-list.private (1).json", "spoilerlock-watchlist.private.json",
+                 "spoilerlock-corrections.json", "spoilerlock-trial-2026.json"):
+        (source / name).write_bytes(b"private")
+    first = build_zip(tmp_path / "one.zip", source)
+    os.utime(file, (1700000000, 1700000000))
+    second = build_zip(tmp_path / "two.zip", source)
+    assert first.read_bytes() == second.read_bytes()
+    with zipfile.ZipFile(first) as bundle:
+        assert bundle.namelist() == ["manifest.json"]
+        assert bundle.read("manifest.json") == b"{}"

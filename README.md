@@ -2,7 +2,7 @@
 
 [![SpoilerLock CI](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml/badge.svg)](https://github.com/HuiDuw/spoiler-lock/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
-![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.41.0-brightgreen)
+![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.50.0-brightgreen)
 
 在 B 站追番时，SpoilerLock 会记住你主动加入的作品每集看到哪里。打开**追番助手**，就能接着看、核对待补正片、查看今天的排期。隔了几周忘了前情？有知识包的作品可以按连续观看进度回顾，跳过的内容仍然保密。扩展默认离线运行，播放时可开启弹幕和页面防剧透保护。
 
