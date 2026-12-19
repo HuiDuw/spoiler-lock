@@ -90,9 +90,15 @@
     $("assistantReason").textContent = reason;
     const actions = $("assistantActions");
     actions.replaceChildren();
-    if (latest) actions.append(queueLink(latest.done ? "重看本集 ↗" : "打开上次位置 ↗",link(latest,latest.done)));
-    actions.append(actionButton("管理进度",() => openEditor(row)));
-    if (!choice.pack) actions.append(nav("查找知识包","hub.html"));
+    if (latest) {
+      actions.append(queueLink(latest.done ? "重看本集 ↗" : "打开上次位置 ↗",link(latest,latest.done)),
+        actionButton("管理进度",() => openEditor(row)));
+      if (!choice.pack) actions.append(nav(choice.packId ? "核对知识包" : "查找知识包",
+        choice.packId ? "hub.html#"+encodeURIComponent(choice.packId) : "hub.html"));
+    } else {
+      actions.append(actionButton("关联进度",() => openCatalog(row)),
+        actionButton("设置排期",() => openPlan(row)),actionButton("管理待看",() => openEditor(row)));
+    }
     const next = A.windowFor(choice,Number(span.value));
     const samePack = live && next && view && next.pack === view.pack;
     const unchanged = samePack && next.episode === view.episode && next.ms === view.ms && next.from === view.from;

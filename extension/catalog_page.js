@@ -56,6 +56,36 @@ function updateBinding() {
   $("fillTotal").checked = !!canFill && (!row || isPending(row));
   $("applySubject").textContent = !row ? "加入待看" : isPending(row) ? "保存资料" : "确认关联";
   $("unbind").hidden = !target || isPending(target) || !bindingBefore;
+  updateAttachHint();
+}
+function updateAttachHint() {
+  const waiting = isPending(target);
+  const picked = rows.find(r => r.key === $("attach").value);
+  const message = picked ? `将关联《${picked.title}》第 ${picked.latest} 集的本机记录。请核对作品、季度和集序。` :
+    !waiting ? "" : $("attachBox").hidden ?
+      "还没有本机播放记录。在 B 站打开正片，点护盾中的「加入追番」，再回到这里选择记录。" :
+      "选择下方对应的播放记录，核对季度和集序后确认关联。未选择时只保留待看资料。";
+  $("attachHint").hidden = !message;
+  $("attachHint").textContent = message;
+}
+function refreshAttach() {
+  if (!catalog.open || !selectedItem || $("selectedItem").hidden || target && !isPending(target)) return;
+  const records = rows.filter(r => !isPending(r));
+  $("attachBox").hidden = !records.length;
+  const select = $("attach"), previous = select.value;
+  const options = [[isPending(target) ? "仅保存资料，不关联进度" : "仅加入待看，不关联进度",""],
+    ...records.map(r => [r.title+" · "+r.key,r.key])];
+  // Keep an explicit choice and any unsaved total checkbox during ordinary playback ticks.
+  if (options.length !== select.length || options.some(([text,key],i) =>
+    select[i].value !== key || select[i].text !== text)) {
+    select.replaceChildren(...options.map(([text,key]) => new Option(text,key)));
+    if (records.some(r => r.key === previous)) select.value = previous;
+    else if (previous) {
+      updateBinding();
+      statusText("所选记录已移除，请重新选择。");
+    }
+  }
+  updateAttachHint();
 }
 function chooseSubject(item) {
   selectedItem = item;
@@ -69,16 +99,13 @@ function chooseSubject(item) {
     "暂无可用的后续放送日期，可自行设置每周排期。";
   $("media").hidden = !item.media;
   if (item.media) $("media").href = "https://www.bilibili.com/bangumi/media/md"+item.media+"/";
-  const records = rows.filter(r => !WatchShelf.pending(r));
-  $("attachBox").hidden = (target && !isPending(target)) || !records.length;
-  const previous = $("attach").value;
-  $("attach").replaceChildren(new Option("仅加入待看，不关联进度",""),
-    ...records.map(r => new Option(r.title+" · "+r.key,r.key)));
-  if (records.some(r => r.key === previous)) $("attach").value = previous;
+  $("attachBox").hidden = true;
+  refreshAttach();
   updateBinding();
 }
 async function openCatalog(row = null) {
   target = row;
+  selectedItem = null;
   $("targetLabel").textContent = row ? (isPending(row) ? "待看 · " : "为此播放记录补全 · ")+row.title :
     "先加入待看，开始观看后再关联播放记录。";
   $("catalogTitle").textContent = row ? "番剧资料" : "搜番追番";
@@ -95,7 +122,7 @@ async function openCatalog(row = null) {
   const saved = sources[row?.key] || (id && (lookupIndex(id) || AnimeCatalog.source({id,title:row.title})));
   if (saved) {
     chooseSubject(saved);
-    statusText(isPending(row) ? "可关联已有的播放记录。请核对作品与季数。" : "修改搜索词可更换关联。");
+    statusText(isPending(row) ? "待看资料已保存在本机。" : "修改搜索词可更换关联。");
   } else localSearch();
 }
 async function network(detail) {
@@ -149,7 +176,12 @@ $("applySubject").onclick = async () => {
     catalog.close();
     $("search").value = "";
     $("tabs").firstElementChild.click();
-    notify("已保存《"+source.title+"》。可在追番日历中核对日期或设置提醒。");
+    if (key === pendingKey(source) && !target) offerPending(source.title);
+    else if (key !== pendingKey(source)) {
+      notify("已关联《"+source.title+"》的本机播放记录。");
+      if (!statuses[key] && $("assistantView").hidden)
+        $("notice").append(actionButton("查看回顾",() => openWatchAssistant(key)));
+    } else notify("已保存《"+source.title+"》的资料，仍为待看。");
   } catch (err) { statusText(err.message); }
   finally { $("applySubject").disabled = false; }
 };

@@ -288,6 +288,8 @@ async function saveWatchList(sender, action) {
         const item = AnimeCatalog.source(action.source);
         const pendingKey = "bgm:"+item.id;
         const pending = watchList.find(r => r.key === pendingKey);
+        if (!row && key === pendingKey && AnimeCatalog.trackedSubjects(watchList,watchSources).has(item.id))
+          throw Error("这部作品已有播放记录，请在片单中查看对应资料。");
         if (action.from && !watchList.some(r => r.key === action.from)) throw Error("原记录已移除，请刷新");
         if (!row && key !== pendingKey) throw Error("作品已移除，请刷新");
         if (row && WatchShelf.pending(row) && pendingKey !== key) throw Error("请先移除旧的待看条目");

@@ -33,7 +33,7 @@
       else if (!point) reason = skipped.includes(1) ? "第 1 集已跳过，回顾保持锁定。" : "缺少第 1 集的播放记录，回顾保持锁定。";
       else if (missing) reason = `第 ${missing} 集${skipped.includes(missing) ? "已跳过" :
         S.episode(row,missing) ? "仍按上次位置保护" : "缺少播放记录"}，后续剧情保持锁定。`;
-      return {row,pack,point,latest,gap,reason};
+      return {row,pack,point,latest,gap,reason,packId:id};
     });
   }
   function picks(board) {

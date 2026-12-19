@@ -99,12 +99,29 @@ $("sandboxInput")?.addEventListener("keydown", event => {
   }
 });
 
-const ratings = {good:"体验不错", over:"误拦偏多", miss:"漏了剧透", slow:"加载慢"};
+const {tasks,outcomes,ratings} = trial;
+for (const [task,label] of Object.entries(tasks)) {
+  const group = document.createElement("div");
+  group.setAttribute("role","group");
+  group.setAttribute("aria-label",label);
+  group.textContent = label;
+  for (const [value,name] of Object.entries(outcomes)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.task = task;
+    button.dataset.outcome = value;
+    button.textContent = name;
+    button.onclick = () => act("watch",button.getAttribute("aria-pressed") === "true" ? null : value,task);
+    group.append(button);
+  }
+  $("watchVotes").append(group);
+}
 function render() {
   const on = trial.active(state);
   $("begin").hidden = !!state;
   $("stop").hidden = !on;
   $("records").hidden = $("clear").hidden = $("export").hidden = !state;
+  $("watchRating").hidden = !on;
   $("phase").textContent = !state ? "默认关闭" : on ? "第 " + (trial.day()-state.start+1) + " 天" :
     state.enabled ? "试用已结束" : "已停止";
   if (!state) {
@@ -115,7 +132,8 @@ function render() {
   const {days} = trial.report(state);
   const today = days[trial.day()-state.start];
   const sum = key => days.reduce((n,r) => n+r[key],0);
-  $("totals").textContent = "有弹幕请求的天数 " + days.filter(r => r.segments).length +
+  $("totals").textContent = "填写追番评价 " + days.filter(r => Object.keys(r.watch || {}).length).length +
+    " / 7 天　·　有弹幕请求的天数 " + days.filter(r => r.segments).length +
     " / 7　·　处理 " + sum("total") + " 条　·　隐藏 " + sum("hidden") + " 条　·　未完成 " + sum("pending") + " 条";
   $("week").replaceChildren(...days.map(row => {
     const cell = document.createElement("div");
@@ -125,10 +143,18 @@ function render() {
     value.textContent = row.segments ? row.total + " 条" : "—";
     note.textContent = ratings[row.rating] || (row.segments ? "未评价" : "");
     cell.append(value, note);
+    for (const [task,outcome] of Object.entries(row.watch || {})) {
+      const item = document.createElement("small");
+      item.textContent = tasks[task]+" · "+outcomes[outcome];
+      cell.append(item);
+    }
     if (today === row && on) cell.className = "today";
     return cell;
   }));
   $("rating").hidden = !on || !today?.segments;
+  for (const button of $("watchVotes").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed",String(today?.watch?.[button.dataset.task] === button.dataset.outcome));
+  }
   for (const button of document.querySelectorAll("[data-rate]")) {
     button.setAttribute("aria-pressed", String(today?.rating === button.dataset.rate));
   }
@@ -139,15 +165,19 @@ async function refresh() {
   render();
 }
 
-async function act(type, value) {
+async function act(type, value, task) {
   $("notice").textContent = "";
   try {
-    const res = await chrome.runtime.sendMessage({type:"TRIAL", payload:{type, value}});
+    const res = await chrome.runtime.sendMessage({type:"TRIAL", payload:{type, value, task}});
     if (!res?.ok) throw new Error();
     await refresh();
     if (type === "rate") {
       $("notice").textContent = state?.days[trial.day()-state.start]?.rating === value ?
         "本次评价已保存在设备上。" : "当天尚无可评价的记录。";
+    } else if (type === "watch") {
+      const saved = state?.days?.[trial.day()-state.start]?.watch?.[task] ?? null;
+      $("notice").textContent = trial.active(state) && saved === value ?
+        tasks[task]+(value ? "评价已保存在本机。" : "评价已撤销。") : "试用状态已变化，请核对记录。";
     }
   } catch {
     $("notice").textContent = "操作失败，请重新打开本页。";

@@ -15,7 +15,7 @@ SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析�
 1. **追番列表、评分手账与自定义屏蔽词（`watchList`, `watchStatuses`, `watchNotes`, `customKeywords`, `watchPlans`, `watchActivity`, `watchUpdates`）**：您**主动**加入追番的作品识别键、自定显示名、当前集号、播放秒数、观看状态（在看/待看/已看完/搁置/弃番）、本机评分与 200 字内私密短评、自定义作品/全局防剧透屏蔽词、每周日历排期、正片核对记录以及可选开启的近 30 天本机播放时长统计。仅保留受支持的 B 站播放路径及分 P 参数，绝不存储 B 站账号信息、剧透简介、封面 URL 或分集标题。
 2. **扩展偏好设置（`enabled`, `riskMode`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` 等）**：护盾界面与过滤策略选项。
 3. **可选安装的知识包（`hubPacks`, `customPacks`, `hubCatalog`）**：您从知识包中心或本地 JSON 文件安装的时间切片规则数据。
-4. **可选反馈与纠错记录（`feedback`, `corrections`, `trial`）**：仅当您主动点击「反馈误拦/漏拦」或显式开启「通用模式 · 逐条纠错」并在预览确认后才保存在本机，永不自动上传至任何远程模型训练服务器。
+4. **可选反馈与纠错记录（`feedback`, `corrections`, `trial`）** 由您主动点击「反馈误拦/漏拦」，或开启「通用模式 · 逐条纠错」并在预览确认后保存在本机。另行开启[七天试用记录](TRIAL.md)后，本机会保存开始日、开关、每日弹幕计数及您手动填写的固定选项评价。试用导出仅含日序号、计数和评价，不含起始日期、作品或原文。可在使用指南停止或删除试用记录。以上数据均不会自动上传。
 
 「批量加番」在本机解析 TXT、MAL XML、CSV 和 TSV，使用随扩展提供的索引预览。确认添加后会保留选中的条目信息（`watchSources`）、评分、短评和外部状态及进度参考（`watchNotes.reference`）。原文件不会写入扩展存储。可在「管理」中清除参考或移出作品。「今日追番」和剧情档案直接读取本机记录，不会为生成列表或同步进度额外请求网络。
 
@@ -46,6 +46,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
 1. **Local storage**. SpoilerLock stores watchlists, episode positions, ratings, notes, keywords, schedules, optional 30-day viewing totals, preferences, and installed packs in `chrome.storage.local` by default. Optional transfers are described below. The extension collects no telemetry.
    TXT, MAL XML, CSV, and TSV imports are previewed on device using the bundled index. Only confirmed entries are saved, including selected catalog metadata (`watchSources`), ratings, notes and imported progress or status (`watchNotes.reference`). The original file is not stored. You can clear the reference or remove the entry. The daily queue and dossier use local records. Exported JSON and Markdown files may contain private notes and viewing history and remain on disk after removal.
    Seasonal discovery ranks the bundled index on device using titles, ratings, watch statuses and scheduled weekdays. Searches and ranking preferences stay local.
+   The optional seven-day trial stores a local start day, switch, daily comment counts and voluntary fixed-choice ratings of watch tasks and filtering. Manual exports omit calendar dates, titles, free text and identifiers. Users can stop or delete the trial from the guide. Nothing is submitted automatically.
 2. **Bilibili page processing**. By default, content scripts process danmaku, comments and recommendation titles in the browser using bundled rules and the INT8 TextCNN model. The extension does not access Bilibili cookies or personal history APIs.
 3. **Optional Network Permissions (Opt-In Only)**:
    * Browser sync is optional. Confirming a snapshot stores its timestamp and selected Bangumi IDs, statuses, episode numbers and totals in `chrome.storage.sync`. The browser may transfer this viewing information to other devices when sync is enabled, even later. Remove the snapshot separately in the sync view. A portable file with the same fields is available without browser sync.

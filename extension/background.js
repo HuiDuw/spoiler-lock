@@ -128,7 +128,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "TRIAL") {
       const fromGuide = sender.url?.split("#")[0] === chrome.runtime.getURL("start.html");
       const action = message.payload;
-      if (action?.type === "segment" ? !sender.tab || fromGuide : !fromGuide) {
+      const fromPlayer = sender.tab && sender.url?.startsWith("https://www.bilibili.com/");
+      if (action?.type === "segment" ? !fromPlayer :
+          !fromGuide || !["watch","rate","start","stop","clear"].includes(action?.type)) {
         sendResponse({ok:false});
         return;
       }

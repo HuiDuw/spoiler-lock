@@ -6,6 +6,18 @@ let resumeByKey = new Map();
 const policies = {protect:"保护优先", balanced:"平衡", off:"基础"};
 const statusNames = {hold:"搁置", dropped:"弃番"};
 const notify = text => { $("notice").textContent = text; };
+function offerPending(title) {
+  notify(`已把《${title}》加入待看。`);
+  $("notice").append(actionButton("查看待看",showPending));
+}
+function showPending() {
+  $("search").value = "";
+  const tab = document.querySelector('[data-filter="pending"]');
+  tab.click();
+  if ($("libraryView").hidden) window.addEventListener("hashchange",() => tab.focus(),{once:true});
+  else tab.focus();
+  location.hash = "#library";
+}
 function node(tag, text, cls) {
   const element = document.createElement(tag);
   if (text) element.textContent = text;
@@ -79,6 +91,9 @@ function renderLibrary(board) {
   ].filter(Boolean).map(label => node("span",label)));
   const go = $("continue");
   go.target = "_self";
+  go.onclick = null;
+  $("findAnime").hidden = !!first || !!rows.length && !report.pending;
+  $("libraryView").querySelector(".filters").hidden = !rows.length;
   if (pick) {
     const ep = pick.episode, latest = episode(first);
     $("kicker").textContent = "继续观看　/　" + (first.active ? "本机记录" : "记录已暂停");
@@ -105,11 +120,11 @@ function renderLibrary(board) {
     $("kicker").textContent = "本机追番";
     $("headline").textContent = report.pending ? "有 "+report.pending+" 部作品待看" :
       rows.length ? "暂时没有在追的作品" : "从喜欢的第一部开始";
-    $("detail").textContent = report.pending ? "在 B 站播放页加入追番后，点击下方「关联进度」以合并记录。" :
-      rows.length ? "可以在作品的「管理」中恢复追番。" : "点击「搜番追番」加入待看，或从 B 站正片开始记录。";
-    go.href = "https://www.bilibili.com/anime/";
-    go.target = "_blank";
-    go.textContent = "去 B 站找番 ↗";
+    $("detail").textContent = report.pending ? "在 B 站正片的护盾中点击「加入追番」，再回到待看卡片「关联进度」。" :
+      rows.length ? "可以在作品的「管理」中恢复追番。" : "先从本地番表挑一部加入待看，或在 B 站正片的护盾中点击「加入追番」。";
+    go.href = report.pending ? "#library" : "#season";
+    go.textContent = report.pending ? "查看待看 →" : "逛逛新番 →";
+    if (report.pending) go.onclick = event => { event.preventDefault(); showPending(); };
   }
   render();
 }

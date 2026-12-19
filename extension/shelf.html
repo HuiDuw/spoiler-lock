@@ -53,9 +53,10 @@
     <div class="hero-copy">
       <div id="kicker">本机追番</div>
       <h2 id="headline">从喜欢的第一部开始</h2>
-      <p id="detail">打开 B 站正片，展开页面下角的护盾，点击「加入追番」。</p>
+      <p id="detail">先从本地番表挑一部加入待看，或在 B 站正片的护盾中点击「加入追番」。</p>
       <div class="row hero-links">
-        <a id="continue" href="https://www.bilibili.com/anime/" target="_blank" rel="noreferrer">去 B 站找番 ↗</a>
+        <a id="continue" href="#season" rel="noreferrer">逛逛新番 →</a>
+        <a id="findAnime" href="https://www.bilibili.com/anime/" target="_blank" rel="noreferrer">去 B 站找番 ↗</a>
         <button id="manage" hidden>管理进度</button>
       </div>
     </div>
@@ -84,9 +85,9 @@
   <section id="empty">
     <h2>每一部，按自己的节奏看</h2>
     <div class="steps">
-      <div><b>01　主动加入</b><p>仅记录自己选择的作品，关闭弹幕护盾也能追番。</p></div>
-      <div><b>02　随时续看</b><p>每集单独记录，重看会保留最远位置，跳集不会补标已看完。</p></div>
-      <div><b>03　自由调整</b><p>可以修正进度、设置作品偏好，或暂停和删除本地记录。</p></div>
+      <div><b>01　挑一部待看</b><p>知道番名就点「搜番追番」，也可以按季度挑选。加入待看后就能设置每周排期。</p></div>
+      <div><b>02　记下播放位置</b><p>在 B 站正片的护盾中点击「加入追番」，回到待看卡片点「关联进度」，核对季数后确认。</p></div>
+      <div><b>03　下次接着看</b><p>从「今日追番」续看。有对应知识包时，点「回顾」查看连续进度内的剧情。</p></div>
     </div>
   </section>
   <p class="fine">记录默认保存在当前浏览器。可手动<a href="#sync">同步片单</a>。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
@@ -146,6 +147,7 @@
         </div>
       </div>
     </div>
+    <p class="fine"><a href="start.html#trial" target="_blank">评价追番体验 ↗</a>　可选的七天本机记录，按天填写，不会自动上传。</p>
   </div>
   <div id="syncView" hidden>
     <h1>片单同步</h1>
@@ -334,7 +336,8 @@
   <div id="selectedItem" hidden>
     <div class="row"><div><h3 id="subjectTitle"></h3><small id="subjectInfo"></small></div><button id="fetchSubject">联网补全</button></div>
     <p class="suggestion" id="suggested"></p>
-    <label id="attachBox">关联本机播放记录<select id="attach"></select></label>
+    <p id="attachHint" role="status" hidden></p>
+    <label id="attachBox">关联本机播放记录<select id="attach" aria-describedby="attachHint"></select></label>
     <label class="check" id="fillBox"><input type="checkbox" id="fillTotal">采用该季的总集数</label>
     <div class="row choiceActions"><a id="media" target="_blank" rel="noreferrer" hidden>去 B 站核对 ↗</a>
       <button id="unbind">解除关联</button><button class="cta" id="applySubject">加入待看</button>

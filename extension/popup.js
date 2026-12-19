@@ -127,8 +127,10 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
     "设置追番日历和更新提醒 ↗";
   const first = resume[0];
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
+  el("pickFirst").hidden = !!rows.length;
   el("shelfHint").hidden = !!first || !!missing;
-  el("shelfHint").textContent = rows.length ? "暂无可续看的集数，可在追番中心管理。" : "在播放页护盾点击「加入追番」，下次从这里续看。";
+  el("shelfHint").textContent = report.pending ? "播放页加入追番后，回到待看卡片关联进度。" :
+    rows.length ? "暂无可续看的集数，可在追番中心管理。" : "也可以在播放页护盾点击「加入追番」，下次从这里续看。";
   const link = el("lastShow");
   link.hidden = !first;
   if (!first) {

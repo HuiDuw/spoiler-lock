@@ -53,7 +53,8 @@ globalThis.drawSeason = (() => {
       add.disabled = true;
       try {
         const result = await commit({type:"batchAdd",items:[{source:item}]});
-        notify(result.added ? `已把《${item.title}》加入待看。` : "片单已满或这部作品已加入，请核对片单。");
+        if (result.added) offerPending(item.title);
+        else notify("片单已满或这部作品已加入，请核对片单。");
       } catch (err) { notify(err.message); }
       finally { busy = false; add.disabled = saved; }
     });

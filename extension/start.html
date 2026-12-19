@@ -23,7 +23,8 @@
     <div>
       <div class="eyebrow">01　/　追番与离线防护</div>
       <h1>记住追到哪里，<br>保留下一集的惊喜<span>。</span></h1>
-      <p>从播放页加入追番，在本机按集续看。弹幕护盾可以独立开关，先用三条虚构弹幕试试不同策略。</p>
+      <p>先从季度番表挑一部待看，或直接从播放页开始记录。弹幕护盾可以独立开关，试试三条虚构弹幕的效果。</p>
+      <div class="row launch"><a href="shelf.html#season">逛逛新番 →</a><a href="shelf.html#assistant">打开追番助手 →</a></div>
     </div>
     <section class="demo">
       <div class="row"><b>第 3 集 · 模拟播放</b><span id="engine" role="status">加载离线模型…</span></div>
@@ -67,13 +68,18 @@
   <section id="trial">
     <div class="eyebrow">03　/　可选体验</div>
     <div class="row"><h2>七天试用记录</h2><span id="phase"></span></div>
-    <p>从开启当日算起，连续七个本地自然日。只在本机按天汇总弹幕分段数、处理量、隐藏量、未完成量和自选评价。不会记录作品、账号、网址或原文，也不会上传。</p>
+    <p>开启后连续七个本地自然日，按天汇总弹幕分段数、处理量、隐藏量、未完成量和自选评价。追番体验由你填写。试用记录不含作品、账号、网址或原文，不会自动上传。</p>
     <div id="records" hidden>
       <div id="totals"></div>
       <div id="week"></div>
       <small>统计包含预取和重复请求。未完成的弹幕可能已按超时设置隐藏。数字不能衡量观看时长或判断准确率。</small>
+      <fieldset id="watchRating" hidden>
+        <legend>今天追番顺利吗？</legend>
+        <small>只评试过的功能。每项当天保留最后一次选择，再点已选项可撤销。</small>
+        <div id="watchVotes"></div>
+      </fieldset>
       <div id="rating" hidden>
-        <b>今天看得怎么样？</b>
+        <b>今天的弹幕防护怎么样？</b>
         <div id="votes" class="row">
           <button data-rate="good">体验不错</button><button data-rate="over">误拦偏多</button>
           <button data-rate="miss">漏了剧透</button><button data-rate="slow">加载慢</button>

@@ -17,6 +17,9 @@ h2 {font-size:20px}
 .hero-links {margin-top:24px;justify-content:flex-start}
 #continue {padding:10px 20px;background:#ff956d;color:#212f2b;border-radius:10px;font-weight:700}
 #manage {background:transparent;color:white;border-color:#6c9286}
+#findAnime {color:#dbf9ea;font-size:14px}
+#notice {overflow-wrap:anywhere}
+#notice button {margin-left:8px;padding:4px 10px;font-size:13px}
 .filters {margin:26px 0 14px;flex-wrap:wrap}
 #tabs {gap:4px;flex-wrap:wrap}
 #tabs button {background:none;border-color:transparent;font-size:14px;color:var(--muted);padding:6px 10px}
@@ -177,7 +180,8 @@ dialog a,dialog button {font-size:14px}
 #media {margin-right:auto}
 .suggestion {font-size:13px;color:var(--teal);background:var(--mint);padding:10px 12px;border-radius:9px;margin:12px 0}
 #catalog .credit {border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
-#attach {width:100%}
+#attach {width:100%;text-overflow:ellipsis}
+#attachHint {font-size:13px;color:#78512c;line-height:1.6;margin:10px 0}
 #cards .bound {color:var(--teal);font-size:12px}
 @media(max-width:930px) {
   article {grid-template-columns:48px minmax(0,1fr) minmax(120px,1fr);gap:12px}

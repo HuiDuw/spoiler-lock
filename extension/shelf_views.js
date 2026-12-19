@@ -286,6 +286,7 @@ function load(data) {
     if ("customPacks" in data) customPacks = data.customPacks || {};
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
+    if ("watchList" in data) globalThis.refreshAttach?.();
     display();
   } catch { notify("无法读取追番记录，请检查本地数据。"); }
 }
