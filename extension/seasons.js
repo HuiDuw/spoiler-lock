@@ -9,8 +9,10 @@
   const votes = ["like","avoid"];
   const pageSize = 18;
   const quarter = date => date.getFullYear()*4 + Math.floor(date.getMonth()/3);
+  const sourceQuarter = day => Number(day.slice(0,4))*4 + Math.floor((Number(day.slice(5,7))-1)/3);
   const name = id => `${Math.floor(id/4)} 年 ${labels[id%4]}`;
   const pad = n => String(n).padStart(2,"0");
+  const localDay = date => `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
   const stem = title => norm(title).replace(/(?:第(?:\d{1,2}|[一二三四五六七八九十])[季期部]|\d{1,2}期|\d{1,2}(?:st|nd|rd|th)season)$/u,"");
   // Only explicit choices are persisted. No titles, queries, clicks or viewing history.
   function preferences(raw) {
@@ -79,11 +81,12 @@
       names.set(item.id,entry.names);
       items.set(item.id,item);
       if (!item.start) continue;
-      // The snapshot stores a date (no time) for the start. Only weekly is an instant.
-      const id = quarter(new Date(item.start+"T12:00"));
+      // Keep source quarters stable even if the premiere lands in another local month.
+      const id = sourceQuarter(item.start);
+      const startDay = entry.premiere ? localDay(new Date(entry.premiere)) : item.start;
       const when = item.weekly ? new Date(item.weekly) : null;
       if (!seasons.has(id)) seasons.set(id,[]);
-      seasons.get(id).push({item, names:entry.names, genres:topics.get(item.id) || [], weekday:when?.getDay() ?? -1,
+      seasons.get(id).push({item,startDay,names:entry.names,genres:topics.get(item.id) || [],weekday:when?.getDay() ?? -1,
         time:when ? pad(when.getHours())+":"+pad(when.getMinutes()) : ""});
     }
     return {seasons,names,items,topics,ids:[...seasons.keys()].sort((a,b) => b-a)};
@@ -193,19 +196,19 @@
         if (score) interests++;
       }
       // Compare calendar dates without favouring tomorrow over yesterday in the evening.
-      const distance = Math.abs(Date.parse(item.start) - Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+      const distance = Math.abs(Date.parse(entry.startDay) - Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
       results.push({...entry,saved,score,reasons,distance,vote});
     }
     results.sort((a,b) => {
       if (sort === "name") return a.item.title.localeCompare(b.item.title,"zh-CN") || a.item.id-b.item.id;
       if (sort === "match" && (a.score !== b.score || a.distance !== b.distance))
         return b.score-a.score || a.distance-b.distance;
-      return a.item.start.localeCompare(b.item.start) || a.item.id-b.item.id;
+      return a.startDay.localeCompare(b.startDay) || a.item.id-b.item.id;
     });
     return {counts,results:sort === "match" && !q ? diversify(results) : results,
       owned,available,unknown,interests,dismissed,tagged,genreCounts};
   }
-  const api = {quarter,name,prepare,browse,genres,genreIndex,preferences,change,count,pageSize};
+  const api = {quarter,sourceQuarter,name,prepare,browse,genres,genreIndex,preferences,change,count,pageSize};
   root.WatchSeasons = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

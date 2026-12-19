@@ -18,7 +18,11 @@ def clean(name):
 def moment(value):
     if not value:
         return ""
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    # A date or a wall clock without an offset must not inherit the build machine's zone.
+    if parsed.tzinfo is None:
+        return parsed.date().isoformat()
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
 def build(raw):
@@ -36,14 +40,18 @@ def build(raw):
         aliases = list(dict.fromkeys(name for t in titles if (name := clean(t))))
         if not aliases:
             continue
-        weekly = re.fullmatch(r"R/([^/]+)/P7D", item.get("broadcast", ""))
+        weekly = re.fullmatch(r"R/([^/]+)/P7D", item.get("broadcast") or "")
+        first_week = moment(weekly[1]) if weekly else ""
         start = moment(item.get("begin"))
         # These refer to the original broadcast, not to availability on a streaming platform.
         if sid in rows:
             rows[sid][1] = list(dict.fromkeys(rows[sid][1] + aliases))
             continue
         rows[sid] = [sid, aliases, start[:10], int(sites.get("bilibili", 0)),
-                     moment(weekly[1]) if weekly else "", moment(item.get("end"))[:10]]
+                     first_week if "T" in first_week else "", moment(item.get("end"))[:10]]
+        # Optional UTC clock for column 3. A series may switch weekly slots after its premiere.
+        if "T" in start:
+            rows[sid].append(start[11:16])
     return {"source": "bangumi-data", "license": "CC BY 4.0",
             "sha256": hashlib.sha256(raw).hexdigest(),
             "items": sorted(rows.values(), key=lambda r: (r[2], r[0]), reverse=True)}
@@ -52,9 +60,15 @@ def build(raw):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--check", action="store_true", help="Compare the snapshot with the bundled index without writing")
     args = parser.parse_args()
     data = build(args.snapshot.read_bytes())
     if not data["items"]:
         raise ValueError("No usable series")
-    DEST.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+    if args.check:
+        if DEST.read_text(encoding="utf-8") != text:
+            raise SystemExit("番表与快照不一致，请核对来源后重新生成 anime_index.json")
+    else:
+        DEST.write_text(text, encoding="utf-8", newline="\n")
     print(len(data["items"]), "series", DEST.stat().st_size, "bytes")

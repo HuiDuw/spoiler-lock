@@ -5,7 +5,30 @@ import subprocess
 
 import pytest
 
+from scripts.build_anime_index import build
 from spoiler_lock.config import PROJECT_ROOT
+
+
+def test_index_keeps_offset_aware_premieres_independent_of_weekly_slots():
+    def work(sid, start, weekly=None):
+        return {"type": "tv", "title": "Show", "sites": [{"site": "bangumi", "id": str(sid)}],
+                "begin": start, "broadcast": weekly}
+
+    raw = {"items": [
+        work(1, "2026-04-01T00:30:00+08:00", "R/2026-04-04T23:00:00+09:00/P7D"),
+        work(2, "2026-04-01", "R/2026-04-05/P7D"),
+        work(3, "2026-04-01T01:30:00"),
+        work(4, "2026-01-01T00:00:00.000Z"),
+        work(5, None, "R/2026-04-02T03:00Z/P7D"),
+    ]}
+    by_id = {row[0]: row[2:] for row in build(json.dumps(raw).encode())["items"]}
+    assert by_id == {
+        1: ["2026-03-31", 0, "2026-04-04T14:00Z", "", "16:30"],
+        2: ["2026-04-01", 0, "", ""],
+        3: ["2026-04-01", 0, "", ""],
+        4: ["2026-01-01", 0, "", "", "00:00"],
+        5: ["", 0, "2026-04-02T03:00Z", ""],
+    }
 
 
 def test_anime_index_and_broadcast_dates():

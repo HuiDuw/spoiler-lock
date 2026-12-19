@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本** `v0.51.0` · **Knowledge Hub** `r14 (36 部作品)` · **扩展包** 757.7 KiB / 1024 KiB (74.0%)
+> **版本** `v0.51.0` · **Knowledge Hub** `r14 (36 部作品)` · **扩展包** 770.8 KiB / 1024 KiB (75.3%)
 
 ---
 
@@ -37,15 +37,15 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.2696 | 0.2496 | 0.4335 | 0.7193 | 3705.1 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2303 | 0.0554 | 1.0587 | 1.73 | 4334.2 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.273 | 0.2586 | 0.4255 | 0.6767 | 3659.8 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2295 | 0.0562 | 1.1781 | 1.4633 | 4349.4 |
 
 ### SQLite `TemporalStore` 冷启动与增量导入（WAL + SHA-256 指纹跳过）
 
 | 导入阶段 | 知识包数量 | 实测耗时 (ms) | 相对加速比 |
 |---|---|---|---|
-| 首次冷导入 (`executemany` 批量入库) | 36 | 232.06 | 1.0x |
-| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | 36 | 49.86 | 4.65x |
+| 首次冷导入 (`executemany` 批量入库) | 36 | 1070.18 | 1.0x |
+| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | 36 | 241.67 | 4.43x |
 
 ---
 
@@ -53,12 +53,12 @@
 
 | 产物 / 内置资产路径 | 实测大小 (KiB) | 说明 |
 |---|---|---|
-| `dist/spoiler-lock-extension.zip` | **757.7** | 扩展分发包，占 1 MiB 预算 **74.0%** |
+| `dist/spoiler-lock-extension.zip` | **770.8** | 扩展分发包，占 1 MiB 预算 **75.3%** |
 | `extension/assets/textcnn_int8.bin` | 133.2 | 端侧离线 INT8 TextCNN 量化权重 |
 | `extension/assets/packs_bundle.json` | 73.6 | 默认离线内置知识包 |
 | `extension/assets/registry.json` | 16.3 | Hub r14 全量 36 部目录元数据与校验和 |
 | `extension/assets/pack_coverage.json` | 2.6 | 按包摘要索引的剧情事实集数 |
-| `extension/assets/anime_index.json` | 886.7 | 离线番剧检索索引 |
+| `extension/assets/anime_index.json` | 934.5 | 离线番剧检索索引 |
 | `extension/assets/anime_genres.json` | 62.9 | 按 Bangumi 编号关联的 Wikidata 题材与补录标签 |
 
 ---

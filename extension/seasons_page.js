@@ -69,7 +69,7 @@ globalThis.drawSeason = (() => {
     panel.close();
     $("seasonQuery").value = String(item.id);
     $("seasonHide").checked = false;
-    select(seasons.quarter(new Date(item.start+"T12:00")));
+    select(seasons.sourceQuarter(item.start));
     grid.querySelector(`[data-subject="${item.id}"] button`)?.focus();
   }
   function chip(field,id,label) {
@@ -184,11 +184,11 @@ globalThis.drawSeason = (() => {
     el.setAttribute("aria-pressed",String(id === selectedDay));
     return el;
   }
-  function renderCard({item,weekday,time,saved,reasons,genres,vote:current}) {
+  function renderCard({item,startDay,weekday,time,saved,reasons,genres,vote:current}) {
     const el = node("article",null,"seasonCard");
-    const date = item.start.slice(5).replace("-"," / ");
+    const date = startDay.slice(0,4) === item.start.slice(0,4) ? startDay.slice(5).replace("-"," / ") : startDay;
     const meta = node("div",null,"row");
-    meta.append(node("strong",date+" 开播"),node("span",time ? days[weekday]+" "+time : "周播时间待定"));
+    meta.append(node("strong",date+" 开播"),node("span",time ? "每"+days[weekday]+" "+time : "周播时间待定"));
     el.append(meta,node("h2",item.title));
     if (item.original && item.original !== item.title) el.append(node("small",item.original));
     if (genres.length) {

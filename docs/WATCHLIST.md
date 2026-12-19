@@ -62,7 +62,9 @@
 | 2027 年冬季 | 2 | 31 | 33 / 34 |
 | 全部季度 | 1,703 | 101 | 1,804 / 6,111（29.5%） |
 
-季度按离线索引中的开播日期划分，缺少日期的作品仍可在「搜番追番」中查找。周播时刻按设备时区显示，缺失时归入「待定」。延期、特番和平台上架时间请另行核对。
+季度按离线番表的原始开播日期划分，跨时区找回标记时仍在同一季度。有明确首播时刻时，卡片、开播排序和距今天的天数都按设备时区计算，跨年会显示完整年份。只有日期时保留原日，缺少日期的作品仍可在「搜番追番」中查找。
+
+卡片右侧的「每周」表示常规放送时段，首播可能另有安排。周播时刻也按设备时区显示，缺失时归入「待定」。例如《无脑魔女》在番表中首播于 2026 年 10 月 15 日 16:00 UTC，在北京会显示 10 月 16 日开播，每周五 00:00。延期、特番和平台上架时间请另行核对。手动排期和 Bangumi 的全天日期不随首播时刻变化。
 
 ## 搜番、待看和关联进度
 
@@ -114,7 +116,7 @@
 
 ## 数据来源与权限
 
-索引由 [bangumi-data](https://github.com/bangumi-data/bangumi-data) 的 [dist/data.json](https://raw.githubusercontent.com/bangumi-data/bangumi-data/master/dist/data.json) 改编，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。2026-12-13 使用的快照摘要保存在 `extension/assets/anime_index.json` 的 `sha256` 字段。索引筛选有 Bangumi ID 的 TV 和网络动画，按条目合并名称，提取可用的 B 站媒体 ID、开播日期、周播周期和结束日期。维护者可下载快照后运行 `python scripts/build_anime_index.py path/to/data.json` 重建。扩展不在运行时下载索引。
+索引由 [bangumi-data](https://github.com/bangumi-data/bangumi-data) 的 [dist/data.json 固定快照](https://raw.githubusercontent.com/bangumi-data/bangumi-data/111b53de5a5848552bb87ee8cd3f5229317e5fd4/dist/data.json) 改编，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。原始文件摘要保存在 `extension/assets/anime_index.json` 的 `sha256` 字段。索引筛选有 Bangumi ID 的 TV 和网络动画，按条目合并名称，提取可用的 B 站媒体 ID、开播日期、周播周期和结束日期。有时区的 `begin` 另存 UTC 时分作为可选第七列，与原始日期配对。旧版六列索引继续可用。维护者可下载快照后运行 `python scripts/build_anime_index.py path/to/data.json --check` 比对，去掉 `--check` 重建。扩展不在运行时下载索引。
 
 题材的第一份来源是 [Wikidata 的结构化数据](https://www.wikidata.org/wiki/Wikidata:Licensing)（CC0）。维护者可在 [Wikidata Query Service](https://query.wikidata.org/) 运行下列查询，将结果下载为 SPARQL JSON 后执行 `python scripts/build_anime_genres.py path/to/results.json`。
 

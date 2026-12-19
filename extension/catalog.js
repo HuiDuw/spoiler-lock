@@ -28,10 +28,13 @@
         .sort((a,b) => a.day.localeCompare(b.day)).slice(0,100)};
   }
   function index(items) {
-    return items.map(([id,names,start,media,weekly,end]) => ({
-      item:source({id,title:names[0],original:names[1],start,media,weekly,end}),
-      names:names.map(norm)
-    }));
+    return items.map(([id,names,start,media,weekly,end,clock]) => {
+      const item = source({id,title:names[0],original:names[1],start,media,weekly,end});
+      // Keep precise premiere metadata in the offline index, out of saved sources and all-day dates.
+      const premiere = item.start && typeof clock === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock)
+        ? item.start+"T"+clock+"Z" : "";
+      return {item,names:names.map(norm),premiere};
+    });
   }
   function searchGroups(list,query) {
     const q = norm(query);

@@ -94,6 +94,78 @@ def test_local_season_ordering_is_explainable_and_non_destructive():
         subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, env={**os.environ, "TZ": zone}, check=True)
 
 
+def test_local_premiere_dates_sort_within_fixed_source_quarters():
+    script = r"""
+    const assert = require("node:assert/strict");
+    require("./extension/catalog");
+    const S = require("./extension/seasons");
+    const east = process.env.TZ === "Asia/Shanghai";
+    const rows = [
+      [1,["月末首播"],"2026-03-31",0,"2026-04-04T14:00Z","","16:30"],
+      [2,["旧版日期"],"2026-03-31",0,"2026-03-31T16:30Z",""],
+      [3,["跨年"],"2026-01-01",0,"","","00:30"],
+      [4,["无效时刻"],"2026-02-28",0,"","","24:01"],
+      [5,["未定"],"",0,"2026-03-01T16:30Z","","16:30"],
+      [6,["次月"],"2026-02-28",0,"","","16:00"],
+      [7,["无周播"],"2026-03-01",0,"","","03:00"]
+    ];
+    const index = AnimeCatalog.index(rows), catalog = S.prepare(index);
+    const now = new Date(2026,2,31,23,58), season = S.quarter(now);
+    const browse = sort => S.browse(catalog,{rows:[]},{season,now,sort}).results;
+    const list = browse("match");
+    const entry = id => list.find(r=>r.item.id===id);
+    assert.equal(list.length,6);
+    assert.equal(entry(1).startDay,east ? "2026-04-01" : "2026-03-31");
+    assert.equal(entry(1).weekday,6);
+    assert.equal(entry(1).time,east ? "22:00" : "07:00");
+    assert.equal(entry(1).distance,east ? 86400000 : 0);
+    assert.equal(entry(2).startDay,"2026-03-31");
+    assert.equal(entry(3).startDay,east ? "2026-01-01" : "2025-12-31");
+    assert.equal(entry(4).startDay,"2026-02-28");
+    assert.equal(entry(6).startDay,east ? "2026-03-01" : "2026-02-28");
+    assert.equal(entry(7).startDay,east ? "2026-03-01" : "2026-02-28");
+    assert.equal(entry(7).weekday,-1);
+    assert.equal(list[0].item.id,east ? 2 : 1);
+    assert.equal(browse("date").at(-1).item.id,east ? 1 : 2);
+    for (const row of list) {
+      assert.equal(S.sourceQuarter(row.item.start),season);
+      assert.equal(row.item.start,rows[row.item.id-1][2]);
+      assert.ok(!("premiere" in row.item) && !("startDay" in row.item));
+    }
+    """
+    for zone in ("Asia/Shanghai", "America/Los_Angeles"):
+        subprocess.run(["node", "-e", f"process.env.TZ='{zone}';\n" + script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_discovery_midnight_and_cross_year_marks_keep_original_quarter(center):
+    expect, worker, open_page = center
+    page = open_page("shelf.html#season")
+    expect(page.locator("#seasonSelect")).to_be_enabled()
+    page.select_option("#seasonSelect", str(2026 * 4 + 3))
+    page.fill("#seasonQuery", "358769")
+    card = page.locator('.seasonCard[data-subject="358769"]')
+    expect(card.locator("strong")).to_have_text("10 / 16 开播")
+    expect(card).to_contain_text("每周五 00:00")
+    card.locator(".cta").click()
+    expect(page.locator("#notice")).to_contain_text("加入待看")
+    saved = worker.evaluate("chrome.storage.local.get(null)")
+    source = saved["watchSources"]["bgm:358769"]
+    assert source["start"] == "2026-10-15" and source["weekly"] == "2026-10-15T16:00Z"
+    assert "premiere" not in source and "startDay" not in source
+    assert not saved.get("watchPlans") and not saved["watchList"][0]["episodes"]
+    page.select_option("#seasonSelect", str(2025 * 4 + 3))
+    page.fill("#seasonQuery", "618795")
+    card = page.locator('.seasonCard[data-subject="618795"]')
+    expect(card.locator("strong")).to_have_text("2026-01-01 开播")
+    card.locator('[data-vote="like"]').click()
+    expect(page.locator("#undoSeasonVote")).to_be_visible()
+    page.click("#nextSeason")
+    page.click("#openSeasonPrefs")
+    page.click("#prefVotes .locateSeason")
+    expect(page.locator("#seasonLabel")).to_have_text("2025 年 秋季")
+    expect(card.locator("strong")).to_have_text("2026-01-01 开播")
+
+
 def test_season_view_filters_adds_once_and_never_fakes_progress(center):
     expect, worker, open_page = center
     page = open_page("shelf.html#season")
