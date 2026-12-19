@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="shelf.css">
 <link rel="stylesheet" href="seasons.css">
 <link rel="stylesheet" href="transfer.css">
+<link rel="stylesheet" href="assistant.css">
 <script defer src="shelf.js"></script>
 <script defer src="hub_core.js"></script>
 <script defer src="planner.js"></script>
@@ -15,6 +16,9 @@
 <script defer src="catalog.js"></script>
 <script defer src="seasons.js"></script>
 <script defer src="transfers.js"></script>
+<script defer src="dossier_core.js"></script>
+<script defer src="textcnn_runtime.js"></script>
+<script defer src="assistant.js"></script>
 <script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
 <script defer src="updates_page.js"></script>
@@ -23,6 +27,7 @@
 <script defer src="catalog_page.js"></script>
 <script defer src="seasons_page.js"></script>
 <script defer src="transfer_page.js"></script>
+<script defer src="assistant_page.js"></script>
 <script defer src="batch_page.js"></script>
 </head>
 <body>
@@ -32,7 +37,7 @@
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
-    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a><a href="#sync">片单同步</a>
+    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#assistant">追番助手</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a><a href="#sync">片单同步</a>
   </nav>
   <div role="status" id="notice"></div>
   <div id="libraryView">
@@ -85,6 +90,62 @@
     </div>
   </section>
   <p class="fine">记录默认保存在当前浏览器。可手动<a href="#sync">同步片单</a>。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
+  </div>
+  <div id="assistantView" hidden>
+    <div class="row page-title"><h1>追番助手</h1><a href="#queue">查看今日追番 →</a></div>
+    <section id="assistantToday">
+      <div class="row"><h2>今天看什么</h2><span id="assistantDate"></span></div>
+      <div id="assistantPicks"></div>
+    </section>
+    <p role="status" id="assistantStatus"></p>
+    <div id="assistantBody" hidden>
+      <div class="row recapHeading">
+        <h2>上次看到哪里</h2>
+        <select id="assistantWork" aria-label="回顾作品"></select>
+      </div>
+      <section class="bookmark">
+        <div class="row">
+          <div><strong id="lastPosition"></strong><small id="lastActivity"></small></div>
+          <div class="row" id="assistantActions"></div>
+        </div>
+        <p id="assistantReason" hidden></p>
+      </section>
+      <div id="recapView" hidden>
+        <div class="row recapHeading">
+          <h2>前情回顾</h2>
+          <select id="recapSpan" aria-label="回顾范围">
+            <option value="0">自动选择范围</option><option value="1">最近 1 集</option>
+            <option value="3">最近 3 集</option><option value="5">最近 5 集</option>
+          </select>
+        </div>
+        <div class="recapColumns">
+          <section>
+            <div class="row"><strong id="recapLimit"></strong><a id="recapDossier" target="_blank" rel="noreferrer">剧情档案 ↗</a></div>
+            <small id="recapDescription"></small>
+            <div id="recapFacts"></div>
+            <button id="moreFacts" hidden>展开本段全部事实</button>
+            <details id="recapThreads" hidden><summary>还有哪些疑问</summary><div></div></details>
+          </section>
+          <section>
+            <h3>问问已看剧情</h3>
+            <div id="recapCharacters"></div>
+            <form id="assistantQuestion" autocomplete="off">
+              <textarea id="assistantQuery" rows="3" maxlength="300" required aria-label="提问" placeholder="输入人名或已出现的线索，也可以点上方人物查看档案"></textarea>
+              <div class="row">
+                <button class="cta" id="askOffline">离线查找</button>
+                <button type="button" id="askService" hidden>问 AI</button>
+                <button type="button" id="recapService" hidden>AI 回顾</button>
+              </div>
+            </form>
+            <small id="assistantMode"></small>
+            <div id="assistantReply" role="status" hidden>
+              <div class="row"><b id="replyMode"></b><button id="stopService" hidden>取消</button></div>
+              <p id="assistantAnswer"></p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
   </div>
   <div id="syncView" hidden>
     <h1>片单同步</h1>

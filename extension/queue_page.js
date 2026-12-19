@@ -78,7 +78,8 @@ function resumeLine({row,episode:recommended,episodes}) {
     };
     actions.append(select);
   }
-  actions.append(actionButton("管理",() => openEditor(row,ep.number)),done,go);
+  actions.append(actionButton("回顾",() => openWatchAssistant(row.key)),
+    actionButton("管理",() => openEditor(row,ep.number)),done,go);
   show();
   return line;
 }

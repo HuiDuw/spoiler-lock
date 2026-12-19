@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
 ![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.41.0-brightgreen)
 
-在 B 站追番时，SpoilerLock 会记住你主动加入的作品每集看到哪里。打开**今日追番**，就能接着看没看完的集、核对待补正片、查看今天的更新排期。播放时可开启弹幕和页面防剧透保护。扩展默认离线运行，追番、剧情档案和角色关系图都能直接使用。
+在 B 站追番时，SpoilerLock 会记住你主动加入的作品每集看到哪里。打开**追番助手**，就能接着看、核对待补正片、查看今天的排期。隔了几周忘了前情？有知识包的作品可以按连续观看进度回顾，跳过的内容仍然保密。扩展默认离线运行，播放时可开启弹幕和页面防剧透保护。
 
 ---
 
@@ -12,6 +12,7 @@
 
 | 模块 | 核心特性 | 使用方式 |
 |---|---|---|
+| **追番助手** | 今日建议、上次位置、按已看范围整理剧情时间线与未解疑问。离线查人物和线索，可选本机 Python 服务进行 AI 问答和回顾 | 扩展弹窗 → 「追番助手」或今日追番 → 「回顾」 |
 | **📺 今日追番** | 按未看完的分集续看，切换分集、标记看完或撤销。已核对待补与预计排期分开显示，搁置、弃番自动静音 | 扩展弹窗 → 「今日追番」 |
 | **新番发现** | 按季度、星期、名称和别名选番。推荐理由来自本机片单和追番日，选中即可加入待看 | 我的追番 → 「新番发现」 |
 | **片单同步** | 手动浏览器快照、精简文件换设备、只读导入 Bangumi 公开动画收藏。先看差异，再确认写入，外部进度只作参考 | 我的追番 → 「片单同步」 |
@@ -21,14 +22,16 @@
 | **📚 Knowledge Hub & Studio** | 本机匹配、批量安装与更新，展示各包收录剧情事实的集数。离线剧情档案按连续进度展示人物、关系、伏笔和事件，支持搜索与 Markdown / SVG / PNG 导出。Studio 用字幕构建带时间标注的知识包 | 播放页 / 知识包中心 / `/studio` |
 
 <p align="center">
-  <img src="docs/assets/watchlist.png" width="48%" alt="追番中心示例">
-  <img src="docs/assets/watch-queue.png" width="48%" alt="今日追番示例">
+  <img src="docs/assets/assistant.png" width="48%" alt="追番助手和原创示例的前情回顾">
+  <img src="docs/assets/season.png" width="48%" alt="离线季度番表">
 </p>
 
 <details>
 <summary>查看更多截图（追番战报卡、Knowledge Hub、SpoilerPack Studio 与对比演示）</summary>
 
-![离线季度番表](docs/assets/season.png)
+![追番中心](docs/assets/watchlist.png)
+![今日追番](docs/assets/watch-queue.png)
+![手动同步片单](docs/assets/transfer.png)
 ![离线无剧透剧情档案与角色图谱](docs/assets/dossier_graph.png)
 ![离线追番战报卡示例](docs/assets/watch-card.png)
 ![知识包中心](docs/assets/knowledge_hub.png)
@@ -43,7 +46,7 @@
 
 ### 方式 A：普通观众 1 分钟安装扩展（免 Python · 离线即用）
 
-1. 使用仓库 `main` 分支的 `extension/` 目录体验「今日追番」等未发布功能。已发布版本可在 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases) 下载 `spoiler-lock-extension.zip` 并解压。
+1. 使用仓库 `main` 分支的 `extension/` 目录体验追番助手、新番发现和片单同步。已发布版本可在 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases) 下载 `spoiler-lock-extension.zip` 并解压。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启**开发者模式**，点击「加载已解压的扩展程序」选择含 `manifest.json` 的目录。
 3. 在扩展弹窗点击「使用指南」试用离线弹幕演示，随后打开 B 站正片播放页，点击右下角护盾即可开启防剧透与「加入追番」。
 

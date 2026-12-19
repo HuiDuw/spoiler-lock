@@ -89,9 +89,9 @@
     return progress.finished ? "done" : "watching";
   }
 
-  // Only the dossier uses this cursor. Never infer it from the recommendation, confirmed
+  // The dossier and assistant share this cursor. Never infer it from recommendations, confirmed
   // releases, imported annotations or a union of records with potentially different numbering.
-  function dossierProgress(pack, state, entries = []) {
+  function dossierCursor(pack, state, entries = []) {
     const {watchList,watchSources,watchUpdates,watchStatuses} = state;
     if (!Array.isArray(watchList) || !pack?.pack_id) return null;
     const packKey = "pack:" + pack.pack_id;
@@ -126,10 +126,13 @@
       if (!ep || skip.has(n)) break;
       // Completion is sticky across rewatches. Respect a move back to an earlier point.
       if (!ep.done || (n === row.latest && (n < highest || ep.at < ep.peak)))
-        return {episode:n, ms:ep.at * 1000};
+        return {key:row.key,point:{episode:n,ms:ep.at * 1000}};
       completed = n;
     }
-    return completed ? {episode:completed, ms:null} : null;
+    return {key:row.key,point:completed ? {episode:completed,ms:null} : null};
+  }
+  function dossierProgress(pack, state, entries = []) {
+    return dossierCursor(pack,state,entries)?.point ?? null;
   }
   function clock(sec) {
     return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2,"0");
@@ -564,7 +567,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,dossierProgress,clock,link,update,editPatch,
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,validate,format,bundleFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;

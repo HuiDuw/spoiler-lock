@@ -8,6 +8,12 @@
 
 ## [Unreleased · main]（基于 `v0.41.0`）
 
+### v0.50 · 追番助手
+
+- 在弹窗中打开「追番助手」，或从「今日追番」直接回顾一部作品。展示续看、待补和排期建议，按本机可用的观看时长记录调整回顾长度。
+- 从剧情档案提取共享的时间切片逻辑。展示已解锁时间线、人物与待解疑问，按连续进度限制离线问答，缺集、跳集与回拖均保持保护。
+- 可逐次确认使用本机 Python 服务完成 AI 问答和回顾。检查返回内容的集号、位置、引用事实和剧透审计结果。进度改变时取消旧请求，服务失败时保留离线功能。
+
 ### v0.45 · 片单同步
 
 - 可手动写入和清除浏览器快照，或通过精简文件传递片单。只记录快照时间、已选条目编号、状态和集数。完整迁移仍使用本机备份。
@@ -40,7 +46,7 @@
 
 ### 评测与基础设施
 
-- `eval/multi_anime_qa_cases.json` 扩充至 **24 作品 / 156 题**，模拟对抗中完整方案泄露 0 题。`eval/hybrid_retrieval_cases.json` 扩至 **16 作品 / 42 题**，`Recall@3 = 0.976`，`MRR@3 = 0.925`（纯 BM25 为 `0.905`），纳入 `eval/run_eval.py` 与 `pytest` 检查。
+- `eval/multi_anime_qa_cases.json` 扩充至 **24 作品 / 156 题**，模拟对抗中完整方案泄露 0 题。`eval/hybrid_retrieval_cases.json` 扩至 **16 作品 / 42 题**，`Recall@3 = 0.976`，`MRR@3 = 0.925`（纯 BM25 为 `0.893`），纳入 `eval/run_eval.py` 与 `pytest` 检查。
 - **三端装饰符反混淆对齐与 64 题回归**：`shield.py`、`textcnn_runtime.js`、`page_shield.js`、`eval/obfuscation_cases.json`（扩至 **64 题 6 组**）与 Studio 工具台同步新增 B 站装饰符 `★/♡/#/@/\` 夹心剥离（4/4 演示样本全一致）与 0 分歧门禁；`subtitles.py` 补充标签清洗后 `html.unescape()` 实体解码。
 - 播放页在跨集、切换作品或回拖时清除过期回答，支持问答和前情提要一键复制。开启 `offlineFallback` 后，本地服务断开或返回 5xx 时自动切换离线引擎。档案支持 Markdown 复制。片单增加 3 套屏蔽词预设、JSON 导出和 `canvas.toBlob` PNG 战报导出。
 - **CLI 体检与基准报告补全**：`spoiler-lock doctor` 新增全部 Hub/内置知识包 `registry.json` `SHA-256` 逐项完整性比对；`scripts/generate_benchmark_summary.py` 与 `spoiler-lock benchmark` 同步输出 42 题 Hybrid RRF 与 64 题抗拆字回归核心指标。

@@ -7,7 +7,7 @@ let currentDay = dateKey(new Date());
 
 function display() {
   const route = location.hash.split("/")[0];
-  const view = ["#calendar","#stats","#updates","#queue","#season","#sync"].includes(route) ? route : "#library";
+  const view = ["#calendar","#stats","#updates","#queue","#season","#sync","#assistant"].includes(route) ? route : "#library";
   for (const link of document.querySelectorAll(".views a")) {
     const active = link.hash === view;
     $(link.hash.slice(1)+"View").hidden = !active;

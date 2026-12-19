@@ -114,6 +114,7 @@ sequenceDiagram
 | 片单编辑、看完与撤销 | `watch_worker.js` 持有片单锁后调用 `WatchShelf.editPatch` | 对发生变化的字段重新核对旧值。进度、状态、评分、短评校验后一次写入。撤销还要核对播放地址和位置 |
 | 批量导入 | `batch_page.js` 预览候选，后台按 Bangumi ID 再次去重 | 外部集数和状态存入 `watchNotes[key].reference`。不写入 `episodes`，不参与完成率或剧情解锁 |
 | 新番发现 | `seasons.js` 按开播日期分季，根据别名、评分和排期排序 | 本机离线运行，按条目 ID 去重。周播时刻按设备时区显示 |
+| 追番助手 | `assistant.js` 从今日队列选出建议，使用 `WatchShelf.dossierCursor` 和 `dossier_core.js` 计算回顾范围 | AI 请求逐次确认，校验来源事实、审计结果和时间点。播放进度改变时丢弃旧回答，离线查找复用 `answerStandalone` |
 | 片单同步 | `transfers.js` 生成与复核差异，`transfer_worker.js` 在片单锁内核对预览 | `watchShelfTransfer` 单项快照，版本 1。最多 100 个 `[编号, 状态, 集号, 总数]` 数组。已有记录只写参考 |
 | 知识包中心、片单进入剧情档案 | `WatchShelf.dossierProgress` 根据包 ID 或唯一的精确匹配选取单条记录 | 从第 1 集连续核对，遇缺集或跳过即停。未看完和回看按 `at` 限制，不采用 `peak` 或最高集号。无法确认时从第 1 集 0 秒开始 |
 | 播放器进入剧情档案 | `OPEN_DOSSIER` 传入作品、集号和毫秒时间，或手动确认的集末 | 独立于片单。页面选集超出范围时需主动确认，搜索与导出只使用当前快照 |
