@@ -381,7 +381,7 @@
   }
 
   root.AnimeCatalog = {
-    source, index, search, online, details, suggestion, parseBatchLines,
+    source, index, search, norm, online, details, suggestion, parseBatchLines,
     parseMalXml, parseCsvWatchlist, exportWatchlistMarkdown, trackedSubjects, MAX_IMPORT_BYTES, origin,
   };
 })(globalThis);

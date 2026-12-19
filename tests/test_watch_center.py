@@ -1,5 +1,6 @@
 """Local watch-center workflows exercised with an isolated MV3 profile."""
 
+import os
 import subprocess
 
 import pytest
@@ -73,6 +74,92 @@ def center(tmp_path):
 
         yield pw.expect, worker, open_page
         assert not errors
+
+
+def test_local_season_ordering_is_explainable_and_non_destructive():
+    script = r"""
+    const assert = require("node:assert/strict");
+    require("./extension/catalog");
+    const S = require("./extension/seasons");
+    const catalog = S.prepare(AnimeCatalog.index([
+      [11,["海边日记 第一季","Seaside S1"],"2025-12-31"],
+      [12,["海边日记 第二季","Seaside S2"],"2026-01-01",0,"2026-01-01T14:00Z"],
+      [13,["另一座城"],"2026-03-31"],
+      [14,["在片单里"],"2026-01-02"],
+      [15,["未定档"],""], [16,["春季"],"2026-04-01"]
+    ]));
+    const state = {rows:[{key:"ss:7",title:"海边日记",episodes:[{}]}, {key:"bgm:14",title:"在片单里",episodes:[]}],
+      sources:{"ss:7":{id:11}}, notes:{"ss:7":{score:9}}, plans:{"ss:7":{days:[new Date("2026-01-01T14:00Z").getDay()]}}};
+    const before = structuredClone(state), now = new Date(2026,2,30), season = S.quarter(now);
+    const list = opts => S.browse(catalog,state,{season,now,...opts});
+    const {results,owned,unknown,interests} = list();
+    assert.deepEqual(results.map(x=>x.item.id),[12,13]);
+    assert.equal(results[0].reasons.length,2);
+    assert.equal(owned,1); assert.equal(unknown,1); assert.equal(interests,1);
+    assert.equal(list({query:"SEASIDE S02"}).results[0].item.id,12);
+    assert.equal(list({day:-1,hide:false}).results.length,2);
+    assert.equal(list({sort:"date"}).interests,0);
+    assert.equal(list({season:season+1}).results[0].item.id,16);
+    assert.deepEqual(before,state);
+    state.statuses={"ss:7":"dropped"};
+    assert.equal(list().results[0].item.id,13);
+    assert.equal(list().interests,0);
+    state.statuses={};
+    state.notes["ss:7"].score=3;
+    assert.equal(list().interests,0);
+    // Source-date quarters must remain independent from weekly wall-clock conversion.
+    const boundary = S.prepare(AnimeCatalog.index([
+      [31,["凌晨放送"],"2026-01-01",0,"2025-12-31T16:30Z"]
+    ]));
+    const [one] = boundary.seasons.get(season);
+    const when = new Date("2025-12-31T16:30Z");
+    assert.equal(one.weekday,when.getDay());
+    assert.equal(one.time,`${String(when.getHours()).padStart(2,"0")}:30`);
+    """
+    for zone in ("Asia/Shanghai", "America/Los_Angeles"):
+        subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, env={**os.environ, "TZ": zone}, check=True)
+
+
+def test_season_view_filters_adds_once_and_never_fakes_progress(center):
+    expect, worker, open_page = center
+    page = open_page("shelf.html#season")
+    expect(page.locator("#seasonSelect")).to_be_enabled()
+    page.select_option("#seasonSelect", str(2026 * 4 + 3))
+    expect(page.locator("#seasonLabel")).to_have_text("2026 年 秋季")
+    expect(page.locator(".seasonCard")).to_have_count(18)
+    page.click("#seasonMore")
+    expect(page.locator(".seasonCard")).to_have_count(36)
+    page.click("#seasonDays button:nth-child(2)")
+    expect(page.locator("#seasonDays button:nth-child(2)")).to_have_attribute("aria-pressed", "true")
+    page.click("#resetSeason")
+    first = page.locator(".seasonCard").first
+    subject = first.get_attribute("data-subject")
+    title = first.locator("h2").inner_text()
+    page.fill("#seasonQuery", subject)
+    expect(page.locator(".seasonCard")).to_have_count(1)
+    first.locator("button").first.click()
+    expect(page.locator("#subjectTitle")).to_have_text(title)
+    page.click("#exitCatalog")
+    first.locator("button.cta").click()
+    expect(page.locator("#notice")).to_contain_text("加入待看")
+    expect(page.locator(".seasonCard")).to_have_count(0)
+    page.uncheck("#seasonHide")
+    expect(first.locator("button.cta")).to_be_disabled()
+    data = worker.evaluate("chrome.storage.local.get(null)")
+    assert data["watchList"] == [dict(key=f"bgm:{subject}", title=title, active=False, total=0,
+                                      episodes=[], latest=0, policy="")]
+    assert not data["watchSources"][f"bgm:{subject}"]["checked"]
+    page.click("#prevSeason")
+    expect(page.locator("#seasonLabel")).to_have_text("2026 年 夏季")
+    page.click("#resetSeason")
+    page.set_viewport_size({"width": 360, "height": 760})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.views a[href="#library"]')
+    expect(page.locator("#cards")).to_contain_text(title)
+    for view in ("library", "calendar", "stats", "updates", "queue"):
+        page.click(f'.views a[href="#{view}"]')
+        expect(page.locator(f"#{view}View")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), view
 
 
 def test_rejected_edit_is_atomic_and_tabs_preserve_unrelated_edits(center):

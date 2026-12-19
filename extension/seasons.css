@@ -1,0 +1,64 @@
+.views {flex-wrap:wrap}
+.seasonTop,.seasonTop .row,.seasonFilters,.seasonSummary {flex-wrap:wrap}
+.seasonTop .row {gap:6px}
+.seasonHero {
+  padding:24px 26px 19px;margin:16px 0 22px;border-radius:18px;border:0;
+  color:#fff;background:radial-gradient(circle at 88% -24%,#356b57 0 18%,transparent 18.2%),
+    radial-gradient(circle at 91% 50%,#245447 0 31%,transparent 31.2%),#123c36
+}
+.seasonHero .row {flex-wrap:wrap}
+#seasonLabel {font-size:25px;letter-spacing:-.6px}
+#seasonIntro,.seasonHero small {color:#cbecdd}
+#seasonIntro {font-size:14px}
+#seasonDays {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;margin:16px 0 12px}
+#seasonDays button {background:#ffffff0b;border-color:#ffffff40;color:#ddf9e9;padding:9px 1px;font-size:13px}
+#seasonDays button:hover {background:#ffffff20;border-color:white}
+#seasonDays button[aria-pressed=true] {background:#ffa078;border-color:#ffa078;color:#273e34}
+#seasonDays b {display:block;font:700 23px/1.3 system-ui;font-variant-numeric:tabular-nums}
+.seasonFilters {justify-content:flex-start}
+#seasonQuery {flex:1 1 230px;min-width:0;border:1px solid #c8d9d1;border-radius:10px;padding:9px 12px;background:white}
+.seasonSummary {font-size:13px;color:var(--muted);align-items:baseline;margin:12px 0}
+.seasonSummary p {flex:1 1 155px;overflow-wrap:anywhere}
+.seasonSummary details {border:0;background:transparent;padding:0}
+.seasonSummary summary {cursor:pointer;color:var(--teal);font-weight:600}
+.seasonSummary details[open] {max-width:460px;background:white;padding:10px 14px}
+.seasonSummary details[open] p {margin-top:6px}
+#seasonList {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+#seasonList .empty {grid-column:1/-1}
+#seasonList .seasonCard {
+  display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;overflow-wrap:anywhere;
+  margin:0;background:#fff;border-radius:14px;border:1px solid var(--line);padding:18px
+}
+.seasonCard > div:first-child {color:var(--muted);font-size:12px}
+.seasonCard > div:first-child strong {color:var(--teal)}
+.seasonCard h2 {font-size:18px;line-height:1.45}
+.seasonWhy {font-size:12px;color:var(--teal);background:#ebf7ef;border-radius:6px;padding:4px 7px}
+.seasonActions {margin-top:auto;padding-top:12px;flex-wrap:wrap}
+.seasonActions button {padding:7px 11px;font-size:13px}
+.seasonActions button:first-child {color:var(--muted);border:0;padding-inline:0}
+#seasonMore {display:block;margin:18px auto}
+@media(max-width:900px) {#seasonList {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:730px) {
+  .views {gap:6px 16px}
+  .seasonHero {padding:16px}
+  #seasonDays {grid-template-columns:repeat(5,minmax(0,1fr))}
+  #seasonDays b {font-size:18px}
+}
+@media(max-width:590px) {
+  .views {justify-content:flex-start;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:2px 8px;margin-bottom:14px}
+  .views a {padding:5px 2px;white-space:nowrap}
+  .seasonTop {gap:5px}
+  .seasonHero {padding:12px 14px;margin:12px 0 14px}
+  #seasonLabel {font-size:18px;letter-spacing:0}
+  #seasonIntro {font-size:12px}
+  #seasonDays {margin:10px 0 8px;gap:5px}
+  #seasonDays button {padding:4px 0;font-size:12px}
+  #seasonDays button:first-child {grid-row:span 2}
+  #seasonDays button:first-child b {font-size:23px}
+  #seasonList {grid-template-columns:minmax(0,1fr)}
+  #seasonQuery {flex-basis:100%}
+  .seasonFilters,.seasonTop .row {gap:7px;font-size:14px}
+  .seasonTop select,.seasonTop button,.seasonFilters select,.seasonFilters button {padding:6px 8px}
+  .seasonHero .row {gap:3px}
+  .seasonHero small {font-size:11px}
+}

@@ -7,7 +7,7 @@ let currentDay = dateKey(new Date());
 
 function display() {
   const route = location.hash.split("/")[0];
-  const view = ["#calendar","#stats","#updates","#queue"].includes(route) ? route : "#library";
+  const view = ["#calendar","#stats","#updates","#queue","#season"].includes(route) ? route : "#library";
   for (const link of document.querySelectorAll(".views a")) {
     const active = link.hash === view;
     $(link.hash.slice(1)+"View").hidden = !active;
@@ -20,6 +20,7 @@ function display() {
   const report = board?.report || WatchUpdates.summary(rows,sources,updates,dateKey(now),statuses);
   $("updateDot").hidden = !report.changes && !report.added;
   if (view === "#updates") drawUpdates(report);
+  else if (view === "#season") globalThis.drawSeason?.();
   else if (view === "#queue") drawQueue(board,now);
   else if (view === "#calendar") drawWeek();
   else if (view === "#stats") drawStats();

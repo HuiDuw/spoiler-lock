@@ -6,17 +6,20 @@
 <title>我的追番 · SpoilerLock</title>
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="shelf.css">
+<link rel="stylesheet" href="seasons.css">
 <script defer src="shelf.js"></script>
 <script defer src="hub_core.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="updates.js"></script>
 <script defer src="catalog.js"></script>
+<script defer src="seasons.js"></script>
 <script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
 <script defer src="updates_page.js"></script>
 <script defer src="queue_page.js"></script>
 <script defer src="shelf_views.js"></script>
 <script defer src="catalog_page.js"></script>
+<script defer src="seasons_page.js"></script>
 <script defer src="batch_page.js"></script>
 </head>
 <body>
@@ -26,7 +29,7 @@
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
-    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
+    <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a>
   </nav>
   <div role="status" id="notice"></div>
   <div id="libraryView">
@@ -79,6 +82,39 @@
     </div>
   </section>
   <p class="fine">记录只保存在当前浏览器。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
+  </div>
+  <div id="seasonView" hidden>
+    <div class="row seasonTop">
+      <h1>新番发现</h1>
+      <div class="row">
+        <button id="prevSeason" disabled aria-label="上个收录季度">←</button>
+        <select id="seasonSelect" aria-label="开播季度" disabled></select>
+        <button id="nextSeason" disabled aria-label="下个收录季度">→</button>
+        <button id="currentSeason" disabled>本季</button>
+      </div>
+    </div>
+    <section class="seasonHero">
+      <div class="row"><h2 id="seasonLabel">本地放送表</h2><span id="seasonIntro"></span></div>
+      <div id="seasonDays" role="group" aria-label="筛选每周放送日"></div>
+      <small>按索引开播日期分季，周播时间按设备时区显示。B 站上架时间另行核对。</small>
+    </section>
+    <div class="row seasonFilters">
+      <input type="search" id="seasonQuery" maxlength="120" placeholder="搜索本季名称或 Bangumi 编号" aria-label="筛选本季作品">
+      <select id="seasonSort" aria-label="排列方式">
+        <option value="match">给我推荐</option>
+        <option value="date">开播先后</option>
+        <option value="name">番名排序</option>
+      </select>
+      <label><input type="checkbox" id="seasonHide" checked> 隐藏已追</label>
+      <button id="resetSeason">重置</button>
+    </div>
+    <div class="row seasonSummary">
+      <p id="seasonCount" role="status">加载本地索引…</p>
+      <details><summary>推荐依据</summary><p>仅在本机参考相似番名、片单高分与手动追番日，排除搁置、弃番及低分记录的影响。相似名称只能作为选番参考。切到按日期或名称排序就不再推荐。</p></details>
+    </div>
+    <div id="seasonList"></div>
+    <button id="seasonMore" hidden>显示更多</button>
+    <small>索引来自 <a href="https://github.com/bangumi-data/bangumi-data" target="_blank" rel="noreferrer">bangumi-data</a> · CC BY 4.0 · 离线快照，可能缺少延期与临时调整。</small>
   </div>
   <div id="queueView" hidden>
     <div class="row page-title"><h1>今日追番</h1><span id="queueDate"></span></div>
