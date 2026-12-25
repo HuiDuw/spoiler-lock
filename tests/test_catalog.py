@@ -207,3 +207,95 @@ def test_long_series_player_does_not_record_previews(tmp_path):
         page.evaluate("history.pushState({}, '', '/bangumi/play/ss322'); document.title = '风之桥 第1话'")
         pw.expect(page.locator("#sl-follow")).to_have_text("＋ 加入追番")
         assert len(worker.evaluate("chrome.storage.local.get('watchList')")["watchList"]) == 1
+
+
+def test_catalog_xml_comments_csv_quotes_and_fetch_guards():
+    """回归验证 XML 注释剥离、CSV 引号嗅探/未闭合恢复以及非 JSON/limit 校验。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    require('./extension/planner');
+    require('./extension/catalog');
+    const A = AnimeCatalog;
+    const index = A.index([
+      [100, ['星光列车', 'Star Train'], '2024-01-01'],
+      [200, ['海边电台', 'Beach Radio'], '2025-04-01'],
+    ]);
+
+    // 1. parseMalXml：剥离注释中的伪 <anime> 与标签内注释，保留 CDATA 内的 <!-- 字面量。
+    const xml = `<?xml version="1.0"?>
+    <myanimelist>
+      <!--
+      <anime><series_title>被注释掉的星光列车</series_title><my_watched_episodes>9</my_watched_episodes></anime>
+      -->
+      <anime id="1">
+        <series_title>  <![CDATA[海边电台]]>  </series_title>
+        <my_watched_episodes>5<!-- 注释数字99 --></my_watched_episodes>
+        <series_episodes>12</series_episodes>
+        <my_comments><![CDATA[保留 <!-- 字面量 &amp; 不二次解码]]></my_comments>
+      </anime>
+      <anime/><anime>
+        <series_title>星光列车</series_title>
+        <my_watched_episodes>12</my_watched_episodes>
+        <my_status>Completed</my_status>
+      </anime>
+    </myanimelist>`;
+    const parsedXml = A.parseMalXml(xml, index, 10);
+    assert.equal(parsedXml.totalParsed, 2);
+    assert.equal(parsedXml.entries.length, 2);
+    assert.equal(parsedXml.entries[0].matched.id, 200);
+    assert.equal(parsedXml.entries[0].watchedEp, 5);
+    assert.equal(parsedXml.entries[0].note, '保留 <!-- 字面量 &amp; 不二次解码');
+    assert.equal(parsedXml.entries[1].matched.id, 100);
+    assert.equal(parsedXml.entries[1].status, 'done');
+
+    // 2. parseCsvWatchlist：表头引号内含 \t 时仍按逗号分隔。
+    const csvWithQuotedTab = '"标题\t\t\t备注",进度,评分\n海边电台,4/12,8\n星光列车,12,9';
+    const parsedTab = A.parseCsvWatchlist(csvWithQuotedTab, index);
+    assert.equal(parsedTab.entries.length, 2);
+    assert.equal(parsedTab.entries[0].matched.id, 200);
+    assert.equal(parsedTab.entries[0].watchedEp, 4);
+    assert.equal(parsedTab.entries[0].totalHint, 12);
+    assert.equal(parsedTab.entries[0].score, 8);
+    assert.equal(parsedTab.entries[1].matched.id, 100);
+
+    // 3. parseCsvWatchlist：未闭合引号不吞并后续行，且合法多行引号单元格仍完整解析。
+    const csvUnclosed = '标题,进度,短评\n"海边电台,4\n星光列车,12,好片\n"海边电台",6,"正常,短评"';
+    const parsedUnclosed = A.parseCsvWatchlist(csvUnclosed, index);
+    assert.equal(parsedUnclosed.entries.length, 3);
+    assert.equal(parsedUnclosed.entries[1].matched.id, 100);
+    assert.equal(parsedUnclosed.entries[1].watchedEp, 12);
+    assert.equal(parsedUnclosed.entries[2].matched.id, 200);
+    assert.equal(parsedUnclosed.entries[2].note, '正常,短评');
+
+    const csvMultiline = '标题,进度,短评\n海边电台,4,"第一行\n第二行"\n星光列车,12,完成';
+    const parsedMultiline = A.parseCsvWatchlist(csvMultiline, index);
+    assert.equal(parsedMultiline.entries.length, 2);
+    assert.equal(parsedMultiline.entries[0].note, '第一行 第二行');
+    assert.equal(parsedMultiline.entries[1].matched.id, 100);
+
+    // 4. exportWatchlistMarkdown：忽略 null 条目与原型属性，有效统计总追番数。
+    const md = A.exportWatchlistMarkdown([null, {key:'bgm:100', title:'星光列车', total:12, latest:0, episodes:[], active:false, policy:''}], {}, {});
+    assert.ok(md.includes('**总追番**：1 部'));
+
+    // 5. collections() / fetchJSON()：校验 Content-Type、畸形 JSON 200 与 json.limit。
+    (async () => {
+      const origFetch = globalThis.fetch;
+      try {
+        globalThis.fetch = async () => new Response('<html>portal</html>', {status: 200, headers: {'content-type': 'text/html'}});
+        await assert.rejects(() => A.collections('demo_user', 0, 0, () => null), /非 JSON/);
+
+        globalThis.fetch = async () => new Response('{broken', {status: 200, headers: {'content-type': 'application/json; charset=utf-8'}});
+        await assert.rejects(() => A.collections('demo_user', 0, 0, () => null), /格式异常/);
+
+        globalThis.fetch = async () => Response.json({data: [], total: 0, offset: 0, limit: 20});
+        await assert.rejects(() => A.collections('demo_user', 0, 0, () => null), /分页格式变化/);
+
+        globalThis.fetch = async () => Response.json({data: [], total: 0, offset: 0, limit: 50});
+        const ok = await A.collections('demo_user', 0, 0, () => null);
+        assert.deepEqual(ok, {items: [], skipped: 0, total: 0, offset: 0, end: 0, next: null});
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    })().catch(err => { console.error(err); process.exit(1); });
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

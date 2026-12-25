@@ -18,6 +18,8 @@ DIGITS = dict(zip("零一二三四五六七八九", "0123456789"), 〇="0", 两=
 
 
 def clean(text):
+    if not isinstance(text, str):
+        return ""
     return re.sub(r"[\s\u200b-\u200f\ufeff]", "", unicodedata.normalize("NFKC", text).lower())[:96]
 
 
@@ -47,9 +49,10 @@ def describe(text, ep):
     value = clean(text)
     flags = {k for k, pattern in SIGNALS.items() if pattern.search(value)}
     numbers = [episode_number(a or b or c) for a, b, c in NUMBER.findall(value)]
-    if ep and any(n > ep for n in numbers):
+    valid_ep = ep if isinstance(ep, int) and not isinstance(ep, bool) and ep > 0 else 0
+    if valid_ep and any(n > valid_ep for n in numbers):
         flags.add("future_ep")
-    elif ep and any(0 < n <= ep for n in numbers):
+    elif valid_ep and any(0 < n <= valid_ep for n in numbers):
         flags.add("known_ep")
     if len(value) <= 8:
         flags.add("brief")
@@ -113,10 +116,17 @@ def decide(flags, model):
 
 def classify(items, episode, *, use_history=False, model=None):
     """One batch must represent a single work and episode. Missing times abstain."""
+    if not items:
+        return {}
     model = model or load_model()
     times = [
         None
-        if row.video_time_sec is None or not math.isfinite(row.video_time_sec) or row.video_time_sec < 0
+        if (
+            not isinstance(row.video_time_sec, (int, float))
+            or isinstance(row.video_time_sec, bool)
+            or not math.isfinite(row.video_time_sec)
+            or row.video_time_sec < 0
+        )
         else int(row.video_time_sec * 1000 + 0.5)
         for row in items
     ]

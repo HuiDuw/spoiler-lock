@@ -25,7 +25,7 @@
   .filters label {display:grid;gap:4px;min-width:0}
   #byWork {max-width:260px}
   #summary {display:block;margin-top:12px;color:var(--teal);font-size:14px}
-  #recent,#saved {max-height:320px;overflow:auto;margin:12px 0}
+  #recent,#saved {max-height:320px;overflow:auto;overscroll-behavior:contain;margin:12px 0}
   .entry {border-top:1px solid var(--line);padding:10px 0}
   .entry span {flex:1;overflow-wrap:anywhere;min-width:8em}
   .entry button {font-size:13px;padding:5px 10px}
@@ -40,8 +40,10 @@
   .privacy {margin:16px 0;padding:12px 14px;background:#ffebdd;color:#61341d;border-radius:10px;font-size:14px}
   @media(max-width:540px) {
     main {padding-top:20px}
-    #byWork {max-width:100%}
-    .filters {display:grid;grid-template-columns:minmax(0,1fr) auto}
+    .guide header .row {flex-wrap:wrap;gap:8px}
+    .nav {gap:10px}
+    #byWork,#byKind {width:100%;max-width:100%}
+    .filters {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
     .filters button {grid-column:1 / -1;justify-self:start}
     #breakdown {flex-basis:100%}
     .entry span {flex-basis:100%}
@@ -53,7 +55,7 @@
 <body class="guide">
 <header class="bar"><div class="wrap row">
   <div class="brand"><img src="mark.svg" width="32" height="32" alt="">SpoilerLock</div>
-  <nav class="nav">
+  <nav class="nav" aria-label="页面导航">
     <a href="shelf.html">我的追番 ↗</a>
     <a href="hub.html">知识包中心 ↗</a>
     <a href="start.html">使用指南 ↗</a>
@@ -62,9 +64,9 @@
 <main class="wrap">
 <h1>逐条纠错</h1>
 <p>仅保存在本机，不会直接改变拦截结果。</p>
-<div class="privacy">原文可能含剧透。每次只展开一条，按 Esc 或切换标签页可收起。</div>
-<section id="review" hidden>
-  <div class="row"><h2>已播放的最近 30 秒</h2>
+<div class="privacy" role="note">原文可能含剧透。每次只展开一条，按 Esc 或切换标签页可收起。</div>
+<section id="review" aria-labelledby="reviewHeading" hidden>
+  <div class="row"><h2 id="reviewHeading">已播放的最近 30 秒</h2>
     <select id="kind" aria-label="纠错类型"><option value="fp">已拦截 · 查误拦</option><option value="fn">已放行 · 查漏拦</option></select>
     <button id="refresh">刷新列表</button>
   </div>
@@ -76,9 +78,9 @@
     <button id="save" class="cta"></button><button id="hide">收起</button></div>
     <small>请用同一代号标记同一作品。确认后保存这条原文、代号、集号、时间、模式和纠错类型。请勿填写个人信息。</small>
   </div>
-  <div role="status" id="status"></div>
+  <div role="status" aria-live="polite" id="status"></div>
 </section>
-<section>
+<section aria-labelledby="count">
   <h2 id="count"><span id="total">已保存</span> <span id="breakdown"></span></h2>
   <p>最多保留 500 条。可按作品和类型筛选后复核、导出或删除。</p>
   <div class="row filters">
@@ -88,14 +90,14 @@
     </select></label>
     <button id="resetFilters" disabled>重置筛选</button>
   </div>
-  <output id="summary"></output>
+  <output id="summary" aria-live="polite"></output>
   <div id="saved"></div>
   <div class="row">
     <button id="export" class="cta" disabled>导出含原文的 JSON</button>
     <button id="copyStats" disabled>复制脱敏统计</button>
     <button id="clear" disabled>删除记录</button>
   </div>
-  <div id="savedStatus" role="status"></div>
+  <div id="savedStatus" role="status" aria-live="polite"></div>
   <small>导出文件含弹幕原文，可能包含个人信息。仅供本地复核和训练，请勿公开。删除本机记录不会移除已导出的文件。</small>
 </section>
 </main><script src="corrections.js"></script></body></html>

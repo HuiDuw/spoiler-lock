@@ -6,15 +6,16 @@
   const count = n => idOK(n) && n <= 9999 ? n : 0;
   const clean = s => typeof s === "string" ? s.replace(/[\p{Cc}\p{Cf}]/gu,"").trim().slice(0,120).trim() : "";
   // Normalize only search terms. Similar spellings never merge local records.
-  const norm = s => s.normalize("NFKC").toLowerCase()
+  const norm = s => typeof s === "string" ? s.normalize("NFKC").toLowerCase()
     .replace(/第\s*([一二三四五六七八九十])\s*季/gu,(_,n) => "第"+"零一二三四五六七八九十".indexOf(n)+"季")
-    .replace(/(?:season\s*|s)0*(\d{1,3})$/u,"第$1季").replace(/[\p{P}\s]/gu,"");
+    .replace(/(?:season\s*|s)0*(\d{1,3})$/u,"第$1季").replace(/[\p{P}\s]/gu,"") : "";
   function date(s) {
     if (typeof s !== "string" || !/^(19\d\d|20\d\d)-\d\d-\d\d$/.test(s) || s.startsWith("2099")) return "";
     const d = new Date(s);
     return Number.isFinite(+d) && d.toISOString().slice(0,10) === s ? s : "";
   }
   function source(data) {
+    if (!data || typeof data !== "object") throw Error("条目缺少名称或有效编号");
     const {id,title,original,start,media,eps,weekly,end,dates,checked} = data;
     if (!idOK(id) || !clean(title)) throw Error("条目缺少名称或有效编号");
     const air = typeof weekly === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(weekly) &&
@@ -57,9 +58,12 @@
   }
   function trackedSubjects(rows,sources) {
     const ids = new Set();
+    if (!Array.isArray(rows)) return ids;
+    const safeSources = sources && typeof sources === "object" ? sources : {};
     for (const row of rows) {
+      if (!row || typeof row.key !== "string") continue;
       if (row.key.startsWith("bgm:")) ids.add(Number(row.key.slice(4)));
-      if (sources[row.key]?.id) ids.add(sources[row.key].id);
+      if (Object.hasOwn(safeSources,row.key) && safeSources[row.key]?.id) ids.add(safeSources[row.key].id);
     }
     return ids;
   }
@@ -73,7 +77,14 @@
       throw err;
     }
     if (!response.ok) throw Error("Bangumi 暂时不可用（"+response.status+"）");
-    return response.json();
+    // 拦截代理/认证页返回的 200 非 JSON 响应，避免向上抛出裸 SyntaxError。
+    const contentType = response.headers?.get?.("content-type") || "";
+    if (!/\bjson\b/i.test(contentType)) throw Error("Bangumi 返回了非 JSON 响应，请稍后重试");
+    try {
+      return await response.json();
+    } catch {
+      throw Error("Bangumi 返回格式异常，请稍后重试");
+    }
   }
   function subject(raw,local) {
     if (raw?.type !== 2 || raw.nsfw || !idOK(raw.id)) throw Error("不是可用的动画条目");
@@ -83,7 +94,7 @@
   async function online(query,list,signal) {
     const json = await fetchJSON("/v0/search/subjects?limit=15",signal,
       {keyword:query,sort:"match",filter:{type:[2],nsfw:false}});
-    if (!Array.isArray(json.data)) throw Error("搜索结果格式变化");
+    if (!Array.isArray(json?.data)) throw Error("搜索结果格式变化");
     return json.data.filter(v => v?.type === 2 && !v.nsfw && idOK(v.id) && (clean(v.name_cn) || clean(v.name)))
       .slice(0,15).map(v => subject(v,list.find(r => r.item.id === v.id)?.item));
   }
@@ -98,8 +109,9 @@
   }
   async function collections(username,type,offset,lookup,signal) {
     const json = await fetchJSON(collectionPath(username,type,offset),signal);
-    if (!Array.isArray(json?.data) || json.data.length > 50 || !Number.isSafeInteger(json.total) ||
-        json.total < 0 || json.offset !== offset) throw Error("收藏分页格式变化，请重新读取");
+    if (!Array.isArray(json?.data) || json.data.length > 50 || json.limit !== 50 ||
+        !Number.isSafeInteger(json.total) || json.total < 0 || json.offset !== offset)
+      throw Error("收藏分页格式变化，请重新读取");
     const items = [], seen = new Set();
     for (const row of json.data) {
       if (row?.private !== false || row.subject_type !== 2 || !idOK(row.subject_id) ||
@@ -125,10 +137,19 @@
     const page = offset => fetchJSON("/v0/episodes?subject_id="+item.id+"&type=0&limit=100&offset="+offset,signal);
     const first = await page(0);
     const pages = [first];
-    if (first.total > 100 && first.total <= 100000) pages.push(await page(Math.max(100,first.total-100)));
-    if (pages.some(p => !Array.isArray(p.data))) throw Error("分集信息格式变化");
-    const episodes = pages.flatMap(p => p.data).filter(e => e?.type === 0 && e.subject_id === item.id &&
-      (count(e.ep) || count(e.sort))).map(e => ({day:e.airdate,ep:e.ep,sort:e.sort,eid:e.id}));
+    if (Number.isInteger(first?.total) && first.total > 100 && first.total <= 100000) {
+      pages.push(await page(Math.max(100,first.total-100)));
+    }
+    if (pages.some(p => !Array.isArray(p?.data))) throw Error("分集信息格式变化");
+    const seenEp = new Set();
+    const episodes = [];
+    for (const e of pages.flatMap(p => p.data)) {
+      if (e?.type !== 0 || e.subject_id !== item.id || !(count(e.ep) || count(e.sort))) continue;
+      const dedupeKey = idOK(e.id) ? `eid:${e.id}` : `ep:${count(e.ep)}:${count(e.sort)}:${e.airdate || ""}`;
+      if (seenEp.has(dedupeKey)) continue;
+      seenEp.add(dedupeKey);
+      episodes.push({day:e.airdate,ep:e.ep,sort:e.sort,eid:e.id});
+    }
     const dates = episodes.filter(e => date(e.day)).sort((a,b) => a.day.localeCompare(b.day));
     const undated = episodes.filter(e => !e.day || /^2099(?:-|$)/.test(e.day));
     if ((first.total > 0 || item.dates.length) && !dates.length && !undated.length)
@@ -192,15 +213,23 @@
     return m ? count(Number(m[1])) : 0;
   };
   const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
-  const decodeXml = s => String(s || "")
-    .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/u, "$1")
-    .replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/giu, (full, ent) => {
+  // 剥离 XML 注释，同时原样保留 CDATA 内的内容，避免误删字面量 "<!--"。
+  const stripXmlComments = xml => xml.replace(
+    /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->/gu,
+    (full, cdata) => cdata !== undefined ? full : ""
+  );
+  // 单次扫描解包 CDATA 并解码实体，避免对 CDATA 内容或已转义实体做二次解码。
+  const decodeXml = s => String(s || "").replace(
+    /<!\[CDATA\[([\s\S]*?)\]\]>|&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/giu,
+    (full, cdata, ent) => {
+      if (cdata !== undefined) return cdata;
       const lower = ent.toLowerCase();
       if (Object.hasOwn(XML_ENTITIES, lower)) return XML_ENTITIES[lower];
       const code = lower.startsWith("#x") ? parseInt(lower.slice(2), 16) : parseInt(lower.slice(1), 10);
       return Number.isInteger(code) && code >= 0x20 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
         ? String.fromCodePoint(code) : full;
-    });
+    }
+  );
   const cleanNote = s => String(s || "").normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 200);
   const normScore = v => {
     const n = Math.round(Number(v));
@@ -227,10 +256,11 @@
     if (new TextEncoder().encode(xmlText).length > MAX_IMPORT_BYTES) {
       throw Error("导入文件过大（上限 2 MB）");
     }
-    const maxItems = Math.max(1, Math.min(Number(limit) || 50, 200));
-    const blocks = [...xmlText.matchAll(/<anime\b[^>]*>([\s\S]*?)<\/anime>/giu)];
+    const maxItems = Math.max(1, Math.min(Math.floor(Number(limit)) || 50, 200));
+    const cleanedXml = stripXmlComments(xmlText);
+    const blocks = [...cleanedXml.matchAll(/<anime(?:\s+[^>/]*)?>([\s\S]*?)<\/anime>/giu)];
     const tagVal = (block, tag) => {
-      const m = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "iu").exec(block);
+      const m = new RegExp(`<${tag}(?:\\s+[^>/]*)?>([\\s\\S]*?)<\\/${tag}>`, "iu").exec(block);
       return m ? clean(decodeXml(m[1])) : "";
     };
     const entries = [];
@@ -257,18 +287,41 @@
     return { entries, totalParsed: blocks.length, truncated: blocks.length > maxItems };
   }
 
-  function parseDelimitedRows(text) {
-    const cleanText = String(text || "").replace(/^\ufeff/u, "");
-    const firstLine = cleanText.split(/\r?\n/u, 1)[0] || "";
-    const sep = (firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length ? "\t" : ",";
-    const rows = [];
-    let row = [];
+  // 仅统计首行引号外的分隔符，避免引号内包含 \t 或 , 时误判表格格式。
+  function detectDelimiter(text) {
+    let tabs = 0, commas = 0, inQuote = false, cellEmpty = true;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuote) {
+        if (ch === "\"" && text[i + 1] === "\"") i++;
+        else if (ch === "\"") inQuote = false;
+      } else if (ch === "\"" && cellEmpty) {
+        inQuote = true;
+        cellEmpty = false;
+      } else if (ch === "\r" || ch === "\n") {
+        break;
+      } else if (ch === "\t") {
+        tabs++;
+        cellEmpty = true;
+      } else if (ch === ",") {
+        commas++;
+        cellEmpty = true;
+      } else {
+        cellEmpty = false;
+      }
+    }
+    return tabs > commas ? "\t" : ",";
+  }
+
+  // 解析单个物理行：若引号在行内完整闭合则保留严格解析结果，否则退回按分隔符拆分，确保 O(n)。
+  function parseSinglePhysicalLine(line, sep) {
+    const out = [];
     let cell = "";
     let inQuote = false;
-    for (let i = 0; i < cleanText.length; i++) {
-      const ch = cleanText[i];
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
       if (inQuote) {
-        if (ch === "\"" && cleanText[i + 1] === "\"") {
+        if (ch === "\"" && line[i + 1] === "\"") {
           cell += "\"";
           i++;
         } else if (ch === "\"") {
@@ -279,6 +332,60 @@
       } else if (ch === "\"" && cell === "") {
         inQuote = true;
       } else if (ch === sep) {
+        out.push(cell);
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    if (inQuote) return line.split(sep);
+    out.push(cell);
+    return out;
+  }
+
+  function parseDelimitedRows(text) {
+    const cleanText = String(text || "").replace(/^\ufeff/u, "");
+    const sep = detectDelimiter(cleanText);
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let inQuote = false;
+    let quoteRowsLen = 0;
+    let hasQuoteCheckpoint = false;
+    let quoteLineStart = 0;
+    let lineStart = 0;
+    const recoverTail = () => {
+      rows.length = quoteRowsLen;
+      const tailLines = cleanText.slice(quoteLineStart).split(/\r?\n/u);
+      for (const line of tailLines) {
+        const parsed = parseSinglePhysicalLine(line, sep);
+        if (parsed.some(c => c.trim())) rows.push(parsed);
+      }
+      return rows;
+    };
+    for (let i = 0; i < cleanText.length; i++) {
+      const ch = cleanText[i];
+      if (inQuote) {
+        if (ch === "\"" && cleanText[i + 1] === "\"") {
+          cell += "\"";
+          i++;
+        } else if (ch === "\"") {
+          const next = cleanText[i + 1];
+          // 若闭合引号后紧跟非分隔符字符，视为前引号未闭合，退回按物理行单次恢复（保证 O(n)）。
+          if (next === undefined || next === sep || next === "\r" || next === "\n") {
+            inQuote = false;
+          } else {
+            return recoverTail();
+          }
+        } else {
+          cell += ch;
+        }
+      } else if (ch === "\"" && cell === "") {
+        inQuote = true;
+        quoteRowsLen = rows.length;
+        hasQuoteCheckpoint = true;
+        quoteLineStart = lineStart;
+      } else if (ch === sep) {
         row.push(cell);
         cell = "";
       } else if (ch === "\r" || ch === "\n") {
@@ -287,10 +394,13 @@
         if (row.some(c => c.trim())) rows.push(row);
         row = [];
         cell = "";
+        lineStart = i + 1;
       } else {
         cell += ch;
       }
     }
+    // 遇到未闭合引号到达 EOF 时，回滚至该行并按物理行恢复，防止吞并后续全部记录且保持 O(n)。
+    if (inQuote && hasQuoteCheckpoint) return recoverTail();
     row.push(cell);
     if (row.some(c => c.trim())) rows.push(row);
     return rows;
@@ -329,7 +439,7 @@
       titleCol = 0;
     }
 
-    const maxItems = Math.max(1, Math.min(Number(limit) || 50, 200));
+    const maxItems = Math.max(1, Math.min(Math.floor(Number(limit)) || 50, 200));
     const entries = [];
     for (const r of dataRows.slice(0, maxItems)) {
       const rawTitle = clean(r[titleCol] || "").replace(/^《(.+)》$/u, "$1").trim();
@@ -367,15 +477,18 @@
     const safeRows = Array.isArray(rows) ? rows : [];
     const safeStatuses = statuses && typeof statuses === "object" ? statuses : {};
     const safeNotes = notes && typeof notes === "object" ? notes : {};
-    const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, "0"), d = String(now.getDate()).padStart(2, "0");
+    const dateObj = now instanceof Date && Number.isFinite(+now) ? now : new Date();
+    const y = dateObj.getFullYear(), m = String(dateObj.getMonth() + 1).padStart(2, "0"), d = String(dateObj.getDate()).padStart(2, "0");
 
     const groups = { watching: [], done: [], pending: [], hold: [], dropped: [] };
-    let scoredCount = 0, scoreSum = 0;
+    let scoredCount = 0, scoreSum = 0, validCount = 0;
     for (const row of safeRows) {
-      if (!row || !row.key) continue;
+      if (!row || typeof row.key !== "string" || !row.key) continue;
+      validCount++;
       const progress = shelf.stats(row);
-      const st = shelf.statusOf(row,safeStatuses,progress);
-      const noteEntry = safeNotes[row.key];
+      const rawStatus = shelf.statusOf(row,safeStatuses,progress);
+      const st = Object.hasOwn(groups, rawStatus) ? rawStatus : "watching";
+      const noteEntry = Object.hasOwn(safeNotes, row.key) ? safeNotes[row.key] : null;
       if (noteEntry?.score) {
         scoredCount++;
         scoreSum += noteEntry.score;
@@ -387,7 +500,7 @@
     const out = [
       "# SpoilerLock 个人追番手账",
       "",
-      `> **导出日期**：${y}-${m}-${d} · **总追番**：${safeRows.length} 部 · **已看完**：${groups.done.length} 部 · **平均评分**：${avgText}`,
+      `> **导出日期**：${y}-${m}-${d} · **总追番**：${validCount} 部 · **已看完**：${groups.done.length} 部 · **平均评分**：${avgText}`,
       "",
     ];
     const sections = [

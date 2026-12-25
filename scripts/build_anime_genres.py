@@ -9,7 +9,10 @@ No fuzzy matching or online requests. Keep only IDs and approved broad labels.
 import argparse
 import hashlib
 import json
+import os
 import re
+import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -41,27 +44,73 @@ GROUPS = {
 ALLOWED = {qid for ids in GROUPS.values() for qid in ids}
 
 
+def _read_json_bytes(raw: bytes, label: str, expected_type: type):
+    try:
+        data = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{label} 不是合法 UTF-8 JSON: {exc}") from exc
+    if not isinstance(data, expected_type):
+        raise ValueError(f"{label} 顶层 JSON 必须是 {expected_type.__name__}，实际为 {type(data).__name__}")
+    return data
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        tmp_path.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def entity(cell):
-    match = re.fullmatch(r"https?://www\.wikidata\.org/entity/Q([1-9]\d{0,11})", cell.get("value", ""))
+    if not isinstance(cell, dict):
+        raise ValueError("Unexpected Wikidata entity")
+    value = cell.get("value", "")
+    if not isinstance(value, str):
+        raise ValueError("Unexpected Wikidata entity")
+    match = re.fullmatch(r"https?://www\.wikidata\.org/entity/Q([1-9]\d{0,11})", value)
     if cell.get("type") != "uri" or not match:
         raise ValueError("Unexpected Wikidata entity")
     return int(match[1])
 
 
 def build(raw, index):
-    ids = {row[0] for row in index["items"]}
+    if not isinstance(raw, (bytes, bytearray)):
+        raise ValueError("SPARQL 快照输入必须是 bytes")
+    if not isinstance(index, dict) or not isinstance(index.get("items"), list) or not isinstance(index.get("sha256"), str):
+        raise ValueError("anime_index 数据结构无效")
+    payload = _read_json_bytes(bytes(raw), "SPARQL 快照", dict)
+    results = payload.get("results")
+    bindings = results.get("bindings") if isinstance(results, dict) else None
+    if not isinstance(bindings, list):
+        raise ValueError("SPARQL 快照缺少 results.bindings 列表")
+
+    ids = {row[0] for row in index["items"] if isinstance(row, list) and row and type(row[0]) is int}
     by_id, by_item, genres = defaultdict(set), defaultdict(set), defaultdict(set)
-    for row in json.loads(raw)["results"]["bindings"]:
-        value = row["bangumi"]["value"]
-        if row["bangumi"]["type"] != "literal" or not re.fullmatch(r"[1-9]\d{0,8}", value):
+    for row in bindings:
+        if not isinstance(row, dict):
+            raise ValueError("SPARQL binding 行必须是对象")
+        bgm_cell = row.get("bangumi")
+        item_cell = row.get("item")
+        genre_cell = row.get("genre")
+        if not isinstance(bgm_cell, dict) or not isinstance(genre_cell, dict):
+            raise ValueError("SPARQL binding 缺少 bangumi 或 genre 字段")
+        value = bgm_cell.get("value")
+        if bgm_cell.get("type") != "literal" or not isinstance(value, str) or not re.fullmatch(r"[1-9]\d{0,8}", value):
             continue
-        sid, item = int(value), entity(row["item"])
-        # Eliminate both directions of ambiguity before filtering the catalog or genres.
+        sid, item = int(value), entity(item_cell)
+        # 在过滤番表与题材前先消除双向歧义映射
         by_item[item].add(sid)
         by_id[sid].add(item)
-        if "/.well-known/genid/" in row["genre"]["value"]:  # Wikibase unknown value
+        genre_val = genre_cell.get("value")
+        if isinstance(genre_val, str) and "/.well-known/genid/" in genre_val:  # Wikibase unknown value
             continue
-        genre = entity(row["genre"])
+        genre = entity(genre_cell)
         if genre in ALLOWED:
             genres[sid].add(genre)
     rows = []
@@ -74,15 +123,21 @@ def build(raw, index):
     if not rows:
         raise ValueError("No usable genre links")
     return {
-        "source": "Wikidata P5732/P136", "license": "CC0-1.0", "sha256": hashlib.sha256(raw).hexdigest(),
+        "source": "Wikidata P5732/P136", "license": "CC0-1.0", "sha256": hashlib.sha256(bytes(raw)).hexdigest(),
         "index_sha256": index["sha256"], "groups": GROUPS, "items": rows,
     }
 
 
 def supplement(index, primary, reviews):
     """Require both a stable subject ID and an exact title for the reviewed edition."""
-    titles = {row[0]: row[1] for row in index["items"]}
-    known = {row[0] for row in primary["items"]}
+    if not isinstance(index, dict) or not isinstance(index.get("items"), list):
+        raise ValueError("anime_index 数据结构无效")
+    if not isinstance(primary, dict) or not isinstance(primary.get("items"), list):
+        raise ValueError("主题材索引数据结构无效")
+    if not isinstance(reviews, list):
+        raise ValueError("题材补录文件必须是列表")
+    titles = {row[0]: row[1] for row in index["items"] if isinstance(row, list) and len(row) >= 2}
+    known = {row[0] for row in primary["items"] if isinstance(row, list) and row}
     seen, rows = set(), []
     for review in reviews:
         if not isinstance(review, dict) or set(review) != {"id", "title", "source", "basis", "genres"}:
@@ -99,7 +154,7 @@ def supplement(index, primary, reviews):
             raise ValueError(f"题材补录缺少简短依据：{sid}")
         url = urlsplit(source) if isinstance(source, str) else None
         if (not url or url.scheme != "https" or not url.hostname or url.username is not None
-                or url.password is not None or any(c.isspace() for c in source)):
+                or url.password is not None or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in source)):
             raise ValueError(f"题材补录来源地址无效：{sid}")
         # A later Wikidata snapshot may now cover this ID. Never merge or double count it.
         if sid not in known:
@@ -112,18 +167,24 @@ if __name__ == "__main__":
     parser.add_argument("snapshot", nargs="?", type=Path, help="SPARQL JSON results, omit to reuse the bundled Wikidata rows")
     parser.add_argument("--check", action="store_true", help="Check the generated file without writing")
     args = parser.parse_args()
-    index = json.loads((ASSETS / "anime_index.json").read_bytes())
-    if args.snapshot:
-        data = build(args.snapshot.read_bytes(), index)
-    else:
-        data = json.loads(DEST.read_bytes())
-        if data["index_sha256"] != index["sha256"] or data["groups"] != {k: list(v) for k, v in GROUPS.items()}:
-            raise SystemExit("番表或题材分组有变动，请提供 SPARQL JSON 重新构建")
-    data["supplement"] = supplement(index, data, json.loads(REVIEWS.read_bytes()))
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
-    if args.check:
-        if DEST.read_text(encoding="utf8") != text:
-            raise SystemExit("题材索引已过期，请运行 python scripts/build_anime_genres.py")
-    else:
-        DEST.write_text(text, encoding="utf8", newline="\n")
+    try:
+        index = _read_json_bytes((ASSETS / "anime_index.json").read_bytes(), "anime_index.json", dict)
+        if args.snapshot:
+            data = build(args.snapshot.read_bytes(), index)
+        else:
+            if not DEST.exists():
+                raise ValueError(f"未找到现有题材索引文件: {DEST}，请提供 SPARQL JSON 重新构建")
+            data = _read_json_bytes(DEST.read_bytes(), DEST.name, dict)
+            if data.get("index_sha256") != index.get("sha256") or data.get("groups") != {k: list(v) for k, v in GROUPS.items()}:
+                raise ValueError("番表或题材分组有变动，请提供 SPARQL JSON 重新构建")
+        data["supplement"] = supplement(index, data, _read_json_bytes(REVIEWS.read_bytes(), REVIEWS.name, list))
+        text = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+        if args.check:
+            if not DEST.exists() or DEST.read_text(encoding="utf-8") != text:
+                raise ValueError("题材索引已过期，请运行 python scripts/build_anime_genres.py")
+        else:
+            _atomic_write_text(DEST, text)
+    except (OSError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
     print(len(data["items"]), "Wikidata +", len(data["supplement"]["items"]), "supplemental,", DEST.stat().st_size, "bytes")

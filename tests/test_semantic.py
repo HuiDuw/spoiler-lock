@@ -135,3 +135,49 @@ def test_semantic_viewer_privacy_and_future_priority(tmp_path):
         for decision in body["decisions"]:
             assert not decision["text"] and not decision["matched_terms"]
             assert decision["reason"] == "已隐藏可能的剧透"
+
+
+def test_semantic_edge_cases_and_codepoint_length_parity():
+    """验证双端 semantic 对非字符串、非法时间戳及含代理对字符的长度边界 100% 一致。"""
+    from spoiler_lock.danmaku.semantic import is_chatter
+
+    assert is_chatter(None) is False  # type: ignore[arg-type]
+    # 构造 49 个码点（超出 48 上限）与合法短语的边界，同时测试含非法时间的 scenes
+    guard = SemanticGuard(
+        1,
+        [],
+        [PlotEvent(id="e1", kind="death", groups=[["阿林"], ["死亡"]], entity_ids=["a"], revealed_at_ep=2)],
+        [(float("nan"), "脏时间", ["a"]), (-100, "负时间", ["a"]), (1000, "阿林离开", ["a"])],
+    )
+    assert guard.check(None, 2000) is None  # type: ignore[arg-type]
+    assert guard.check("她会领便当", float("nan")) is None
+    assert guard.check("她会领便当", -500) is None
+    assert guard.check("她会领便当", 2000)[0] == "HARD_SPOILER"
+
+    script = """
+      const assert = require('assert');
+      const sem = require('./extension/semantic');
+      assert.strictEqual(sem.isChatter(null), false);
+      assert.strictEqual(sem.isChatter('不要剧透' + '啊'.repeat(44)), true);
+      assert.strictEqual(sem.isChatter('不要剧透' + '啊'.repeat(45)), false);
+      assert.strictEqual(sem.isChatter('不要剧透' + '😀'.repeat(44)), false);
+      const guard = sem.createGuard(
+        1,
+        [],
+        [{rule: {id: 'e1', kind: 'death', groups: [['阿林'], ['死亡']], entity_ids: ['a'], revealed_at_ep: 2}}],
+        [
+          {revealed_at_ep: 1, revealed_at_ms: NaN, summary: '脏时间', entity_ids: ['a']},
+          {revealed_at_ep: 1, revealed_at_ms: -100, summary: '负时间', entity_ids: ['a']},
+          {revealed_at_ep: 1, revealed_at_ms: 1000, summary: '阿林离开', entity_ids: ['a']},
+        ],
+        (rule, ep, ms) => rule.revealed_at_ep < ep
+      );
+      assert.strictEqual(guard(null, 2000), null);
+      assert.strictEqual(guard('她会领便当', NaN), null);
+      assert.strictEqual(guard('她会领便当', -500), null);
+      assert.strictEqual(guard('她会领便当', 2000)?.label, 'HARD_SPOILER');
+      console.log('SEMANTIC_EDGE_OK');
+    """
+    proc = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert proc.returncode == 0, proc.stderr
+    assert "SEMANTIC_EDGE_OK" in proc.stdout

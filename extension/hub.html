@@ -32,11 +32,11 @@
           <button id="updateAll" class="primary" hidden>一键更新全部</button>
           <button id="refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg>检查更新</button>
         </div>
-        <small id="revision"></small>
+        <small id="revision" aria-live="polite"></small>
       </div>
     </section>
-    <p id="status" role="status" hidden></p>
-    <section id="watchMatches" class="watch-banner" hidden>
+    <p id="status" role="status" aria-live="polite" hidden></p>
+    <section id="watchMatches" class="watch-banner" aria-label="已匹配到的追番知识包" hidden>
       <div id="watchMatchText"></div>
       <button id="installMatched" class="primary">一键安装匹配包</button>
     </section>
@@ -58,8 +58,8 @@
       </div>
     </div>
     <section id="list" aria-label="知识包目录"></section>
-    <p id="empty" hidden></p>
-    <aside>
+    <p id="empty" role="status" aria-live="polite" hidden></p>
+    <aside aria-label="来源与隐私">
       <strong>来源与隐私</strong>
       <p>目录来自 GitHub 的 HuiDuw/spoiler-lock。搜索和播放页匹配都在本地完成。检查更新会请求目录，下载时会请求对应包。安装前核对 SHA-256 和知识包结构。</p>
       <p>手动导入的同 ID 包优先。Hub 安装的包使用扩展离线引擎，不会写入 Python 数据库。已加载的弹幕需刷新播放页才能重新过滤。</p>

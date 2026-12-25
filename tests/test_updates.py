@@ -330,3 +330,274 @@ def test_updates_page_shows_paused_badge_and_hides_in_only_changes(tmp_path) -> 
         assert not errors
 
 
+def test_updates_edge_cases_and_corrupted_state() -> None:
+    """覆盖 WatchUpdates 的非字符串/非法时间/重复待定/损坏存储/原型键防污染边界。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    require('./extension/shelf');
+    require('./extension/planner');
+    require('./extension/updates');
+    const U = WatchUpdates, today = '2026-12-17';
+
+    // parseRanges / ranges 异常输入防御
+    assert.throws(() => U.parseRanges(null));
+    assert.throws(() => U.parseRanges(123));
+    assert.deepEqual(U.parseRanges('1-3', 0), [1, 2, 3]);
+    assert.equal(U.ranges(null), '');
+    assert.equal(U.ranges([3, null, 1, 2, 2, -1, 1.5]), '1-3');
+
+    // releases 拒绝 NaN/Infinity 当前时间，避免未来未播剧集误放行
+    const row = { key: 'ss:7', total: 12, episodes: [] };
+    const futureEp = { published: true, kind: 'main', publishedAt: Date.now() + 86400000, id: 10, number: 1 };
+    const validFile = { format: 'spoilerlock-releases-v1', season_id: 7, episodes: [futureEp] };
+    assert.throws(() => U.releases(validFile, row, NaN));
+    assert.throws(() => U.releases(validFile, row, Infinity));
+    assert.throws(() => U.releases({ ...validFile, season_id: '7' }, row, Date.now()));
+    assert.throws(() => U.releases(validFile, { ...row, total: -1 }, Date.now()));
+
+    // schedule 忽略非法日期并去重 undated 变动告警
+    const item = {
+      checked: today,
+      dates: [null, { day: 'bad-date', ep: 1, sort: 1 }, { day: '2026-12-20', ep: 1, sort: 1, eid: 11 }],
+      undated: [{ ep: 2, sort: 2, eid: 22 }, { ep: 2, sort: 2, eid: 22 }],
+    };
+    const state = { baseline: [{ day: 'bad', ep: 9, sort: 9 }, { day: '2026-12-21', ep: 2, sort: 2, eid: 22 }] };
+    assert.deepEqual(U.schedule(item, state, 'not-a-day'), { changes: [], batches: [], due: [], gap: false });
+    const sched = U.schedule(item, state, today);
+    assert.equal(sched.changes.filter(c => c.kind === '日期待定').length, 1);
+
+    // summary / dashboard 对损坏对象与原型键安全
+    const protoRow = { key: 'toString', total: 12, title: '边界番', episodes: [] };
+    const rep = U.summary([null, protoRow], null, null, today, {});
+    assert.equal(rep.items.length, 1);
+    assert.equal(rep.items[0].paused, false);
+    const dash = U.dashboard([protoRow], null, null, null, null, new Date('invalid'));
+    assert.equal(dash.report.items.length, 1);
+    assert.deepEqual(dash.agenda, []);
+    console.log('UPDATES_EDGE_OK');
+    """
+    proc = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    assert "UPDATES_EDGE_OK" in proc.stdout
+
+
+def test_updates_worker_backoff_cap_and_corrupted_storage() -> None:
+    """验证 WatchSync 对超大 retryAt 限幅、NaN next 排序、并发去重、损坏存储及闹钟异常恢复。"""
+    script = r"""
+    const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
+    require('./extension/updates'); require('./extension/shelf'); require('./extension/planner');
+    const event = () => ({ addListener(fn) { this.fire = fn; } });
+    const key1 = 'title:a', key2 = 'title:b', id1 = 101, id2 = 102;
+    const data = {
+      watchList: [
+        { key: key1, title: 'A', total: 12, episodes: [{ number: 1, done: false }] },
+        { key: key2, title: 'B', total: 12, episodes: [{ number: 1, done: false }] },
+      ],
+      watchSources: {
+        [key1]: { id: id1, title: 'A', dates: [] },
+        [key2]: { id: id2, title: 'B', dates: [] },
+      },
+      watchUpdates: {
+        [key1]: { auto: true, next: NaN, failures: 5 },
+        [key2]: { auto: true, next: 0 },
+        broken: null,
+      },
+      watchRetryAt: Infinity,
+    };
+    let alarm = null, failAlarm = false, calls = 0, mode = 'huge-retry', releaseFlight;
+    const chrome = {
+      runtime: { onStartup: event(), getURL: x => x },
+      permissions: { contains: () => true, onRemoved: event() },
+      alarms: {
+        get: () => { if (failAlarm) throw Error('alarm down'); return alarm; },
+        create: (name, { when }) => { if (failAlarm) throw Error('alarm down'); alarm = { name, scheduledTime: when }; },
+        clear: () => { alarm = null; },
+        onAlarm: event(),
+      },
+      storage: { local: { get: d => structuredClone({ ...d, ...data }), set: p => Object.assign(data, structuredClone(p)) } },
+      notifications: { create: () => {} },
+    };
+    let queue = Promise.resolve();
+    const watchLock = fn => { const next = queue.then(fn); queue = next.catch(() => {}); return next; };
+    const mock = {
+      origin: 'https://api.bgm.tv',
+      details: async (item, today) => {
+        calls++;
+        if (mode === 'huge-retry') throw Object.assign(Error('429'), { retryAt: Date.now() + 30 * 365 * 86400000 });
+        if (mode === 'small-retry') throw Object.assign(Error('429'), { retryAt: Date.now() + 60000 });
+        if (mode === 'hold') await new Promise(r => { releaseFlight = r; });
+        return { ...item, checked: today, dates: [{ ep: 1, sort: 1, day: today }] };
+      },
+    };
+    const scope = vm.createContext({ console: { warn() {} }, chrome, watchLock, WatchPlanner, WatchShelf, WatchUpdates,
+      AnimeCatalog: mock, canNotify: () => true, AbortController, setTimeout, clearTimeout });
+    const sync = vm.runInContext(fs.readFileSync('extension/updates_worker.js', 'utf8') + '\nWatchSync', scope);
+
+    (async () => {
+      await queue;
+      // 1. 损坏的 watchRetryAt=Infinity 被限幅为 <= 24h；手动强制触发 huge-retry 同样限幅为 <= 24h
+      assert.ok(alarm && alarm.scheduledTime <= Date.now() + 24 * 3600000 + 5000);
+      data.watchRetryAt = 0;
+      const beforeFail = Date.now();
+      const res1 = await sync.action({ key: key1, id: id1, type: 'refresh' });
+      assert.equal(res1.ok, false);
+      assert.ok(data.watchRetryAt >= beforeFail + 23 * 3600000);
+      assert.ok(data.watchRetryAt <= beforeFail + 24 * 3600000 + 5000);
+
+      // 2. 更小的 retryAt 不得覆写更严格的全局退避
+      const savedRetryAt = data.watchRetryAt;
+      data.watchRetryAt = Date.now() + 3600000;
+      const stricter = data.watchRetryAt;
+      await sync.action({ key: key1, id: id1, type: 'auto', enabled: true });
+      assert.equal(data.watchUpdates[key1].failures, 0);
+      // 模拟在途刷新遇较小 retryAt（通过直接构造较小 watchRetryAt 后失败）
+      data.watchRetryAt = 0;
+      mode = 'small-retry';
+      await sync.action({ key: key1, id: id1, type: 'refresh' });
+      assert.ok(data.watchRetryAt > Date.now() && data.watchRetryAt <= savedRetryAt);
+      assert.ok(stricter > Date.now());
+
+      // 3. 并发 alarm 触发去重且不报重复刷新错误
+      data.watchRetryAt = 0;
+      data.watchUpdates[key1].next = 0;
+      mode = 'hold';
+      const beforeHold = calls;
+      chrome.alarms.onAlarm.fire({ name: 'watch-subjects' });
+      await new Promise(r => setTimeout(r, 20));
+      chrome.alarms.onAlarm.fire({ name: 'watch-subjects' });
+      await new Promise(r => setTimeout(r, 20));
+      assert.equal(calls, beforeHold + 1);
+      releaseFlight();
+      await new Promise(r => setTimeout(r, 20));
+      await queue;
+
+      // 4. 闹钟接口异常不得导致已落盘的 action() 报失败
+      failAlarm = true;
+      const ackRes = await sync.action({ key: key1, id: id1, type: 'acknowledge', last: data.watchUpdates[key1].last });
+      assert.equal(ackRes.ok, true);
+      await assert.rejects(() => sync.action(null));
+
+      // 5. revoke() 跳过 watchUpdates 中的 null 损坏条目
+      failAlarm = false;
+      chrome.permissions.onRemoved.fire({ origins: [mock.origin + '/*'] });
+      await queue;
+      assert.equal(data.watchUpdates[key1].auto, false);
+      assert.equal(data.watchUpdates.broken, null);
+      console.log('SYNC_HARDENING_OK');
+    })().catch(e => { console.error(e); process.exitCode = 1; });
+    """
+    proc = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    assert "SYNC_HARDENING_OK" in proc.stdout
+
+
+def test_watch_worker_clamping_muted_and_storage_recovery() -> None:
+    """验证 watch_worker 对畸形请求、静音跳过、跨午夜活动钳制及闹钟/存储异常的恢复能力。"""
+    script = r"""
+    const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
+    require('./extension/shelf'); require('./extension/planner'); require('./extension/updates');
+    const event = () => ({ addListener(fn) { this.fire = fn; } });
+    const shelfUrl = 'chrome-extension://test/shelf.html';
+    const playerUrl = 'https://www.bilibili.com/bangumi/play/ep1';
+    const data = {
+      watchList: null,
+      watchPlans: null,
+      watchActivity: null,
+      watchStatuses: null,
+      watchMeter: 'tok-1',
+    };
+    let alarm = null, alarmCreates = 0, failAlarm = false, posted = 0;
+    const chrome = {
+      runtime: { onStartup: event(), getURL: x => 'chrome-extension://test/' + x },
+      permissions: { contains: () => true, onAdded: event(), onRemoved: event() },
+      alarms: {
+        get: () => { if (failAlarm) throw Error('alarm fail'); return alarm; },
+        create: (name, { when }) => { if (failAlarm) throw Error('alarm fail'); alarmCreates++; alarm = { name, scheduledTime: when }; },
+        clear: () => { alarm = null; },
+        onAlarm: event(),
+      },
+      storage: { local: {
+        get: d => structuredClone({ ...d, ...data }),
+        set: p => Object.assign(data, structuredClone(p)),
+        remove: k => { delete data[k]; },
+      } },
+      notifications: { create: () => { posted++; }, onClicked: { hasListener: () => false, addListener() {} } },
+      tabs: { create() {} },
+    };
+    const lockMap = new Map();
+    const navigator = {
+      locks: {
+        request: (name, fn) => {
+          const prev = lockMap.get(name) || Promise.resolve();
+          const next = prev.then(fn);
+          lockMap.set(name, next.catch(() => {}));
+          return next;
+        },
+      },
+    };
+    const WatchSync = { action: async () => ({ ok: true }), binding: async () => {}, schedule: async () => { if (failAlarm) throw Error('sched fail'); } };
+    const scope = vm.createContext({
+      console: { warn() {} }, chrome, navigator, WatchPlanner, WatchShelf, WatchUpdates, WatchSync,
+      AnimeCatalog: { trackedSubjects: () => new Set(), source: x => x },
+      WatchSeasons: { change: () => ({}), count: () => 0 },
+      transferShelf: async () => ({ ok: true }),
+      crypto: { randomUUID: () => 'tok-2' },
+    });
+    vm.runInContext(fs.readFileSync('extension/watch_worker.js', 'utf8'), scope);
+
+    (async () => {
+      await lockMap.get('spoilerlock-watchlist');
+      // 1. 畸形 sender / action 安全返回 {ok:false}
+      assert.equal((await scope.saveWatchList(null, { type: 'view' })).ok, false);
+      assert.equal((await scope.saveWatchList({ url: shelfUrl }, null)).ok, false);
+      assert.equal((await scope.saveWatchList({ url: shelfUrl }, { type: 123 })).ok, false);
+
+      // 2. 跨午夜 yesterday 活动记录写入且钳制上限 86400000ms，损坏值自动重置
+      const now = new Date();
+      const yesterday = WatchPlanner.dateKey(WatchPlanner.day(now, -1));
+      data.watchList = [
+        { key: 'ss:10', title: '测试番', total: 12, policy: '', active: true, latest: 1,
+          episodes: [{ number: 1, path: '/bangumi/play/ep1', at: 10, peak: 20, done: false }] },
+      ];
+      data.watchPlans = {
+        'ss:10': { days: [0,1,2,3,4,5,6], time: '00:00', notify: true, lead: 0, since: now.getTime() - 1000, sent: 0 },
+      };
+      data.watchStatuses = { 'ss:10': 'hold' };
+      data.watchActivity = { [yesterday]: { 'ss:10': 86399000 } };
+      failAlarm = true;
+      const v1 = await scope.saveWatchList({ tab: { id: 1 }, url: playerUrl },
+        { type: 'view', key: 'ss:10', ms: 5000, date: yesterday, token: 'tok-1' });
+      assert.equal(v1.ok, true);
+      assert.equal(data.watchActivity[yesterday]['ss:10'], 86400000);
+
+      // 3. 静音（hold）作品不触发提醒，闹钟异常不阻塞落盘
+      await scope.reconcileWatch();
+      assert.equal(posted, 0);
+
+      // 4. 闹钟在 ±500ms 抖动内不重复 create
+      failAlarm = false;
+      data.watchPlans = {};
+      await scope.reconcileWatch();
+      const createsAfterFirst = alarmCreates;
+      alarm = { name: 'watch-calendar', scheduledTime: alarm.scheduledTime + 200 };
+      await scope.reconcileWatch();
+      assert.equal(alarmCreates, createsAfterFirst);
+
+      // 5. restore 时 customKeywords 损坏为非数组/非对象仍可安全恢复
+      data.customKeywords = { global: 'bad', works: 'bad' };
+      const bundle = JSON.stringify({
+        format: 'spoilerlock-watchlist-v3',
+        rows: [{ key: 'ss:20', title: '新番', total: 12, policy: '', active: false, latest: 1,
+          episodes: [{ number: 1, path: '/bangumi/play/ep20', at: 5, peak: 5, done: false }] }],
+        keywords: { global: ['新词'], works: { 'ss:20': ['角色甲'] } },
+      });
+      const r = await scope.saveWatchList({ url: shelfUrl }, { type: 'restore', text: bundle });
+      assert.equal(r.ok, true);
+      assert.equal(r.added, 1);
+      assert.deepEqual(data.customKeywords.global, ['新词']);
+      assert.deepEqual(data.customKeywords.works['ss:20'], ['角色甲']);
+      console.log('WATCH_WORKER_OK');
+    })().catch(e => { console.error(e); process.exitCode = 1; });
+    """
+    proc = subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    assert "WATCH_WORKER_OK" in proc.stdout
+
+

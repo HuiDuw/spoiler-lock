@@ -646,3 +646,164 @@ def test_keywords_dialog_presets_dedup_and_export(tmp_path) -> None:
         assert not errors
 
 
+def test_shelf_preferences_trial_hardening():
+    """回归验证 shelf.js / preferences.js / trial.js 的边界容错、防污染与一致导出。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const S = require('./extension/shelf');
+    const T = require('./extension/trial');
+    require('./extension/planner');
+    require('./extension/catalog');
+
+    // 1. shelf.identify 对畸形 URL 与非字符串标题返回 null 而非抛 TypeError。
+    assert.equal(S.identify('测试', null, 1, 'not-a-url'), null);
+    assert.equal(S.identify('测试', null, 1, ''), null);
+    assert.equal(S.identify(null, null, 1, 'https://www.bilibili.com/video/BV123'), null);
+    assert.equal(S.identify('测试', null, 1, 'https://www.bilibili.com/bangumi/play/ss12', null).key, 'ss:12');
+
+    // 2. shelf.cleanNote 不把 null 转为字面量 "null"；拒绝非法类型。
+    assert.equal(S.cleanNote({score: 0, note: null}), null);
+    assert.deepEqual(S.cleanNote({score: 8, note: null, updatedAt: 5}), {score: 8, note: '', updatedAt: 5});
+    assert.throws(() => S.cleanNote({score: 8, note: 123}));
+
+    // 3. shelf.backupBundle 自动清洗损坏的 updates/sources/非对象字段，确保产出一定能通过 parseBundle。
+    const row = {
+      key: 'ss:73', title: '午夜车站', total: 12, policy: 'balanced', active: true, latest: 4,
+      episodes: [{number: 4, path: '/bangumi/play/ss73', at: 120, peak: 150, done: false}],
+    };
+    const pendingRow = {
+      key: 'bgm:712000', title: '海边电台', total: 24, policy: '', active: false, latest: 0, episodes: [],
+    };
+    const bundle = S.backupBundle({
+      rows: [row, pendingRow],
+      plans: null,
+      sources: {
+        'bgm:712000': {id: 999999, title: '错配编号应被跳过'},
+        'ss:73': {id: 735, title: '午夜车站'},
+      },
+      updates: {
+        'ss:73': {
+          confirmed: [4, 2, 2, 99, 10000, -1],
+          skipped: [2, 8],
+          added: [4, 3],
+          baseline: [
+            {day: '2026-12-18', ep: 5, sort: 5, eid: 505},
+            {day: '2099-01-01', ep: 6, sort: 6, eid: 606},
+            {day: '2026-12-19', ep: 10000, sort: 1, eid: 707},
+          ],
+        },
+        'bgm:712000': {confirmed: [1], skipped: [1], added: [1]},
+      },
+      activity: [],
+      statuses: {'orphan:1': 'hold', 'ss:73': 'hold'},
+    });
+    assert.equal(bundle.format, 'spoilerlock-watchlist-v3');
+    assert.equal(bundle.sources['bgm:712000'], undefined);
+    assert.deepEqual(bundle.updates['ss:73'], {
+      confirmed: [2, 4],
+      skipped: [2],
+      added: [4],
+      baseline: [{day: '2026-12-18', ep: 5, sort: 5, eid: 505}],
+    });
+    assert.equal(bundle.updates['bgm:712000'], undefined);
+    // 兼容前导 UTF-8 BOM 并严格通过 parseBundle。
+    const reparsed = S.parseBundle('\uFEFF' + JSON.stringify(bundle));
+    assert.equal(reparsed.rows.length, 2);
+    assert.equal(reparsed.rows[0].active, false);
+    assert.deepEqual(reparsed.statuses, {'ss:73': 'hold'});
+
+    // 4. shelf.parse / parseBundle 拒绝畸形 JSON、数组伪装及超界 baseline 集号。
+    assert.throws(() => S.parse('{bad json'), /损坏/);
+    assert.throws(() => S.parseBundle('[]'), /追番中心/);
+    assert.throws(() => S.parseBundle('{bad json'), /损坏/);
+    const badBase = structuredClone(bundle);
+    badBase.updates['ss:73'].baseline[0].ep = 10000;
+    assert.throws(() => S.parseBundle(JSON.stringify(badBase)));
+
+    // 5. shelf.editPatch 容忍键顺序不同的导入参考校验并忽略原型属性。
+    const patched = S.editPatch({
+      watchList: [pendingRow],
+      watchUpdates: null,
+      watchStatuses: null,
+      watchNotes: {'bgm:712000': {score: 0, note: '', updatedAt: 1, reference: {status: 'done', episode: 12, total: 24}}},
+    }, {
+      type: 'edit',
+      key: 'bgm:712000',
+      number: 0,
+      title: '海边电台',
+      total: 24,
+      clearReference: true,
+      before: {title: '海边电台', total: 24, reference: {total: 24, episode: 12, status: 'done'}},
+    }, 99);
+    assert.equal(patched.watchNotes['bgm:712000'], undefined);
+
+    // 6. shelf.stats 支持 9999 集边界且无堆栈溢出。
+    const bigRow = {
+      key: 'ss:999', title: '超长番', total: 9999, policy: '', active: false, latest: 9999,
+      episodes: Array.from({length: 9999}, (_, i) => ({number: i + 1, path: '/bangumi/play/ss999', at: 0, peak: 0, done: true})),
+    };
+    assert.deepEqual(S.stats(bigRow), {highest: 9999, completed: 9999, finished: true});
+    assert.equal(S.validate([bigRow]).length, 1);
+
+    // 7. shelf.clock 防御负数/NaN；statusOf 忽略原型键。
+    assert.equal(S.clock(-5), '0:00');
+    assert.equal(S.clock(NaN), '0:00');
+    assert.equal(S.statusOf({key: 'toString', total: 0, episodes: []}, {}), 'watching');
+
+    // 8. trial.js 防御 null action、损坏日记录、数组 watch 与溢出。
+    assert.equal(T.update(null, null), null);
+    const started = T.update(null, {type: 'start'}, 100);
+    assert.equal(T.active(started, NaN), false);
+    const corrupted = {enabled: true, start: 100, days: {0: {segments: 'bad', total: NaN, hidden: -1, pending: 999, watch: ['x']}}};
+    const recovered = T.update(corrupted, {type: 'segment', total: 10, hidden: 2, pending: 1}, 100);
+    assert.deepEqual(recovered.days[0], {segments: 1, total: 10, hidden: 2, pending: 1, rating: null});
+    const rep = T.report({enabled: true, start: 100, days: {0: {segments: 1e15, total: 1e15, hidden: 1, pending: 1, rating: 'good'}}});
+    assert.equal(rep.days[0].segments, 1e15);
+    assert.equal(rep.days[0].rating, 'good');
+
+    // 9. preferences.js 拒绝未知键编辑、避免重复注册监听器且未知 riskMode 不输出 undefined。
+    let listenerCount = 0;
+    const elements = new Map();
+    const el = id => {
+      if (!elements.has(id)) elements.set(id, {hidden: false, disabled: false, textContent: '', onclick: null});
+      return elements.get(id);
+    };
+    const ctx = {
+      document: {getElementById: el},
+      navigator: {locks: {request: async (_name, fn) => fn()}},
+      chrome: {
+        storage: {
+          local: {get: async d => ({...d})},
+          onChanged: {addListener: () => { listenerCount++; }},
+        },
+        runtime: {sendMessage: async () => ({ok: true})},
+      },
+    };
+    vm.runInNewContext(
+      fs.readFileSync('extension/preferences.js', 'utf8') +
+      '\nthis.__p = { PREFERENCE_DEFAULTS, PreferenceDraft, bindPreferenceActions };',
+      ctx,
+    );
+    const {PREFERENCE_DEFAULTS, PreferenceDraft, bindPreferenceActions} = ctx.__p;
+    (async () => {
+      let refresh = () => {};
+      const draft = new PreferenceDraft(PREFERENCE_DEFAULTS, () => refresh());
+      refresh = bindPreferenceActions(draft, el('saveBtn'));
+      await draft.load();
+      await draft.load();
+      assert.equal(listenerCount, 1);
+      draft.edit('unknownKey', 123);
+      assert.equal(draft.pending.size, 0);
+      draft.saved.riskMode = 'corrupted';
+      draft.pending.set('riskMode', {base: 'protect', value: 'balanced'});
+      refresh();
+      assert.ok(!el('prefMessage').textContent.includes('undefined'));
+      assert.ok(el('prefMessage').textContent.includes('全局策略'));
+    })().catch(err => { console.error(err); process.exit(1); });
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+

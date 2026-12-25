@@ -2,30 +2,60 @@
 const watchLock = task => navigator.locks.request("spoilerlock-watchlist",task);
 const watchAlarm = "watch-calendar";
 const noticePrefix = "watch-update-";
-const canNotify = () => chrome.permissions.contains({permissions:["notifications"]});
+const maxDailyActivityMs = 86400000;
+const isPlainObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const asObj = v => isPlainObj(v) ? v : {};
+const asArray = v => Array.isArray(v) ? v : [];
+const hasOwn = (obj, key) => Object.hasOwn(obj, key);
+const canNotify = async () => {
+  if (!chrome.permissions?.contains) return false;
+  return Boolean(await chrome.permissions.contains({permissions:["notifications"]}));
+};
+
+// 已落盘后的收尾同步不得在 watchLock 内重入加锁，也不得因闹钟/权限瞬时异常误报写入失败。
+async function syncAfterWrite(withSchedule = false) {
+  try { await reconcileWatch(); }
+  catch (err) { console.warn("追番日历同步失败",err); }
+  if (withSchedule) {
+    try { await WatchSync.schedule(); }
+    catch (err) { console.warn("追番资料刷新调度失败",err); }
+  }
+}
 
 async function reconcileWatch(revoked = false) {
-  const {watchList,watchPlans,watchActivity,watchNoticeFailed,watchStatuses} = await chrome.storage.local.get({
+  const raw = await chrome.storage.local.get({
     watchList:[],watchPlans:{},watchActivity:{},watchNoticeFailed:false,watchStatuses:{}
   });
+  const watchList = asArray(raw?.watchList);
+  const watchPlans = asObj(raw?.watchPlans);
+  const watchActivity = asObj(raw?.watchActivity);
+  const watchNoticeFailed = Boolean(raw?.watchNoticeFailed);
+  const watchStatuses = asObj(raw?.watchStatuses);
   const now = Date.now(), today = new Date(now);
   const kept = WatchPlanner.recent(watchActivity,today);
   const patch = {};
   if (Object.keys(kept).length !== Object.keys(watchActivity).length) patch.watchActivity = kept;
-  const enabled = Object.values(watchPlans).filter(p => p.notify);
+  const enabled = Object.values(watchPlans).filter(p => p?.notify);
   if (enabled.length && (revoked || !await canNotify())) {
     for (const p of enabled) p.notify = false;
     patch.watchPlans = watchPlans;
   }
-  const activeRows = watchList.filter(r => !watchStatuses[r.key]);
+  const activeRows = watchList.filter(r => r && !(hasOwn(watchStatuses,r.key) && watchStatuses[r.key]));
   const {due,next} = WatchPlanner.reminders(activeRows,watchPlans,now);
   // Repair the one-shot alarm on worker start. Also expire old activity without opening the UI.
   const when = Object.keys(kept).length || Number.isFinite(next)
     ? Math.min(next,WatchPlanner.day(today,1).getTime()) : Infinity;
-  const alarm = await chrome.alarms.get(watchAlarm);
-  if (!Number.isFinite(when)) {
-    if (alarm) await chrome.alarms.clear(watchAlarm);
-  } else if (alarm?.scheduledTime !== when) await chrome.alarms.create(watchAlarm,{when});
+  try {
+    const alarm = await chrome.alarms.get(watchAlarm);
+    if (!Number.isFinite(when)) {
+      if (alarm) await chrome.alarms.clear(watchAlarm);
+    } else if (!alarm || !Number.isFinite(alarm.scheduledTime) ||
+        alarm.scheduledTime < now || Math.abs(alarm.scheduledTime - when) > 500) {
+      await chrome.alarms.create(watchAlarm,{when});
+    }
+  } catch (err) {
+    console.warn("追番日历闹钟同步失败",err);
+  }
   if (due.length) {
     const first = due[0];
     const message = due.slice(0,3).map(e => e.plan.time + " 《" + e.row.title + "》").join(" · ");
@@ -40,13 +70,14 @@ async function reconcileWatch(revoked = false) {
       patch.watchNoticeFailed = true;
     }
     // Consume failed attempts too, so a blocked system notification never becomes a retry storm.
-    for (const e of due) e.plan.sent = e.at;
+    for (const e of due) e.plan.sent = Math.max(e.plan.sent || 0, e.at);
     patch.watchPlans = watchPlans;
   }
   if (Object.keys(patch).length) await chrome.storage.local.set(patch);
 }
 
 function openCalendar(id) {
+  if (typeof id !== "string") return;
   if (id.startsWith(noticePrefix)) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#calendar")});
   if (id.startsWith("watch-changes-")) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#updates")});
 }
@@ -69,6 +100,7 @@ chrome.runtime.onStartup.addListener(() => repairWatch());
 repairWatch();
 
 async function saveWatchList(sender, action) {
+  if (!isPlainObj(sender) || !isPlainObj(action) || typeof action.type !== "string") return {ok:false};
   const fromCenter = sender.url?.split("#")[0] === chrome.runtime.getURL("shelf.html");
   const player = sender.tab && sender.url?.startsWith("https://www.bilibili.com/");
   if (["join","track","view"].includes(action.type) ? !player : !fromCenter) return {ok:false};
@@ -83,12 +115,16 @@ async function saveWatchList(sender, action) {
       else await chrome.storage.local.remove("seasonPreferences");
       return {ok:true};
     }
-    const {watchList} = await chrome.storage.local.get({watchList:[]});
+    const storedList = await chrome.storage.local.get({watchList:[]});
+    const watchList = asArray(storedList?.watchList);
     if (type === "transfer" && fromCenter) return transferShelf(action,watchList);
     if (type === "batchAdd") {
       if (!fromCenter) return {ok:false};
       const items = Array.isArray(action.items) ? action.items : [];
-      const {watchSources,watchNotes,watchStatuses} = await chrome.storage.local.get({watchSources:{},watchNotes:{},watchStatuses:{}});
+      const rawDetails = await chrome.storage.local.get({watchSources:{},watchNotes:{},watchStatuses:{}});
+      const watchSources = asObj(rawDetails?.watchSources);
+      const watchNotes = asObj(rawDetails?.watchNotes);
+      const watchStatuses = asObj(rawDetails?.watchStatuses);
       const existing = AnimeCatalog.trackedSubjects(watchList,watchSources);
       const additions = [];
       const nextSources = {...watchSources};
@@ -138,36 +174,46 @@ async function saveWatchList(sender, action) {
         if (notesChanged) patch.watchNotes = nextNotes;
         if (statusesChanged) patch.watchStatuses = nextStatuses;
         await chrome.storage.local.set(patch);
-        await reconcileWatch();
-        await WatchSync.schedule();
+        await syncAfterWrite(true);
       }
       return {ok: true, added, skipped};
     }
     if (type === "edit" || type === "completion") {
-      const details = await chrome.storage.local.get({watchUpdates:{},watchStatuses:{},watchNotes:{}});
+      const rawDetails = await chrome.storage.local.get({watchUpdates:{},watchStatuses:{},watchNotes:{}});
+      const details = {
+        watchUpdates: asObj(rawDetails?.watchUpdates),
+        watchStatuses: asObj(rawDetails?.watchStatuses),
+        watchNotes: asObj(rawDetails?.watchNotes),
+      };
       let edit = action;
       if (type === "completion") {
-        const row = watchList.find(r => r.key === key);
+        const row = watchList.find(r => r?.key === key);
         const ep = row && WatchShelf.episode(row,action.number);
-        if (!ep || details.watchStatuses[key] || details.watchUpdates[key]?.skipped?.includes(ep.number) ||
+        if (!ep || (hasOwn(details.watchStatuses,key) && details.watchStatuses[key]) ||
+            (hasOwn(details.watchUpdates,key) && details.watchUpdates[key]?.skipped?.includes(ep.number)) ||
             !["path","at","peak","done"].every(field => ep[field] === action.before?.[field]))
           throw Error("播放记录已变化，请核对后重试");
         edit = {type:"edit",key,number:ep.number,before:{done:ep.done},done:!ep.done};
       }
       const patch = WatchShelf.editPatch({watchList,...details}, edit, Date.now());
       await chrome.storage.local.set(patch);
-      await reconcileWatch();
-      await WatchSync.schedule();
+      await syncAfterWrite(true);
       return {ok:true};
     }
     if (["join","track","restore"].includes(type)) {
       if (type === "restore") {
-        const {watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,watchNotes} = await chrome.storage.local.get({
+        const rawRestore = await chrome.storage.local.get({
           watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},watchNotes:{}
         });
+        const watchPlans = asObj(rawRestore?.watchPlans);
+        const watchSources = asObj(rawRestore?.watchSources);
+        const watchUpdates = asObj(rawRestore?.watchUpdates);
+        const watchActivity = asObj(rawRestore?.watchActivity);
+        const watchStatuses = asObj(rawRestore?.watchStatuses);
+        const watchNotes = asObj(rawRestore?.watchNotes);
         const now = Date.now();
         const bundle = WatchShelf.parseBundle(action.text,now);
-        const existing = new Set(watchList.map(r => r.key));
+        const existing = new Set(watchList.map(r => r?.key));
         const addedRows = bundle.rows.filter(r => !existing.has(r.key));
         const nextList = WatchShelf.validate([...watchList,...addedRows]);
         const addedKeys = new Set(addedRows.map(r => r.key));
@@ -181,23 +227,23 @@ async function saveWatchList(sender, action) {
         let addedPlans = 0, addedSources = 0, addedUpdates = 0, addedActivityDays = 0, addedStatuses = 0, addedKeywords = 0, addedNotes = 0;
 
         for (const k of addedKeys) {
-          if (Object.hasOwn(bundle.plans,k)) {
+          if (hasOwn(bundle.plans,k)) {
             nextPlans[k] = bundle.plans[k];
             addedPlans++;
           }
-          if (Object.hasOwn(bundle.sources,k)) {
+          if (hasOwn(bundle.sources,k)) {
             nextSources[k] = bundle.sources[k];
             addedSources++;
           }
-          if (Object.hasOwn(bundle.updates,k)) {
+          if (hasOwn(bundle.updates,k)) {
             nextUpdates[k] = bundle.updates[k];
             addedUpdates++;
           }
-          if (Object.hasOwn(bundle.statuses || {},k)) {
+          if (hasOwn(bundle.statuses || {},k)) {
             nextStatuses[k] = bundle.statuses[k];
             addedStatuses++;
           }
-          if (bundle.notes && Object.hasOwn(bundle.notes,k)) {
+          if (bundle.notes && hasOwn(bundle.notes,k)) {
             nextNotes[k] = bundle.notes[k];
             addedNotes++;
           }
@@ -221,17 +267,18 @@ async function saveWatchList(sender, action) {
 
         const hasKeywordBundle = !!(
           bundle.keywords?.global?.length ||
-          (bundle.keywords?.works && [...addedKeys].some(k => Object.hasOwn(bundle.keywords.works, k)))
+          (bundle.keywords?.works && [...addedKeys].some(k => hasOwn(bundle.keywords.works, k)))
         );
         if (hasKeywordBundle) {
           await navigator.locks.request("spoilerlock-keywords", async () => {
-            const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
+            const rawKw = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
+            const customKeywords = asObj(rawKw?.customKeywords);
             const nextKeywords = {
-              global: [...(customKeywords?.global || [])],
-              works: {...(customKeywords?.works || {})},
+              global: asArray(customKeywords.global).filter(w => typeof w === "string"),
+              works: {...asObj(customKeywords.works)},
             };
             for (const k of addedKeys) {
-              if (bundle.keywords?.works && Object.hasOwn(bundle.keywords.works,k) && !Object.hasOwn(nextKeywords.works,k)) {
+              if (bundle.keywords?.works && hasOwn(bundle.keywords.works,k) && !hasOwn(nextKeywords.works,k)) {
                 nextKeywords.works[k] = [...bundle.keywords.works[k]];
                 addedKeywords += bundle.keywords.works[k].length;
               }
@@ -250,10 +297,7 @@ async function saveWatchList(sender, action) {
           });
         } else if (addedRows.length) await chrome.storage.local.set(patch);
 
-        if (addedRows.length) {
-          await reconcileWatch();
-          await WatchSync.schedule();
-        }
+        if (addedRows.length) await syncAfterWrite(true);
         return {
           ok:true,
           added:addedRows.length,
@@ -263,17 +307,17 @@ async function saveWatchList(sender, action) {
       const next = WatchShelf.update(watchList,action);
       if (next !== watchList) {
         await chrome.storage.local.set({watchList:next});
-        if (action.ended) {
-          await reconcileWatch();
-          await WatchSync.schedule();
-        }
+        if (action.ended) await syncAfterWrite(true);
       }
       return {ok:true,added:next.length-watchList.length};
     }
-    const row = watchList.find(r => r.key === key);
-    const {watchPlans,watchActivity,watchMeter} = await chrome.storage.local.get({
+    const row = watchList.find(r => r?.key === key);
+    const rawMeta = await chrome.storage.local.get({
       watchPlans:{},watchActivity:{},watchMeter:false
     });
+    const watchPlans = asObj(rawMeta?.watchPlans);
+    const watchActivity = asObj(rawMeta?.watchActivity);
+    const watchMeter = rawMeta?.watchMeter || false;
     const patch = {};
     const now = new Date();
     if (type === "view") {
@@ -284,20 +328,24 @@ async function saveWatchList(sender, action) {
       const first = !Object.keys(watchActivity).length;
       const activity = WatchPlanner.recent(watchActivity,now);
       const values = activity[date] ||= {};
-      values[key] = (values[key] || 0) + ms;
+      const prev = Number.isInteger(values[key]) && values[key] > 0 ? values[key] : 0;
+      values[key] = Math.min(maxDailyActivityMs, prev + ms);
       await chrome.storage.local.set({watchActivity:activity});
-      if (first) await reconcileWatch();
+      if (first) await syncAfterWrite(false);
       return {ok:true};
     }
     if (type === "bind" || type === "unbind" || type === "remove") {
-      const {watchSources,watchStatuses,watchNotes} = await chrome.storage.local.get({watchSources:{},watchStatuses:{},watchNotes:{}});
+      const rawExtra = await chrome.storage.local.get({watchSources:{},watchStatuses:{},watchNotes:{}});
+      const watchSources = asObj(rawExtra?.watchSources);
+      const watchStatuses = asObj(rawExtra?.watchStatuses);
+      const watchNotes = asObj(rawExtra?.watchNotes);
       if (type === "bind") {
         const item = AnimeCatalog.source(action.source);
         const pendingKey = "bgm:"+item.id;
-        const pending = watchList.find(r => r.key === pendingKey);
+        const pending = watchList.find(r => r?.key === pendingKey);
         if (!row && key === pendingKey && AnimeCatalog.trackedSubjects(watchList,watchSources).has(item.id))
           throw Error("这部作品已有播放记录，请在片单中查看对应资料。");
-        if (action.from && !watchList.some(r => r.key === action.from)) throw Error("原记录已移除，请刷新");
+        if (action.from && !watchList.some(r => r?.key === action.from)) throw Error("原记录已移除，请刷新");
         if (!row && key !== pendingKey) throw Error("作品已移除，请刷新");
         if (row && WatchShelf.pending(row) && pendingKey !== key) throw Error("请先移除旧的待看条目");
         if ((watchSources[key]?.id || 0) !== action.before) throw Error("绑定已变化，请重新打开");
@@ -305,12 +353,12 @@ async function saveWatchList(sender, action) {
         if (pending && pending !== row) {
           if (!action.merge) throw Error("片单已有待看条目，请重新核对");
           if (watchPlans[pendingKey] && !watchPlans[key]) watchPlans[key] = watchPlans[pendingKey];
-          if (watchStatuses[pendingKey]) {
+          if (hasOwn(watchStatuses,pendingKey) && watchStatuses[pendingKey]) {
             if (!watchStatuses[key]) watchStatuses[key] = watchStatuses[pendingKey];
             delete watchStatuses[pendingKey];
             patch.watchStatuses = watchStatuses;
           }
-          if (watchNotes[pendingKey]) {
+          if (hasOwn(watchNotes,pendingKey) && watchNotes[pendingKey]) {
             const saved = watchNotes[key], pendingNote = watchNotes[pendingKey];
             watchNotes[key] = saved ? WatchShelf.cleanNote({
               score:saved.score || pendingNote.score,
@@ -325,10 +373,11 @@ async function saveWatchList(sender, action) {
           delete watchSources[pendingKey];
           patch.watchPlans = watchPlans;
         }
-        if (watchStatuses[key]) next.active = false;
+        if (hasOwn(watchStatuses,key) && watchStatuses[key]) next.active = false;
         if (action.fillTotal && !next.total && !key.startsWith("pack:") &&
             item.eps >= WatchShelf.stats(next).highest) {
-          const {watchUpdates} = await chrome.storage.local.get({watchUpdates:{}});
+          const rawUpdates = await chrome.storage.local.get({watchUpdates:{}});
+          const watchUpdates = asObj(rawUpdates?.watchUpdates);
           if (watchUpdates[key]?.confirmed?.some(n => n > item.eps))
             throw Error("该季集数小于已核对的正片集号，请取消采用该季总集数");
           next.total = item.eps;
@@ -344,11 +393,11 @@ async function saveWatchList(sender, action) {
         if (type === "remove") {
           patch.watchList = WatchShelf.update(watchList,action);
           delete watchPlans[key];
-          if (Object.hasOwn(watchStatuses,key)) {
+          if (hasOwn(watchStatuses,key)) {
             delete watchStatuses[key];
             patch.watchStatuses = watchStatuses;
           }
-          if (Object.hasOwn(watchNotes,key)) {
+          if (hasOwn(watchNotes,key)) {
             delete watchNotes[key];
             patch.watchNotes = watchNotes;
           }
@@ -378,16 +427,20 @@ async function saveWatchList(sender, action) {
     } else throw Error("未知的追番操作");
     if (type === "remove") {
       await navigator.locks.request("spoilerlock-keywords", async () => {
-        const {customKeywords} = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
-        if (customKeywords?.works && Object.hasOwn(customKeywords.works,key)) {
-          delete customKeywords.works[key];
-          patch.customKeywords = customKeywords;
+        const rawKw = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
+        const customKeywords = asObj(rawKw?.customKeywords);
+        const works = asObj(customKeywords.works);
+        if (hasOwn(works,key)) {
+          delete works[key];
+          patch.customKeywords = {
+            global: asArray(customKeywords.global),
+            works,
+          };
         }
         await chrome.storage.local.set(patch);
       });
     } else await chrome.storage.local.set(patch);
-    await reconcileWatch();
-    if (patch.watchSources) await WatchSync.schedule();
+    await syncAfterWrite(Boolean(patch.watchSources));
     return {ok:true};
   });
 }

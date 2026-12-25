@@ -28,8 +28,8 @@
   const GENERIC_HINT = /珍惜现在|好好珍惜|最后的笑容|前面有多甜|准备纸巾|便当预警|刀子预警|发刀预警|(?:二周目|多周目|原作党|漫画党|小说党|游戏党).{0,14}(?:泪目|破防|笑而不语|懂的都懂|伏笔|注意|别爱|细节)|(?:记住|注意看).{0,14}(?:后面|之后|伏笔|回来看|有用)|(?:后面|下一?集|接下来).{0,10}(?:有刀|很刀|高能|反转|泪目|爆哭)|提前上香|先上炷?香|千万别爱上|后面虐哭|全员发刀/;
   const GENERIC_SAFE = /^(?:(?:请|求|大家)?(?:别|不要|禁止|拒绝)剧透[!啊啦]*|(?:这集|这一幕|这个)?(?:画风|作画|配音|bgm|op|ed)(?:真|太|好|很)?(?:好听|好看|棒|绝了|好棒|好强|好美|好帅|赞|不错|好喜欢)[!了啊]*)$/i;
 
-  function genericRule(text) {
-    const compact = normalizeDanmakuText(text).replace(/\s+/g, "");
+  function genericRuleNormalized(cleaned) {
+    const compact = cleaned.replace(/\s+/g, "");
     // Whole-line idioms must be checked before 最后…死了.
     if (semantic.isChatter(compact)) return "SAFE";
     if (GENERIC_HARD.test(compact)) return "HARD_SPOILER";
@@ -37,6 +37,10 @@
     if (/^(?:(?:我猜|我觉得|难道|会不会|他不会|她不会).{0,8}(?:凶手|真凶|卧底|反派)(?:吧|吗)?|(?:凶手|真凶|卧底)是谁)[?？]*$/.test(compact)) return "SAFE";
     if (GENERIC_SAFE.test(compact)) return "SAFE";
     return null;
+  }
+
+  function genericRule(text) {
+    return genericRuleNormalized(normalizeDanmakuText(text));
   }
 
   function visible(item, ep, ms) {
@@ -61,10 +65,14 @@
       this.weights = {};
 
       for (const [name, info] of Object.entries(meta.tensors)) {
-        const f32 = new Float32Array(info.length);
-        const scale = info.scale;
         const off = info.offset;
-        for (let i = 0; i < info.length; i++) {
+        const len = info.length;
+        if (!Number.isInteger(off) || !Number.isInteger(len) || off < 0 || len < 0 || off + len > int8All.length) {
+          throw new Error(`INT8 权重张量 ${name} 越界`);
+        }
+        const f32 = new Float32Array(len);
+        const scale = info.scale;
+        for (let i = 0; i < len; i++) {
           f32[i] = int8All[off + i] * scale;
         }
         this.weights[name] = { data: f32, shape: info.shape };
@@ -77,7 +85,7 @@
 
     encodeText(text) {
       const ids = new Int32Array(this.maxLen);
-      const chars = Array.from((text || "").toLowerCase()).slice(0, this.maxLen);
+      const chars = Array.from(String(text ?? "").toLowerCase()).slice(0, this.maxLen);
       for (let i = 0; i < chars.length; i++) {
         const v = this.vocab[chars[i]];
         ids[i] = v !== undefined ? v : 1; // 1 = <UNK>
@@ -107,7 +115,10 @@
 
     predict(text) {
       if (!this.loaded) throw new Error("模型未加载");
-      const key = text.toLowerCase().slice(0, this.maxLen * 2);
+      // 按 Unicode 码点截断，避免 UTF-16 slice 劈裂代理对并与 Python 缓存键完全对齐。
+      const allChars = Array.from(String(text ?? "").toLowerCase());
+      const keyChars = allChars.slice(0, this.maxLen * 2);
+      const key = keyChars.join("");
       const cached = this.predictions.get(key);
       if (cached) {
         this.predictions.delete(key);
@@ -115,8 +126,12 @@
         return cached;
       }
       // 全部为 padding 的窗口相同，保留一个即可。只缓存模型输出，进度规则每次重算。
-      const ids = this.encodeText(key);
-      const length = Math.min(Array.from(key).length, this.maxLen);
+      const length = Math.min(keyChars.length, this.maxLen);
+      const ids = new Int32Array(this.maxLen);
+      for (let i = 0; i < length; i++) {
+        const v = this.vocab[keyChars[i]];
+        ids[i] = v !== undefined ? v : 1;
+      }
       const x = Array.from(ids.subarray(0, length), id => this.project(id));
       const padding = this.project(0);
       const pooled = [];
@@ -142,7 +157,7 @@
       const fcB = this.weights["fc.bias"].data;
       const [numCls, featDim] = fcW.shape;
       const logits = new Float32Array(numCls);
-      let maxLogit = -1e9;
+      let maxLogit = -Infinity;
       for (let c = 0; c < numCls; c++) {
         let sum = fcB[c];
         const rowOff = c * featDim;
@@ -161,9 +176,14 @@
         expSum += e;
       }
       let bestCls = 0;
-      for (let c = 0; c < numCls; c++) {
-        probs[c] /= expSum;
-        if (probs[c] > probs[bestCls]) bestCls = c;
+      if (!(expSum > 0) || !Number.isFinite(expSum)) {
+        const uniform = 1 / Math.max(1, numCls);
+        for (let c = 0; c < numCls; c++) probs[c] = uniform;
+      } else {
+        for (let c = 0; c < numCls; c++) {
+          probs[c] /= expSum;
+          if (probs[c] > probs[bestCls]) bestCls = c;
+        }
       }
 
       const prediction = {
@@ -196,11 +216,15 @@
 
     filterBatchStandalone(packId, episode, items, packsBundle, rulesOnly = false, positionMs = null, enableSemantic = true, riskMode = "protect", useContext = true, useHistory = false) {
       const t0 = Date.now();
+      const safeItems = Array.isArray(items) ? items : [];
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
       if (!pack) packId = "generic";
       const progress = Number.isInteger(episode) && episode > 0 ? episode : 0;
       const safeEp = pack ? Math.min(progress, pack.total_episodes) : progress;
-      const completedEp = positionMs == null ? safeEp : Math.max(0, safeEp - 1);
+      const safePosMs = typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0
+        ? Math.trunc(positionMs) : null;
+      const mode = riskMode === "off" || riskMode === "balanced" ? riskMode : "protect";
+      const completedEp = safePosMs == null ? safeEp : Math.max(0, safeEp - 1);
       const allTerms = this.getFutureTerms(pack, enableSemantic ? 0 : completedEp);
       const futureTerms = allTerms.filter(t => t.revealed_at_ep > completedEp).map(ft => {
         const term = normalizeDanmakuText(ft.term).toLowerCase();
@@ -221,24 +245,24 @@
           return (_, compact) => term && compact.includes(term);
         }))
       }));
-      const useRisk = enableSemantic && riskMode !== "off" && !pack;
-      const contextual = useRisk && useContext && positionMs != null ? context.classify(items, safeEp, useHistory) : null;
+      const useRisk = enableSemantic && mode !== "off" && !pack;
+      const contextual = useRisk && useContext && safePosMs != null ? context.classify(safeItems, safeEp, useHistory) : null;
       const check = enableSemantic && semantic.createGuard(safeEp, allTerms, (pack?.events || []).map(rule => ({rule})),
-        positionMs == null ? [] : pack?.facts || [], visible);
+        safePosMs == null ? [] : pack?.facts || [], visible);
       const decisions = [];
       let blockedCount = 0;
       let l1Count = 0;
 
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
+      for (let i = 0; i < safeItems.length; i++) {
+        const item = safeItems[i] && typeof safeItems[i] === "object" ? safeItems[i] : {};
         const id = item.id || `dm_${i + 1}`;
         const cleaned = normalizeDanmakuText(item.text);
         const lowered = cleaned.toLowerCase();
 
         // 检查未来集数专属词条与未并轨共现
         // seg.so is prefetched: compare with the scheduled display time, not network time.
-        const at = positionMs != null && Number.isFinite(item.video_time_sec)
-          ? Math.round(item.video_time_sec * 1000) : positionMs;
+        const at = safePosMs != null && typeof item.video_time_sec === "number" && Number.isFinite(item.video_time_sec) && item.video_time_sec >= 0
+          ? Math.round(item.video_time_sec * 1000) : safePosMs;
         if (events.length) {
           const compact = lowered.replace(/\s+/g,"");
           const event = events.find(e => !visible(e.rule, safeEp, at) &&
@@ -266,7 +290,7 @@
           continue;
         }
 
-        const generic = !pack && genericRule(cleaned);
+        const generic = !pack && genericRuleNormalized(cleaned);
         if (generic) {
           const blocked = generic !== "SAFE";
           if (blocked) blockedCount++;
@@ -284,7 +308,7 @@
         }
 
         const contextHit = contextual?.get(i);
-        if (contextHit && (contextHit.blocked || riskMode === "balanced")) {
+        if (contextHit && (contextHit.blocked || mode === "balanced")) {
           if (contextHit.blocked) blockedCount++;
           decisions.push({ id, text: cleaned, ...contextHit });
           continue;
@@ -343,13 +367,13 @@
           reason = "通用模式下暗示证据不足";
         }
         const blocked = finalLabel !== "SAFE";
-        const verdict = useRisk && (!blocked || riskMode === "balanced") && semantic.review(cleaned, blocked);
+        const verdict = useRisk && (!blocked || mode === "balanced") && semantic.review(cleaned, blocked);
         if (verdict) {
           if (verdict.blocked) blockedCount++;
           decisions.push({id, text: cleaned, ...verdict});
           continue;
         }
-        if (useRisk && riskMode === "balanced" && blocked) {
+        if (useRisk && mode === "balanced" && blocked) {
           const confidence = semantic.release(cleaned);
           if (confidence != null) {
             decisions.push({id, text: cleaned, label: "SAFE", blocked: false, stage: "L2_PRECISION",
@@ -374,7 +398,7 @@
         episode: safeEp,
         decisions,
         stats: {
-          total: items.length,
+          total: safeItems.length,
           blocked_count: blockedCount,
           l1_fast_pass_count: l1Count,
           elapsed_ms: Date.now() - t0,
@@ -384,13 +408,15 @@
 
     answerStandalone(packId, episode, query, packsBundle, positionMs = null) {
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
-      if (!pack || !episode) {
+      if (!pack || typeof episode !== "number" || !Number.isFinite(episode) || episode <= 0) {
         return { answer: "需要匹配知识包并确认已看完的集数才能查询剧情。", mode: "standalone" };
       }
-      const safeEp = Math.max(1, Math.min(episode, pack.total_episodes));
-      const qLower = (query || "").toLowerCase();
+      const safeEp = Math.max(1, Math.min(Math.trunc(episode), pack.total_episodes));
+      const safePosMs = typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0
+        ? Math.trunc(positionMs) : null;
+      const qLower = String(query ?? "").toLowerCase();
 
-      const unlocked = item => visible(item, safeEp, positionMs);
+      const unlocked = item => visible(item, safeEp, safePosMs);
       const matchedEntities = [];
       const entityTermMap = new Map();
       for (const ent of pack.entities || []) {
@@ -410,11 +436,11 @@
       const stopChars = new Set(Array.from("的是了在有和与我你他她它这那哪谁吗呢啊吧么呀？?！!，,。.:：;；\"'“”‘’()（）【】[]"));
       const cleanChars = Array.from(qLower).filter((ch) => ch.trim() && !stopChars.has(ch));
       const uniqueChars = [...new Set(cleanChars)];
-      const bigrams = [];
+      const bigramSet = new Set();
       for (let i = 0; i + 1 < cleanChars.length; i++) {
-        const bg = cleanChars[i] + cleanChars[i + 1];
-        if (!bigrams.includes(bg)) bigrams.push(bg);
+        bigramSet.add(cleanChars[i] + cleanChars[i + 1]);
       }
+      const bigrams = [...bigramSet];
 
       const minFactScore = cleanChars.length >= 2 ? 0.6 : 0.3;
       const validFacts = (pack.facts || [])
@@ -445,7 +471,7 @@
         .slice(0, 3);
 
       const lines = [`[纯浏览器离线模式 · 锁定《${pack.title}》EP01~EP${String(safeEp).padStart(2, "0")}]`];
-      if (positionMs != null) lines.push("本集进度 " + (positionMs / 1000).toFixed(1) + " 秒");
+      if (safePosMs != null) lines.push("本集进度 " + (safePosMs / 1000).toFixed(1) + " 秒");
       if (!matchedEntities.length && !validFacts.length) return { answer: "当前进度没有匹配的已知事实。", mode: "standalone" };
       if (matchedEntities.length) {
         lines.push("【已解锁角色档案】");
@@ -461,12 +487,15 @@
 
     recapStandalone(packId, fromEp, toEp, packsBundle, positionMs = null) {
       const pack = packsBundle && Object.hasOwn(packsBundle, packId) ? packsBundle[packId] : null;
-      if (!pack || !toEp) {
+      if (!pack || typeof toEp !== "number" || !Number.isFinite(toEp) || toEp <= 0) {
         return { summary: "需要匹配知识包并确认已看完的集数才能生成前情提要。", mode: "standalone" };
       }
-      const safeTo = Math.max(1, Math.min(toEp, pack.total_episodes));
-      const safeFrom = Math.max(1, Math.min(fromEp || 1, safeTo));
-      const unlocked = item => visible(item, safeTo, positionMs);
+      const safeTo = Math.max(1, Math.min(Math.trunc(toEp), pack.total_episodes));
+      const rawFrom = typeof fromEp === "number" && Number.isFinite(fromEp) && fromEp > 0 ? Math.trunc(fromEp) : 1;
+      const safeFrom = Math.max(1, Math.min(rawFrom, safeTo));
+      const safePosMs = typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0
+        ? Math.trunc(positionMs) : null;
+      const unlocked = item => visible(item, safeTo, safePosMs);
 
       const characters = (pack.entities || []).filter(unlocked).slice(0, 6);
       const facts = (pack.facts || [])
@@ -475,13 +504,13 @@
         .sort((a, b) => a.revealed_at_ep - b.revealed_at_ep || (a.revealed_at_ms ?? 0) - (b.revealed_at_ms ?? 0))
         .slice(-8);
       const openFs = (pack.foreshadowings || [])
-        .filter(fs => visible({ revealed_at_ep: fs.planted_ep, revealed_at_ms: fs.planted_ms }, safeTo, positionMs))
-        .filter(fs => !visible({ revealed_at_ep: fs.resolved_ep, revealed_at_ms: fs.resolved_ms }, safeTo, positionMs))
+        .filter(fs => visible({ revealed_at_ep: fs.planted_ep, revealed_at_ms: fs.planted_ms }, safeTo, safePosMs))
+        .filter(fs => !visible({ revealed_at_ep: fs.resolved_ep, revealed_at_ms: fs.resolved_ms }, safeTo, safePosMs))
         .slice(0, 4);
 
       const rangeLabel = safeFrom === safeTo ? `第 ${safeTo} 集` : `第 ${safeFrom}～${safeTo} 集`;
       const lines = [`《${pack.title}》${rangeLabel}无剧透前情提要（离线）：`];
-      if (positionMs != null) lines.push(`截至本集 ${(positionMs / 1000).toFixed(1)} 秒`);
+      if (safePosMs != null) lines.push(`截至本集 ${(safePosMs / 1000).toFixed(1)} 秒`);
       if (characters.length) {
         lines.push("【已登场角色】");
         for (const ch of characters) {
@@ -507,7 +536,7 @@
         pack_id: packId,
         from_ep: safeFrom,
         to_ep: safeTo,
-        position_ms: positionMs,
+        position_ms: safePosMs,
         summary: lines.join("\n"),
         mode: "standalone",
       };

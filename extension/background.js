@@ -103,10 +103,13 @@ async function tryOfflineCompanionFallback(cfg, packId, runOffline) {
 
 const EXT_BASE_URL = chrome.runtime.getURL("");
 const FEEDBACK_ALLOWED_KEYS = new Set(["kind", "pack_id", "episode", "position_ms", "mode", "strict"]);
-const PACK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const PACK_ID_RE = /^(?!(?:constructor|prototype|__proto__)$)[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const FILTER_MAX_ITEMS = 500;
 const FILTER_MAX_TEXT = 2000;
 const FILTER_MAX_ID = 128;
+const QA_MAX_QUERY = 500;
+const MAX_EPISODE = 9999;
+const MAX_POSITION_MS = 2147483647;
 
 /**
  * 判断消息是否来自受信任的扩展自身页面或 B 站页面。
@@ -183,6 +186,43 @@ function sanitizeFilterPayload(payload) {
     offlineOnly: payload.offlineOnly === true,
     items,
   };
+}
+
+/**
+ * 校验 ASK_QA 请求载荷的类型与边界上限。
+ */
+function sanitizeQaPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const packId = payload.pack_id ?? "generic";
+  if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) return null;
+  const episode = payload.episode;
+  if (!Number.isSafeInteger(episode) || episode < 1 || episode > MAX_EPISODE) return null;
+  const positionMs = payload.position_ms ?? null;
+  if (positionMs !== null && (!Number.isSafeInteger(positionMs) || positionMs < 0 || positionMs > MAX_POSITION_MS)) {
+    return null;
+  }
+  if (typeof payload.query !== "string" || payload.query.length > QA_MAX_QUERY) return null;
+  const query = payload.query.trim();
+  if (!query) return null;
+  return { packId, episode, position_ms: positionMs, query };
+}
+
+/**
+ * 校验 GET_RECAP 请求载荷的类型、集数区间与边界上限。
+ */
+function sanitizeRecapPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const packId = payload.pack_id ?? "generic";
+  if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) return null;
+  const fromEp = payload.from_ep ?? 1;
+  const toEp = payload.to_ep;
+  if (!Number.isSafeInteger(fromEp) || fromEp < 1 || fromEp > MAX_EPISODE) return null;
+  if (!Number.isSafeInteger(toEp) || toEp < 1 || toEp > MAX_EPISODE || fromEp > toEp) return null;
+  const positionMs = payload.position_ms ?? null;
+  if (positionMs !== null && (!Number.isSafeInteger(positionMs) || positionMs < 0 || positionMs > MAX_POSITION_MS)) {
+    return null;
+  }
+  return { packId, from_ep: fromEp, to_ep: toEp, position_ms: positionMs };
 }
 
 /**
@@ -410,16 +450,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "ASK_QA") {
-      const payload = message.payload;
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      const checked = sanitizeQaPayload(message.payload);
+      if (!checked) {
         sendResponse({ ok: false, error: "invalid payload" });
         return;
       }
-      const packId = payload.pack_id || "generic";
-      if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) {
-        sendResponse({ ok: false, error: "invalid payload" });
-        return;
-      }
+      const { packId, episode, position_ms, query } = checked;
       await loadStorage();
 
       if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
@@ -427,9 +463,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           await ensureStandaloneLoaded();
           const data = standaloneEngine.answerStandalone(
             packId,
-            message.payload.episode,
-            message.payload.query,
-            packsBundle, message.payload.position_ms
+            episode,
+            query,
+            packsBundle,
+            position_ms
           );
           sendResponse({ ok: true, data });
         } catch (err) {
@@ -450,9 +487,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             pack_id: packId,
-            episode: message.payload.episode,
-            position_ms: message.payload.position_ms,
-            query: message.payload.query,
+            episode,
+            position_ms,
+            query,
             enable_masking: true,
           }),
         });
@@ -460,10 +497,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
             standaloneEngine.answerStandalone(
               packId,
-              message.payload.episode,
-              message.payload.query,
+              episode,
+              query,
               packsBundle,
-              message.payload.position_ms,
+              position_ms,
             )
           );
           if (fb) {
@@ -478,10 +515,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
             standaloneEngine.answerStandalone(
               packId,
-              message.payload.episode,
-              message.payload.query,
+              episode,
+              query,
               packsBundle,
-              message.payload.position_ms,
+              position_ms,
             )
           );
           if (fb) {
@@ -497,16 +534,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "GET_RECAP") {
-      const payload = message.payload;
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      const checked = sanitizeRecapPayload(message.payload);
+      if (!checked) {
         sendResponse({ ok: false, error: "invalid payload" });
         return;
       }
-      const packId = payload.pack_id || "generic";
-      if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) {
-        sendResponse({ ok: false, error: "invalid payload" });
-        return;
-      }
+      const { packId, from_ep, to_ep, position_ms } = checked;
       await loadStorage();
 
       if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
@@ -514,10 +547,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           await ensureStandaloneLoaded();
           const data = standaloneEngine.recapStandalone(
             packId,
-            message.payload.from_ep || 1,
-            message.payload.to_ep || 1,
+            from_ep,
+            to_ep,
             packsBundle,
-            message.payload.position_ms ?? null
+            position_ms
           );
           sendResponse({ ok: true, data });
         } catch (err) {
@@ -538,19 +571,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             pack_id: packId,
-            from_ep: message.payload.from_ep || 1,
-            to_ep: message.payload.to_ep || 1,
-            position_ms: message.payload.position_ms ?? null,
+            from_ep,
+            to_ep,
+            position_ms,
           }),
         });
         if (r.status >= 500) {
           const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
             standaloneEngine.recapStandalone(
               packId,
-              message.payload.from_ep || 1,
-              message.payload.to_ep || 1,
+              from_ep,
+              to_ep,
               packsBundle,
-              message.payload.position_ms ?? null,
+              position_ms,
             )
           );
           if (fb) {
@@ -565,10 +598,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
             standaloneEngine.recapStandalone(
               packId,
-              message.payload.from_ep || 1,
-              message.payload.to_ep || 1,
+              from_ep,
+              to_ep,
               packsBundle,
-              message.payload.position_ms ?? null,
+              position_ms,
             )
           );
           if (fb) {

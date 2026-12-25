@@ -16,7 +16,7 @@
 <body class="guide">
 <header class="bar"><div class="wrap row">
   <div class="brand"><img src="mark.svg" width="34" height="34" alt="">SpoilerLock</div>
-  <nav><a href="#trial">试用记录</a><a href="shelf.html">我的追番 ↗</a></nav>
+  <nav aria-label="页面导航"><a href="#trial">试用记录</a><a href="shelf.html">我的追番 ↗</a></nav>
 </div></header>
 <main class="wrap">
   <div class="hero">
@@ -26,17 +26,17 @@
       <p>先从季度番表挑一部待看，或直接从播放页开始记录。弹幕护盾可以独立开关，试试三条虚构弹幕的效果。</p>
       <div class="row launch"><a href="shelf.html#season">逛逛新番 →</a><a href="shelf.html#assistant">打开追番助手 →</a></div>
     </div>
-    <section class="demo">
-      <div class="row"><b>第 3 集 · 模拟播放</b><span id="engine" role="status">加载离线模型…</span></div>
+    <section class="demo" aria-label="弹幕防护模拟演示">
+      <div class="row"><b>第 3 集 · 模拟播放</b><span id="engine" role="status" aria-live="polite">加载离线模型…</span></div>
       <div id="samples"></div>
       <div class="line"><span></span></div>
-      <div class="row"><small>01:24 / 24:00</small><small id="summary"></small></div>
+      <div class="row"><small>01:24 / 24:00</small><small id="summary" aria-live="polite"></small></div>
       <div class="sandbox">
         <div class="row sandbox-row">
-          <input id="sandboxInput" type="text" maxlength="96" placeholder="试着输入一条弹幕（如：真·凶·就·是·他 或 这集作画好稳）" aria-label="输入测试弹幕">
+          <input id="sandboxInput" type="text" maxlength="96" placeholder="试着输入一条弹幕（如：真·凶·就·是·他 或 这集作画好稳）" aria-label="输入测试弹幕" aria-describedby="sandboxResult">
           <button id="sandboxBtn" type="button">检测</button>
         </div>
-        <small id="sandboxResult" role="status">纯本机 INT8 推理试测，不上传输入内容。</small>
+        <small id="sandboxResult" role="status" aria-live="polite">纯本机 INT8 推理试测，不上传输入内容。</small>
       </div>
     </section>
   </div>
@@ -53,7 +53,7 @@
       <div class="row"><button id="takeLatest">采用最新值</button><button id="keepDraft">保留我的修改</button></div>
     </div>
     <div class="row actions">
-      <div><p id="current" role="status"></p><small>仅更改全局策略。演示使用离线引擎，实际播放还会受知识包及个人设置影响。</small></div>
+      <div><p id="current" role="status" aria-live="polite"></p><small>仅更改全局策略。演示使用离线引擎，实际播放还会受知识包及个人设置影响。</small></div>
       <div class="row"><button id="undoDraft" hidden>撤销预览</button>
         <button class="cta" id="apply" disabled>保存策略</button></div>
     </div>
@@ -65,9 +65,9 @@
     <section><b>确认作品和进度</b><p>匹配知识包会按进度解锁。集号有误时手动校正。未收录作品会用通用模式判断表达风险。</p></section>
     <section><b>加入追番</b><p>在护盾中加入喜欢的作品。下次打开<a href="shelf.html#queue">今日追番</a>续看、核对待补集数和查看排期。关掉护盾也能追番。</p></section>
   </div>
-  <section id="trial">
+  <section id="trial" aria-labelledby="trialHeading">
     <div class="eyebrow">03　/　可选体验</div>
-    <div class="row"><h2>七天试用记录</h2><span id="phase"></span></div>
+    <div class="row"><h2 id="trialHeading">七天试用记录</h2><span id="phase"></span></div>
     <p>开启后连续七个本地自然日，按天汇总弹幕分段数、处理量、隐藏量、未完成量和自选评价。追番体验由你填写。试用记录不含作品、账号、网址或原文，不会自动上传。</p>
     <div id="records" hidden>
       <div id="totals"></div>
@@ -93,7 +93,7 @@
       <button id="stop" hidden>停止记录</button>
       <button id="clear" hidden>删除记录</button>
     </div>
-    <div id="notice" role="status"></div>
+    <div id="notice" role="status" aria-live="polite"></div>
   </section>
 </main>
 </body></html>

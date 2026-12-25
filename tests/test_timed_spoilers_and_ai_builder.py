@@ -51,6 +51,67 @@ def test_subtitles_parse_cues_and_scenes_preserve_tail() -> None:
         parse_cues("bad.srt", "1\n00:00:05,000 --> 00:00:02,000\nA\n")
 
 
+def test_subtitles_hardening_edge_cases() -> None:
+    from spoiler_lock.builder.subtitles import clean_subtitle_text
+
+    # 1. BOM、无尾换行、乱序时间轴、对白含 -->、上标数字与零宽/HTML 实体净化
+    srt_edge = (
+        "\ufeff\ufeff2\r\n"
+        "00:00:10,000 --> 00:00:12,500\r\n"
+        "路线\u200b选择：A --> B<br/>&#8203;&amp;&zwj; <i>结局</i>\r\n"
+        "\r\n"
+        "²\r\n"
+        "00:00:02,000 --> 00:00:04,000\r\n"
+        "前\u00ad置\u202e台词\u2028同一行"
+    )
+    srt_cues = parse_cues("edge.srt", srt_edge)
+    assert [c.number for c in srt_cues] == [1, 2]
+    assert srt_cues[0].start_ms == 2000 and srt_cues[0].text == "前置台词 同一行"
+    # 上标数字 ² 不触发 int() 异常，仅作普通字符保留且自动编号为 1 不与 2 冲突
+    assert srt_cues[1].start_ms == 10000 and srt_cues[1].text.startswith("路线选择：A --> B & 结局")
+
+    # 2. 负时间戳在三种格式下均明确拒绝
+    with pytest.raises(ValueError):
+        parse_cues("neg.srt", "1\n-00:00:01,000 --> 00:00:02,000\n坏时间轴\n")
+    with pytest.raises(ValueError):
+        parse_cues("neg.srt", "1\n00:00:01,000 --> -00:00:02,000\n坏时间轴\n")
+    with pytest.raises(ValueError):
+        parse_cues("neg.ass", "Dialogue: 0,-0:00:01.00,0:00:02.00,Default,,0,0,0,,坏时间轴")
+    with pytest.raises(ValueError):
+        parse_cues("neg.vtt", "WEBVTT\n\n-00:01.000 --> 00:02.000\n坏时间轴")
+
+    # 3. 嵌套 ASS {} 特效标签、\pbo 不误判为绘图模式、\p1\p0 同块切换、非 [Events] 段与 Comment 行
+    ass_edge = (
+        "\ufeff[V4+ Styles]\n"
+        "Format: Start, End, Text\n"
+        "Dialogue: 0:00:00.00,0:00:01.00,不应解析\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        "Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,内部注释\n"
+        "Dialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,,{\\t(0,100,{\\alpha&HFF&})\\pbo-5}后句台词\n"
+        "Dialogue: 0,0:00:03.00,0:00:05.00,Default,,0,0,0,,{\\p1\\pos(0,0)}m 0 0 l 10 10{\\p1\\p0}前句台词"
+    )
+    ass_cues = parse_cues("edge.ass", ass_edge)
+    assert [(c.start_ms, c.text) for c in ass_cues] == [(3000, "前句台词"), (8000, "后句台词")]
+    assert clean_subtitle_text("{\\p1}m 0 0 l 50 50") == ""
+    assert clean_subtitle_text("{\\b1}未闭合 {台词") == "未闭合 {台词"
+
+    # 4. VTT 乱序、无尾换行、STYLE_01/REGION_A 标识符不被误删、实体编码零宽字符净化
+    vtt_edge = (
+        "\ufeffWEBVTT - Hardening\n\n"
+        "STYLE\n::cue { color: red; }\n\n"
+        "NOTE\n00:01.000 --> 00:02.000\n注释块里的时间轴\n\n"
+        "STYLE_01\n00:09.000 --> 00:10.000\n第二句&#8203;&nbsp;台词\n\n"
+        "REGION_A\n00:02.000 --> 00:04.000\n第一句\u200c台词"
+    )
+    vtt_cues = parse_cues("edge.vtt", vtt_edge)
+    assert [(c.start_ms, c.text) for c in vtt_cues] == [(2000, "第一句台词"), (9000, "第二句 台词")]
+
+    # 5. TXT 过滤纯零宽/控制符空行
+    txt_cues = parse_cues("edge.txt", "\ufeff\u200b\n第一行正文\n\u200c\u200d\n")
+    assert [c.text for c in txt_cues] == ["第一行正文"]
+
+
 def test_second_level_end_to_end_qa_graph_and_danmaku(tmp_path: Path) -> None:
     pack = SpoilerPack(
         pack_id="timed_demo",

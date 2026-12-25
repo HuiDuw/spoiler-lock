@@ -1,6 +1,6 @@
 # SpoilerLock 性能与防剧透基准报告
 
-> **版本** `v0.51.0` · **Knowledge Hub** `r14 (36 部作品)` · **扩展包** 770.8 KiB / 1024 KiB (75.3%)
+> **版本** `v0.51.0` · **Knowledge Hub** `r14 (36 部作品)` · **扩展包** 801.9 KiB / 1024 KiB (78.3%)（未超限）
 
 ---
 
@@ -15,6 +15,7 @@
 | **综合弹幕回放** | `protect` · 214 条（正常 117，风险 97） | Python 误拦 0 条、漏拦 0 条，扩展误拦 0 条、漏拦 0 条，双端分歧 0 条 |
 | **日常讨论误拦回归** | `balanced` · 50 条（正常 32，风险 18） | Python 误拦 0 条、漏拦 0 条，扩展误拦 0 条、漏拦 0 条，双端分歧 0 条 |
 | **抗拆字混淆回归** | `protect` · 64 条（正常 18，风险 46） | Python 误拦 0 条、漏拦 0 条，扩展误拦 0 条、漏拦 0 条，双端分歧 0 条 |
+| **自动化测试规模** | `tests/test_*.py` 静态统计 | **266 项测试 / 39 个文件** |
 | **真实时间轴弹幕（私有语料回放）** | `eval/discourse_metrics.json` · 扩展 `balanced` | 误拦 50/252，风险命中 57/73，F1 **0.6333** |
 | **MyGO 留出集（私有语料回放）** | `eval/real_metrics.json` 与 `discourse_metrics.json` | 基线 F1 `0.5763`，优化后 `0.6296` |
 | **Knowledge Hub 规模** | `extension/assets/registry.json` | **Hub r14 · 36 部** |
@@ -37,15 +38,15 @@
 
 | 运行引擎 | 模型权重 | 样本数 | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | 吞吐 (条/秒) |
 |---|---|---|---|---|---|---|---|
-| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.273 | 0.2586 | 0.4255 | 0.6767 | 3659.8 |
-| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2295 | 0.0562 | 1.1781 | 1.4633 | 4349.4 |
+| Python `OnnxDanmakuScorer` | `textcnn_int8.bin` (矩阵向量化) | 220 | 0.1866 | 0.1621 | 0.3212 | 0.4298 | 5350.7 |
+| 浏览器 `StandaloneEngine` (Node JS) | 同源 `textcnn_int8.bin` | 220 | 0.2182 | 0.055 | 1.0551 | 1.49 | 4576 |
 
 ### SQLite `TemporalStore` 冷启动与增量导入（WAL + SHA-256 指纹跳过）
 
 | 导入阶段 | 知识包数量 | 实测耗时 (ms) | 相对加速比 |
 |---|---|---|---|
-| 首次冷导入 (`executemany` 批量入库) | 36 | 1070.18 | 1.0x |
-| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | 36 | 241.67 | 4.43x |
+| 首次冷导入 (`executemany` 批量入库) | 36 | 218.81 | 1.0x |
+| 二次热启动 (SHA-256 指纹跳过，保留向量缓存) | 36 | 44.59 | 4.91x |
 
 ---
 
@@ -53,7 +54,7 @@
 
 | 产物 / 内置资产路径 | 实测大小 (KiB) | 说明 |
 |---|---|---|
-| `dist/spoiler-lock-extension.zip` | **770.8** | 扩展分发包，占 1 MiB 预算 **75.3%** |
+| `dist/spoiler-lock-extension.zip` | **801.9** | 扩展分发包，占 1 MiB 预算 **78.3%**（未超限） |
 | `extension/assets/textcnn_int8.bin` | 133.2 | 端侧离线 INT8 TextCNN 量化权重 |
 | `extension/assets/packs_bundle.json` | 73.6 | 默认离线内置知识包 |
 | `extension/assets/registry.json` | 16.3 | Hub r14 全量 36 部目录元数据与校验和 |

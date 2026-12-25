@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SpoilerLock 追番助手</title>
 <link rel="stylesheet" href="viewer.css">
 <script defer src="pack_validation.js"></script>
@@ -17,7 +18,7 @@
   <a href="start.html" target="_blank">使用指南 ↗</a>
 </header>
 <main>
-  <section class="shelf-link">
+  <section class="shelf-link" aria-label="我的追番快捷入口">
     <div class="row"><a href="shelf.html" target="_blank">我的追番 ↗</a><a href="shelf.html#assistant" target="_blank">追番助手 ↗</a><small id="shelfCount">本机片单</small></div>
     <a id="lastShow" target="_blank" rel="noreferrer" hidden></a>
     <a id="todayHint" href="shelf.html#queue" target="_blank" hidden></a>
@@ -29,9 +30,9 @@
   <a class="intro row" id="firstRun" href="start.html" target="_blank" hidden>
     <span><b>第一次使用？</b><br>了解追番和弹幕防护</span><b>开始体验 →</b>
   </a>
-  <section>
+  <section aria-label="弹幕护盾设置">
     <label class="row primary">弹幕护盾<input id="chkEnabled" type="checkbox" role="switch" checked></label>
-    <div class="row engine"><span id="statusText" role="status">正在检测引擎…</span><button id="btnPing">重检</button></div>
+    <div class="row engine"><span id="statusText" role="status" aria-live="polite">正在检测引擎…</span><button id="btnPing">重检</button></div>
     <label class="row">评论区与楼中楼防剧透遮罩<input type="checkbox" id="shieldComments" checked></label>
     <label class="row">右侧相关推荐标题防剧透遮罩<input type="checkbox" id="shieldRecommendations" checked></label>
     <label class="row">未解锁选集标题防剧透遮罩<input type="checkbox" id="shieldEpisodeTitles" checked></label>
@@ -45,7 +46,7 @@
     <label class="row">按当前集号复核<input type="checkbox" id="useContext" checked></label>
     <label class="row">同时参考前 12 秒弹幕（实验）<input type="checkbox" id="useHistory"></label>
   </section>
-  <section>
+  <section aria-label="播放页设置">
     <div class="row"><b>播放页</b><a href="start.html#trial" target="_blank">七天试用记录 ↗</a></div>
     <label class="row">护盾位置<select id="dock"><option value="right">右下角</option><option value="left">左下角</option></select></label>
     <label class="row">收起时只显示图标<input type="checkbox" id="compact"></label>
@@ -58,7 +59,7 @@
       <option value="local_backend">连接本地 Python 引擎</option>
     </select></label>
     <div id="apiBaseWrap" hidden>
-      <label>本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000"></label>
+      <label>本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000" inputmode="url" spellcheck="false"></label>
       <label class="row">服务异常时改用离线模型<input type="checkbox" id="offlineFallback"></label>
       <small>通用弹幕最多等待 450 毫秒，下一段会重试。本地服务断连或返回 5xx 时，问答和前情提要可使用本机已有的知识包。知识包弹幕仍需本地服务。</small>
     </div>
@@ -73,12 +74,12 @@
     <small>已经确认的拦截结果始终保留。</small>
     <button id="btnOpenDashboard">打开本地工作台 ↗</button>
   </details>
-  <section>
+  <section aria-label="知识包管理">
     <div class="row"><button id="openHub">知识包中心 ↗</button><button id="btnImportPack">导入 JSON</button></div>
-    <input type="file" id="packFileInput" accept=".json,application/json" hidden>
-    <div id="customPacksList"></div><div id="importStatus" role="status"></div>
+    <input type="file" id="packFileInput" accept=".json,application/json" aria-label="选择知识包 JSON 文件" hidden>
+    <div id="customPacksList"></div><div id="importStatus" role="status" aria-live="polite"></div>
   </section>
-  <section>
+  <section aria-label="反馈与纠错">
     <div class="row"><b id="feedbackCount">进度反馈</b>
       <div><button id="downloadFeedback">导出</button> <button id="clearFeedback">清空</button></div>
     </div>
@@ -93,7 +94,7 @@
       <div class="row"><button id="takeLatest">采用最新值</button><button id="keepDraft">保留我的修改</button></div>
     </div>
     <div class="row">
-      <div id="saveStatus" role="status">保存后刷新播放页可重新过滤。</div>
+      <div id="saveStatus" role="status" aria-live="polite">保存后刷新播放页可重新过滤。</div>
       <button id="undoDraft" hidden>撤销修改</button>
       <button class="cta" id="btnSave" disabled>保存配置</button>
     </div>

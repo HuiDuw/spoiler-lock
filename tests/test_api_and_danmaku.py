@@ -627,6 +627,131 @@ def test_security_hardening_schemas_app_and_cli(tmp_path: Path, monkeypatch) -> 
     assert any("非法知识包 ID" in msg for msg in report["sha256_mismatches"])
 
 
+def test_sec_polish_ssrf_origin_and_background_validators(tmp_path: Path, monkeypatch) -> None:
+    """回归验证：非规范 IPv4/空凭据、写接口跨站 Origin 拦截、background 保留 ID 与载荷校验。"""
+    import subprocess
+    import pytest
+    from pydantic import ValidationError
+    from spoiler_lock.schemas import RuntimeLLMConfig
+
+    # 1. 非规范 IPv4、空凭据、尾点云元数据域名在开关前后均被拒绝；正常含数字域名放行
+    blocked_urls = (
+        "http://:@api.example.invalid/v1",
+        "http://2852039166/v1",
+        "http://0xa9fea9fe/v1",
+        "http://127.1/v1",
+        "http://169.254.43518/v1",
+        "http://0177.0.0.1/v1",
+        "http://0x7f.0.0.1/v1",
+        "http://metadata.google.internal./v1",
+        "http://[fe80::1]/v1",
+    )
+    for allow_val in ("", "1"):
+        if allow_val:
+            monkeypatch.setenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", allow_val)
+        else:
+            monkeypatch.delenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", raising=False)
+        for bad_url in blocked_urls:
+            with pytest.raises(ValidationError):
+                RuntimeLLMConfig(api_base=bad_url)
+        for ok_domain in ("https://123.example.com/v1", "https://api2.example.invalid/v1"):
+            assert RuntimeLLMConfig(api_base=ok_domain).api_base == ok_domain
+    monkeypatch.delenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", raising=False)
+
+    # 2. FastAPI 主服务 /api/* 写请求拒绝跨站/非回环/null Origin 与 cross-site Sec-Fetch-Site
+    cfg = Settings(
+        llm_mode="mock",
+        db_path=str(tmp_path / "csrf_test.db"),
+        packs_dir=str(PROJECT_ROOT / "data" / "packs"),
+    )
+    with TestClient(create_app(cfg)) as client:
+        qa_body = {"pack_id": "steins_gate", "episode": 3, "query": "凶真是谁？"}
+        arena_body = {"pack_id": "steins_gate", "episode": 3, "query": "凶真是谁？"}
+        recap_body = {"pack_id": "steins_gate", "from_ep": 1, "to_ep": 3}
+        dm_body = {"pack_id": "steins_gate", "episode": 3, "items": [{"id": "1", "text": "哈哈"}]}
+
+        for endpoint, payload in (
+            ("/api/qa", qa_body),
+            ("/api/arena", arena_body),
+            ("/api/recap", recap_body),
+            ("/api/danmaku/filter", dm_body),
+        ):
+            for bad_headers in (
+                {"Origin": "https://evil.example"},
+                {"Origin": "null"},
+                {"Sec-Fetch-Site": "cross-site"},
+                {"Origin": "chrome-extension://evil"},
+            ):
+                resp = client.post(endpoint, json=payload, headers=bad_headers)
+                assert resp.status_code == 403, f"{endpoint} with {bad_headers} got {resp.status_code}"
+                assert resp.headers["x-content-type-options"] == "nosniff"
+                assert resp.headers["x-frame-options"] == "DENY"
+
+            # 无 Origin（CLI/TestClient）与回环 Origin 正常放行
+            assert client.post(endpoint, json=payload).status_code == 200
+            assert client.post(endpoint, json=payload, headers={"Origin": "http://127.0.0.1:8000"}).status_code == 200
+
+    # 3. extension/background.js 保留 pack_id 拦截与 ASK_QA/GET_RECAP 载荷边界校验
+    js_script = r"""
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const vm = require('node:vm');
+      const src = fs.readFileSync('./extension/background.js', 'utf8');
+      const ctx = {
+        importScripts() {},
+        chrome: {
+          runtime: { getURL: p => 'chrome-extension://test/' + p, onMessage: { addListener() {} } },
+          storage: { local: { get: async () => ({}) }, onChanged: { addListener() {} } },
+        },
+        self: { SpoilerLockStandalone: { StandaloneEngine: class { constructor() { this.loaded = false; } } } },
+        PREFERENCE_DEFAULTS: {},
+        URL, URLSearchParams, Promise, Set, Map, Number, Object, Array, JSON,
+      };
+      vm.runInNewContext(
+        src + '\nglobalThis.__exports = { PACK_ID_RE, sanitizeQaPayload, sanitizeRecapPayload };',
+        ctx
+      );
+      const { PACK_ID_RE, sanitizeQaPayload, sanitizeRecapPayload } = ctx.__exports;
+
+      for (const badId of ['constructor', 'prototype', '__proto__', '', '../x']) {
+        assert.equal(PACK_ID_RE.test(badId), false, badId);
+      }
+      assert.equal(PACK_ID_RE.test('steins_gate'), true);
+
+      assert.equal(
+        JSON.stringify(sanitizeQaPayload({ pack_id: 'steins_gate', episode: 3, query: ' 谁是凶真 ' })),
+        JSON.stringify({ packId: 'steins_gate', episode: 3, position_ms: null, query: '谁是凶真' })
+      );
+      for (const badQa of [
+        { pack_id: 'constructor', episode: 1, query: 'ok' },
+        { pack_id: 'steins_gate', episode: 0, query: 'ok' },
+        { pack_id: 'steins_gate', episode: 10000, query: 'ok' },
+        { pack_id: 'steins_gate', episode: 1.5, query: 'ok' },
+        { pack_id: 'steins_gate', episode: 1, query: '   ' },
+        { pack_id: 'steins_gate', episode: 1, query: 'a'.repeat(501) },
+        { pack_id: 'steins_gate', episode: 1, position_ms: -1, query: 'ok' },
+        { pack_id: 'steins_gate', episode: 1, position_ms: 2147483648, query: 'ok' },
+      ]) {
+        assert.equal(sanitizeQaPayload(badQa), null);
+      }
+
+      assert.equal(
+        JSON.stringify(sanitizeRecapPayload({ pack_id: 'steins_gate', from_ep: 1, to_ep: 5 })),
+        JSON.stringify({ packId: 'steins_gate', from_ep: 1, to_ep: 5, position_ms: null })
+      );
+      for (const badRecap of [
+        { pack_id: 'prototype', from_ep: 1, to_ep: 2 },
+        { pack_id: 'steins_gate', from_ep: 5, to_ep: 2 },
+        { pack_id: 'steins_gate', from_ep: 0, to_ep: 2 },
+        { pack_id: 'steins_gate', from_ep: 1, to_ep: 10000 },
+        { pack_id: 'steins_gate', from_ep: 1, to_ep: 2, position_ms: '100' },
+      ]) {
+        assert.equal(sanitizeRecapPayload(badRecap), null);
+      }
+    """
+    subprocess.run(["node", "-e", js_script], cwd=PROJECT_ROOT, check=True)
+
+
 
 
 

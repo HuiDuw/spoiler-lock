@@ -171,3 +171,45 @@ def test_trial_whitelist_and_day_boundaries():
       assert.ok(!JSON.stringify(out).includes("private"));
       assert.equal(T.update(T.update(state,{type:"stop"},106),rate,106).enabled,false);
     """], cwd=PROJECT_ROOT, check=True)
+
+
+def test_workbench_and_extension_a11y_and_narrow_viewport(center):
+    """回归验证 Web 伴看工作台与扩展核心页面的无障碍语义、停止按钮及 360px 窄屏无横向溢出。"""
+    expect, _worker, open_page = center
+
+    # 1. 静态检查 Web 伴看台停止生成按钮、ARIA 语义、键盘焦点与移动端适配
+    workbench_html = (PROJECT_ROOT / "src" / "spoiler_lock" / "server" / "static" / "index.html").read_text(encoding="utf-8")
+    for snippet in (
+        'id="btnStopAsk"',
+        "function stopQaStream()",
+        'aria-live="polite"',
+        'role="tablist"',
+        'role="dialog" aria-modal="true"',
+        ":focus-visible",
+        "@media (max-width: 760px)",
+        "@media (max-width: 420px)",
+        "prefers-reduced-motion: reduce",
+        "e.isComposing || e.keyCode === 229",
+    ):
+        assert snippet in workbench_html, f"index.html 缺少预期内容: {snippet}"
+
+    # 2. 静态检查 player.css 关键词表单选择器优先级与焦点环
+    player_css = (PROJECT_ROOT / "extension" / "player.css").read_text(encoding="utf-8")
+    assert "#sl-overlay-root .sl-kw-form select" in player_css
+    assert ".sl-mask-pill:focus-visible" in player_css
+
+    # 3. 360px 窄屏实测各扩展核心页均无横向溢出且核心 live region 存在
+    for path, selector in (
+        ("popup.html", '#saveStatus[aria-live="polite"]'),
+        ("shelf.html", '#notice[aria-live="polite"]'),
+        ("hub.html", '#status[aria-live="polite"]'),
+        ("corrections.html", '#savedStatus[aria-live="polite"]'),
+        ("start.html", '#sandboxResult[aria-live="polite"]'),
+    ):
+        page = open_page(path)
+        page.set_viewport_size({"width": 360, "height": 720})
+        expect(page.locator(selector)).to_have_count(1)
+        overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+        assert overflow <= 0, f"{path} 在 360px 窄屏下横向溢出 {overflow}px"
+        page.close()
+

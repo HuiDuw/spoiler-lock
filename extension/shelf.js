@@ -13,7 +13,11 @@
   const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   const validName = s => typeof s === "string" && s.trim() === s && s.length > 0 &&
     s.length <= 120 && !/[\p{Cc}\p{Cf}]/u.test(s);
-  const plainObject = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+  const plainObject = v => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  };
   const allowedKeys = (obj, allow, message = "追番记录格式无效") => {
     check(plainObject(obj), message);
     for (const k of Object.keys(obj)) check(allow.has(k), message);
@@ -35,7 +39,10 @@
     return null;
   };
   function pathFor(url) {
-    const {origin, pathname, searchParams} = new URL(url);
+    if (typeof url !== "string" || !url) return null;
+    let parsed;
+    try { parsed = new URL(url); } catch { return null; }
+    const {origin, pathname, searchParams} = parsed;
     if (origin !== "https://www.bilibili.com") return null;
     const path = pathname.replace(/\/$/, "");
     if (/^\/bangumi\/play\/(?:ep|ss)[0-9]{1,16}$/.test(path)) return path;
@@ -47,6 +54,8 @@
   const validPath = path => typeof path === "string" && path.length < 90 &&
     path.startsWith("/") && pathFor("https://www.bilibili.com" + path) === path;
   function identify(title, pack, number, url, rows = []) {
+    if (typeof title !== "string") return null;
+    const safeRows = Array.isArray(rows) ? rows : [];
     const path = pathFor(url);
     if (!path || !integer(number,1,maxEpisode)) return null;
     const plain = title.normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/gu,"")
@@ -60,30 +69,35 @@
     let key = pack ? "pack:" + pack.pack_id : titleKey;
     const season = /^\/bangumi\/play\/ss([1-9]\d{0,15})$/.exec(path);
     if (!pack && season) {
-      const legacy = rows.find(row => row.key === titleKey && row.episodes.some(ep => ep.path === path));
+      const legacy = safeRows.find(row => row?.key === titleKey && Array.isArray(row.episodes) && row.episodes.some(ep => ep?.path === path));
       key = legacy?.key || "ss:" + season[1];
     }
     if (path.startsWith("/bangumi/play/ep")) {
       // Prefer a previously confirmed episode URL; never infer a season from the ep ID.
-      const exact = rows.filter(row => row.episodes.some(ep => ep.path === path && ep.number === number));
+      const exact = safeRows.filter(row => Array.isArray(row?.episodes) && row.episodes.some(ep => ep?.path === path && ep?.number === number));
       if (exact.length > 1) return null;
       if (exact.length) key = exact[0].key;
     }
     return {key, title:name, total:pack?.total_episodes || 0, number, path};
   }
 
-  const pending = row => /^bgm:[1-9]\d{0,8}$/.test(row.key);
-  function episode(row, number = row.latest) {
+  const pending = row => Boolean(row) && typeof row.key === "string" && /^bgm:[1-9]\d{0,8}$/.test(row.key);
+  function episode(row, number = row?.latest) {
+    if (!Array.isArray(row?.episodes)) return undefined;
     return row.episodes.find(e => e.number === number);
   }
   function stats(row) {
-    const highest = Math.max(0,...row.episodes.map(e => e.number));
-    const completed = row.episodes.filter(e => e.done).length;
-    return {highest, completed, finished:row.total > 0 && row.total === completed};
+    let highest = 0, completed = 0;
+    const eps = Array.isArray(row?.episodes) ? row.episodes : [];
+    for (const e of eps) {
+      if (e?.number > highest) highest = e.number;
+      if (e?.done) completed++;
+    }
+    return {highest, completed, finished:row?.total > 0 && row.total === completed};
   }
   // The recording switch is independent of the five viewing states.
   function statusOf(row, statuses = {}, progress = stats(row)) {
-    const status = statuses?.[row.key];
+    const status = statuses && typeof statuses === "object" && Object.hasOwn(statuses, row.key) ? statuses[row.key] : undefined;
     if (validStatuses.has(status)) return status;
     if (pending(row)) return "pending";
     return progress.finished ? "done" : "watching";
@@ -92,6 +106,7 @@
   // The dossier and assistant share this cursor. Never infer it from recommendations, confirmed
   // releases, imported annotations or a union of records with potentially different numbering.
   function dossierCursor(pack, state, entries = []) {
+    if (!plainObject(state) || !Array.isArray(entries)) return null;
     const {watchList,watchSources,watchUpdates,watchStatuses} = state;
     if (!Array.isArray(watchList) || !pack?.pack_id) return null;
     const packKey = "pack:" + pack.pack_id;
@@ -106,16 +121,16 @@
           matches[0].episodes !== pack.total_episodes || norm(matches[0].title) !== title) return null;
       candidates = watchList.filter(row => {
         if (norm(row?.title) !== title) return false;
-        const source = watchSources?.[row.key];
+        const source = watchSources && Object.hasOwn(watchSources, row.key) ? watchSources[row.key] : null;
         if (source && (norm(source.title) !== title || (source.eps && source.eps !== pack.total_episodes))) return false;
         return row.key === "title:" + title || (source && /^ss:/.test(row.key));
       });
     }
     if (candidates.length !== 1) return null;
     const row = candidates[0];
-    if (row.total !== pack.total_episodes || watchStatuses?.[row.key]) return null;
+    if (row.total !== pack.total_episodes || (watchStatuses && Object.hasOwn(watchStatuses, row.key) && watchStatuses[row.key])) return null;
     try { validate([row]); } catch { return null; }
-    const skipped = watchUpdates?.[row.key]?.skipped ?? [];
+    const skipped = watchUpdates && Object.hasOwn(watchUpdates, row.key) ? (watchUpdates[row.key]?.skipped ?? []) : [];
     if (!Array.isArray(skipped)) return null;
     const skip = new Set(skipped);
     const byNumber = new Map(row.episodes.map(ep => [ep.number,ep]));
@@ -135,10 +150,11 @@
     return dossierCursor(pack,state,entries)?.point ?? null;
   }
   function clock(sec) {
-    return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2,"0");
+    const s = Number.isFinite(sec) && sec > 0 ? Math.floor(sec) : 0;
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2,"0");
   }
   function link(ep, restart = false) {
-    check(validPath(ep.path) && integer(ep.at,0,604800));
+    check(plainObject(ep) && validPath(ep.path) && integer(ep.at,0,604800));
     const url = new URL(ep.path, "https://www.bilibili.com");
     url.searchParams.set("t", restart ? "0" : String(ep.at));
     return url.href;
@@ -148,7 +164,7 @@
     check(new TextEncoder().encode(JSON.stringify(rows)).length <= maxBytes, "记录过大，请先导出并整理");
     const keys = new Set();
     for (const row of rows) {
-      check(row && Object.keys(row).length === 7 && validName(row.title) &&
+      check(plainObject(row) && Object.keys(row).length === 7 && validName(row.title) &&
         typeof row.key === "string" && /^(?:bgm:[1-9]\d{0,8}|ss:[1-9]\d{0,15}|pack:[a-zA-Z0-9_-]{1,64}|title:[^\s\p{Cc}\p{Cf}]{1,120})$/u.test(row.key) &&
         !keys.has(row.key) && integer(row.total,0,maxEpisode) && modes.includes(row.policy) &&
         typeof row.active === "boolean" && Array.isArray(row.episodes) &&
@@ -158,7 +174,7 @@
       keys.add(row.key);
       const numbers = new Set();
       for (const ep of row.episodes) {
-        check(ep && Object.keys(ep).length === 5 && integer(ep.number,1,row.total || maxEpisode) &&
+        check(plainObject(ep) && Object.keys(ep).length === 5 && integer(ep.number,1,row.total || maxEpisode) &&
           !numbers.has(ep.number) && validPath(ep.path) && integer(ep.at,0,604800) &&
           integer(ep.peak,ep.at,604800) && typeof ep.done === "boolean");
         numbers.add(ep.number);
@@ -171,10 +187,22 @@
     const extended = rows.some(row => pending(row) || row.key.startsWith("ss:") || row.total > 999 || stats(row).highest > 999);
     return {format:extended ? extendedFormat : format,rows};
   }
-  function parse(text) {
-    const data = JSON.parse(text);
-    check([format,extendedFormat].includes(data?.format) && Object.keys(data).length === 2, "请选择追番中心导出的 JSON");
+  function parseJsonSafe(text) {
+    const normalized = text.replace(/^\ufeff/u, "");
+    try {
+      return JSON.parse(normalized);
+    } catch {
+      throw Error("JSON 文件已损坏，无法解析");
+    }
+  }
+  function parseRowsData(data) {
+    check(plainObject(data) && [format,extendedFormat].includes(data.format) && Object.keys(data).length === 2,
+      "请选择追番中心导出的 JSON");
     return validate(data.rows).map(row => ({...row, active:false}));
+  }
+  function parse(text) {
+    check(typeof text === "string" && new TextEncoder().encode(text).length <= maxBytes, "文件过大");
+    return parseRowsData(parseJsonSafe(text));
   }
   const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords", "notes"]);
   const noteAllowedKeys = new Set(["score", "note", "updatedAt", "reference"]);
@@ -206,8 +234,10 @@
     return raw.map(v => {
       allowedKeys(v, baselineAllowedKeys);
       check(validDayKey(v.day) && !v.day.startsWith("2099"));
-      const ep = integer(v.ep, 0, maxEpisode) ? v.ep : 0;
-      const sort = integer(v.sort, 0, maxEpisode) ? v.sort : 0;
+      check(v.ep === undefined || integer(v.ep, 0, maxEpisode));
+      check(v.sort === undefined || integer(v.sort, 0, maxEpisode));
+      const ep = v.ep ?? 0;
+      const sort = v.sort ?? 0;
       check(ep > 0 || sort > 0);
       const eid = v.eid === undefined ? 0 : (integer(v.eid, 0, 1e9 - 1) ? v.eid : -1);
       check(eid >= 0);
@@ -227,13 +257,19 @@
     return ["导入参考",referenceLabels[ref.status],
       ref.episode && (ref.episode+(ref.total ? "/"+ref.total : "")+" 集")].filter(Boolean).join(" · ");
   }
+  function sameReference(a, b) {
+    if (!a && !b) return true;
+    if (!plainObject(a) || !plainObject(b)) return false;
+    return a.status === b.status && a.episode === b.episode && a.total === b.total;
+  }
   function cleanNote(raw) {
     if (raw === undefined || raw === null) return null;
     allowedKeys(raw, noteAllowedKeys, "追番记录格式无效");
     const score = raw.score === undefined ? 0 : raw.score;
     check(integer(score, 0, 10), "追番记录格式无效");
-    const note = raw.note === undefined ? "" : String(raw.note).replace(/[\p{Cc}\p{Cf}]/gu, " ").trim();
-    check(typeof (raw.note ?? "") === "string" && note.length <= 200, "追番记录格式无效");
+    check(raw.note === undefined || raw.note === null || typeof raw.note === "string", "追番记录格式无效");
+    const note = raw.note == null ? "" : raw.note.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim();
+    check(note.length <= 200, "追番记录格式无效");
     const updatedAt = raw.updatedAt === undefined ? 0 : raw.updatedAt;
     check(integer(updatedAt, 0, 1e14), "追番记录格式无效");
     const reference = cleanReference(raw.reference);
@@ -280,54 +316,102 @@
     }
     return {global, works};
   }
+  function sanitizeNumbers(raw, max) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const n of raw) {
+      if (integer(n, 1, max) && !seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    }
+    return out.sort((a, b) => a - b);
+  }
+  function sanitizeBaseline(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const v of raw) {
+      if (!plainObject(v) || !validDayKey(v.day) || v.day.startsWith("2099")) continue;
+      if (v.ep !== undefined && !integer(v.ep, 0, maxEpisode)) continue;
+      if (v.sort !== undefined && !integer(v.sort, 0, maxEpisode)) continue;
+      if (v.eid !== undefined && !integer(v.eid, 0, 1e9 - 1)) continue;
+      const ep = v.ep ?? 0, sort = v.sort ?? 0, eid = v.eid ?? 0;
+      if (ep > 0 || sort > 0) out.push({day: v.day, ep, sort, eid});
+      if (out.length >= 100) break;
+    }
+    return out;
+  }
   function backupBundle(state) {
     const rows = validate(state?.rows || []);
-    const keys = new Set(rows.map(r => r.key));
+    const rowMap = new Map(rows.map(r => [r.key, r]));
+    const keys = new Set(rowMap.keys());
     const catalog = catalogHelper();
     const cleanPlans = {};
-    for (const [k, p] of Object.entries(state?.plans || {})) {
-      if (!keys.has(k) || !plainObject(p)) continue;
-      if (!Array.isArray(p.days) || !p.days.length || p.days.length > 7 ||
-          new Set(p.days).size !== p.days.length || !p.days.every(d => integer(d, 0, 6)) ||
-          typeof p.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ||
-          ![0, 10, 30].includes(p.lead)) continue;
-      cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead};
+    if (plainObject(state?.plans)) {
+      for (const [k, p] of Object.entries(state.plans)) {
+        if (!keys.has(k) || !plainObject(p)) continue;
+        if (!Array.isArray(p.days) || !p.days.length || p.days.length > 7 ||
+            new Set(p.days).size !== p.days.length || !p.days.every(d => integer(d, 0, 6)) ||
+            typeof p.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ||
+            ![0, 10, 30].includes(p.lead)) continue;
+        cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead};
+      }
     }
     const cleanSources = {};
-    for (const [k, s] of Object.entries(state?.sources || {})) {
-      if (!keys.has(k) || !plainObject(s) || !catalog?.source) continue;
-      try {
-        cleanSources[k] = catalog.source(s);
-      } catch {
-        // Skip invalid local source entries during export.
+    if (plainObject(state?.sources) && catalog?.source) {
+      for (const [k, s] of Object.entries(state.sources)) {
+        if (!keys.has(k) || !plainObject(s)) continue;
+        try {
+          const cleaned = catalog.source(s);
+          const row = rowMap.get(k);
+          if (pending(row) && cleaned.id !== Number(k.slice(4))) continue;
+          cleanSources[k] = cleaned;
+        } catch {
+          // 导出时跳过损坏的本地来源元数据，避免阻断备份。
+        }
       }
     }
     const cleanUpdates = {};
-    for (const [k, u] of Object.entries(state?.updates || {})) {
-      if (!keys.has(k) || !plainObject(u)) continue;
-      const entry = {};
-      if (Array.isArray(u.confirmed) && u.confirmed.length) entry.confirmed = [...u.confirmed];
-      if (Array.isArray(u.skipped) && u.skipped.length) entry.skipped = [...u.skipped];
-      if (Array.isArray(u.added) && u.added.length) entry.added = [...u.added];
-      if (Array.isArray(u.baseline) && u.baseline.length) entry.baseline = u.baseline.map(v => ({
-        day: v.day, ep: v.ep || 0, sort: v.sort || 0, eid: v.eid || 0
-      }));
-      if (Object.keys(entry).length) cleanUpdates[k] = entry;
+    if (plainObject(state?.updates)) {
+      for (const [k, u] of Object.entries(state.updates)) {
+        const row = rowMap.get(k);
+        if (!row || !plainObject(u)) continue;
+        const maxEp = row.total || maxEpisode;
+        const entry = {};
+        if (!pending(row)) {
+          const confirmed = sanitizeNumbers(u.confirmed, maxEp);
+          const known = new Set([...confirmed, ...row.episodes.map(e => e.number)]);
+          const skipped = sanitizeNumbers(u.skipped, maxEp).filter(n => known.has(n));
+          const confSet = new Set(confirmed);
+          const added = sanitizeNumbers(u.added, maxEp).filter(n => confSet.has(n));
+          if (confirmed.length) entry.confirmed = confirmed;
+          if (skipped.length) entry.skipped = skipped;
+          if (added.length) entry.added = added;
+        }
+        const baseline = sanitizeBaseline(u.baseline);
+        if (baseline.length) entry.baseline = baseline;
+        if (Object.keys(entry).length) cleanUpdates[k] = entry;
+      }
     }
     const cleanActivity = {};
-    for (const [dateKey, values] of Object.entries(state?.activity || {})) {
-      if (!validDayKey(dateKey) || !plainObject(values)) continue;
-      const copy = {};
-      for (const [k, ms] of Object.entries(values)) {
-        if (keys.has(k) && integer(ms, 1, 86400000)) copy[k] = ms;
+    if (plainObject(state?.activity)) {
+      for (const [dateKey, values] of Object.entries(state.activity)) {
+        if (!validDayKey(dateKey) || !plainObject(values)) continue;
+        const copy = {};
+        for (const [k, ms] of Object.entries(values)) {
+          if (keys.has(k) && integer(ms, 1, 86400000)) copy[k] = ms;
+        }
+        if (Object.keys(copy).length) cleanActivity[dateKey] = copy;
       }
-      if (Object.keys(copy).length) cleanActivity[dateKey] = copy;
     }
     const cleanStatuses = {};
-    for (const [k, st] of Object.entries(state?.statuses || {})) {
-      if (keys.has(k) && validStatuses.has(st)) cleanStatuses[k] = st;
+    if (plainObject(state?.statuses)) {
+      for (const [k, st] of Object.entries(state.statuses)) {
+        if (keys.has(k) && validStatuses.has(st)) cleanStatuses[k] = st;
+      }
     }
-    // A broken entry must not silently discard every note or keyword in an export.
+    // 保留严格校验语义（非法备注/参考直接报错），同时自动过滤孤儿键。
     const exportedKeywords = cleanKeywords(state?.keywords, keys);
     const exportedNotes = cleanNotes(state?.notes, keys);
     const hasNotes = Object.keys(exportedNotes).length > 0;
@@ -352,11 +436,13 @@
   }
   function parseBundle(text, now = Date.now()) {
     check(typeof text === "string" && new TextEncoder().encode(text).length <= maxBundleBytes, "文件过大");
-    const data = JSON.parse(text);
-    if ([format, extendedFormat].includes(data?.format)) {
+    const safeNow = Number.isFinite(now) && now >= 0 ? Math.floor(now) : Date.now();
+    const data = parseJsonSafe(text);
+    check(plainObject(data), "请选择追番中心导出的 JSON");
+    if ([format, extendedFormat].includes(data.format)) {
       return {
         format: data.format,
-        rows: parse(text),
+        rows: parseRowsData(data),
         plans: {},
         sources: {},
         updates: {},
@@ -366,7 +452,7 @@
         notes: {},
       };
     }
-    check(data?.format === bundleFormat, "请选择追番中心导出的 JSON");
+    check(data.format === bundleFormat, "请选择追番中心导出的 JSON");
     allowedKeys(data, bundleKeys, "请选择追番中心导出的 JSON");
     const rows = validate(data.rows).map(row => ({...row, active: false}));
     const rowMap = new Map(rows.map(r => [r.key, r]));
@@ -381,13 +467,13 @@
         allowedKeys(p, planAllowedKeys);
         check(typeof p.notify === "boolean");
         if (planner?.plan) {
-          cleanPlans[k] = planner.plan({...p, notify: false}, now);
+          cleanPlans[k] = planner.plan({...p, notify: false}, safeNow);
         } else {
           check(Array.isArray(p.days) && p.days.length && p.days.length <= 7 &&
             new Set(p.days).size === p.days.length && p.days.every(d => integer(d, 0, 6)) &&
             typeof p.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) &&
             [0, 10, 30].includes(p.lead));
-          cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead, since: now, sent: 0};
+          cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead, since: safeNow, sent: 0};
         }
       }
     }
@@ -445,7 +531,7 @@
         if (Object.keys(copy).length) cleanActivity[dateKey] = copy;
       }
       if (planner?.recent) {
-        cleanActivity = planner.recent(cleanActivity, new Date(now));
+        cleanActivity = planner.recent(cleanActivity, new Date(safeNow));
       }
     }
 
@@ -474,6 +560,8 @@
     };
   }
   function update(rows, action) {
+    check(Array.isArray(rows), "追番记录格式无效");
+    check(plainObject(action), "未知的追番操作");
     if (action.type === "restore") {
       const incoming = parse(action.text);
       const existing = new Set(rows.map(r => r.key));
@@ -498,6 +586,7 @@
     }
     // Editing progress is conditional on that episode, never on another episode's position.
     if (action.type === "edit") {
+      check(plainObject(action.before), "记录已变化，请重新打开");
       const waiting = pending(row);
       const current = episode(row, number);
       check(waiting ? number === 0 : current, "记录已变化，请重新打开");
@@ -520,15 +609,26 @@
     throw Error("未知的追番操作");
   }
   function annotations(key, statuses, notes) {
-    return {status:statuses[key] || "", score:notes[key]?.score || 0, note:notes[key]?.note || "",
-      reference:notes[key]?.reference || null};
+    const safeStatuses = plainObject(statuses) ? statuses : {};
+    const safeNotes = plainObject(notes) ? notes : {};
+    const status = Object.hasOwn(safeStatuses, key) ? safeStatuses[key] : "";
+    const noteObj = Object.hasOwn(safeNotes, key) ? safeNotes[key] : null;
+    return {status:status || "", score:noteObj?.score || 0, note:noteObj?.note || "",
+      reference:noteObj?.reference || null};
   }
   // Build the entire edit before writing anything. A rejected total must not save a partial note/status.
-  function editPatch({watchList,watchUpdates,watchStatuses,watchNotes}, action, now) {
+  function editPatch(state, action, now) {
+    check(plainObject(state) && plainObject(action) && plainObject(action.before), "记录已变化，请重新打开");
+    const watchList = state.watchList;
+    const watchUpdates = plainObject(state.watchUpdates) ? state.watchUpdates : {};
+    const watchStatuses = plainObject(state.watchStatuses) ? state.watchStatuses : {};
+    const watchNotes = plainObject(state.watchNotes) ? state.watchNotes : {};
     const {key,before} = action;
     const next = update(watchList,action);
     const row = next.find(r => r.key === key);
-    check(!row.total || !watchUpdates[key]?.confirmed?.some(n => n > row.total),
+    const confirmed = Object.hasOwn(watchUpdates, key) && Array.isArray(watchUpdates[key]?.confirmed)
+      ? watchUpdates[key].confirmed : [];
+    check(!row.total || !confirmed.some(n => n > row.total),
       "总集数不能小于已核对的正片集号，请先在更新页调整");
     const current = annotations(key,watchStatuses,watchNotes);
     const edited = {...current};
@@ -547,7 +647,7 @@
       else delete patch.watchStatuses[key];
     }
     if (action.clearReference === true) {
-      check(JSON.stringify(current.reference) === JSON.stringify(before.reference),
+      check(sameReference(current.reference, before.reference),
         "导入参考已变化，请重新打开后核对");
       edited.reference = null;
     }
@@ -561,7 +661,7 @@
   }
   // Count only continuous playback. A seek, a stall or a suspended tab is not viewing time.
   function elapsed(prev, next) {
-    if (!prev || prev.rate !== next.rate || !(next.rate > 0)) return 0;
+    if (!plainObject(prev) || !plainObject(next) || prev.rate !== next.rate || !(next.rate > 0)) return 0;
     const wall = next.now - prev.now;
     const played = (next.at - prev.at) * 1000 / next.rate;
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;

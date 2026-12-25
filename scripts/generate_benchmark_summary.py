@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import asyncio
 import json
 import statistics
@@ -31,14 +32,61 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
     return round(sorted_vals[idx], 4)
 
 
+def _load_json(path: Path, *, expected_type: type | tuple[type, ...] | None = None):
+    """安全读取并校验 JSON 顶层类型，失败时抛出包含路径上下文的 ValueError。"""
+    if not path.exists():
+        raise ValueError(f"缺少必需的 JSON 文件: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"无法读取或解析 JSON 文件 {path}: {exc}") from exc
+    if expected_type is not None and not isinstance(data, expected_type):
+        raise ValueError(f"JSON 文件 {path} 顶层类型不合法，期望 {expected_type}，实际为 {type(data).__name__}")
+    return data
+
+
+def _nested_get(data: object, *keys: str, default=None):
+    """安全遍历嵌套 dict，避免缺失字段引发 KeyError。"""
+    cur = data
+    for key in keys:
+        if not isinstance(cur, dict) or key not in cur:
+            return default
+        cur = cur[key]
+    return cur
+
+
+def _count_tests(tests_dir: Path | None = None) -> dict[str, int]:
+    """静态统计 tests/test_*.py 中的测试函数数量（零子进程开销，支持 --fast 模式）。"""
+    folder = tests_dir or (PROJECT_ROOT / "tests")
+    if not folder.exists() or not folder.is_dir():
+        return {"test_files": 0, "test_count": 0}
+    files = sorted(folder.glob("test_*.py"))
+    test_count = 0
+    for path in files:
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (OSError, UnicodeDecodeError, SyntaxError):
+            continue
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+                test_count += 1
+            elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+                for item in node.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_"):
+                        test_count += 1
+    return {"test_files": len(files), "test_count": test_count}
+
+
 def _load_benchmark_texts(target_count: int = 220) -> list[str]:
     base_texts: list[str] = []
     for rel in ("eval/danmaku_cases.json", "eval/chatter_cases.json"):
         p = PROJECT_ROOT / rel
         if not p.exists():
             continue
-        rows = json.loads(p.read_text(encoding="utf-8"))
+        rows = _load_json(p, expected_type=list)
         for row in rows:
+            if not isinstance(row, dict):
+                continue
             t = str(row.get("text", "")).strip()
             if t:
                 base_texts.append(t)
@@ -55,6 +103,8 @@ def _load_benchmark_texts(target_count: int = 220) -> list[str]:
 
 
 def _benchmark_python_int8(texts: list[str]) -> dict:
+    if not texts:
+        return {"python_samples": 0}
     # 关闭预测缓存，确保预热与逐条测速与浏览器端 engine.predictions.clear() 严格公平对照
     scorer = OnnxDanmakuScorer(pred_cache_size=0)
     if not scorer.available:
@@ -80,6 +130,8 @@ def _benchmark_python_int8(texts: list[str]) -> dict:
 
 
 def _benchmark_browser_int8(texts: list[str]) -> dict:
+    if not texts:
+        return {"browser_int8_samples": 0}
     script = r"""
     const fs = require('node:fs');
     const { performance } = require('node:perf_hooks');
@@ -111,27 +163,44 @@ def _benchmark_browser_int8(texts: list[str]) -> dict:
       browser_int8_throughput_per_sec: Number((latencies.length / totalSec).toFixed(1)),
     }));
     """
-    proc = subprocess.run(
-        ["node", "-e", script],
-        input=json.dumps(texts, ensure_ascii=False),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        cwd=PROJECT_ROOT,
-        check=True,
-    )
-    return json.loads(proc.stdout.strip())
+    try:
+        proc = subprocess.run(
+            ["node", "-e", script],
+            input=json.dumps(texts, ensure_ascii=False),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=PROJECT_ROOT,
+            check=True,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("未找到 Node.js 可执行文件，无法执行浏览器端 INT8 性能采样") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "").strip()
+        raise RuntimeError(f"浏览器端 INT8 性能采样失败: {detail}") from exc
+    try:
+        result = json.loads(proc.stdout.strip())
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"浏览器端 INT8 性能采样输出非合法 JSON: {proc.stdout!r}") from exc
+    if not isinstance(result, dict):
+        raise RuntimeError("浏览器端 INT8 性能采样输出必须是 JSON 对象")
+    return result
 
 
 def _measure_bundle_budget() -> dict:
     def _kb(path: Path) -> float | None:
         return round(path.stat().st_size / 1024, 1) if path.exists() else None
 
-    zip_kb = _kb(PROJECT_ROOT / "dist" / "spoiler-lock-extension.zip")
+    zip_path = PROJECT_ROOT / "dist" / "spoiler-lock-extension.zip"
+    zip_bytes = zip_path.stat().st_size if zip_path.exists() else None
+    zip_kb = round(zip_bytes / 1024, 1) if zip_bytes is not None else None
+    budget_bytes = 1024 * 1024
     return {
+        "extension_zip_bytes": zip_bytes,
         "extension_zip_kb": zip_kb,
         "zip_budget_kb": 1024.0,
-        "zip_budget_pct": round((zip_kb / 1024.0) * 100, 1) if zip_kb is not None else None,
+        "zip_budget_pct": round((zip_bytes / budget_bytes) * 100, 1) if zip_bytes is not None else None,
+        "zip_within_budget": (zip_bytes <= budget_bytes) if zip_bytes is not None else None,
         "textcnn_int8_bin_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "textcnn_int8.bin"),
         "packs_bundle_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "packs_bundle.json"),
         "registry_json_kb": _kb(PROJECT_ROOT / "extension" / "assets" / "registry.json"),
@@ -163,7 +232,7 @@ def _benchmark_temporal_store_ingest() -> dict:
         "store_pack_count": count,
         "store_cold_ingest_ms": cold_ms,
         "store_warm_ingest_ms": warm_ms,
-        "store_warm_speedup": round(cold_ms / max(warm_ms, 1e-6), 2),
+        "store_warm_speedup": round(cold_ms / max(warm_ms, 1e-6), 2) if count > 0 else 1.0,
     }
 
 
@@ -199,37 +268,68 @@ async def _offline_evaluations() -> dict:
 
 
 def build_summary(include_perf: bool = True) -> dict:
-    registry = json.loads((PROJECT_ROOT / "extension" / "assets" / "registry.json").read_text(encoding="utf-8"))
-    coverage = json.loads((PROJECT_ROOT / "extension" / "assets" / "pack_coverage.json").read_text(encoding="utf-8"))
-    precision = json.loads((PROJECT_ROOT / "eval" / "discourse_metrics.json").read_text(encoding="utf-8"))
-    real = json.loads((PROJECT_ROOT / "eval" / "real_metrics.json").read_text(encoding="utf-8"))
-    adv_cases = json.loads((PROJECT_ROOT / "eval" / "multi_anime_qa_cases.json").read_text(encoding="utf-8"))
-    obf_cases = json.loads((PROJECT_ROOT / "eval" / "obfuscation_cases.json").read_text(encoding="utf-8"))
-    hr_cases = json.loads((PROJECT_ROOT / "eval" / "hybrid_retrieval_cases.json").read_text(encoding="utf-8"))
+    registry = _load_json(PROJECT_ROOT / "extension" / "assets" / "registry.json", expected_type=dict)
+    coverage = _load_json(PROJECT_ROOT / "extension" / "assets" / "pack_coverage.json", expected_type=dict)
+    precision = _load_json(PROJECT_ROOT / "eval" / "discourse_metrics.json", expected_type=dict)
+    real = _load_json(PROJECT_ROOT / "eval" / "real_metrics.json", expected_type=dict)
+    adv_cases = _load_json(PROJECT_ROOT / "eval" / "multi_anime_qa_cases.json", expected_type=list)
+    obf_cases = _load_json(PROJECT_ROOT / "eval" / "obfuscation_cases.json", expected_type=list)
+    hr_cases = _load_json(PROJECT_ROOT / "eval" / "hybrid_retrieval_cases.json", expected_type=list)
     budget = _measure_bundle_budget()
-    timed = precision["splits"]["timed"]["extension"]["after"]
 
+    packs_meta = registry.get("packs")
+    if not isinstance(packs_meta, list):
+        raise ValueError("registry.json 中的 packs 字段必须是列表")
+    coverage_pairs = []
+    for entry in packs_meta:
+        if not isinstance(entry, dict) or "sha256" not in entry or "episodes" not in entry:
+            raise ValueError(f"registry.json 存在缺少 sha256 或 episodes 的条目: {entry!r}")
+        sha = entry["sha256"]
+        if sha not in coverage:
+            raise ValueError(f"pack_coverage.json 缺少知识包摘要 {sha}，请同步运行构建脚本")
+        coverage_pairs.append((entry["episodes"], coverage[sha]))
+
+    cov_summary = coverage_totals(coverage_pairs)
+    genre_summary = genre_coverage(PROJECT_ROOT / "extension" / "assets")
+    test_stats = _count_tests()
+
+    timed = _nested_get(precision, "splits", "timed", "extension", "after", default={}) or {}
+    fp = timed.get("fp")
+    tn = timed.get("tn")
+    tp = timed.get("tp")
+    fn = timed.get("fn")
+    builtin_count = sum(1 for entry in packs_meta if entry.get("builtin") is True)
     summary = {
         "version": __version__,
         "hub_revision": registry.get("revision"),
-        "hub_pack_count": len(registry.get("packs", [])),
-        "coverage": coverage_totals((p["episodes"], coverage[p["sha256"]]) for p in registry["packs"]),
-        "genre_coverage": genre_coverage(PROJECT_ROOT / "extension" / "assets"),
+        "hub_pack_count": len(packs_meta),
+        "coverage": cov_summary,
+        "genre_coverage": genre_summary,
+        "test_files": test_stats["test_files"],
+        "test_count": test_stats["test_count"],
         "adversarial_qa_cases": len(adv_cases),
-        "adversarial_qa_packs": len({str(c.get("pack_id", "")) for c in adv_cases if c.get("pack_id")}),
+        "adversarial_qa_packs": len({str(c.get("pack_id", "")) for c in adv_cases if isinstance(c, dict) and c.get("pack_id")}),
         "obfuscation_cases": len(obf_cases),
         "hybrid_retrieval_cases": len(hr_cases),
-        "hybrid_retrieval_packs": len({str(c.get("pack_id", "")) for c in hr_cases if c.get("pack_id")}),
-        "timed_balanced_f1": precision.get("splits", {}).get("timed", {}).get("extension", {}).get("after", {}).get("f1"),
-        "timed_false_positives": timed["fp"],
-        "timed_negatives": timed["fp"] + timed["tn"],
-        "timed_true_positives": timed["tp"],
-        "timed_positives": timed["tp"] + timed["fn"],
+        "hybrid_retrieval_packs": len({str(c.get("pack_id", "")) for c in hr_cases if isinstance(c, dict) and c.get("pack_id")}),
+        "timed_balanced_f1": timed.get("f1"),
+        "timed_false_positives": fp,
+        "timed_negatives": (fp + tn) if (isinstance(fp, int) and isinstance(tn, int)) else None,
+        "timed_true_positives": tp,
+        "timed_positives": (tp + fn) if (isinstance(tp, int) and isinstance(fn, int)) else None,
         "reviewed_feedback": precision.get("reviewed"),
-        "mygo_held_balanced_f1": precision.get("splits", {}).get("held", {}).get("extension", {}).get("after", {}).get("f1"),
-        "mygo_held_base_f1": real.get("splits", {}).get("held", {}).get("balanced", {}).get("f1"),
+        "mygo_held_balanced_f1": _nested_get(precision, "splits", "held", "extension", "after", "f1"),
+        "mygo_held_base_f1": _nested_get(real, "splits", "held", "balanced", "f1"),
         "extension_zip_kb": budget["extension_zip_kb"],
         "bundle_budget": budget,
+    }
+    safety_metrics = {
+        "zip_within_budget": budget["zip_within_budget"],
+        "hub_pack_count": len(packs_meta),
+        "builtin_pack_count": builtin_count,
+        "fact_coverage_pct": cov_summary.get("percent"),
+        "genre_coverage_pct": genre_summary.get("percent"),
+        "test_count": test_stats["test_count"],
     }
     if include_perf:
         texts = _load_benchmark_texts(220)
@@ -238,7 +338,19 @@ def build_summary(include_perf: bool = True) -> dict:
         perf.update(_benchmark_browser_int8(texts))
         perf.update(_benchmark_temporal_store_ingest())
         summary["performance"] = perf
-        summary["evaluations"] = asyncio.run(_offline_evaluations())
+        evaluations = asyncio.run(_offline_evaluations())
+        summary["evaluations"] = evaluations
+        safety_metrics.update(
+            {
+                "run_eval_passed": evaluations.get("run_eval_passed"),
+                "adversarial_qa_leaks": _nested_get(evaluations, "adversarial", "leaks"),
+                "adversarial_baseline_leaks": _nested_get(evaluations, "adversarial", "baseline_leaks"),
+                "fixtures_disagreements": _nested_get(evaluations, "fixtures", "disagreements"),
+                "chatter_disagreements": _nested_get(evaluations, "chatter", "disagreements"),
+                "obfuscation_disagreements": _nested_get(evaluations, "obfuscation", "disagreements"),
+            }
+        )
+    summary["safety_metrics"] = safety_metrics
     return summary
 
 
@@ -271,10 +383,24 @@ def render_markdown_report(summary: dict) -> str:
     coverage = summary["coverage"]
     genres = summary["genre_coverage"]
     budget = summary.get("bundle_budget", {})
+    def _fmt_kb(val: float | None) -> str:
+        return f"{val}" if val is not None else "-"
+
+    zip_kb_val = budget.get("extension_zip_kb")
+    zip_pct_val = budget.get("zip_budget_pct")
+    zip_status = (
+        "（未超限）" if budget.get("zip_within_budget") is True
+        else ("（超限）" if budget.get("zip_within_budget") is False else "")
+    )
     zip_text = (
-        f"{budget.get('extension_zip_kb')} KiB / 1024 KiB ({budget.get('zip_budget_pct')}%)"
-        if budget.get("extension_zip_kb") is not None
+        f"{zip_kb_val} KiB / 1024 KiB ({zip_pct_val}%){zip_status}"
+        if zip_kb_val is not None
         else "未构建 ZIP（运行 `python scripts/build_extension_zip.py` 生成）"
+    )
+    test_row = (
+        [f"| **自动化测试规模** | `tests/test_*.py` 静态统计 | **{summary['test_count']} 项测试 / {summary.get('test_files', 0)} 个文件** |"]
+        if summary.get("test_count") is not None
+        else []
     )
     lines = [
         "# SpoilerLock 性能与防剧透基准报告",
@@ -288,6 +414,7 @@ def render_markdown_report(summary: dict) -> str:
         "| 维度 | 指标项 | 实测结果 |",
         "|---|---|---|",
         *_evaluation_rows(summary),
+        *test_row,
         f"| **真实时间轴弹幕（私有语料回放）** | `eval/discourse_metrics.json` · 扩展 `balanced` | 误拦 {summary['timed_false_positives']}/{summary['timed_negatives']}，风险命中 {summary['timed_true_positives']}/{summary['timed_positives']}，F1 **{summary['timed_balanced_f1']}** |",
         f"| **MyGO 留出集（私有语料回放）** | `eval/real_metrics.json` 与 `discourse_metrics.json` | 基线 F1 `{summary['mygo_held_base_f1']}`，优化后 `{summary['mygo_held_balanced_f1']}` |",
         f"| **Knowledge Hub 规模** | `extension/assets/registry.json` | **Hub r{summary['hub_revision']} · {summary['hub_pack_count']} 部** |",
@@ -339,13 +466,13 @@ def render_markdown_report(summary: dict) -> str:
         "",
         "| 产物 / 内置资产路径 | 实测大小 (KiB) | 说明 |",
         "|---|---|---|",
-        f"| `dist/spoiler-lock-extension.zip` | **{budget.get('extension_zip_kb') or '-'}** | 扩展分发包，占 1 MiB 预算 **{budget.get('zip_budget_pct') or '-'}%** |",
-        f"| `extension/assets/textcnn_int8.bin` | {budget.get('textcnn_int8_bin_kb') or '-'} | 端侧离线 INT8 TextCNN 量化权重 |",
-        f"| `extension/assets/packs_bundle.json` | {budget.get('packs_bundle_kb') or '-'} | 默认离线内置知识包 |",
-        f"| `extension/assets/registry.json` | {budget.get('registry_json_kb') or '-'} | Hub r{summary['hub_revision']} 全量 {summary['hub_pack_count']} 部目录元数据与校验和 |",
-        f"| `extension/assets/pack_coverage.json` | {budget.get('pack_coverage_kb') or '-'} | 按包摘要索引的剧情事实集数 |",
-        f"| `extension/assets/anime_index.json` | {budget.get('anime_index_kb') or '-'} | 离线番剧检索索引 |",
-        f"| `extension/assets/anime_genres.json` | {budget.get('anime_genres_kb') or '-'} | 按 Bangumi 编号关联的 Wikidata 题材与补录标签 |",
+        f"| `dist/spoiler-lock-extension.zip` | **{_fmt_kb(zip_kb_val)}** | 扩展分发包，占 1 MiB 预算 **{_fmt_kb(zip_pct_val)}%**{zip_status} |",
+        f"| `extension/assets/textcnn_int8.bin` | {_fmt_kb(budget.get('textcnn_int8_bin_kb'))} | 端侧离线 INT8 TextCNN 量化权重 |",
+        f"| `extension/assets/packs_bundle.json` | {_fmt_kb(budget.get('packs_bundle_kb'))} | 默认离线内置知识包 |",
+        f"| `extension/assets/registry.json` | {_fmt_kb(budget.get('registry_json_kb'))} | Hub r{summary['hub_revision']} 全量 {summary['hub_pack_count']} 部目录元数据与校验和 |",
+        f"| `extension/assets/pack_coverage.json` | {_fmt_kb(budget.get('pack_coverage_kb'))} | 按包摘要索引的剧情事实集数 |",
+        f"| `extension/assets/anime_index.json` | {_fmt_kb(budget.get('anime_index_kb'))} | 离线番剧检索索引 |",
+        f"| `extension/assets/anime_genres.json` | {_fmt_kb(budget.get('anime_genres_kb'))} | 按 Bangumi 编号关联的 Wikidata 题材与补录标签 |",
         "",
         "---",
         "",
@@ -375,7 +502,11 @@ def main() -> None:
     parser.add_argument("--fast", action="store_true", help="仅读取本地数据摘要，跳过模型评测和性能采样")
     args = parser.parse_args()
 
-    summary = build_summary(include_perf=not args.fast)
+    try:
+        summary = build_summary(include_perf=not args.fast)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"[ERROR] 基准汇总生成失败: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
     if args.write_doc:
         out_path = Path(args.write_doc)
         if not out_path.is_absolute():
@@ -390,8 +521,9 @@ def main() -> None:
     elif not args.write_doc:
         print(
             f"SpoilerLock v{summary['version']} | Hub r{summary['hub_revision']} ({summary['hub_pack_count']} packs) "
-            f"| QA Cases={summary['adversarial_qa_cases']} | Timed F1={summary['timed_balanced_f1']} "
-            f"| MyGO Held F1={summary['mygo_held_balanced_f1']} | Extension ZIP={summary['extension_zip_kb']} KB"
+            f"| Tests={summary['test_count']} | QA Cases={summary['adversarial_qa_cases']} "
+            f"| Timed F1={summary['timed_balanced_f1']} | MyGO Held F1={summary['mygo_held_balanced_f1']} "
+            f"| Extension ZIP={summary['extension_zip_kb']} KB"
         )
 
 

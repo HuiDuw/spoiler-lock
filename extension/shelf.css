@@ -2,8 +2,11 @@ header {padding:16px 0}
 .bar .brand {font-size:20px;color:white}
 nav {gap:22px}
 main {padding:32px 0 60px}
+main.wrap > * {min-width:0}
 h1 {font-size:30px;letter-spacing:-1px}
 h2 {font-size:20px}
+/* 深色横幅、日历与统计首卡的高对比键盘焦点轮廓 */
+:is(#hero,.week,#updateCounts,#metrics div:first-child) :focus-visible {outline:3px solid #ffad85;outline-offset:2px}
 #hero {
   margin-top:18px;background:#123c36 url(rail.svg) right center / auto 100% no-repeat;
   border:0;overflow:hidden;padding:0;color:#fff;
@@ -27,7 +30,7 @@ h2 {font-size:20px}
 .search-sort {display:flex;gap:8px;align-items:center}
 #sortBy,#search {background:white;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
 .score-badge {display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#fff4d6;color:#946200;font-size:12px;font-weight:700;vertical-align:middle}
-.note-line {margin-top:4px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
+.note-line {margin-top:4px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(340px,100%)}
 dialog textarea {width:100%;padding:8px 12px;border:1px solid #c8d9d1;border-radius:9px;font:inherit;resize:vertical}
 #batchDialog {width:min(590px,94vw)}
 .batchTools {margin:10px 0;flex-wrap:wrap}
@@ -56,7 +59,7 @@ progress::-webkit-progress-value {background:var(--teal)}
 .steps p,.fine {color:var(--muted);margin-top:8px;font-size:14px}
 .fine {margin-top:18px;font-size:13px}
 #notice:not(:empty) {margin-top:12px;color:var(--teal)}
-dialog {padding:24px;border:0;border-radius:18px;width:min(460px,94vw);color:var(--ink)}
+dialog {padding:24px;border:0;border-radius:18px;width:min(460px,94vw);max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink)}
 dialog::backdrop {background:#061e1980}
 dialog label {display:grid;gap:4px;margin:10px 0;font-size:14px;min-width:0}
 dialog label.check {display:flex;gap:8px}
@@ -87,9 +90,11 @@ dialog a,dialog button {font-size:14px}
   .hero-links {margin-top:14px}
   .filters {margin-top:18px}
   #tabs button {font-size:13px;padding:6px}
-  #search {width:100%}
+  .search-sort {width:100%;flex-wrap:wrap}
+  #sortBy {max-width:100%}
+  #search {width:100%;flex:1;min-width:140px}
   article {grid-template-columns:48px minmax(0,1fr)}
-  article .buttons {grid-column:1 / -1;grid-row:auto;justify-content:flex-end}
+  article .buttons {grid-column:1 / -1;grid-row:auto;justify-content:flex-end;flex-wrap:wrap}
   .tools button,article button {padding:6px 9px;font-size:13px}
   dialog {padding:16px}
   dialog .row {flex-wrap:wrap}
@@ -143,6 +148,7 @@ dialog a,dialog button {font-size:14px}
 #plot div.filled:last-child {background:var(--orange)}
 #plot small {position:absolute;width:100%;bottom:100%;text-align:center}
 #axis:has(:nth-child(7)) {display:grid;grid-template-columns:repeat(7,1fr);gap:0;text-align:center}
+#axis {font-size:11px;min-width:0;overflow:hidden}
 #rank {margin-top:18px}
 #rank .row {padding:10px 0;border-top:1px solid var(--line)}
 #rank span {white-space:nowrap;color:var(--teal)}
@@ -233,7 +239,7 @@ dialog a,dialog button {font-size:14px}
 #keywordsDialog {width:min(540px,94vw)}
 #keywordsDialog h3 {font-size:14px;margin:14px 0 8px;color:var(--teal)}
 .kw-tags {display:flex;flex-wrap:wrap;gap:7px}
-.kw-chip {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--mint);color:var(--ink);border:1px solid #b5d9ca;font-size:13px}
+.kw-chip {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--mint);color:var(--ink);border:1px solid #b5d9ca;font-size:13px;max-width:100%;overflow-wrap:anywhere}
 .kw-chip button {padding:0 4px;border:0;background:transparent;color:#a62f42;font-weight:700;cursor:pointer;line-height:1}
 #kwDialogStatus {font-size:13px;color:var(--teal);min-height:18px;margin:6px 0}
 .kw-presets {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
@@ -283,9 +289,9 @@ dialog a,dialog button {font-size:14px}
 }
 @media(max-width:590px) {
   .bar .wrap {flex-wrap:wrap;gap:6px}
-  .bar nav {gap:16px;white-space:nowrap}
-  .views {justify-content:space-between;gap:4px}
-  .views a {padding-inline:0}
+  .bar nav {gap:12px;flex-wrap:wrap}
+  .views {justify-content:flex-start;gap:6px 14px}
+  .views a {padding:4px 0 8px}
   #queueHint {font-size:13px;gap:6px;padding:10px}
   #queueDigest {font-size:12px;gap:3px 9px;justify-content:flex-end}
   #queueTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -298,4 +304,9 @@ dialog a,dialog button {font-size:14px}
   .queueActions {grid-column:1/-1;justify-content:flex-end;gap:6px}
   .queueActions :is(button,select,a) {padding:6px 8px}
   .queueActions select {width:100%}
+}
+@media(max-width:480px) {
+  .slot {grid-template-columns:72px minmax(0,1fr)}
+  .slot>:last-child {grid-column:1 / -1;justify-self:end}
+  #updateCounts b {font-size:20px}
 }

@@ -116,3 +116,80 @@ def test_extension_zip_is_repeatable_and_excludes_personal_exports(tmp_path):
     with zipfile.ZipFile(first) as bundle:
         assert bundle.namelist() == ["manifest.json"]
         assert bundle.read("manifest.json") == b"{}"
+
+
+def test_browser_runtime_edge_cases_and_codepoint_cache_parity() -> None:
+    """验证 JS 端对空数组、孤立代理对、超长弹幕、emoji 码点缓存键、负数/NaN 进度与无效 riskMode 的容错。"""
+    bin_path = EXT_DIR / "assets" / "textcnn_int8.bin"
+    meta_path = EXT_DIR / "assets" / "textcnn_meta.json"
+    packs_path = EXT_DIR / "assets" / "packs_bundle.json"
+    runtime_path = EXT_DIR / "textcnn_runtime.js"
+    node_bin = shutil.which("node")
+    assert node_bin is not None
+
+    script = f"""
+const fs = require('fs');
+const assert = require('assert');
+const {{ StandaloneEngine }} = require({json.dumps(runtime_path.as_posix())});
+
+const engine = new StandaloneEngine();
+const binBuf = fs.readFileSync({json.dumps(bin_path.as_posix())});
+const meta = JSON.parse(fs.readFileSync({json.dumps(meta_path.as_posix())}, 'utf8'));
+const packs = JSON.parse(fs.readFileSync({json.dumps(packs_path.as_posix())}, 'utf8'));
+engine.loadModel(binBuf.buffer.slice(binBuf.byteOffset, binBuf.byteOffset + binBuf.byteLength), meta);
+
+// 1. 空数组与畸形输入容错
+const emptyRes = engine.filterBatchStandalone('generic', 0, [], packs);
+assert.strictEqual(emptyRes.stats.total, 0);
+assert.deepStrictEqual(emptyRes.decisions, []);
+
+const malformed = engine.filterBatchStandalone(
+  'generic',
+  -2,
+  [
+    null,
+    {{ id: 'm1', text: '这段氛围\\ud800好微妙', video_time_sec: NaN }},
+    {{ id: 'm2', text: '哈'.repeat(3000), video_time_sec: -5 }},
+    {{ id: 'm3', text: '第8集队长退场', video_time_sec: 10 }},
+  ],
+  packs,
+  false,
+  -100,
+  true,
+  'invalid_mode'
+);
+assert.strictEqual(malformed.episode, 0);
+assert.strictEqual(malformed.decisions.length, 4);
+
+// 2. 码点缓存键不劈裂尾部 emoji 代理对
+engine.predictions.clear();
+const emojiText = '🎭'.repeat(65) + '剧透';
+const p1 = engine.predict(emojiText);
+assert(!Number.isNaN(p1.confidence));
+for (const key of engine.predictions.keys()) {{
+  assert(!/[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])/.test(key));
+}}
+
+// 3. predict 对 null / undefined 安全且返回有效概率分布
+const pNull = engine.predict(null);
+assert(Number.isFinite(pNull.confidence) && pNull.confidence >= 0 && pNull.confidence <= 1);
+
+// 4. answerStandalone / recapStandalone 拒绝 NaN / 负数集数，且安全忽略无效 positionMs
+assert(engine.answerStandalone('steins_gate', NaN, '冈部是谁', packs).answer.includes('确认已看完的集数'));
+assert(engine.answerStandalone('steins_gate', -1, '冈部是谁', packs).answer.includes('确认已看完的集数'));
+const qaValid = engine.answerStandalone('steins_gate', 5, '冈部伦太郎', packs, NaN);
+assert(!qaValid.answer.includes('NaN'));
+assert(engine.recapStandalone('steins_gate', 1, NaN, packs).summary.includes('确认已看完的集数'));
+assert(engine.recapStandalone('steins_gate', -2, 3, packs, -50).summary.includes('第 1～3 集'));
+assert(!engine.recapStandalone('steins_gate', 1, 3, packs, NaN).summary.includes('NaN'));
+
+console.log('BROWSER_EDGE_OK');
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "BROWSER_EDGE_OK" in proc.stdout

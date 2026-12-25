@@ -653,3 +653,93 @@ def test_page_shield_nested_reco_dedup_modern_ep_guard_and_retry(tmp_path):
     })().catch(err => { console.error(err); process.exit(1); });
     """
     subprocess.run(["node", "-e", node_script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_page_shield_rejects_non_boolean_backend_verdict():
+    """验证后端返回 blocked 为 null/undefined 或非字符串 id 时不强转为 false 且不污染缓存。"""
+    node_script = r"""
+    const assert = require('node:assert/strict');
+    const P = require('./extension/page_shield');
+
+    const attrs = new Map();
+    const styleMap = new Map();
+    const el = {
+      isConnected: true,
+      textContent: '这条评论需要严格布尔判定',
+      style: {
+        set filter(v) { styleMap.set('filter', v); },
+        set opacity(v) { styleMap.set('opacity', v); },
+        set userSelect(v) { styleMap.set('user-select', v); },
+        removeProperty(k) { styleMap.delete(k); },
+      },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      removeAttribute(k) { attrs.delete(k); },
+      getRootNode() { return rootDoc; },
+      closest() { return null; },
+      parentNode: { insertBefore() {} },
+    };
+    const pillAttrs = new Map();
+    const pill = {
+      type: 'button',
+      className: 'sl-mask-pill',
+      textContent: '',
+      setAttribute(k, v) { pillAttrs.set(k, String(v)); },
+      getAttribute(k) { return pillAttrs.has(k) ? pillAttrs.get(k) : null; },
+      addEventListener() {},
+      remove() {},
+    };
+    const rootDoc = {
+      documentElement: null,
+      querySelectorAll(sel) {
+        if (sel.includes('.reply-content')) return [el];
+        return [];
+      },
+      querySelector(sel) {
+        if (sel.includes('sl-mask-pill')) return pillAttrs.size ? pill : null;
+        return null;
+      },
+      createElement() { return pill; },
+    };
+    global.document = rootDoc;
+    global.MutationObserver = class { observe() {} disconnect() {} };
+    global.ShadowRoot = class {};
+    global.HTMLElement = class {};
+
+    let call = 0;
+    const ctrl = P.createController({
+      engine: { filterBatchStandalone: () => ({ decisions: [] }) },
+      getPacks: () => ({}),
+      getContext: () => ({
+        pack_id: 'generic', episode: 0, playing: 1, manualEpisode: null,
+        config: { enabled: true, riskMode: 'protect', shieldComments: true, shieldRecommendations: true, shieldEpisodeTitles: true },
+        customKeywords: [],
+      }),
+      filterChunks: async ({ items }) => {
+        call++;
+        if (call === 1) {
+          return {
+            ok: true,
+            data: {
+              decisions: items.flatMap(it => [
+                { id: it.id, blocked: null },
+                { id: 123, blocked: false },
+              ]),
+            },
+          };
+        }
+        return { ok: true, data: { decisions: items.map(it => ({ id: it.id, blocked: undefined })) } };
+      },
+      onCountChange: () => {},
+    });
+
+    (async () => {
+      await ctrl.scanNow();
+      assert.equal(el.getAttribute('data-sl-shield'), null);
+      assert.equal(ctrl.getDiagnostics().cacheSize, 0);
+      await ctrl.scanNow();
+      assert.equal(el.getAttribute('data-sl-shield'), null);
+      assert.equal(ctrl.getDiagnostics().cacheSize, 0);
+    })().catch(err => { console.error(err); process.exit(1); });
+    """
+    subprocess.run(["node", "-e", node_script], cwd=PROJECT_ROOT, check=True)

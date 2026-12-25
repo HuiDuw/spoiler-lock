@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import time
 import unicodedata
@@ -93,7 +94,9 @@ _ASCII_TERM_RE = re.compile(r"[A-Za-z0-9_]+")
 
 def normalize_danmaku_text(raw: str) -> str:
     """对弹幕与检测文本做 NFKC 规范化、隐形字符清理以及中英文拆字混淆折叠。"""
-    text = unicodedata.normalize("NFKC", raw or "")
+    if not isinstance(raw, str):
+        return ""
+    text = unicodedata.normalize("NFKC", raw)
     text = _INVISIBLE_CHARS_RE.sub("", text).strip()
     text = _CJK_OBFUSCATION_RE.sub("", text)
     return _ASCII_OBFUSCATION_RE.sub("", text)
@@ -168,8 +171,9 @@ _GENERIC_SAFE = re.compile(
 )
 
 
-def generic_rule(text: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | None:
-    compact = re.sub(r"\s+", "", normalize_danmaku_text(text))
+def _generic_rule_normalized(cleaned: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | None:
+    """对已执行过 `normalize_danmaku_text` 的文本运行通用语言规则，避免批量热路径重复归一化。"""
+    compact = re.sub(r"\s+", "", cleaned)
     # Resolve idioms such as 最后笑死了 before the broad death pattern.
     if is_chatter(compact):
         return "SAFE"
@@ -185,6 +189,10 @@ def generic_rule(text: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | No
     if _GENERIC_SAFE.fullmatch(compact):
         return "SAFE"
     return None
+
+
+def generic_rule(text: str) -> Literal["SAFE", "MILD_HINT", "HARD_SPOILER"] | None:
+    return _generic_rule_normalized(normalize_danmaku_text(text))
 
 
 class L2ModelScorer(ABC):
@@ -260,14 +268,18 @@ class HeuristicProgressScorer(L2ModelScorer):
         return ("SAFE", 0.90, "未检测到剧透特征", [])
 
 
-def match_event(events: list[PlotEvent], text: str, episode: int, at: int | None):
-    """Literal matches only. A pack cannot inject executable expressions."""
+def _match_event_normalized(
+    events: list[PlotEvent],
+    normalized: str,
+    compact: str,
+    episode: int,
+    at: int | None,
+):
+    """基于已归一化的文本匹配未揭晓事件，避免与外层 `filter_batch` 重复执行正则规范化。"""
     point = moment(episode, at)
-    normalized = normalize_danmaku_text(text).lower()
-    compact = re.sub(r"\s+", "", normalized)
 
     def hit(word):
-        word = normalize_danmaku_text(word).lower()
+        word = _normalized_term_cached(word).lower()
         if re.fullmatch(r"[a-z0-9_]+", word):
             return re.search(rf"(?<![a-z0-9_]){word}(?![a-z0-9_])", normalized)
         key = re.sub(r"\s+", "", word)
@@ -276,6 +288,13 @@ def match_event(events: list[PlotEvent], text: str, episode: int, at: int | None
     return next((event for event in events
                  if point < moment(event.revealed_at_ep, event.revealed_at_ms)
                  and all(any(hit(word) for word in group) for group in event.groups)), None)
+
+
+def match_event(events: list[PlotEvent], text: str, episode: int, at: int | None):
+    """Literal matches only. A pack cannot inject executable expressions."""
+    normalized = normalize_danmaku_text(text).lower()
+    compact = re.sub(r"\s+", "", normalized)
+    return _match_event_normalized(events, normalized, compact, episode, at)
 
 
 class DanmakuShield:
@@ -331,8 +350,16 @@ class DanmakuShield:
             except ValueError:
                 pass  # 未收录作品只启用通用语言检测。
         pack_id = meta.pack_id if meta else "generic"
-        safe_ep = min(req.episode, meta.total_episodes) if meta else req.episode
-        timed = meta is not None and req.position_ms is not None
+        raw_ep = req.episode if isinstance(req.episode, int) and not isinstance(req.episode, bool) else 0
+        safe_ep = max(0, min(raw_ep, meta.total_episodes)) if meta else max(0, raw_ep)
+        raw_pos = req.position_ms
+        valid_pos = (
+            raw_pos
+            if isinstance(raw_pos, int) and not isinstance(raw_pos, bool) and raw_pos >= 0
+            else None
+        )
+        risk_mode = req.risk_mode if req.risk_mode in ("off", "protect", "balanced") else "protect"
+        timed = meta is not None and valid_pos is not None
         completed_ep = max(0, safe_ep - 1) if timed else safe_ep
         # A segment may span multiple reveals. Read once and cache per reveal interval.
         use_guard = getattr(self.l2_scorer, "enable_temporal_guard", True)
@@ -345,9 +372,9 @@ class DanmakuShield:
         if self.enable_semantic and use_guard:
             scenes = self.store.get_timed_scenes(pack_id, safe_ep) if timed and all_events else []
             semantic = SemanticGuard(safe_ep, all_terms, all_events, scenes)
-        use_risk = req.risk_mode != "off" and semantic is not None and not meta
+        use_risk = risk_mode != "off" and semantic is not None and not meta
         contextual = {}
-        if use_risk and req.use_context and req.position_ms is not None:
+        if use_risk and req.use_context and valid_pos is not None:
             contextual = classify(req.items, safe_ep, use_history=req.use_history)
         boundaries = sorted({t.revealed_at_ms for t in terms
                              if t.revealed_at_ep == safe_ep and t.revealed_at_ms is not None})
@@ -362,16 +389,30 @@ class DanmakuShield:
         for idx, item in enumerate(req.items):
             item_id = item.id or f"dm_{idx + 1}"
             text = normalize_danmaku_text(item.text)
+            lowered = text.lower()
             at = None
             interval = 0
             if timed:
-                at = req.position_ms if item.video_time_sec is None else int(item.video_time_sec * 1000 + 0.5)
+                sec = item.video_time_sec
+                if (
+                    isinstance(sec, (int, float))
+                    and not isinstance(sec, bool)
+                    and math.isfinite(sec)
+                    and sec >= 0
+                ):
+                    at = int(sec * 1000 + 0.5)
+                else:
+                    at = valid_pos
                 interval = bisect_right(boundaries, at)
                 if interval not in intervals:
                     intervals[interval] = [t for t in terms if t.revealed_at_ep > safe_ep
                                            or t.revealed_at_ms is None or t.revealed_at_ms > at]
             future_terms = intervals[interval]
-            event = match_event(events, text, safe_ep, at) if events else None
+            if events:
+                compact_lowered = re.sub(r"\s+", "", lowered)
+                event = _match_event_normalized(events, lowered, compact_lowered, safe_ep, at)
+            else:
+                event = None
             if event:
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -379,7 +420,7 @@ class DanmakuShield:
                     confidence=0.96, reason=f"命中未揭晓事件 {event.id}", matched_terms=[event.id],
                 ))
                 continue
-            generic = generic_rule(text) if not meta else None
+            generic = _generic_rule_normalized(text) if not meta else None
             if generic:
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -388,10 +429,17 @@ class DanmakuShield:
                 ))
                 continue
 
+            future_hit: bool | None = None
+
+            def _hits_future_term() -> bool:
+                nonlocal future_hit
+                if future_hit is None:
+                    future_hit = any(matches_normalized_term(text, lowered, t.term) for t in future_terms)
+                return future_hit
+
             hit = semantic.check(text, at) if semantic else None
             # Preserve the scorer's hard future-term decision even for a semantic hint.
-            lowered = text.lower()
-            if hit and not any(matches_normalized_term(text, lowered, t.term) for t in future_terms):
+            if hit and not _hits_future_term():
                 label, reason, score = hit
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -401,7 +449,7 @@ class DanmakuShield:
                 continue
 
             context_hit = contextual.get(idx)
-            if context_hit and (context_hit[0] != "SAFE" or req.risk_mode == "balanced"):
+            if context_hit and (context_hit[0] != "SAFE" or risk_mode == "balanced"):
                 label, confidence = context_hit
                 l2_count += 1
                 decisions.append(DanmakuDecision(
@@ -411,10 +459,7 @@ class DanmakuShield:
                 continue
 
             # --- L1：极速规则快通 ---
-            fast = self._is_l1_fast_pass(text) and not any(
-                matches_normalized_term(text, lowered, term.term)
-                for term in future_terms
-            )
+            fast = self._is_l1_fast_pass(text) and not _hits_future_term()
             verdict = review(text, False) if fast and use_risk and len(text) >= 4 else None
             if fast and not verdict:
                 l1_count += 1
@@ -440,9 +485,9 @@ class DanmakuShield:
                 label, conf, reason, matched = batch_scores[key]
                 if not meta and label == "MILD_HINT" and conf < 0.8:
                     label, reason = "SAFE", "通用模式下暗示证据不足"
-                if use_risk and (label == "SAFE" or req.risk_mode == "balanced"):
+                if use_risk and (label == "SAFE" or risk_mode == "balanced"):
                     verdict = review(text, label != "SAFE")
-                    if (not verdict and label != "SAFE" and not matched and req.risk_mode == "balanced"
+                    if (not verdict and label != "SAFE" and not matched and risk_mode == "balanced"
                             and getattr(self.l2_scorer, "available", False)):
                         confidence = release(text)
                         if confidence is not None:
@@ -535,7 +580,7 @@ class DanmakuShield:
         return DanmakuFilterResponse(
             pack_id=pack_id,
             episode=safe_ep,
-            position_ms=req.position_ms,
+            position_ms=valid_pos,
             decisions=decisions,
             stats=DanmakuFilterStats(
                 total=len(decisions),
@@ -567,7 +612,8 @@ class DanmakuShield:
     @staticmethod
     def _cache_key(pack_id: str, episode: int, text: str) -> str:
         raw = f"{pack_id}:{episode}:{text.strip().lower()}"
-        return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+        # 使用 replace 容忍孤立代理对，防止灰区弹幕触发 UnicodeEncodeError。
+        return hashlib.sha1(raw.encode("utf-8", errors="replace")).hexdigest()
 
     async def _review_with_llm(
         self,

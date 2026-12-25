@@ -6,7 +6,8 @@
   const sceneChatter = new RegExp("^(?:" + data.scene_chatter + ")[?]*$", "u");
   const knownChatter = new RegExp("^(?:" + data.known_chatter + ")$", "u");
   function isChatter(compact) {
-    return compact.length <= 48 && chatter.test(compact);
+    // 按 Unicode 码点计数，与 Python semantic.py 的 len(compact) <= 48 严格一致。
+    return typeof compact === "string" && Array.from(compact).length <= 48 && chatter.test(compact);
   }
 
   const words = new Map();
@@ -22,7 +23,7 @@
     [kind, new Set(seeds.flatMap(word => synonyms.get(word) || [word]))]));
 
   function keyOf(text) {
-    return text.normalize("NFKC").toLowerCase().replace(/[\s·•・._~*/\\|+\-—♡❤⭐★☆#@]+/gu, "");
+    return String(text ?? "").normalize("NFKC").toLowerCase().replace(/[\s·•・._~*/\\|+\-—♡❤⭐★☆#@]+/gu, "");
   }
 
   function features(text) {
@@ -192,15 +193,15 @@
         (synonyms.get(word) || [word]).map(keyOf).map(key => ({key, hit: matcher(key)}))))
     }));
     const scenes = new Map();
-    if (rules.length) for (const fact of facts) {
+    if (rules.length) for (const fact of (facts || [])) {
       const ms = fact.revealed_at_ms;
-      if (fact.revealed_at_ep === ep && ms != null) {
+      if (fact.revealed_at_ep === ep && typeof ms === "number" && Number.isFinite(ms) && ms >= 0) {
         scenes.set(ms, scenes.has(ms) ? null : {summary: keyOf(fact.summary), ids: fact.entity_ids || []});
       }
     }
     const times = [...scenes.keys()].sort((a,b) => a-b);
     function sceneAt(at) {
-      if (at == null) return null;
+      if (typeof at !== "number" || !Number.isFinite(at) || at < 0) return null;
       let lo = 0, hi = times.length;
       while (lo < hi) {
         const mid = (lo + hi) >>> 1;
@@ -211,6 +212,7 @@
     }
     const hard = (reason, confidence) => ({label: "HARD_SPOILER", reason, confidence});
     return (text, at) => {
+      if (typeof text !== "string") return null;
       const key = keyOf(text);
       let revealed = unlocks.has(key) && unlocks.get(key).every(rule => visible(rule, ep, at));
       if (key !== text.toLowerCase()) for (const t of hidden) {
@@ -245,7 +247,7 @@
         if (location || person) return hard("结合刚揭晓的场景指向未来事件", 0.9);
       }
       if (revealed) return {label: "SAFE", reason: "仅复述已解锁词条或事件", confidence: 0.96};
-      if (cast.size && clean.length <= 64) {
+      if (cast.size && Array.from(clean).length <= 64) {
         const match = knownChatter.exec(clean);
         if (match && cast.has(match[1]) && match.slice(1).every(word =>
           !word || unlocks.get(word)?.every(rule => visible(rule, ep, at))))

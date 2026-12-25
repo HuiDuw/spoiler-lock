@@ -25,10 +25,12 @@ _PUNCT = re.compile(r"[,，。!、:;「」“”‘’'\"()【】\[\]]+")
 
 
 def is_chatter(compact: str) -> bool:
-    return len(compact) <= 48 and _CHATTER.fullmatch(compact) is not None
+    return isinstance(compact, str) and len(compact) <= 48 and _CHATTER.fullmatch(compact) is not None
 
 
 def _key(text):
+    if not isinstance(text, str):
+        return ""
     return _SEPARATORS.sub("", unicodedata.normalize("NFKC", text).lower())
 
 
@@ -97,19 +99,23 @@ class SemanticGuard:
                 self.unlocks[key] = max(when, self.unlocks.get(key, when))
         self.events = [(e, list(_groups(e))) for e in events]
         self.scenes = {}
-        for ms, summary, ids in facts:
+        for ms, summary, ids in (facts or ()):
+            if not isinstance(ms, (int, float)) or isinstance(ms, bool) or not math.isfinite(ms) or ms < 0:
+                continue
             # Multiple scenes ending together make the reference ambiguous.
             self.scenes[ms] = None if ms in self.scenes else (_key(summary), ids)
         self.times = sorted(self.scenes)
 
     def _scene(self, at):
-        if at is not None:
+        if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) and at >= 0:
             i = bisect_right(self.times, at) - 1
             if i >= 0 and at - self.times[i] <= _DATA["context_ms"]:
                 return self.scenes[self.times[i]]
         return None
 
     def check(self, text, at):
+        if not isinstance(text, str):
+            return None
         key = _key(text)
         point = moment(self.episode, at)
         revealed = key in self.unlocks and point >= self.unlocks[key]

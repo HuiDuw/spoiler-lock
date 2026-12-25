@@ -17,14 +17,15 @@
   }
 
   function describe(raw, ep) {
-    const chars = Array.from(raw.normalize("NFKC").toLowerCase().replace(/[\s\u200b-\u200f\ufeff]/gu, "")).slice(0, 96);
+    const chars = Array.from(String(raw ?? "").normalize("NFKC").toLowerCase().replace(/[\s\u200b-\u200f\ufeff]/gu, "")).slice(0, 96);
     const text = chars.join("");
     const flags = new Set();
     for (const [k, pattern] of signals) if (pattern.test(text)) flags.add(k);
     const pattern = /第([0-9]{1,3}|[零〇一二两三四五六七八九十]{1,3})[集话回]|(?:ep|(?<![0-9]))([0-9]{1,3})(?=[集话])|ep([0-9]{1,3})(?![0-9])/gu;
     const numbers = Array.from(text.matchAll(pattern), m => number(m[1] || m[2] || m[3]));
-    if (ep && numbers.some(n => n > ep)) flags.add("future_ep");
-    else if (ep && numbers.some(n => n > 0 && n <= ep)) flags.add("known_ep");
+    const validEp = Number.isInteger(ep) && ep > 0 ? ep : 0;
+    if (validEp && numbers.some(n => n > validEp)) flags.add("future_ep");
+    else if (validEp && numbers.some(n => n > 0 && n <= validEp)) flags.add("known_ep");
     if (chars.length <= 8) flags.add("brief");
     const pairs = new Set();
     for (let i = 1; i < chars.length; i++) pairs.add(chars[i-1] + chars[i]);
@@ -72,14 +73,15 @@
   }
 
   function classify(items, episode, useHistory = false, model = data.contextModel) {
+    const result = new Map();
+    if (!Array.isArray(items) || !items.length) return result;
     const ordered = [];
     items.forEach((row, i) => {
-      if (Number.isFinite(row.video_time_sec) && row.video_time_sec >= 0) {
-        ordered.push({i, at: Math.round(row.video_time_sec * 1000), desc: describe(row.text || "", episode)});
+      if (row && typeof row === "object" && typeof row.video_time_sec === "number" && Number.isFinite(row.video_time_sec) && row.video_time_sec >= 0) {
+        ordered.push({i, at: Math.round(row.video_time_sec * 1000), desc: describe(row.text ?? "", episode)});
       }
     });
     if (useHistory) ordered.sort((a,b) => a.at - b.at);
-    const result = new Map();
     let end = 0;
     for (const {i, at, desc} of ordered) {
       if (desc.length < 4 || desc.length >= 96) continue;

@@ -806,7 +806,11 @@
               items: batch,
             });
             if (resp?.ok && Array.isArray(resp.data?.decisions)) {
-              for (const d of resp.data.decisions) verdictMap.set(d.id, !!d.blocked);
+              for (const d of resp.data.decisions) {
+                if (typeof d?.id === "string" && typeof d?.blocked === "boolean") {
+                  verdictMap.set(d.id, d.blocked);
+                }
+              }
             }
           }
           const latestCtx = getContext();

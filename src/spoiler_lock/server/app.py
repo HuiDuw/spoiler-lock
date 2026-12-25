@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
@@ -32,7 +33,15 @@ from spoiler_lock.store.hybrid_retriever import build_embedder
 from spoiler_lock.store.temporal_store import TemporalStore
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 _logger = logging.getLogger(__name__)
+
+
+def _apply_security_headers(response) -> None:
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "DENY")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -79,10 +88,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
+        if request.url.path.startswith("/api/") and request.method in _WRITE_METHODS:
+            reject_detail: str | None = None
+            if (request.headers.get("sec-fetch-site") or "").strip().lower() == "cross-site":
+                reject_detail = "已拒绝跨站请求"
+            else:
+                origin = (request.headers.get("origin") or "").strip()
+                if origin:
+                    if origin.lower() == "null":
+                        reject_detail = "已拒绝非本地来源的请求"
+                    else:
+                        try:
+                            parsed_origin = urlparse(origin)
+                        except ValueError:
+                            parsed_origin = None
+                        origin_host = (parsed_origin.hostname or "").lower() if parsed_origin else ""
+                        if (
+                            parsed_origin is None
+                            or parsed_origin.scheme not in {"http", "https"}
+                            or origin_host not in _LOOPBACK_HOSTS
+                        ):
+                            reject_detail = "已拒绝非本地来源的请求"
+            if reject_detail is not None:
+                denied = JSONResponse(status_code=403, content={"detail": reject_detail})
+                _apply_security_headers(denied)
+                return denied
         response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        response.headers.setdefault("X-Frame-Options", "DENY")
+        _apply_security_headers(response)
         return response
 
     @app.exception_handler(Exception)

@@ -7,14 +7,13 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import math
 import os
-import ipaddress
 from typing import Callable
 from urllib.parse import urlparse
 
 import httpx
 
 from spoiler_lock.config import Settings
-from spoiler_lock.schemas import RetrievedFactItem, RuntimeLLMConfig
+from spoiler_lock.schemas import RetrievedFactItem, RuntimeLLMConfig, check_llm_host_policy
 
 
 _RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
@@ -34,27 +33,8 @@ def is_local_api_base(api_base: str) -> bool:
 
 
 def _is_forbidden_ip_literal(hostname: str) -> bool:
-    """拦截非回环的私网、链路本地、云元数据、未指定及保留 IP 字面量（防 SSRF）。"""
-    host = (hostname or "").strip().strip("[]").lower()
-    if not host:
-        return True
-    if host in {"localhost", "127.0.0.1", "::1"}:
-        return False
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    if ip.is_loopback:
-        return False
-    return (
-        ip.is_private
-        or ip.is_link_local
-        or ip.is_reserved
-        or ip.is_multicast
-        or ip.is_unspecified
-    )
+    """拦截非回环的私网、CGNAT、链路本地、云元数据、非规范 IPv4 及保留地址（防 SSRF）。"""
+    return check_llm_host_policy(hostname, allow_private=False) is not None
 
 
 def _allow_private_llm_url() -> bool:
@@ -247,8 +227,11 @@ class LLMClient:
             raise ValueError("无效的 LLM API 地址") from exc
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("无效的 LLM API 地址")
-        if parsed.username or parsed.password:
+        if parsed.username is not None or parsed.password is not None:
             raise ValueError("LLM API 地址不允许包含凭据")
+        # 无论是否开启私网放行或是否为默认基址，始终无条件拦截链路本地、云元数据与非规范 IPv4
+        if check_llm_host_policy(parsed.hostname, allow_private=True) is not None:
+            raise ValueError("已拒绝访问私网、链路本地、云元数据或非规范 IPv4 LLM API 地址")
         is_default_origin = _origin_tuple(base) == _origin_tuple(self.settings.api_base)
         if not is_default_origin and not _allow_private_llm_url() and _is_forbidden_ip_literal(parsed.hostname):
             raise ValueError("已拒绝访问私网或链路本地 LLM API 地址")

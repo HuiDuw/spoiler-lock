@@ -191,7 +191,7 @@ def test_identify_entities_and_search_facts_boundaries(tmp_path: Path) -> None:
 
     embedder = _CountingEmbedder()
     store = TemporalStore(tmp_path / "bounds.db", embedder=embedder)
-    pack = SpoilerPack(
+    invalid_pack = SpoilerPack(
         pack_id="ascii_demo",
         title="ASCII边界番",
         total_episodes=2,
@@ -205,7 +205,31 @@ def test_identify_entities_and_search_facts_boundaries(tmp_path: Path) -> None:
         ],
         facts=[EpisodeFact(id="f1", revealed_at_ep=1, summary="关于线索的记录", entity_ids=["det_l"])],
     )
+    with pytest.raises(ValueError, match="空别名"):
+        store.ingest_pack(invalid_pack)
+
+    pack = SpoilerPack(
+        pack_id="ascii_demo",
+        title="ASCII边界番",
+        total_episodes=2,
+        entities=[
+            Entity(
+                id="det_l",
+                name="L",
+                aliases=[AliasEntry(alias="FB", revealed_at_ep=1)],
+                revealed_at_ep=1,
+            )
+        ],
+        facts=[EpisodeFact(id="f1", revealed_at_ep=1, summary="关于线索的记录", entity_ids=["det_l"])],
+    )
     assert store.ingest_pack(pack) is True
+    # 模拟历史脏库写入纯空白别名，验证查询期过滤兜底
+    import json
+    with store._connect() as conn:
+        conn.execute(
+            "UPDATE entities SET aliases_json = ? WHERE pack_id = ? AND entity_id = ?",
+            (json.dumps([{"alias": "   ", "revealed_at_ep": 1}, {"alias": "FB", "revealed_at_ep": 1}], ensure_ascii=False), "ascii_demo", "det_l"),
+        )
 
     # 短英文代号不应误命中 HTML / afbc，纯空白别名不应命中任意文本
     assert store.identify_query_entities("ascii_demo", 1, "HTML 页面里的 afbc 测试") == []

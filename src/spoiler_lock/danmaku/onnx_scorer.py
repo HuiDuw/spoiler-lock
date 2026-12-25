@@ -65,6 +65,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
         self.available = False
         self._session = None
         self._int8_weights: dict[str, np.ndarray] | None = None
+        self._int8_conv_flat: list[tuple[np.ndarray, np.ndarray, int]] = []
         self._vocab: dict[str, int] = {}
         self._max_len = 64
 
@@ -73,7 +74,7 @@ class OnnxDanmakuScorer(L2ModelScorer):
 
         if not custom_onnx and bin_path.exists() and meta_path.exists():
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            self._max_len = int(meta.get("max_len", 64))
+            self._max_len = max(1, int(meta.get("max_len", 64)))
             self._vocab = {str(k): int(v) for k, v in meta["vocab"].items()}
             raw_int8 = np.frombuffer(bin_path.read_bytes(), dtype=np.int8)
             weights: dict[str, np.ndarray] = {}
@@ -82,9 +83,16 @@ class OnnxDanmakuScorer(L2ModelScorer):
                 length = int(info["length"])
                 scale = float(info["scale"])
                 shape = tuple(int(s) for s in info["shape"])
+                if off < 0 or length < 0 or off + length > raw_int8.size:
+                    raise ValueError(f"INT8 权重张量 {name} 越界: offset={off}, length={length}, size={raw_int8.size}")
                 arr = raw_int8[off : off + length].astype(np.float64) * scale
                 weights[name] = arr.reshape(shape)
             self._int8_weights = weights
+            self._int8_conv_flat = []
+            for idx in range(3):
+                w = weights[f"convs.{idx}.weight"]  # (channels, dim, k)
+                b = weights[f"convs.{idx}.bias"]    # (channels,)
+                self._int8_conv_flat.append((np.ascontiguousarray(w.reshape(w.shape[0], -1).T), b, int(w.shape[2])))
             self.available = True
         elif ort is not None and self.model_path.exists() and self.vocab_path.exists():
             vocab_payload = json.loads(self.vocab_path.read_text(encoding="utf-8"))
@@ -98,28 +106,39 @@ class OnnxDanmakuScorer(L2ModelScorer):
 
     def _encode(self, text: str) -> np.ndarray:
         arr = np.zeros((1, self._max_len), dtype=np.int64)
-        for i, ch in enumerate(list(text.lower())[: self._max_len]):
+        for i, ch in enumerate(list((text if isinstance(text, str) else "").lower())[: self._max_len]):
             arr[0, i] = self._vocab.get(ch, 1)  # 1 = <UNK>
         return arr
 
     def _forward_int8(self, text: str) -> np.ndarray:
         """与浏览器 `StandaloneEngine.predict()` 严格一致的反量化 TextCNN 前向计算。"""
         assert self._int8_weights is not None
-        # 与 JS 一致：仅遍历实际字符有效窗口 + 至多 1 个纯 padding 窗口，并用向量化矩阵乘加速
-        ids = self._encode(text)[0]
+        # 先按 lower() 后的码点切分并复用，避免土耳其语 'İ' 等变长小写字符导致窗口长度失配。
+        lowered_chars = list((text if isinstance(text, str) else "").lower())[: self._max_len]
+        length = len(lowered_chars)
+        ids = np.zeros(self._max_len, dtype=np.int64)
+        vocab_get = self._vocab.get
+        for i, ch in enumerate(lowered_chars):
+            ids[i] = vocab_get(ch, 1)  # 1 = <UNK>
         emb_table = self._int8_weights["embedding.weight"]  # (vocab, dim)
-        length = min(len(text), self._max_len)
         pooled_parts: list[np.ndarray] = []
         for idx in range(3):
-            w = self._int8_weights[f"convs.{idx}.weight"]  # (channels, dim, k)
-            b = self._int8_weights[f"convs.{idx}.bias"]    # (channels,)
-            k = w.shape[2]
+            if idx < len(self._int8_conv_flat):
+                w_flat_t, b, k = self._int8_conv_flat[idx]
+            else:
+                w = self._int8_weights[f"convs.{idx}.weight"]
+                b = self._int8_weights[f"convs.{idx}.bias"]
+                k = int(w.shape[2])
+                w_flat_t = w.reshape(w.shape[0], -1).T
             eff_len = min(self._max_len, length + k)
+            if eff_len < k:
+                pooled_parts.append(np.maximum(0.0, b))
+                continue
             emb = emb_table[ids[:eff_len]]  # (eff_len, dim)
             windows = np.lib.stride_tricks.sliding_window_view(emb, k, axis=0)  # (win, dim, k)
-            conv_out = np.einsum("wdk,cdk->wc", windows, w) + b
-            best = np.maximum(0.0, conv_out.max(axis=0))
-            pooled_parts.append(best)
+            # 展平为二维矩阵乘走 BLAS GEMM，数值与 einsum("wdk,cdk->wc") 等价且显著降低 CPU 耗时。
+            conv_out = windows.reshape(windows.shape[0], -1) @ w_flat_t + b
+            pooled_parts.append(np.maximum(0.0, conv_out.max(axis=0)))
         feat = np.concatenate(pooled_parts)
         return self._int8_weights["fc.weight"] @ feat + self._int8_weights["fc.bias"]
 
@@ -127,22 +146,26 @@ class OnnxDanmakuScorer(L2ModelScorer):
     def _softmax(logits: np.ndarray) -> np.ndarray:
         shifted = logits - np.max(logits)
         exp = np.exp(shifted)
-        return exp / np.sum(exp)
+        total = np.sum(exp)
+        if not np.isfinite(total) or total <= 0.0:
+            return np.full(logits.shape, 1.0 / max(1, logits.size), dtype=np.float64)
+        return exp / total
 
     def _predict_model(
         self, cleaned: str
     ) -> tuple[Literal["SAFE", "MILD_HINT", "HARD_SPOILER"], float]:
         """执行带界 LRU 缓存的 TextCNN 模型推理，对齐 JS 端预测缓存并保证时间切片独立重算。"""
-        cache_key = cleaned.lower()[: self._max_len * 2]
+        safe_text = cleaned if isinstance(cleaned, str) else ""
+        cache_key = safe_text.lower()[: self._max_len * 2]
         if self._pred_cache_size > 0 and cache_key in self._pred_cache:
             self._pred_cache.move_to_end(cache_key)
             return self._pred_cache[cache_key]
 
         if self._int8_weights is not None:
-            logits = self._forward_int8(cleaned)
+            logits = self._forward_int8(cache_key)
         else:
             assert self._session is not None
-            input_ids = self._encode(cleaned)
+            input_ids = self._encode(cache_key)
             logits = self._session.run(["logits"], {"input_ids": input_ids})[0][0]
         probs = self._softmax(logits)
         pred_cls = int(np.argmax(probs))

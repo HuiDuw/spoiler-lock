@@ -357,3 +357,154 @@ def test_heuristic_builder_ascii_word_boundary_and_openai_url_guard() -> None:
     with pytest.raises(ValueError, match="无效的 AI API 地址"):
         bad_builder.build(episodes, pack_id="bad_url_pack", title="非法地址", mode="openai")
 
+
+def test_auditor_invariants_and_heuristic_edge_cases(tmp_path: Path) -> None:
+    """验证零宽/全角伪装审计、大小写最早时刻去重、启发式候选过滤与新增不变量校验。"""
+    import pytest
+    from spoiler_lock.builder.pack_builder import (
+        AntiSpoilerPackAuditor,
+        PackBuilder,
+        load_episode_cues,
+        parse_ass,
+        parse_srt,
+        validate_pack_invariants,
+    )
+    from spoiler_lock.builder.subtitles import Cue
+    from spoiler_lock.schemas import (
+        Entity,
+        EpisodeFact,
+        Evidence,
+        Foreshadowing,
+        PlotEvent,
+        SpoilerPack,
+        SpoilerTerm,
+        TemporalEdge,
+    )
+
+    # 1. 兼容旧函数 parse_srt / parse_ass 支持 BOM、零宽字符、嵌套 ASS 标签与非 Events 段过滤
+    assert parse_srt("\ufeff1\n0:00:01,5 --> 0:00:03,000\n<i>甲&amp;乙\u200b</i>\n") == ["甲&乙"]
+    assert parse_ass(
+        "\ufeff[V4+ Styles]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,跳过\n"
+        "[Events]\nDialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,{\\t(0,1,{\\alpha&HFF&})}正文"
+    ) == ["正文"]
+
+    # 2. Auditor：零宽/全角伪装拦截 + 大小写最早时刻去重 + (1,0) 可见实体不被重复词表误伤
+    pack = SpoilerPack(
+        pack_id="aud_zw_nfkc",
+        title="审计边界测试",
+        total_episodes=4,
+        entities=[
+            Entity(id="hero", name="主角", role_type="character", revealed_at_ep=1, revealed_at_ms=0),
+            Entity(id="boss", name="真凶路人", role_type="character", revealed_at_ep=4),
+        ],
+        facts=[
+            EpisodeFact(
+                id="f1",
+                revealed_at_ep=1,
+                entity_ids=["hero"],
+                summary="主角收到 CD-MailX，遇到真\u200b凶路人，并测试了 ｄ－ｍａｉｌ。",
+            ),
+            EpisodeFact(
+                id="f2",
+                revealed_at_ep=2,
+                entity_ids=["hero"],
+                summary="第2集 d-mail 已经正常揭晓。",
+            ),
+        ],
+        spoiler_lexicon=[
+            SpoilerTerm(term="主角", revealed_at_ep=3, category="identity"),
+            SpoilerTerm(term="d-mail", revealed_at_ep=2, category="plot"),
+            SpoilerTerm(term="D-Mail", revealed_at_ep=4, category="plot"),
+        ],
+    )
+    cleaned, rep = AntiSpoilerPackAuditor().audit_and_clean(pack)
+    assert rep.sanitized_count == 2
+    assert "主角" in cleaned.facts[0].summary
+    assert "CD-MailX" in cleaned.facts[0].summary
+    assert "真凶路人" not in cleaned.facts[0].summary
+    assert "ｄ－ｍａｉｌ" not in cleaned.facts[0].summary
+    assert cleaned.facts[0].summary.endswith("遇到[未揭晓实体],并测试了 [未揭晓实体]。")
+    assert cleaned.facts[1].summary == "第2集 d-mail 已经正常揭晓。"
+
+    # 3. PackBuilder 候选过滤：拒绝时间数字、URL，并大小写去重 hints
+    ep_cues = {
+        1: (
+            "EP01.srt",
+            [
+                Cue(1, "10:30 集合", 1000, 2000, "EP01.srt"),
+                Cue(2, "https://example.com/a", 2500, 3500, "EP01.srt"),
+                Cue(3, "阿澈：灯塔亮了。", 4000, 5000, "EP01.srt"),
+            ],
+        )
+    }
+    assert PackBuilder._infer_candidates(ep_cues, []) == ["阿澈"]
+    assert PackBuilder._infer_candidates(ep_cues, ["Alice", "alice", " Bob\u200b "]) == ["Alice", "Bob"]
+
+    # 4. validate_pack_invariants 新增边界检查
+    bad_ev_pack = SpoilerPack(
+        schema_version=2,
+        pack_id="inv_extra",
+        title="扩展不变量",
+        total_episodes=3,
+        entities=[
+            Entity(id="a", name=" ", revealed_at_ep=1),
+            Entity(id="b", name="乙", revealed_at_ep=2),
+        ],
+        edges=[TemporalEdge(id="e1", source="a", target="b", relation=" ", valid_from_ep=2)],
+        facts=[
+            EpisodeFact(
+                id="f1",
+                revealed_at_ep=1,
+                revealed_at_ms=1000,
+                entity_ids=["a"],
+                summary=" ",
+                evidence=Evidence(source="EP01.srt", cue_ids=[1, 1], start_ms=3000, end_ms=2000),
+            )
+        ],
+        foreshadowings=[
+            Foreshadowing(
+                id="fs1",
+                title="伏笔",
+                planted_ep=1,
+                resolved_ep=5,
+                planted_desc="埋",
+                resolved_desc="收",
+            ),
+            Foreshadowing(
+                id="fs2",
+                title="哨兵",
+                planted_ep=1,
+                resolved_ep=4,
+                resolved_ms=500,
+                planted_desc="埋",
+                resolved_desc="",
+            ),
+        ],
+        events=[
+            PlotEvent(
+                id="ev1",
+                kind="plot",
+                revealed_at_ep=1,
+                groups=[["甲"], ["乙"]],
+                entity_ids=["b"],
+            )
+        ],
+    )
+    errs = validate_pack_invariants(bad_ev_pack)
+    assert any("名称为空" in e for e in errs)
+    assert any("relation 为空" in e for e in errs)
+    assert any("summary 为空" in e for e in errs)
+    assert any("cue_ids 存在重复或负数" in e for e in errs)
+    assert any("证据时间区间无效" in e for e in errs)
+    assert any("早于字幕证据结束" in e for e in errs)
+    assert any("哨兵上限" in e for e in errs)
+    assert any("未回收哨兵不能绑定毫秒位置" in e for e in errs)
+    assert any("事件 ev1 引用了尚未登场的实体 b" in e for e in errs)
+
+    # 5. load_episode_cues 对非法 UTF-8 文件给出清晰 ValueError
+    bad_dir = tmp_path / "bad_utf8"
+    bad_dir.mkdir()
+    (bad_dir / "EP01.srt").write_bytes(b"\xff\xfe\x80\x81")
+    with pytest.raises(ValueError, match="不是有效的 UTF-8 文本"):
+        load_episode_cues(bad_dir)
+

@@ -303,4 +303,91 @@ def test_benchmark_python_int8_bypasses_pred_cache(monkeypatch) -> None:
     assert calls == len(sample_texts[:10]) + len(sample_texts)
 
 
+def test_onnx_gemm_parity_and_malformed_inputs(tmp_path: Path) -> None:
+    """验证 BLAS GEMM 与原 einsum 前向误差极小，且超长/孤立代理对/畸形进度/无效 risk_mode 均安全容错。"""
+    import asyncio
+    import numpy as np
+
+    scorer = OnnxDanmakuScorer(pred_cache_size=0)
+    assert scorer.available and scorer._int8_weights is not None
+
+    samples = [
+        "",
+        "哈哈哈哈",
+        "İ" * 20 + "后面的结局太刀了",
+        "记住这把伞，后面回来看你会破防的",
+        "🎭" * 40 + "后面的真凶就是她",
+        "超长测试" * 600,
+    ]
+    for text in samples:
+        # 与旧版 einsum 公式对照验证数值完全等价
+        ids = scorer._encode(text)[0]
+        emb_table = scorer._int8_weights["embedding.weight"]
+        length = min(len(text.lower()), scorer._max_len)
+        parts = []
+        for idx in range(3):
+            w = scorer._int8_weights[f"convs.{idx}.weight"]
+            b = scorer._int8_weights[f"convs.{idx}.bias"]
+            k = w.shape[2]
+            eff_len = min(scorer._max_len, length + k)
+            emb = emb_table[ids[:eff_len]]
+            windows = np.lib.stride_tricks.sliding_window_view(emb, k, axis=0)
+            conv_out = np.einsum("wdk,cdk->wc", windows, w) + b
+            parts.append(np.maximum(0.0, conv_out.max(axis=0)))
+        feat = np.concatenate(parts)
+        ref_logits = scorer._int8_weights["fc.weight"] @ feat + scorer._int8_weights["fc.bias"]
+        actual_logits = scorer._forward_int8(text)
+        assert np.allclose(actual_logits, ref_logits, rtol=1e-10, atol=1e-10), text
+
+    # 孤立代理对在 L3 缓存键计算与批量过滤中均不得触发 UnicodeEncodeError
+    lone = "这段氛围\ud800好微妙"
+    key = DanmakuShield._cache_key("steins_gate", 3, lone)
+    assert len(key) == 40
+
+    store = TemporalStore(tmp_path / "edge.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    shield = DanmakuShield(store=store, l2_scorer=scorer)
+
+    # 通过 model_construct 绕过 Pydantic 校验，实测核心引擎对畸形输入的容错
+    malformed_req = DanmakuFilterRequest.model_construct(
+        pack_id="generic",
+        episode=-3,
+        position_ms=-100,
+        items=[
+            DanmakuItem.model_construct(id="e1", text=lone, video_time_sec=float("nan")),
+            DanmakuItem.model_construct(id="e2", text="哈" * 3000, video_time_sec=-5.0),
+            DanmakuItem.model_construct(id="e3", text="这集真好看", video_time_sec=float("inf")),
+        ],
+        use_llm_l3=False,
+        use_context=True,
+        use_history=True,
+        risk_mode="invalid_mode",
+    )
+    resp = asyncio.run(shield.filter_batch(malformed_req))
+    assert resp.episode == 0
+    assert resp.position_ms is None
+    assert len(resp.decisions) == 3
+
+    # 空 items 数组也能安全返回全 0 统计
+    empty_req = DanmakuFilterRequest.model_construct(
+        pack_id="steins_gate",
+        episode=5,
+        position_ms=None,
+        items=[],
+        use_llm_l3=False,
+        use_context=True,
+        use_history=False,
+        risk_mode="protect",
+    )
+    empty_resp = asyncio.run(shield.filter_batch(empty_req))
+    assert empty_resp.stats.total == 0
+    assert empty_resp.decisions == []
+
+    # 非字符串 / 孤立代理对 / 土耳其变长小写字符在归一化与评分中不崩溃
+    from spoiler_lock.danmaku.shield import normalize_danmaku_text
+
+    assert normalize_danmaku_text(None) == ""  # type: ignore[arg-type]
+    assert scorer.score("İ" * 10 + "后面会死", 1, [], "generic")[0] in {"SAFE", "MILD_HINT", "HARD_SPOILER"}
+
+
 

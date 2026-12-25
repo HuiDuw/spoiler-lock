@@ -487,3 +487,183 @@ def test_hybrid_retrieval_cross_hub_benchmark_gate(tmp_path: Path) -> None:
     assert hybrid_rr >= sparse_rr
 
 
+def test_build_extension_zip_hardening_and_budget(tmp_path: Path, monkeypatch) -> None:
+    """验证扩展打包脚本的确定性归档、符号链接/越界拒绝、体积硬预算与原子写入。"""
+    import zipfile
+    import pytest
+    from scripts import build_extension_zip as bz
+
+    src = tmp_path / "ext"
+    (src / "sub").mkdir(parents=True)
+    (src / "manifest.json").write_text('{"name":"demo"}', encoding="utf-8")
+    (src / "sub" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+    (src / "sub" / "swap.tmp").write_text("junk", encoding="utf-8")
+    (src / "~$draft.json").write_text("junk", encoding="utf-8")
+
+    # 1. 输出到嵌套 tmp 目录不得抛错，且过滤临时文件、输出确定性字节流
+    out1 = bz.build_zip(tmp_path / "nested" / "a.zip", ext_dir=src)
+    out2 = bz.build_zip(tmp_path / "nested" / "b.zip", ext_dir=src)
+    assert out1.read_bytes() == out2.read_bytes()
+    info = bz.summarize_zip(out1)
+    assert info["file_count"] == 2
+    assert info["within_budget"] is True
+    assert len(info["sha256"]) == 64
+    with zipfile.ZipFile(out1) as zf:
+        assert zf.namelist() == ["manifest.json", "sub/app.js"]
+
+    # 2. 禁止自打包（输出位于源码目录内）
+    with pytest.raises(ValueError, match="源码目录内部"):
+        bz.build_zip(src / "self.zip", ext_dir=src)
+
+    # 3. 超过预算必须报错退出且不留下损坏产物
+    oversized_target = tmp_path / "too_big.zip"
+    with pytest.raises(ValueError, match="体积超限"):
+        bz.build_zip(oversized_target, ext_dir=src, max_bytes=16)
+    assert not oversized_target.exists()
+    assert not list(tmp_path.glob(".spoiler-lock-ext-*.zip"))
+
+    # 4. 拒绝路径穿越与符号链接（无条件覆盖 Windows 非管理员环境）
+    with pytest.raises(ValueError, match="非法相对路径"):
+        bz._validate_rel_entry(src / "manifest.json", src.resolve(), Path("../manifest.json"))
+
+    sym_path = src / "sub" / "link.js"
+    sym_path.write_text("link", encoding="utf-8")
+    orig_is_symlink = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: True if self == sym_path else orig_is_symlink(self))
+    with pytest.raises(ValueError, match="符号链接"):
+        bz.build_zip(tmp_path / "sym.zip", ext_dir=src)
+
+
+def test_validate_packs_error_handling_and_duplicates(tmp_path: Path, capsys) -> None:
+    """验证知识包校验脚本对坏 JSON、非对象 JSON、Schema 错误与重复 pack_id 的友好报错。"""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("validate_packs_test", PROJECT_ROOT / "scripts" / "validate_packs.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    assert mod.validate_all_packs([("tmp", empty_dir)]) == 1
+    assert "未找到任何知识包" in capsys.readouterr().out
+
+    pack_dir = tmp_path / "packs"
+    pack_dir.mkdir()
+    valid_pack = {
+        "pack_id": "dup_demo",
+        "title": "测试作品",
+        "total_episodes": 2,
+        "entities": [{"id": "e1", "name": "主角甲", "role_type": "character", "revealed_at_ep": 1}],
+        "facts": [{"id": "f1", "revealed_at_ep": 1, "summary": "主角甲出场", "entity_ids": ["e1"]}],
+        "spoiler_lexicon": [],
+    }
+    (pack_dir / "01_first.json").write_text(json.dumps(valid_pack, ensure_ascii=False), encoding="utf-8")
+    (pack_dir / "02_second.json").write_text(json.dumps(valid_pack, ensure_ascii=False), encoding="utf-8")
+    (pack_dir / "03_third.json").write_text(json.dumps(valid_pack, ensure_ascii=False), encoding="utf-8")
+    (pack_dir / "04_bad_syntax.json").write_text("{broken", encoding="utf-8")
+    (pack_dir / "05_not_object.json").write_text("[]", encoding="utf-8")
+    (pack_dir / "06_bad_schema.json").write_text('{"pack_id": "bad"}', encoding="utf-8")
+
+    assert mod.validate_all_packs([("tmp", pack_dir)]) == 1
+    out = capsys.readouterr().out
+    assert "JSON 解析失败" in out
+    assert "顶层 JSON 必须是对象" in out
+    assert "Schema 校验失败" in out
+    assert "02_second.json 与 tmp/01_first.json 的 pack_id 重复" in out
+    assert "03_third.json 与 tmp/01_first.json 的 pack_id 重复" in out
+    assert "重复 pack_id=2" in out
+
+    clean_dir = tmp_path / "clean"
+    clean_dir.mkdir()
+    (clean_dir / "ok.json").write_text(json.dumps(valid_pack, ensure_ascii=False), encoding="utf-8")
+    assert mod.validate_all_packs([("tmp", clean_dir)]) == 0
+    assert "全部 1 个知识包校验通过" in capsys.readouterr().out
+
+
+def test_benchmark_summary_safe_json_and_metrics(tmp_path: Path) -> None:
+    """验证基准汇总脚本的安全 JSON 读取、空采样保护、测试计数与安全指标汇总。"""
+    import importlib.util
+    import pytest
+
+    spec = importlib.util.spec_from_file_location(
+        "gen_bench_hardened", PROJECT_ROOT / "scripts" / "generate_benchmark_summary.py"
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    with pytest.raises(ValueError, match="缺少必需"):
+        mod._load_json(tmp_path / "missing.json")
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{oops", encoding="utf-8")
+    with pytest.raises(ValueError, match="无法读取或解析"):
+        mod._load_json(bad_json)
+    list_json = tmp_path / "list.json"
+    list_json.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="顶层类型不合法"):
+        mod._load_json(list_json, expected_type=dict)
+
+    assert mod._benchmark_python_int8([]) == {"python_samples": 0}
+    assert mod._benchmark_browser_int8([]) == {"browser_int8_samples": 0}
+
+    sample_tests = tmp_path / "tests"
+    sample_tests.mkdir()
+    (sample_tests / "test_demo.py").write_text(
+        "def test_a(): pass\nasync def test_b(): pass\nclass TestGroup:\n    def test_c(self): pass\n# def test_ignored(): pass\n",
+        encoding="utf-8",
+    )
+    assert mod._count_tests(sample_tests) == {"test_files": 1, "test_count": 3}
+
+    quick = mod.build_summary(include_perf=False)
+    assert quick["safety_metrics"]["builtin_pack_count"] == 4
+    assert quick["safety_metrics"]["hub_pack_count"] == 36
+    assert quick["test_count"] >= 200
+    assert quick["test_files"] >= 10
+    assert "evaluations" not in quick
+    report = mod.render_markdown_report(quick)
+    assert "自动化测试规模" in report
+
+
+def test_anime_builders_input_validation_and_determinism() -> None:
+    """验证 build_anime_genres / build_anime_index 的异常输入防护与确定性输出。"""
+    import pytest
+    from scripts import build_anime_genres as bg
+    from scripts import build_anime_index as bi
+
+    with pytest.raises(ValueError, match="SPARQL"):
+        bg.build(b"{invalid", {"items": [[1]], "sha256": "abc"})
+    with pytest.raises(ValueError, match="results.bindings"):
+        bg.build(b"{}", {"items": [[1]], "sha256": "abc"})
+    with pytest.raises(ValueError, match="Unexpected Wikidata entity"):
+        bg.entity({"type": "uri", "value": None})
+    with pytest.raises(ValueError, match="列表"):
+        bg.supplement({"items": [[1, ["A"]]]}, {"items": []}, {})
+    with pytest.raises(ValueError, match="来源地址无效"):
+        bg.supplement(
+            {"items": [[1, ["A"]]]},
+            {"items": []},
+            [{"id": 1, "title": "A", "genres": ["校园"], "basis": "设定", "source": "https://example.org/\x00bad"}],
+        )
+
+    assert bi.clean(None) == ""
+    assert bi.moment(None) == ""
+    with pytest.raises(ValueError, match="非法时间戳"):
+        bi.moment("not-a-date")
+    with pytest.raises(ValueError, match="items 列表"):
+        bi.build(b"{}")
+
+    sample_index = {
+        "items": [
+            {"type": "tv", "title": "Demo", "titleTranslate": None,
+             "sites": [None, {"site": "bangumi", "id": "42"}], "begin": None},
+            {"type": "tv", "title": "Demo Alt", "titleTranslate": {"zh-Hans": ["示例"]},
+             "sites": [{"site": "bangumi", "id": "42"}, {"site": "bilibili", "id": "900"}],
+             "begin": "2026-04-01T00:00:00Z"},
+        ]
+    }
+    res = bi.build(json.dumps(sample_index).encode("utf-8"))
+    assert res["items"] == [[42, ["Demo", "示例", "Demo Alt"], "2026-04-01", 900, "", "", "00:00"]]
+
+
+

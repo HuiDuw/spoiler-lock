@@ -15,7 +15,13 @@ from typing import Callable, Literal
 
 import httpx
 
-from spoiler_lock.builder.subtitles import Cue, clean_subtitle_text, parse_cues, scenes
+from spoiler_lock.builder.subtitles import (
+    Cue,
+    clean_subtitle_text,
+    parse_cues,
+    scenes,
+    strip_invisible_chars,
+)
 from spoiler_lock.config import Settings, get_settings
 from spoiler_lock.schemas import (
     AliasEntry,
@@ -40,7 +46,7 @@ _EP_PATTERNS: list[re.Pattern[str]] = [
 ]
 
 _SRT_INDEX_RE = re.compile(r"^\d+\s*$")
-_SRT_TIME_RE = re.compile(r"^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}")
+_SRT_TIME_RE = re.compile(r"^\d+:[0-5]\d:[0-5]\d[,.]\d{1,3}\s*-->\s*\d+:[0-5]\d:[0-5]\d[,.]\d{1,3}")
 _ASS_TAG_RE = re.compile(r"\{[^}]*\}")
 
 
@@ -78,24 +84,32 @@ def parse_episode_number(filename: str) -> int | None:
 
 
 def parse_srt(content: str) -> list[str]:
-    """解析 SRT 字幕并清理序号与时间轴，返回干净对白行列表（兼容旧调用）。"""
+    """解析 SRT 字幕并清理 BOM、序号、时间轴、标签、HTML 实体与零宽控制字符（兼容旧调用）。"""
+    normalized = strip_invisible_chars(content.replace("\r\n", "\n").replace("\r", "\n"))
     lines: list[str] = []
-    for raw in content.splitlines():
+    for raw in normalized.split("\n"):
         line = raw.strip()
-        if not line or _SRT_INDEX_RE.match(line) or _SRT_TIME_RE.match(line):
+        if not line or (_SRT_INDEX_RE.match(line) and line.isascii()) or _SRT_TIME_RE.match(line):
             continue
-        cleaned = re.sub(r"<[^>]+>", "", line).strip()
+        cleaned = clean_subtitle_text(line)
         if cleaned:
             lines.append(cleaned)
     return lines
 
 
 def parse_ass(content: str) -> list[str]:
-    """解析 ASS/SSA 字幕 [Events] 中的 Dialogue 行，支持动态 Format 列顺序与矢量绘图命令净化。"""
+    """解析 ASS/SSA 字幕 [Events] 中的 Dialogue 行，忽略非 Events 段与注释行，净化嵌套标签与绘图指令。"""
+    normalized = strip_invisible_chars(content.replace("\r\n", "\n").replace("\r", "\n"))
     lines: list[str] = []
     start_idx, end_idx, text_idx, col_count = 1, 2, 9, 10
-    for raw in content.splitlines():
+    in_events: bool | None = None
+    for raw in normalized.split("\n"):
         stripped = raw.lstrip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            in_events = (stripped[1:-1].strip().lower() == "events")
+            continue
+        if in_events is False:
+            continue
         low = stripped.lower()
         if low.startswith("format:"):
             cols = [c.strip().lower() for c in stripped.split(":", 1)[1].split(",")]
@@ -141,40 +155,55 @@ class AntiSpoilerPackAuditor:
 
     def audit_and_clean(self, pack: SpoilerPack) -> tuple[SpoilerPack, PackAuditReport]:
         report = PackAuditReport()
-        # 收集每个词条首次揭晓的最早时刻 (ep, ms)
-        earliest: dict[str, tuple[int, int | None]] = {}
+        # 按 NFKC + casefold 归一化键记录每个词条最早揭晓时刻 (ep, ms)，避免大小写/全角重复造成误判
+        earliest: dict[str, tuple[str, tuple[int, int | None]]] = {}
 
         def _reg(term: str, ep: int, ms: int | None) -> None:
-            cleaned = term.strip()
+            cleaned = strip_invisible_chars(term).strip()
             if not cleaned:
                 return
-            if cleaned not in earliest or moment(ep, ms) < moment(*earliest[cleaned]):
-                earliest[cleaned] = (ep, ms)
+            norm_key = unicodedata.normalize("NFKC", cleaned).casefold()
+            if not norm_key:
+                return
+            cur_moment = moment(ep, ms)
+            if norm_key not in earliest or cur_moment < moment(*earliest[norm_key][1]):
+                earliest[norm_key] = (cleaned, (ep, ms))
 
         for ent in pack.entities:
-            if moment(ent.revealed_at_ep, ent.revealed_at_ms) > moment(1, 0):
-                _reg(ent.name, ent.revealed_at_ep, ent.revealed_at_ms)
+            _reg(ent.name, ent.revealed_at_ep, ent.revealed_at_ms)
             for al in ent.aliases:
-                if moment(al.revealed_at_ep, al.revealed_at_ms) > moment(1, 0):
-                    _reg(al.alias, al.revealed_at_ep, al.revealed_at_ms)
+                _reg(al.alias, al.revealed_at_ep, al.revealed_at_ms)
         for term in pack.spoiler_lexicon:
-            if moment(term.revealed_at_ep, term.revealed_at_ms) > moment(1, 0):
-                _reg(term.term, term.revealed_at_ep, term.revealed_at_ms)
+            _reg(term.term, term.revealed_at_ep, term.revealed_at_ms)
 
         compiled_rules: list[tuple[str, str, tuple[int, int], re.Pattern[str]]] = []
-        for term, reveal in sorted(earliest.items(), key=lambda x: len(x[0]), reverse=True):
+        for norm_key, (display_term, reveal) in sorted(
+            earliest.items(), key=lambda x: len(x[0]), reverse=True
+        ):
+            reveal_moment = moment(*reveal)
+            if reveal_moment <= moment(1, 0):
+                continue
+            nfkc_term = unicodedata.normalize("NFKC", display_term)
             compiled_rules.append(
-                (term, term.casefold(), moment(*reveal), _compile_name_pattern(term))
+                (display_term, norm_key, reveal_moment, _compile_name_pattern(nfkc_term))
             )
 
         def clean(text: str, point: tuple[int, int], field_name: str) -> str:
-            text_cf = text.casefold()
+            if not text:
+                return text
+            work = strip_invisible_chars(text)
+            nfkc_cf = unicodedata.normalize("NFKC", work).casefold()
             for term, term_cf, reveal_point, pat in compiled_rules:
-                if reveal_point <= point or term_cf not in text_cf:
+                if reveal_point <= point or term_cf not in nfkc_cf:
                     continue
-                text, count = pat.subn("[未揭晓实体]", text)
+                updated, count = pat.subn("[未揭晓实体]", work)
+                if not count:
+                    # 处理全角/兼容字符伪装的剧透词（仅在命中替换时才应用 NFKC 文本）
+                    nfkc_work = unicodedata.normalize("NFKC", work)
+                    updated, count = pat.subn("[未揭晓实体]", nfkc_work)
                 if count:
-                    text_cf = text.casefold()
+                    text = work = updated
+                    nfkc_cf = unicodedata.normalize("NFKC", work).casefold()
                     report.sanitized_count += 1
                     report.findings.append(f"{field_name} 提前出现「{term}」，已脱敏")
             return text
@@ -232,14 +261,20 @@ def validate_pack_invariants(pack: SpoilerPack, label: str = "") -> list[str]:
     entity_ids = set(entity_moments)
     for ent in pack.entities:
         ent_moment = entity_moments[ent.id]
+        if not (ent.name or "").strip():
+            errors.append(f"{prefix}实体 {ent.id} 名称为空")
         if ent.revealed_at_ep > pack.total_episodes:
             errors.append(f"{prefix}实体 {ent.id} revealed_at_ep={ent.revealed_at_ep} 超出总集数 {pack.total_episodes}")
         for al in ent.aliases:
+            if not (al.alias or "").strip():
+                errors.append(f"{prefix}实体 {ent.id} 存在空别名")
             if al.revealed_at_ep > pack.total_episodes:
                 errors.append(f"{prefix}实体 {ent.id} 别名「{al.alias}」revealed_at_ep={al.revealed_at_ep} 超出总集数")
             if moment(al.revealed_at_ep, al.revealed_at_ms) < ent_moment:
                 errors.append(f"{prefix}实体 {ent.id} 别名「{al.alias}」揭晓时刻早于本体登场")
         for prof in ent.profiles:
+            if not (prof.summary or "").strip():
+                errors.append(f"{prefix}实体 {ent.id} 存在空阶段档案")
             if prof.revealed_at_ep > pack.total_episodes:
                 errors.append(f"{prefix}实体 {ent.id} 档案 revealed_at_ep={prof.revealed_at_ep} 超出总集数")
             if moment(prof.revealed_at_ep, prof.revealed_at_ms) < ent_moment:
@@ -247,6 +282,8 @@ def validate_pack_invariants(pack: SpoilerPack, label: str = "") -> list[str]:
 
     # 3. 关系边引用、区间与登场时序校验
     for edge in pack.edges:
+        if not (edge.relation or "").strip():
+            errors.append(f"{prefix}关系边 {edge.id} relation 为空")
         if edge.source not in entity_ids or edge.target not in entity_ids:
             errors.append(f"{prefix}关系边 {edge.id} 引用了不存在的实体: {edge.source} -> {edge.target}")
         if edge.valid_from_ep > pack.total_episodes:
@@ -261,8 +298,10 @@ def validate_pack_invariants(pack: SpoilerPack, label: str = "") -> list[str]:
         if edge.target in entity_moments and edge_moment < entity_moments[edge.target]:
             errors.append(f"{prefix}关系边 {edge.id} 生效时刻早于目标实体 {edge.target} 登场")
 
-    # 4. 剧情事实引用及不早于实体登场校验
+    # 4. 剧情事实引用、证据区间及不早于实体登场校验
     for fact in pack.facts:
+        if not (fact.summary or "").strip():
+            errors.append(f"{prefix}事实 {fact.id} summary 为空")
         missing = [eid for eid in fact.entity_ids if eid not in entity_ids]
         if missing:
             errors.append(f"{prefix}事实 {fact.id} 引用了不存在的实体: {missing}")
@@ -272,6 +311,16 @@ def validate_pack_invariants(pack: SpoilerPack, label: str = "") -> list[str]:
         for eid in fact.entity_ids:
             if eid in entity_moments and entity_moments[eid] > fact_moment:
                 errors.append(f"{prefix}事实 {fact.id} 引用了尚未登场的实体 {eid}")
+        ev = fact.evidence
+        if ev is not None:
+            if not (ev.source or "").strip():
+                errors.append(f"{prefix}事实 {fact.id} 证据 source 为空")
+            if len(set(ev.cue_ids)) != len(ev.cue_ids) or min(ev.cue_ids) < 0:
+                errors.append(f"{prefix}事实 {fact.id} 证据 cue_ids 存在重复或负数")
+            if (ev.start_ms is None) != (ev.end_ms is None) or (ev.start_ms is not None and ev.start_ms > ev.end_ms):
+                errors.append(f"{prefix}事实 {fact.id} 证据时间区间无效")
+            if moment(1, fact.revealed_at_ms) < moment(1, ev.end_ms):
+                errors.append(f"{prefix}事实 {fact.id} 揭晓时刻早于字幕证据结束")
 
     # 5. 词表、伏笔、事件规则时间轴与非空校验
     # A second entry for the same alias would make the earliest-moment audit
@@ -302,12 +351,20 @@ def validate_pack_invariants(pack: SpoilerPack, label: str = "") -> list[str]:
     for fs in pack.foreshadowings:
         if fs.planted_ep > pack.total_episodes:
             errors.append(f"{prefix}伏笔 {fs.id} planted_ep={fs.planted_ep} 超出总集数")
+        if fs.resolved_ep > pack.total_episodes + 1:
+            errors.append(f"{prefix}伏笔 {fs.id} resolved_ep={fs.resolved_ep} 超出总集数+1 哨兵上限")
+        if fs.resolved_ep == pack.total_episodes + 1 and fs.resolved_ms is not None:
+            errors.append(f"{prefix}伏笔 {fs.id} 未回收哨兵不能绑定毫秒位置")
         if moment(fs.planted_ep, fs.planted_ms) > moment(fs.resolved_ep, fs.resolved_ms):
             errors.append(f"{prefix}伏笔 {fs.id} 埋设时刻晚于回收时刻")
 
     for ev in pack.events:
         if ev.revealed_at_ep > pack.total_episodes:
             errors.append(f"{prefix}事件 {ev.id} revealed_at_ep={ev.revealed_at_ep} 超出总集数")
+        ev_moment = moment(ev.revealed_at_ep, ev.revealed_at_ms)
+        for eid in ev.entity_ids:
+            if eid in entity_moments and entity_moments[eid] > ev_moment:
+                errors.append(f"{prefix}事件 {ev.id} 引用了尚未登场的实体 {eid}")
         if not ev.groups or any(not g or any(not kw.strip() for kw in g) for g in ev.groups):
             errors.append(f"{prefix}事件 {ev.id} 共现词组存在空组或空关键词")
 
@@ -320,9 +377,17 @@ def load_episode_cues(input_dir: str | Path) -> dict[int, tuple[str, list[Cue]]]
     if not folder.exists() or not folder.is_dir():
         raise ValueError(f"输入目录不存在或不可读: {input_dir}")
 
-    files = {path.name: path.read_text(encoding="utf-8-sig") for path in sorted(folder.iterdir())
-             if path.is_file() and path.suffix.lower() in {".srt", ".ass", ".ssa", ".vtt", ".txt"}
-             and parse_episode_number(path.name) is not None}
+    files: dict[str, str] = {}
+    for path in sorted(folder.iterdir()):
+        if (
+            path.is_file()
+            and path.suffix.lower() in {".srt", ".ass", ".ssa", ".vtt", ".txt"}
+            and parse_episode_number(path.name) is not None
+        ):
+            try:
+                files[path.name] = path.read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"{path.name} 不是有效的 UTF-8 文本：{exc}") from None
     return parse_sources(files)
 
 
@@ -434,15 +499,29 @@ class PackBuilder:
 
     @staticmethod
     def _infer_candidates(ep_cues: dict[int, tuple[str, list[Cue]]], hints: list[str]) -> list[str]:
-        candidates = list(dict.fromkeys(c.strip() for c in hints if c.strip()))
+        candidates: list[str] = []
+        seen_cf: set[str] = set()
+        for c in hints:
+            cleaned = strip_invisible_chars(c).strip()
+            if cleaned and cleaned.casefold() not in seen_cf:
+                seen_cf.add(cleaned.casefold())
+                candidates.append(cleaned)
         if candidates:
             return candidates
         speaker_counter: Counter[str] = Counter()
         for _src, cues in ep_cues.values():
             for cue in cues:
-                m = re.match(r"^([\u4e00-\u9fffA-Za-z0-9_·]{2,8})[:：]", cue.text)
-                if m and m.group(1) not in _CJK_NAME_STOPWORDS:
-                    speaker_counter[m.group(1)] += 1
+                m = re.match(r"^([\u4e00-\u9fffA-Za-z0-9_·]{2,8})[:：](?!//)", cue.text)
+                if not m:
+                    continue
+                cand = m.group(1)
+                if (
+                    cand in _CJK_NAME_STOPWORDS
+                    or cand.isdigit()
+                    or cand.casefold() in {"http", "https", "ftp"}
+                ):
+                    continue
+                speaker_counter[cand] += 1
         return [name for name, cnt in speaker_counter.most_common(12) if cnt >= 1]
 
     def _build_heuristic(
@@ -475,7 +554,7 @@ class PackBuilder:
 
             # 2. 使用 subtitles.scenes 完整切分该集全部场景（含片尾，绝不截断）
             for scene_idx, scene_cues in enumerate(scenes(cues, ai=False), start=1):
-                source_name = scene_cues[0].source or source_name
+                scene_source = scene_cues[0].source or source_name
                 joined = "；".join(c.text for c in scene_cues)
                 start_ms, end_ms = _compute_span(scene_cues)
                 cue_ids = [c.number for c in scene_cues]
@@ -490,7 +569,7 @@ class PackBuilder:
                         tags=[f"EP{ep:02d}", "字幕场景"],
                         summary=f"第 {ep} 集片段 {scene_idx}：{joined}",
                         evidence=Evidence(
-                            source=source_name,
+                            source=scene_source,
                             cue_ids=cue_ids,
                             start_ms=start_ms,
                             end_ms=end_ms,
@@ -512,7 +591,7 @@ class PackBuilder:
                                 valid_from_ep=ep,
                                 valid_from_ms=end_ms,
                                 valid_to_ep=None,
-                                evidence=f"{source_name} #{cue_ids[0]}~#{cue_ids[-1]}",
+                                evidence=f"{scene_source} #{cue_ids[0]}~#{cue_ids[-1]}",
                             )
                         )
 
@@ -698,7 +777,7 @@ class PackBuilder:
 
         for ep, (source_name, cues) in ep_cues.items():
             for scene_idx, scene_cues in enumerate(scenes(cues, ai=True), start=1):
-                source_name = scene_cues[0].source or source_name
+                scene_source = scene_cues[0].source or source_name
                 cue_by_num = {c.number: c for c in scene_cues}
                 lines_str = "\n".join(f"[#{c.number}] {c.text}" for c in scene_cues)
                 usr_prompt = (
@@ -714,7 +793,7 @@ class PackBuilder:
                     '"spoiler_terms":[{"term":"高危剧透词","category":"identity|plot","entity_name":"角色名","cue_ids":[2]}]}\n\n'
                     f"带编号字幕：\n{lines_str}"
                 )
-                parsed = self.extract_scene(sys_prompt, usr_prompt, cue_by_num, f"{source_name} 片段 {scene_idx}")
+                parsed = self.extract_scene(sys_prompt, usr_prompt, cue_by_num, f"{scene_source} 片段 {scene_idx}")
 
                 done += 1
                 if self.progress:
@@ -750,11 +829,11 @@ class PackBuilder:
                         if moment(ep, end_ms) < moment(ent.revealed_at_ep, ent.revealed_at_ms):
                             ent.revealed_at_ep = ep
                             ent.revealed_at_ms = end_ms
-                        known_aliases = {a.alias for a in ent.aliases}
+                        known_aliases = {a.alias.casefold() for a in ent.aliases}
                         for al in aliases:
-                            if al not in known_aliases:
+                            if al.casefold() not in known_aliases:
                                 ent.aliases.append(AliasEntry(alias=al, revealed_at_ep=ep, revealed_at_ms=end_ms))
-                                known_aliases.add(al)
+                                known_aliases.add(al.casefold())
                         if summary:
                             ent.profiles.append(EntityProfile(revealed_at_ep=ep, revealed_at_ms=end_ms, summary=summary))
 
@@ -774,7 +853,7 @@ class PackBuilder:
                             tags=[str(t) for t in item.get("tags", [f"EP{ep:02d}"])],
                             summary=summary,
                             evidence=Evidence(
-                                source=source_name,
+                                source=scene_source,
                                 cue_ids=cids,
                                 start_ms=start_ms,
                                 end_ms=end_ms,
@@ -786,11 +865,11 @@ class PackBuilder:
                     ids, start, end = _resolve_cues(item["cue_ids"])
                     subjects = [_slug(n) for n in item.get("entity_names", [])]
                     if any(n not in entity_map for n in subjects):
-                        raise ValueError(f"{source_name} 事件关联了未识别的角色")
+                        raise ValueError(f"{scene_source} 事件关联了未识别的角色")
                     events.append(PlotEvent(
                         id=f"event_{ep}_{scene_idx}_{i}", kind=item["kind"], groups=item["groups"],
                         entity_ids=subjects, revealed_at_ep=ep, revealed_at_ms=end,
-                        evidence=Evidence(source=source_name, cue_ids=ids, start_ms=start, end_ms=end),
+                        evidence=Evidence(source=scene_source, cue_ids=ids, start_ms=start, end_ms=end),
                     ))
 
                 # 3. 关系边
@@ -810,7 +889,7 @@ class PackBuilder:
                             valid_from_ep=ep,
                             valid_from_ms=end_ms,
                             valid_to_ep=None,
-                            evidence=f"{source_name} #{','.join(str(x) for x in cids)}",
+                            evidence=f"{scene_source} #{','.join(str(x) for x in cids)}",
                         )
                     )
 

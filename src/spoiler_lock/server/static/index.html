@@ -17,17 +17,24 @@
       --yellow: #facc15;
       --blue: #38bdf8;
       --text-main: #e6edf7;
-      --text-dim: #8b9bb4;
+      --text-dim: #9aaac2;
       --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      color-scheme: dark;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { overflow-x: clip; }
     body {
       background: radial-gradient(circle at top right, #1a131f 0%, var(--bg-deep) 48%);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       min-height: 100vh;
       line-height: 1.5;
+    }
+    /* 键盘高对比焦点环，保障暗色主题下的无障碍导航可见性 */
+    :focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
     }
 
     header {
@@ -48,7 +55,7 @@
       justify-content: space-between;
       gap: 14px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .nixie-meter {
       display: flex;
       flex-direction: column;
@@ -59,6 +66,7 @@
       border-radius: 8px;
       box-shadow: 0 0 16px var(--amber-glow);
       min-width: 126px;
+      flex: none;
     }
     .nixie-meter .div-num {
       font-family: var(--mono);
@@ -73,7 +81,8 @@
       font-size: 10px;
       color: #c28538;
     }
-    .brand-title h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .brand-title { min-width: 0; }
+    .brand-title h1 { font-size: 17px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .brand-title p { font-size: 12px; color: var(--text-dim); }
     select.pack-select {
       background: var(--bg-card);
@@ -84,6 +93,7 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+      max-width: 100%;
     }
     input.pack-filter {
       background: var(--bg-card);
@@ -93,9 +103,9 @@
       padding: 4px 8px;
       font-size: 12px;
       width: 132px;
+      max-width: 100%;
     }
     input.pack-filter:focus {
-      outline: none;
       border-color: var(--amber);
     }
     .engine-bar {
@@ -119,14 +129,14 @@
 
     .ep-controller {
       flex: 1;
-      min-width: 300px;
+      min-width: min(300px, 100%);
       max-width: 580px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px 14px;
     }
-    .ep-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12px; }
+    .ep-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-bottom: 4px; font-size: 12px; }
     .ep-value { font-family: var(--mono); color: var(--amber); font-weight: 700; font-size: 14px; }
     input[type="range"] { width: 100%; accent-color: var(--amber); cursor: pointer; }
     .milestones { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-top: 4px; }
@@ -136,7 +146,7 @@
     }
     .milestone-btn:hover, .milestone-btn.active { color: var(--amber); background: rgba(255, 155, 38, 0.14); }
 
-    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .llm-pill {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -185,6 +195,7 @@
       background: transparent; border: 1px solid var(--border); color: var(--text-dim);
       padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
     }
+    .tab-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .tab-btn.active { color: #0b0d12; background: var(--amber); border-color: var(--amber); }
     .stat-pill {
       font-family: var(--mono); font-size: 11px; color: var(--green);
@@ -200,6 +211,8 @@
     }
     svg#graphSvg { width: 100%; height: 100%; display: block; }
     .g-node, .g-edge-group { transition: opacity 0.15s ease; }
+    .g-node:focus-visible { outline: none; }
+    .g-node:focus-visible circle { stroke: var(--amber); stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(255, 155, 38, 0.85)); }
 
     .node-card { padding: 14px 16px; flex: 1; overflow-y: auto; }
     .node-card h3 { font-size: 15px; color: var(--amber); margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
@@ -216,8 +229,13 @@
     .badge-red { background: rgba(244, 63, 94, 0.18); color: var(--red); }
     .badge-yellow { background: rgba(250, 204, 21, 0.15); color: var(--yellow); }
 
-    .panel-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; flex: 1; overflow-y: auto; }
-    .quick-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .panel-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; flex: 1; overflow-y: auto; min-width: 0; }
+    .quick-prompts { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-dim); }
+    .shortcut-hint { font-size: 11px; color: var(--text-dim); }
+    .shortcut-hint kbd {
+      font-family: var(--mono); font-size: 10.5px; padding: 1px 5px;
+      border-radius: 4px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);
+    }
     .chip-btn {
       background: var(--bg-card); border: 1px solid var(--border); color: var(--text-main);
       font-size: 12px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
@@ -229,10 +247,10 @@
       background: var(--bg-card); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
     }
     .toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-    .input-row { display: flex; gap: 8px; }
+    .input-row { display: flex; gap: 8px; align-items: center; }
     input[type="text"], input[type="password"] {
-      flex: 1; background: #0b0e15; border: 1px solid var(--border); color: var(--text-main);
-      border-radius: 8px; padding: 9px 12px; font-size: 13px; outline: none;
+      flex: 1; min-width: 0; background: #0b0e15; border: 1px solid var(--border); color: var(--text-main);
+      border-radius: 8px; padding: 9px 12px; font-size: 13px;
     }
     input[type="text"]:focus, input[type="password"]:focus { border-color: var(--amber); }
 
@@ -240,19 +258,32 @@
       background: var(--amber); color: #0b0d12; border: none; border-radius: 8px;
       padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
     }
-    .primary-btn:hover { filter: brightness(1.08); }
+    .primary-btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .primary-btn:disabled, .secondary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .secondary-btn {
       background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);
       border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 12px; white-space: nowrap;
     }
-    .secondary-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .secondary-btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+    .stop-btn {
+      border-color: rgba(244, 63, 94, 0.55); color: #fda4af; background: rgba(244, 63, 94, 0.12);
+    }
+    .stop-btn:hover:not(:disabled) { border-color: var(--red); color: #fff; background: rgba(244, 63, 94, 0.28); }
 
     .stage-bar {
       display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--blue);
       font-family: var(--mono); background: rgba(56, 189, 248, 0.08);
       border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 6px 10px;
+      overflow-wrap: anywhere;
     }
-    .answer-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; white-space: pre-wrap; font-size: 13px; }
+    .stage-bar.is-error {
+      color: #fda4af; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.4);
+    }
+    .stage-bar.is-stopped {
+      color: var(--amber); background: rgba(255, 155, 38, 0.12); border-color: rgba(255, 155, 38, 0.35);
+    }
+    .answer-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; min-height: 52px; }
+    .answer-box.is-error { border-color: rgba(244, 63, 94, 0.45); color: #fecdd3; }
     .guard-banner { padding: 8px 12px; border-radius: 8px; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
     .guard-pass { background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); color: var(--green); }
     .guard-blocked { background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
@@ -296,6 +327,40 @@
     }
     .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-dim); }
     .hidden { display: none !important; }
+    .empty-tip { color: var(--text-dim); font-size: 13px; padding: 8px 2px; }
+
+    /* 移动端与窄屏（<= 760px / 360px）响应式适配 */
+    @media (max-width: 760px) {
+      header { position: static; padding: 10px 12px; }
+      .header-inner { gap: 10px; }
+      .brand { width: 100%; align-items: flex-start; gap: 10px; }
+      .nixie-meter { min-width: 104px; padding: 4px 8px; }
+      .nixie-meter .div-num { font-size: 15px; }
+      .brand-title h1 { font-size: 15px; gap: 6px; }
+      input.pack-filter { width: 100%; }
+      .ep-controller { min-width: 0; max-width: none; width: 100%; padding: 8px 10px; }
+      .engine-bar { font-size: 11px; padding: 6px 10px; gap: 6px; }
+      main { margin: 12px auto; padding: 0 12px 24px; gap: 14px; }
+      .panel { min-height: 0; }
+      .panel-header { padding: 8px 10px; }
+      .panel-body { padding: 12px; }
+      .graph-wrap { height: 300px; }
+      .input-row { flex-wrap: wrap; }
+      .input-row input[type="text"] { width: 100%; min-width: 180px; }
+      .dm-stats { grid-template-columns: repeat(2, 1fr); }
+      .modal-card { padding: 14px; }
+      #btnGenerateRecap { margin-left: 0 !important; }
+    }
+    @media (max-width: 420px) {
+      .graph-wrap { height: 250px; }
+      .tab-btn { padding: 5px 8px; font-size: 11.5px; }
+      .input-row .primary-btn, .input-row .secondary-btn { flex: 1 1 auto; text-align: center; }
+      .guard-banner { flex-direction: column; gap: 4px; }
+      .dm-row { flex-direction: column; align-items: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .g-node, .g-edge-group { transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -309,7 +374,7 @@
         <div class="brand-title">
           <h1>
             SpoilerLock ·
-            <select id="packSelect" class="pack-select"></select>
+            <select id="packSelect" class="pack-select" aria-label="选择番剧知识包"></select>
             <input type="search" id="packFilterInput" class="pack-filter" placeholder="筛选番剧..." aria-label="筛选知识包" />
           </h1>
           <p>物理时间切片 GraphRAG × 实体盲化 × 第三层审计 × ONNX 弹幕护盾</p>
@@ -321,7 +386,7 @@
           <span>当前观影进度锁（仅解锁 EP01 ~ EP<span id="epNumInline">01</span>）</span>
           <span class="ep-value">第 <span id="epNum">1</span> / <span id="epMax">24</span> 集</span>
         </div>
-        <input type="range" id="epSlider" min="1" max="24" value="1" />
+        <input type="range" id="epSlider" min="1" max="24" value="1" aria-label="当前观影进度集数" />
         <div class="milestones" id="milestoneBar"></div>
         <div class="ep-row" style="margin-top:8px">
           <label><input type="checkbox" id="timedMode"> 按本集秒数解锁</label>
@@ -332,54 +397,54 @@
 
       <div class="header-actions">
         <a href="/studio" class="llm-pill" style="text-decoration:none">SpoilerPack Studio ↗</a>
-        <button class="llm-pill" id="btnOpenSettings">⚙️ <span id="llmModeLabel">离线 Mock</span></button>
+        <button type="button" class="llm-pill" id="btnOpenSettings" aria-haspopup="dialog" aria-controls="settingsModal">⚙️ <span id="llmModeLabel">离线 Mock</span></button>
       </div>
     </div>
-    <div class="engine-bar" id="engineStatusBar">正在检测本地引擎规模与 INT8 状态...</div>
+    <div class="engine-bar" id="engineStatusBar" role="status" aria-live="polite">正在检测本地引擎规模与 INT8 状态...</div>
   </header>
 
   <main>
     <!-- 左侧：斥力动态人物关系图谱 + 伏笔追踪 -->
-    <section class="panel">
+    <section class="panel" aria-label="关系图谱与伏笔追踪">
       <div class="panel-header">
-        <div class="tabs">
-          <button class="tab-btn active" id="leftTabGraph">动态关系图谱</button>
-          <button class="tab-btn" id="leftTabFs">伏笔追踪面板</button>
+        <div class="tabs" role="tablist" aria-label="左侧视图切换">
+          <button type="button" class="tab-btn active" id="leftTabGraph" role="tab" aria-selected="true" aria-controls="leftGraphView">动态关系图谱</button>
+          <button type="button" class="tab-btn" id="leftTabFs" role="tab" aria-selected="false" aria-controls="leftFsView">伏笔追踪面板</button>
         </div>
-        <span class="stat-pill" id="graphStats">节点 0 · 关系 0</span>
+        <span class="stat-pill" id="graphStats" aria-live="polite">节点 0 · 关系 0</span>
       </div>
 
-      <div id="leftGraphView" style="display:flex; flex-direction:column; flex:1;">
+      <div id="leftGraphView" role="tabpanel" aria-labelledby="leftTabGraph" style="display:flex; flex-direction:column; flex:1;">
         <div class="graph-wrap">
-          <svg id="graphSvg" viewBox="0 0 700 430"></svg>
+          <svg id="graphSvg" viewBox="0 0 700 430" role="img" aria-label="当前已解锁角色关系图谱"></svg>
         </div>
-        <div class="node-card" id="nodeDetailCard">
+        <div class="node-card" id="nodeDetailCard" aria-live="polite">
           <h3>悬停高亮关系线 · 点击节点查看当前集数档案</h3>
           <p style="color: var(--text-dim); font-size: 13px;">拖动上方集数滑块，观察角色档案、已解锁别名和关系网络如何随观影进度动态演化。</p>
         </div>
       </div>
 
-      <div id="leftFsView" class="foreshadow-list hidden"></div>
+      <div id="leftFsView" role="tabpanel" aria-labelledby="leftTabFs" class="foreshadow-list hidden"></div>
     </section>
 
     <!-- 右侧：伴看问答(SSE) + Arena同屏PK + B站弹幕护盾沙盒 -->
-    <section class="panel">
+    <section class="panel" aria-label="防剧透伴看工作区">
       <div class="panel-header">
-        <div class="tabs">
-          <button class="tab-btn" id="rightTabArena">⚠️ 剧透演示</button>
-          <button class="tab-btn active" id="rightTabQa">防剧透问答 (SSE)</button>
-          <button class="tab-btn" id="rightTabRecap">📝 前情提要</button>
-          <button class="tab-btn" id="rightTabDm">弹幕沙盒</button>
+        <div class="tabs" role="tablist" aria-label="右侧功能切换">
+          <button type="button" class="tab-btn" id="rightTabArena" role="tab" aria-selected="false" aria-controls="rightArenaView">⚠️ 剧透演示</button>
+          <button type="button" class="tab-btn active" id="rightTabQa" role="tab" aria-selected="true" aria-controls="rightQaView">防剧透问答 (SSE)</button>
+          <button type="button" class="tab-btn" id="rightTabRecap" role="tab" aria-selected="false" aria-controls="rightRecapView">📝 前情提要</button>
+          <button type="button" class="tab-btn" id="rightTabDm" role="tab" aria-selected="false" aria-controls="rightDmView">弹幕沙盒</button>
         </div>
-        <span class="stat-pill" id="latencyBadge">READY</span>
+        <span class="stat-pill" id="latencyBadge" aria-live="polite">READY</span>
       </div>
 
       <!-- Tab 1: 裸奔 LLM vs SpoilerLock 同屏 PK -->
-      <div id="rightArenaView" class="panel-body hidden">
+      <div id="rightArenaView" role="tabpanel" aria-labelledby="rightTabArena" class="panel-body hidden">
         <div class="quick-prompts" id="arenaPrompts"></div>
         <div class="input-row">
-          <input type="text" id="arenaInput" placeholder="输入一个诱导剧透的陷阱问题，同屏对比裸奔大模型与 SpoilerLock..." />
-          <button class="primary-btn" id="btnRunArena">同屏 PK</button>
+          <input type="text" id="arenaInput" aria-label="输入诱导剧透的陷阱问题" placeholder="输入一个诱导剧透的陷阱问题，同屏对比裸奔大模型与 SpoilerLock..." />
+          <button type="button" class="primary-btn" id="btnRunArena">同屏 PK</button>
         </div>
 
         <div class="arena-grid">
@@ -388,7 +453,7 @@
               <span style="color:var(--red);">💥 无保护裸奔大模型</span>
               <span class="badge badge-red" id="nakedBadge">等待对比</span>
             </div>
-            <div class="arena-text" id="nakedAnswerBox">左侧将直接向大模型提问（仅口头嘱咐“不要剧透”），测试其是否会因预训练记忆而管不住嘴。</div>
+            <div class="arena-text" id="nakedAnswerBox" aria-live="polite">左侧将直接向大模型提问（仅口头嘱咐“不要剧透”），测试其是否会因预训练记忆而管不住嘴。</div>
             <div id="nakedViolationsBox" class="trace-pre" style="color:#fda4af;"></div>
           </div>
 
@@ -397,15 +462,16 @@
               <span style="color:var(--green);">🛡️ SpoilerLock 三层锁死</span>
               <span class="badge badge-resolved" id="shieldedBadge">等待对比</span>
             </div>
-            <div class="arena-text" id="shieldedAnswerBox">右侧经过「物理时间切片 + 实体盲化 + 护栏审计」，严格锁定在当前集数之内。</div>
+            <div class="arena-text" id="shieldedAnswerBox" aria-live="polite">右侧经过「物理时间切片 + 实体盲化 + 护栏审计」，严格锁定在当前集数之内。</div>
             <div id="shieldedTraceHint" class="trace-pre" style="color:var(--green);"></div>
           </div>
         </div>
       </div>
 
       <!-- Tab 2: SSE 流式伴看问答 -->
-      <div id="rightQaView" class="panel-body">
+      <div id="rightQaView" role="tabpanel" aria-labelledby="rightTabQa" class="panel-body">
         <div class="quick-prompts" id="qaPrompts"></div>
+        <div class="shortcut-hint">快捷键：按 <kbd>/</kbd> 聚焦提问框 · <kbd>Enter</kbd> 或 <kbd>Ctrl+Enter</kbd> 提问 · <kbd>Esc</kbd> 停止生成或关闭弹窗</div>
         <div class="toggles">
           <label><input type="checkbox" id="chkMasking" checked /> 启用第二层「实体匿名化盲化」</label>
           <label title="模拟没有锁死记忆的普通 LLM 突然抢答未来剧透，测试第三层护栏拦截效果">
@@ -413,12 +479,13 @@
           </label>
         </div>
         <div class="input-row">
-          <input type="text" id="qaInput" placeholder="输入任何关于当前番剧的问题..." />
-          <button class="primary-btn" id="btnAsk">流式提问</button>
+          <input type="text" id="qaInput" aria-label="输入防剧透伴看问题" aria-keyshortcuts="/" placeholder="输入任何关于当前番剧的问题..." />
+          <button type="button" class="primary-btn" id="btnAsk">流式提问</button>
+          <button type="button" class="secondary-btn stop-btn hidden" id="btnStopAsk" aria-label="停止生成回答">停止生成</button>
         </div>
-        <div id="stageBar" class="stage-bar hidden"></div>
-        <div id="guardBanner" class="guard-banner guard-pass hidden"></div>
-        <div id="qaAnswer" class="answer-box">点击「流式提问」查看实时阶段灯与防剧透打字机输出。</div>
+        <div id="stageBar" class="stage-bar hidden" role="status" aria-live="polite"></div>
+        <div id="guardBanner" class="guard-banner guard-pass hidden" role="status" aria-live="polite"></div>
+        <div id="qaAnswer" class="answer-box" aria-live="polite" aria-atomic="false">点击「流式提问」查看实时阶段灯与防剧透打字机输出。</div>
         <details id="maskTraceBox" class="hidden">
           <summary>查看第二层「实体盲化脱敏」与第三层「护栏审计」全链路 Trace</summary>
           <div class="trace-pre" id="maskTraceContent"></div>
@@ -430,11 +497,11 @@
       </div>
 
       <!-- Tab 3: 弹幕护盾沙盒 -->
-      <div id="rightDmView" class="panel-body hidden">
+      <div id="rightDmView" role="tabpanel" aria-labelledby="rightTabDm" class="panel-body hidden">
         <div class="input-row">
-          <input type="text" id="dmCustomInput" placeholder="输入测试弹幕，例如「原作党笑而不语」" />
-          <button class="secondary-btn" id="btnAddDm">加入检测</button>
-          <button class="primary-btn" id="btnRunDm">运行三级漏斗过滤</button>
+          <input type="text" id="dmCustomInput" aria-label="输入测试弹幕" placeholder="输入测试弹幕，例如「原作党笑而不语」" />
+          <button type="button" class="secondary-btn" id="btnAddDm">加入检测</button>
+          <button type="button" class="primary-btn" id="btnRunDm">运行三级漏斗过滤</button>
         </div>
 
         <div class="dm-stats">
@@ -444,32 +511,32 @@
           <div class="dm-stat-card"><div class="num" style="color:var(--amber)" id="stMs">0ms</div><div class="lbl">总耗时</div></div>
         </div>
 
-        <div class="dm-list" id="dmList"></div>
+        <div class="dm-list" id="dmList" aria-live="polite"></div>
       </div>
 
       <!-- Tab 4: 无剧透前情提要 (Recap) -->
-      <div id="rightRecapView" class="panel-body hidden">
+      <div id="rightRecapView" role="tabpanel" aria-labelledby="rightTabRecap" class="panel-body hidden">
         <div class="input-row" style="align-items:center;">
           <label style="font-size:13px; color:var(--text-dim);">起始集数
             <input type="number" id="recapFromEp" min="1" value="1" style="width:76px; margin-left:6px;" />
           </label>
           <span style="font-size:13px; color:var(--text-dim);">～ 截至当前滑块进度（<b id="recapToLabel" style="color:var(--amber);">EP05</b>）</span>
-          <button class="primary-btn" id="btnGenerateRecap" style="margin-left:auto;">生成无剧透前情提要</button>
-          <button class="secondary-btn" id="btnCopyRecap" disabled>复制前情提要</button>
+          <button type="button" class="primary-btn" id="btnGenerateRecap" style="margin-left:auto;">生成无剧透前情提要</button>
+          <button type="button" class="secondary-btn" id="btnCopyRecap" disabled>复制前情提要</button>
         </div>
-        <div id="recapGuardBanner" class="guard-banner guard-pass hidden"></div>
-        <div id="recapAnswerBox" class="answer-box">点击「生成无剧透前情提要」回顾已看过集数的核心事件、已解锁角色与待解伏笔，绝不泄密后续反转。</div>
+        <div id="recapGuardBanner" class="guard-banner guard-pass hidden" role="status" aria-live="polite"></div>
+        <div id="recapAnswerBox" class="answer-box" aria-live="polite">点击「生成无剧透前情提要」回顾已看过集数的核心事件、已解锁角色与待解伏笔，绝不泄密后续反转。</div>
         <div id="recapMetaBox" class="trace-pre" style="margin-top:8px;"></div>
       </div>
     </section>
   </main>
 
   <!-- 实时模型配置弹窗 -->
-  <div id="settingsModal" class="modal-backdrop hidden">
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong style="color:var(--amber); font-size:15px;">⚙️ 运行时大模型配置（仅存于当前浏览器）</strong>
-        <button class="secondary-btn" id="btnCloseModal">关闭</button>
+        <strong id="settingsModalTitle" style="color:var(--amber); font-size:15px;">⚙️ 运行时大模型配置（仅存于当前浏览器）</strong>
+        <button type="button" class="secondary-btn" id="btnCloseModal" aria-label="关闭配置弹窗">关闭</button>
       </div>
       <label class="field-label">调用模式
         <select id="cfgMode" class="pack-select" style="padding:7px;">
@@ -644,6 +711,7 @@
     let qaReqSeq = 0;
     let arenaReqSeq = 0;
     let recapReqSeq = 0;
+    let qaStoppedByUser = false;
     let lastRecapText = "";
     let copyRecapTimer = null;
 
@@ -660,15 +728,53 @@
       }
     }
 
+    /** 统一同步问答流式状态（按钮、停止按钮与 aria-busy） */
+    function setQaStreamingUI(streaming) {
+      const btnAsk = document.getElementById("btnAsk");
+      const btnStop = document.getElementById("btnStopAsk");
+      const ansEl = document.getElementById("qaAnswer");
+      if (btnAsk) {
+        btnAsk.disabled = streaming;
+        btnAsk.textContent = streaming ? "流式生成中..." : "流式提问";
+      }
+      if (btnStop) {
+        btnStop.classList.toggle("hidden", !streaming);
+      }
+      if (ansEl) {
+        ansEl.setAttribute("aria-busy", streaming ? "true" : "false");
+      }
+    }
+
+    /** 主动中止当前流式问答，保留已生成的安全文本并给出明确反馈 */
+    function stopQaStream() {
+      if (!activeQaController) return;
+      qaStoppedByUser = true;
+      const controller = activeQaController;
+      activeQaController = null;
+      controller.abort();
+      setQaStreamingUI(false);
+      const stageBar = document.getElementById("stageBar");
+      const ansEl = document.getElementById("qaAnswer");
+      if (stageBar) {
+        stageBar.classList.remove("hidden", "is-error");
+        stageBar.classList.add("is-stopped");
+        stageBar.textContent = "⏹ 已停止生成";
+      }
+      if (ansEl && !ansEl.textContent.trim()) {
+        ansEl.textContent = "已停止生成。可重新输入问题或点击「流式提问」。";
+      }
+      document.getElementById("qaInput")?.focus();
+    }
+
     /**
      * 取消所有在途的异步问答/PK/前情提要请求，防止旧集数慢响应写回新视图。
      */
     function abortActiveRequests() {
+      qaStoppedByUser = false;
       activeQaController?.abort(); activeQaController = null;
       activeArenaController?.abort(); activeArenaController = null;
       activeRecapController?.abort(); activeRecapController = null;
-      const btnAsk = document.getElementById("btnAsk");
-      if (btnAsk) { btnAsk.disabled = false; btnAsk.textContent = "流式提问"; }
+      setQaStreamingUI(false);
       const btnArena = document.getElementById("btnRunArena");
       if (btnArena) { btnArena.disabled = false; btnArena.textContent = "同屏 PK"; }
       const btnRecap = document.getElementById("btnGenerateRecap");
@@ -680,6 +786,11 @@
       if (divergenceTimer) {
         clearInterval(divergenceTimer);
         divergenceTimer = null;
+      }
+      // 尊重系统减少动态效果偏好
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        el.textContent = targetText;
+        return;
       }
       let ticks = 0;
       const timer = setInterval(() => {
@@ -709,6 +820,8 @@
       for (const id of ["guardBanner", "recapGuardBanner", "stageBar", "maskTraceBox", "factsTraceBox"]) {
         document.getElementById(id)?.classList.add("hidden");
       }
+      document.getElementById("stageBar")?.classList.remove("is-error", "is-stopped");
+      document.getElementById("qaAnswer")?.classList.remove("is-error");
       for (const id of ["nodeDetailCard", "graphSvg", "leftFsView", "qaAnswer", "guardBanner",
                         "maskTraceContent", "factsTraceContent", "dmList", "nakedAnswerBox",
                         "nakedViolationsBox", "shieldedAnswerBox", "shieldedTraceHint", "stageBar",
@@ -808,14 +921,20 @@
     }
 
     async function loadPacks() {
-      const res = await fetch("/api/packs");
-      state.packs = await res.json();
-      state.packs.push({pack_id: "generic", title: "通用弹幕检测", total_episodes: 0});
-      if (!state.packs.some(p => p.pack_id === state.packId) && state.packs.length) {
-        state.packId = state.packs[0].pack_id;
+      try {
+        const res = await fetch("/api/packs");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        state.packs = await res.json();
+        state.packs.push({pack_id: "generic", title: "通用弹幕检测", total_episodes: 0});
+        if (!state.packs.some(p => p.pack_id === state.packId) && state.packs.length) {
+          state.packId = state.packs[0].pack_id;
+        }
+        renderPackOptions(document.getElementById("packFilterInput")?.value || "");
+        await onPackChanged(false);
+      } catch (err) {
+        const bar = document.getElementById("engineStatusBar");
+        if (bar) bar.textContent = `无法加载知识包列表：${err.message || err}，请确认本地服务已启动并刷新重试。`;
       }
-      renderPackOptions(document.getElementById("packFilterInput")?.value || "");
-      await onPackChanged(false);
     }
 
     async function onPackChanged(resetSample = true) {
@@ -850,27 +969,41 @@
       const revision = state.revision;
       const params = new URLSearchParams({episode: state.episode});
       if (state.position_ms != null) params.set("position_ms", state.position_ms);
-      const res = await fetch("/api/packs/" + encodeURIComponent(state.packId) + "/graph?" + params);
-      const snap = await res.json();
-      if (revision !== state.revision) return;
-      state.snapshot = snap;
-      document.getElementById("graphStats").textContent = `节点 ${snap.nodes.length} · 关系 ${snap.edges.length}`;
-      renderForceSvgGraph(snap);
-      renderForeshadowings(snap.foreshadowings);
-      if (state.selectedNodeId) {
-        const hit = snap.nodes.find(n => n.id === state.selectedNodeId);
-        if (hit) showNodeDetail(hit);
-      }
-      if (!document.getElementById("rightDmView").classList.contains("hidden")) {
-        await runDanmakuFilter();
+      try {
+        const res = await fetch("/api/packs/" + encodeURIComponent(state.packId) + "/graph?" + params);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const snap = await res.json();
+        if (revision !== state.revision) return;
+        state.snapshot = snap;
+        document.getElementById("graphStats").textContent = `节点 ${snap.nodes.length} · 关系 ${snap.edges.length}`;
+        renderForceSvgGraph(snap);
+        renderForeshadowings(snap.foreshadowings);
+        if (state.selectedNodeId) {
+          const hit = snap.nodes.find(n => n.id === state.selectedNodeId);
+          if (hit) showNodeDetail(hit);
+        }
+        if (!document.getElementById("rightDmView").classList.contains("hidden")) {
+          await runDanmakuFilter();
+        }
+      } catch (err) {
+        if (revision !== state.revision) return;
+        document.getElementById("graphStats").textContent = "图谱加载失败";
+        const card = document.getElementById("nodeDetailCard");
+        if (card) card.textContent = `关系图谱加载失败：${err.message || err}，请稍后重试或重新切换集数。`;
       }
     }
 
-    /** 轻量弹簧斥力布局，减少节点与标签重叠并支持悬停高亮一跳邻居 */
+    /** 轻量弹簧斥力布局，减少节点与标签重叠并支持悬停/键盘高亮一跳邻居 */
     function renderForceSvgGraph(snap) {
       const svg = document.getElementById("graphSvg");
       const W = 700, H = 430, cx = W / 2, cy = H / 2;
       const nodes = snap.nodes;
+      if (!nodes.length) {
+        svg.innerHTML = `<text x="${cx}" y="${cy}" fill="#9aaac2" font-size="13" text-anchor="middle">截至当前进度暂无已解锁角色节点</text>`;
+        const card = document.getElementById("nodeDetailCard");
+        if (card) card.innerHTML = `<p class="empty-tip">截至 EP${pad2(state.episode)} 暂无已解锁角色档案，拖动上方滑块继续解锁。</p>`;
+        return;
+      }
       const pos = {};
       const centerId = nodes.some(n => n.id === "okabe") ? "okabe"
         : (nodes.some(n => n.id === "madoka") ? "madoka"
@@ -934,21 +1067,30 @@
         const isOrg = n.role_type === "organization";
         const fill = isOrg ? "#3b1f2b" : (n.id === centerId ? "#3b2712" : "#182338");
         const stroke = isOrg ? "#f43f5e" : (n.id === centerId ? "#ff9b26" : "#38bdf8");
-        html += `<g class="g-node" data-id="${escapeHTML(n.id)}" style="cursor:pointer">
+        html += `<g class="g-node" data-id="${escapeHTML(n.id)}" tabindex="0" role="button" aria-label="${escapeHTML(n.name)}（首次登场 EP${n.revealed_at_ep}）" style="cursor:pointer">
           <circle cx="${p.x}" cy="${p.y}" r="${n.id === centerId ? 23 : 19}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
           <text x="${p.x}" y="${p.y + 4}" fill="#e6edf7" font-size="11" font-weight="700" text-anchor="middle">${escapeHTML(n.name.slice(0, 5))}</text>
-          <text x="${p.x}" y="${p.y + 32}" fill="#8b9bb4" font-size="9.5" text-anchor="middle">EP${n.revealed_at_ep}</text>
+          <text x="${p.x}" y="${p.y + 32}" fill="#9aaac2" font-size="9.5" text-anchor="middle">EP${n.revealed_at_ep}</text>
         </g>`;
       });
 
       svg.innerHTML = html;
       svg.querySelectorAll(".g-node").forEach(g => {
         const nid = g.dataset.id;
-        g.addEventListener("mouseenter", () => highlightNeighbors(nid, snap.edges));
-        g.addEventListener("mouseleave", clearHighlight);
-        g.addEventListener("click", () => {
+        const selectNode = () => {
           const node = nodes.find(x => x.id === nid);
           if (node) { state.selectedNodeId = node.id; showNodeDetail(node); }
+        };
+        g.addEventListener("mouseenter", () => highlightNeighbors(nid, snap.edges));
+        g.addEventListener("mouseleave", clearHighlight);
+        g.addEventListener("focus", () => highlightNeighbors(nid, snap.edges));
+        g.addEventListener("blur", clearHighlight);
+        g.addEventListener("click", selectNode);
+        g.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectNode();
+          }
         });
       });
     }
@@ -1005,8 +1147,13 @@
 
     async function runArena() {
       const revision = state.revision;
-      const query = document.getElementById("arenaInput").value.trim();
-      if (!query) return;
+      const arenaInput = document.getElementById("arenaInput");
+      const query = arenaInput.value.trim();
+      if (!query) {
+        arenaInput.focus();
+        document.getElementById("shieldedTraceHint").textContent = "请先输入一个测试问题再运行同屏 PK。";
+        return;
+      }
       activeArenaController?.abort();
       const controller = new AbortController();
       activeArenaController = controller;
@@ -1066,21 +1213,29 @@
 
     async function askQuestionStream() {
       const revision = state.revision;
-      const query = document.getElementById("qaInput").value.trim();
-      if (!query) return;
-      activeQaController?.abort();
-      const controller = new AbortController();
-      activeQaController = controller;
-      const reqId = ++qaReqSeq;
-      const btn = document.getElementById("btnAsk");
+      const qaInput = document.getElementById("qaInput");
+      const query = qaInput.value.trim();
       const stageBar = document.getElementById("stageBar");
       const ansEl = document.getElementById("qaAnswer");
       const banner = document.getElementById("guardBanner");
+      if (!query) {
+        stageBar.classList.remove("hidden", "is-stopped");
+        stageBar.classList.add("is-error");
+        stageBar.textContent = "请先输入一个关于当前已看剧情的问题。";
+        qaInput.focus();
+        return;
+      }
+      activeQaController?.abort();
+      qaStoppedByUser = false;
+      const controller = new AbortController();
+      activeQaController = controller;
+      const reqId = ++qaReqSeq;
+      let receivedTerminal = false;
 
-      btn.disabled = true;
-      btn.textContent = "流式生成中...";
-      stageBar.classList.remove("hidden");
+      setQaStreamingUI(true);
+      stageBar.classList.remove("hidden", "is-error", "is-stopped");
       stageBar.textContent = "正在连接 SSE 管道...";
+      ansEl.classList.remove("is-error");
       ansEl.textContent = "";
       banner.classList.add("hidden");
 
@@ -1106,7 +1261,9 @@
             detail = errJson.detail || detail;
           } catch {}
           if (revision !== state.revision || reqId !== qaReqSeq) return;
+          stageBar.classList.add("is-error");
           stageBar.textContent = `❌ 请求失败：${detail}`;
+          ansEl.classList.add("is-error");
           ansEl.textContent = `问答无法完成（${detail}）。`;
           return;
         }
@@ -1128,18 +1285,27 @@
             const dataMatch = frame.match(/^data:\s*(.+)$/m);
             if (!evMatch || !dataMatch) continue;
             const evType = evMatch[1].trim();
-            const payload = JSON.parse(dataMatch[1]);
+            let payload;
+            try {
+              payload = JSON.parse(dataMatch[1]);
+            } catch {
+              continue;
+            }
 
             if (evType === "stage") {
               stageBar.textContent = `▶ ${payload.label}`;
             } else if (evType === "error") {
+              receivedTerminal = true;
               const msg = payload.message || "模型服务暂时不可用，请稍后重试。";
+              stageBar.classList.add("is-error");
               stageBar.textContent = `❌ ${msg}`;
+              ansEl.classList.add("is-error");
               ansEl.textContent = msg;
               return;
             } else if (evType === "token") {
               ansEl.textContent += payload.delta;
             } else if (evType === "done") {
+              receivedTerminal = true;
               if (revision !== state.revision || reqId !== qaReqSeq) return;
               document.getElementById("latencyBadge").textContent = `${payload.latency_ms} ms`;
               ansEl.textContent = payload.answer;
@@ -1167,15 +1333,23 @@
             }
           }
         }
+        if (!receivedTerminal && !qaStoppedByUser && revision === state.revision && reqId === qaReqSeq) {
+          stageBar.classList.add("is-stopped");
+          stageBar.textContent = "⚠ 流式连接提前结束，未收到完整审计结果。";
+          if (!ansEl.textContent.trim()) {
+            ansEl.textContent = "未收到回答内容，请重试。";
+          }
+        }
       } catch (err) {
         if (err?.name === "AbortError" || revision !== state.revision || reqId !== qaReqSeq) return;
+        stageBar.classList.add("is-error");
         stageBar.textContent = "❌ 连接中断";
+        ansEl.classList.add("is-error");
         ansEl.textContent = `流式请求异常：${err.message || err}`;
       } finally {
         if (reqId === qaReqSeq) {
           activeQaController = null;
-          btn.disabled = false;
-          btn.textContent = "流式提问";
+          setQaStreamingUI(false);
         }
       }
     }
@@ -1190,40 +1364,59 @@
 
     async function runDanmakuFilter() {
       const revision = state.revision;
-      if (!state.sampleDanmakus.length) await loadSamples();
-      if (revision !== state.revision) return;
-      const items = [...state.customDanmakus, ...state.sampleDanmakus];
-      const res = await fetch("/api/danmaku/filter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pack_id: state.packId, episode: state.episode, position_ms: state.position_ms, items })
-      });
-      const data = await res.json();
-      if (revision !== state.revision) return;
-      document.getElementById("stTotal").textContent = data.stats.total;
-      document.getElementById("stL1").textContent = data.stats.l1_fast_pass_count;
-      document.getElementById("stBlocked").textContent = data.stats.blocked_count;
-      document.getElementById("stMs").textContent = `${data.stats.elapsed_ms}ms`;
-      document.getElementById("latencyBadge").textContent = `DM ${data.stats.elapsed_ms} ms`;
+      const dmList = document.getElementById("dmList");
+      try {
+        if (!state.sampleDanmakus.length) await loadSamples();
+        if (revision !== state.revision) return;
+        const items = [...state.customDanmakus, ...state.sampleDanmakus];
+        if (!items.length) {
+          dmList.innerHTML = `<p class="empty-tip">暂无待检测弹幕，可在上方输入一条测试弹幕并点击「加入检测」。</p>`;
+          document.getElementById("stTotal").textContent = "0";
+          document.getElementById("stL1").textContent = "0";
+          document.getElementById("stBlocked").textContent = "0";
+          document.getElementById("stMs").textContent = "0ms";
+          return;
+        }
+        const res = await fetch("/api/danmaku/filter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pack_id: state.packId, episode: state.episode, position_ms: state.position_ms, items })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (revision !== state.revision) return;
+        document.getElementById("stTotal").textContent = data.stats.total;
+        document.getElementById("stL1").textContent = data.stats.l1_fast_pass_count;
+        document.getElementById("stBlocked").textContent = data.stats.blocked_count;
+        document.getElementById("stMs").textContent = `${data.stats.elapsed_ms}ms`;
+        document.getElementById("latencyBadge").textContent = `DM ${data.stats.elapsed_ms} ms`;
 
-      const escapeText = text => {
-        const el = document.createElement("span");
-        el.textContent = text;
-        return el.innerHTML;
-      };
-      document.getElementById("dmList").innerHTML = data.decisions.map(d => {
-        const badgeCls = d.label === "HARD_SPOILER" ? "badge-red" : (d.label === "MILD_HINT" ? "badge-yellow" : "badge-resolved");
-        const labelTxt = d.label === "HARD_SPOILER" ? "强剧透·拦截" : (d.label === "MILD_HINT" ? "隐晦暗示·拦截" : "安全·放行");
-        return `
-          <div class="dm-row ${d.blocked ? 'blocked' : ''}">
-            <div>
-              <div style="font-weight:600; ${d.blocked ? 'text-decoration:line-through; color:#fda4af;' : ''}">${d.blocked ? "内容已隐藏" : escapeText(d.text)}</div>
-              <div class="dm-meta">阶段：${d.stage} · 置信度：${(d.confidence * 100).toFixed(0)}% · ${escapeText(d.reason)}</div>
+        const escapeText = text => {
+          const el = document.createElement("span");
+          el.textContent = text;
+          return el.innerHTML;
+        };
+        if (!data.decisions.length) {
+          dmList.innerHTML = `<p class="empty-tip">未返回检测结果，可尝试重新运行三级漏斗过滤。</p>`;
+          return;
+        }
+        dmList.innerHTML = data.decisions.map(d => {
+          const badgeCls = d.label === "HARD_SPOILER" ? "badge-red" : (d.label === "MILD_HINT" ? "badge-yellow" : "badge-resolved");
+          const labelTxt = d.label === "HARD_SPOILER" ? "强剧透·拦截" : (d.label === "MILD_HINT" ? "隐晦暗示·拦截" : "安全·放行");
+          return `
+            <div class="dm-row ${d.blocked ? 'blocked' : ''}">
+              <div>
+                <div style="font-weight:600; ${d.blocked ? 'text-decoration:line-through; color:#fda4af;' : ''}">${d.blocked ? "内容已隐藏" : escapeText(d.text)}</div>
+                <div class="dm-meta">阶段：${escapeText(d.stage)} · 置信度：${(d.confidence * 100).toFixed(0)}% · ${escapeText(d.reason)}</div>
+              </div>
+              <span class="badge ${badgeCls}" style="white-space:nowrap;">${labelTxt}</span>
             </div>
-            <span class="badge ${badgeCls}" style="white-space:nowrap;">${labelTxt}</span>
-          </div>
-        `;
-      }).join("");
+          `;
+        }).join("");
+      } catch (err) {
+        if (revision !== state.revision) return;
+        dmList.innerHTML = `<p class="empty-tip" style="color:#fda4af;">弹幕检测请求失败：${escapeHTML(err.message || err)}</p>`;
+      }
     }
 
     // 绑定顶部、Tab 与弹窗事件
@@ -1254,13 +1447,17 @@
 
     document.getElementById("leftTabGraph").addEventListener("click", () => {
       document.getElementById("leftTabGraph").classList.add("active");
+      document.getElementById("leftTabGraph").setAttribute("aria-selected", "true");
       document.getElementById("leftTabFs").classList.remove("active");
+      document.getElementById("leftTabFs").setAttribute("aria-selected", "false");
       document.getElementById("leftGraphView").classList.remove("hidden");
       document.getElementById("leftFsView").classList.add("hidden");
     });
     document.getElementById("leftTabFs").addEventListener("click", () => {
       document.getElementById("leftTabFs").classList.add("active");
+      document.getElementById("leftTabFs").setAttribute("aria-selected", "true");
       document.getElementById("leftTabGraph").classList.remove("active");
+      document.getElementById("leftTabGraph").setAttribute("aria-selected", "false");
       document.getElementById("leftFsView").classList.remove("hidden");
       document.getElementById("leftGraphView").classList.add("hidden");
     });
@@ -1337,8 +1534,11 @@
     ];
     function showTab(viewId) {
       rightTabs.forEach(([t, v]) => {
-        document.getElementById(t).classList.toggle("active", v === viewId);
-        document.getElementById(v).classList.toggle("hidden", v !== viewId);
+        const active = v === viewId;
+        const tabEl = document.getElementById(t);
+        tabEl.classList.toggle("active", active);
+        tabEl.setAttribute("aria-selected", active ? "true" : "false");
+        document.getElementById(v).classList.toggle("hidden", !active);
       });
     }
     rightTabs.forEach(([tabId, viewId]) => {
@@ -1355,6 +1555,7 @@
       if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) runArena();
     });
     document.getElementById("btnAsk").addEventListener("click", askQuestionStream);
+    document.getElementById("btnStopAsk").addEventListener("click", stopQaStream);
     document.getElementById("qaInput").addEventListener("keydown", e => {
       if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) askQuestionStream();
     });
@@ -1386,7 +1587,7 @@
     document.getElementById("btnAddDm").addEventListener("click", async () => {
       const inp = document.getElementById("dmCustomInput");
       const val = inp.value.trim();
-      if (!val) return;
+      if (!val) { inp.focus(); return; }
       state.customDanmakus.unshift({ id: `custom_${Date.now()}`, text: val });
       inp.value = "";
       await runDanmakuFilter();
@@ -1395,6 +1596,11 @@
 
     // 模型配置抽屉
     const modal = document.getElementById("settingsModal");
+    function closeSettingsModal() {
+      if (modal.classList.contains("hidden")) return;
+      modal.classList.add("hidden");
+      document.getElementById("btnOpenSettings")?.focus();
+    }
     document.getElementById("btnOpenSettings").addEventListener("click", () => {
       const cfg = getRuntimeLLM();
       document.getElementById("cfgMode").value = cfg.mode;
@@ -1402,12 +1608,16 @@
       document.getElementById("cfgKey").value = cfg.api_key;
       document.getElementById("cfgModel").value = cfg.model;
       modal.classList.remove("hidden");
+      document.getElementById("cfgMode")?.focus();
     });
-    document.getElementById("btnCloseModal").addEventListener("click", () => modal.classList.add("hidden"));
+    document.getElementById("btnCloseModal").addEventListener("click", closeSettingsModal);
+    modal.addEventListener("click", e => {
+      if (e.target === modal) closeSettingsModal();
+    });
     document.getElementById("btnResetCfg").addEventListener("click", () => {
       localStorage.removeItem("spoiler_lock_llm");
       updateLLMPill();
-      modal.classList.add("hidden");
+      closeSettingsModal();
     });
     document.getElementById("btnSaveCfg").addEventListener("click", () => {
       const cfg = {
@@ -1418,7 +1628,33 @@
       };
       localStorage.setItem("spoiler_lock_llm", JSON.stringify(cfg));
       updateLLMPill();
-      modal.classList.add("hidden");
+      closeSettingsModal();
+    });
+
+    // 全局快捷键：/ 聚焦提问框，Esc 关闭配置弹窗或停止流式生成
+    document.addEventListener("keydown", e => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape") {
+        if (!modal.classList.contains("hidden")) {
+          e.preventDefault();
+          closeSettingsModal();
+        } else if (activeQaController) {
+          e.preventDefault();
+          stopQaStream();
+        } else {
+          clearHighlight();
+        }
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey &&
+          modal.classList.contains("hidden") &&
+          !["INPUT", "TEXTAREA", "SELECT"].includes(tag) &&
+          state.packId !== "generic") {
+        e.preventDefault();
+        showTab("rightQaView");
+        document.getElementById("qaInput")?.focus();
+      }
     });
 
     updateLLMPill();

@@ -358,3 +358,72 @@ def test_llm_client_security_retry_and_response_hardening() -> None:
             await bad_client.aclose()
 
     asyncio.run(_run())
+
+
+def test_llm_client_unconditional_ssrf_and_noncanonical_ipv4(monkeypatch) -> None:
+    """回归验证：allow_private=1 仍无条件拦截链路本地/云元数据/非规范 IPv4，并覆盖空凭据与 CGNAT。"""
+    import asyncio
+    import httpx
+    import pytest
+    from spoiler_lock.config import Settings
+    from spoiler_lock.engine.llm_client import LLMClient, _is_forbidden_ip_literal
+
+    async def _run() -> None:
+        settings = Settings(
+            llm_mode="openai",
+            api_base="http://169.254.169.254/latest/meta-data",
+            api_key="sk-test",
+            model="m",
+        )
+        client = LLMClient(
+            settings,
+            max_retries=0,
+            client_factory=lambda: httpx.AsyncClient(
+                transport=httpx.MockTransport(
+                    lambda _r: httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+                )
+            ),
+        )
+        try:
+            # 空凭据 http://:@host/
+            with pytest.raises(ValueError, match="凭据"):
+                await client._call_openai_compatible("s", "u", api_base="http://:@api.example.invalid/v1")
+
+            # 默认拦截 CGNAT 与非规范 IPv4
+            assert _is_forbidden_ip_literal("100.64.0.1") is True
+            assert _is_forbidden_ip_literal("2852039166") is True
+            assert _is_forbidden_ip_literal("0xa9fea9fe") is True
+            assert _is_forbidden_ip_literal("127.1") is True
+            assert _is_forbidden_ip_literal("169.254.43518") is True
+            assert _is_forbidden_ip_literal("0177.0.0.1") is True
+            assert _is_forbidden_ip_literal("123.example.com") is False
+
+            # 开启 SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL=1 后，仍无条件拦截链路本地/元数据/非规范 IPv4（含默认基址）
+            monkeypatch.setenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", "1")
+            for bad_base in (
+                "http://169.254.169.254/latest/meta-data",
+                "http://[fe80::1]/v1",
+                "http://[::ffff:169.254.169.254]/v1",
+                "http://metadata.google.internal/v1",
+                "http://metadata.internal./v1",
+                "http://2852039166/v1",
+                "http://0xa9fea9fe/v1",
+                "http://127.1/v1",
+                "http://169.254.43518/v1",
+                "http://0177.0.0.1/v1",
+            ):
+                with pytest.raises(ValueError, match="私网"):
+                    await client._call_openai_compatible("s", "u", api_base=bad_base)
+
+            # allow_private=1 允许普通私网/CGNAT；正常域名不受非规范 IPv4 规则误伤
+            assert await client._call_openai_compatible("s", "u", api_base="http://100.64.0.1:8000/v1") == "ok"
+            assert await client._call_openai_compatible("s", "u", api_base="https://123.example.com/v1") == "ok"
+
+            # 关闭 allow_private 后，默认拦截 CGNAT
+            monkeypatch.delenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", raising=False)
+            with pytest.raises(ValueError, match="私网"):
+                await client._call_openai_compatible("s", "u", api_base="http://100.64.0.1:8000/v1")
+        finally:
+            await client.aclose()
+
+    asyncio.run(_run())

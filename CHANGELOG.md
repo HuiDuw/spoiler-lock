@@ -6,6 +6,20 @@
 
 ---
 
+## [Unreleased · 双轮全栈蜂群深度加固]（基于 `v0.51.0`，直推 `main`，零版本号变更）
+
+### 第一轮（14 名蜂群 · `918fe84`）
+- **扩展核心与体验加固**：新番发现修复 V8 非法日期静默滚动（如 `2026-02-30`）、高分+感兴趣权重优先级、撤销偏好焦点恢复与 320px 窄屏排版；离线伴看助手修复空词条误杀、拦截控制/双向覆盖字符、增加 512KB 响应上限、confirm 竞态与 IME 防误触；剧情档案非法时间戳 fail-closed、SVG 弧线/自环/标签避让、纯 DOM 搜索高亮、热修复监听与 PNG 错误兜底；片单迁移增加键序无关对比、`Object.hasOwn` 校验、BOM/超大文件拦截与防重复提交；每日队列/批量加番/更新中心/绑定弹窗全链路并发锁加固；书架/日历/战报升级 RFC 5545 75 UTF-8 字节折行、`clipText` 二分码点截断与 Canvas 严格边距；知识包中心/纠错/指南沙盒强化 PII 遮罩、白名单导出与加载失败重试。
+- **全页护盾、编解码与后端 QA 加固**：`protobuf_codec.js` 修复 10/11 字节 varint 溢出与非零 `byteOffset`；`inject_main.js` 补齐 `AbortSignal` 取消清理、WBI 重定向与同源校验；`page_shield.js` 修复短暂失败/超时 fail-open 缓存污染、嵌套推荐双药丸与 `MutationObserver` 自触发循环；`TemporalStore` 修复 `:memory:` 连接丢失并增补复合索引；`EntityMasker` / `SpoilerGuardrail` 强化全角/隐形字符/同形字与空格拆字防绕过；`compare_arena` 脱敏违规明细；`LLMClient` 修复跨源密钥泄露、补全 HTTP-date `Retry-After`；Studio 新增 `_require_same_origin()`、2MB 模拟包上限与构建取消端点 `POST /api/studio/jobs/{key}/cancel`。
+- **红队安全审计闭环**：收紧 `background.js` / `popup.js` 后端基址为回环地址；补全消息来源与 `LOCAL_FEEDBACK`/`FILTER_DANMAKU` 载荷白名单、`content.js` 跨 world `postMessage` 校验、`app.py` 安全响应头与 404/500 脱敏、`cli.py` `--host` 无鉴权警告与 `doctor` `valid_pack_id`。
+
+### 第二轮（10 名深水区蜂群）
+- **目录解析与书架状态机**：`catalog.js` 闭环 XML 注释剥离、单次 `decodeXml`、O(n) 引号恢复防吞行及 `Content-Type`/`json.limit` 校验；`shelf.js` 修复 `cleanNote(null)` 与 `9999` 集扩散风险，强化 `v3` 备份损坏容错；`preferences.js` 防重复监听器泄漏；`trial.js` 防大整数溢出与损坏日记录。
+- **后台同步、更新与包校验**：`updates.js` 修复 `now === NaN` 误放行未来未播集漏洞；`updates_worker.js` 防 `watchRetryAt: Infinity` 永久冻结退避与旧任务误删新控制器；`watch_worker.js` 存储损坏防御与闹钟抖动节流；`pack_validation.js` 全面对齐控制字符/双向覆写/`undefined` vs `null`/`events[].entity_ids` 登场时序校验。
+- **双端同源弹幕 AI 引擎**：`onnx_scorer.py` 用 BLAS GEMM 替代 `np.einsum`（600 次无缓存前向 **1.78x 加速**，误差 `< 1e-10`）；修复孤立代理对 500 崩溃、`ep = -1` 误标全集未来集、土耳其语变长小写窗口失配及 UTF-16 `.length` 跨端分歧；三条 `spoilerbench.py --strict` 维持 **0 分歧、0 误杀、0 漏检**。
+- **字幕、构建器与打包脚本**：`subtitles.py` / `pack_builder.py` 强化 O(n) 嵌套 ASS `{}` 剥离、`\p1` vs `\pos`、`.vtt` 标识符保护、零宽/全角前向剧透词脱敏与不变量加固；`build_extension_zip.py` 升级确定性归档、路径穿越/符号链接拦截、1 MiB 原子预算校验与 SHA-256 清单；`validate_packs.py` / `generate_benchmark_summary.py` 强化容错与指标汇总。
+- **伴看台 UI/无障碍与红队二轮零残余**：`index.html` 新增 SSE「停止生成」（`AbortController`）、全量 `aria-live`、`prefers-reduced-motion` 与 360px 窄屏适配；修复 `player.css` 选择器优先级 bug；`sec-polish` 抽离统一 `check_llm_host_policy()` 无条件拦截链路本地/云元数据/非规范 IPv4 字面量，补全 `/api/*` 跨站写防护、`page_shield.js` 严格布尔判定与 `background.js` `ASK_QA`/`GET_RECAP` 载荷校验。
+
 ## [0.51.0] · main 预览
 
 ### v0.51 · 从选番到回顾

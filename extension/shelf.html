@@ -33,19 +33,19 @@
 <body>
 <header class="bar"><div class="wrap row">
   <a class="brand" href="shelf.html"><img src="mark.svg" width="34" height="34" alt="">SpoilerLock</a>
-  <nav><a href="start.html">使用指南</a><a href="dossier.html">剧情档案 ↗</a><a href="hub.html">知识包中心 ↗</a></nav>
+  <nav aria-label="站点导航"><a href="start.html">使用指南</a><a href="dossier.html">剧情档案 ↗</a><a href="hub.html">知识包中心 ↗</a></nav>
 </div></header>
 <main class="wrap">
   <nav class="views" aria-label="追番中心">
     <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#assistant">追番助手</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a><a href="#sync">片单同步</a>
   </nav>
-  <div role="status" id="notice"></div>
+  <div role="status" aria-live="polite" id="notice"></div>
   <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
     <button id="discover">＋ 搜番追番</button>
     <button id="batchImport">批量加番</button>
     <button id="manageKeywords">屏蔽词管理</button>
-    <button id="import">导入记录</button><input type="file" id="file" accept=".json" hidden>
+    <button id="import">导入记录</button><input type="file" id="file" accept=".json" aria-label="选择追番备份 JSON 文件" hidden>
     <button id="exportMarkdown" disabled>导出手账 MD</button>
     <button id="export" disabled>导出备份</button>
   </div></div>
@@ -63,7 +63,7 @@
   </section>
   <a id="queueHint" class="row" href="#queue" hidden><strong>今日追番</strong><span id="queueDigest"></span><span aria-hidden="true">→</span></a>
   <div class="row filters">
-    <div id="tabs" class="row" aria-label="按进度筛选">
+    <div id="tabs" class="row" role="group" aria-label="按进度筛选">
       <button data-filter="all" aria-pressed="true">全部</button>
       <button data-filter="watching" aria-pressed="false">在看</button>
       <button data-filter="done" aria-pressed="false">已看完</button>
@@ -98,7 +98,7 @@
       <div class="row"><h2>今天看什么</h2><span id="assistantDate"></span></div>
       <div id="assistantPicks"></div>
     </section>
-    <p role="status" id="assistantStatus"></p>
+    <p role="status" aria-live="polite" id="assistantStatus"></p>
     <div id="assistantBody" hidden>
       <div class="row recapHeading">
         <h2>上次看到哪里</h2>
@@ -131,7 +131,7 @@
             <h3>问问已看剧情</h3>
             <div id="recapCharacters"></div>
             <form id="assistantQuestion" autocomplete="off">
-              <textarea id="assistantQuery" rows="3" maxlength="300" required aria-label="提问" placeholder="输入人名或已出现的线索，也可以点上方人物查看档案"></textarea>
+              <textarea id="assistantQuery" rows="3" maxlength="300" required aria-label="提问" aria-describedby="assistantMode" placeholder="输入人名或已出现的线索，也可以点上方人物查看档案"></textarea>
               <div class="row">
                 <button class="cta" id="askOffline">离线查找</button>
                 <button type="button" id="askService" hidden>问 AI</button>
@@ -139,8 +139,8 @@
               </div>
             </form>
             <small id="assistantMode"></small>
-            <div id="assistantReply" role="status" hidden>
-              <div class="row"><b id="replyMode"></b><button id="stopService" hidden>取消</button></div>
+            <div id="assistantReply" role="status" aria-live="polite" hidden>
+              <div class="row"><b id="replyMode"></b><button type="button" id="stopService" hidden>取消</button></div>
               <p id="assistantAnswer"></p>
             </div>
           </section>
@@ -183,16 +183,16 @@
       <div class="row">
         <button id="exportLite">预览导出</button>
         <button id="importLite">选择精简文件</button>
-        <input id="liteFile" type="file" accept=".json" hidden>
+        <input id="liteFile" type="file" accept=".json" aria-label="选择精简片单 JSON 文件" hidden>
       </div>
     </details>
-    <div class="row syncProgress"><p id="transferStatus" role="status"></p><button id="cancelTransfer" hidden>取消读取</button></div>
+    <div class="row syncProgress"><p id="transferStatus" role="status" aria-live="polite"></p><button id="cancelTransfer" hidden>取消读取</button></div>
     <section id="syncPreview" hidden>
       <div class="row"><h2 id="transferTitle"></h2><button id="discardTransfer">关闭预览</button></div>
       <p id="transferHint"></p>
       <div class="row syncTools">
         <label><input type="checkbox" id="transferAll"> <span id="allLabel">选择本页新增</span></label>
-        <span id="transferCount" role="status"></span>
+        <span id="transferCount" role="status" aria-live="polite"></span>
         <button class="cta" id="applyTransfer" disabled>确认导入</button>
       </div>
       <div id="transferItems"></div>
@@ -229,14 +229,14 @@
       <button id="resetSeason">重置筛选</button>
     </div>
     <div class="row seasonSummary">
-      <p id="seasonCount" role="status">加载本地索引…</p>
+      <p id="seasonCount" role="status" aria-live="polite">加载本地索引…</p>
       <details><summary>推荐依据</summary>
         <p>优先显示你标记感兴趣的作品，再参考喜欢的题材、常看星期、片单相似番名和手动排期。两部以上高分或感兴趣的作品有共同题材时，也会推荐同类。</p>
         <p>搁置、弃番及低分记录不参与推断。首屏尽量分散相似番名。按日期或名称排序可关闭个性化排序，搜索也能找回不感兴趣的作品。</p>
         <p id="seasonCoverage"></p>
       </details>
     </div>
-    <div id="seasonFeedback" role="status" hidden></div>
+    <div id="seasonFeedback" role="status" aria-live="polite" hidden></div>
     <div id="seasonList"></div>
     <button id="seasonMore" hidden>显示更多</button>
     <small>番表来自 <a href="https://github.com/bangumi-data/bangumi-data" target="_blank" rel="noreferrer">bangumi-data</a> · CC BY 4.0。题材来自 <a href="https://www.wikidata.org/wiki/Property:P136" target="_blank" rel="noreferrer">Wikidata</a> · CC0 和<a href="https://github.com/HuiDuw/spoiler-lock/blob/main/data/catalog/genre_reviews.json" target="_blank" rel="noreferrer">作品资料补录</a>。离线快照可能缺少延期与临时调整。</small>
@@ -254,11 +254,11 @@
     <div id="prefVotes" aria-labelledby="prefTitles"></div>
     <div id="prefPages" class="row" hidden>
       <button id="prefPrevious">上一页</button>
-      <small id="prefRange" role="status"></small>
+      <small id="prefRange" role="status" aria-live="polite"></small>
       <button id="prefNext">下一页</button>
     </div>
     <div class="row prefFooter">
-      <span id="prefStatus" role="status"></span>
+      <span id="prefStatus" role="status" aria-live="polite"></span>
       <button id="clearSeasonPrefs">清空偏好</button>
       <button id="cancelClearPrefs" hidden>取消</button>
     </div>
@@ -271,7 +271,7 @@
       <a href="#queue/catchup">待补 <b id="catchupCount"></b></a>
       <a href="#queue/agenda">今日排期 <b id="agendaCount"></b></a>
     </nav>
-    <div id="queueMessage" role="status"></div>
+    <div id="queueMessage" role="status" aria-live="polite"></div>
     <div id="resumeGroup" class="queueGroup">
       <h2>继续观看</h2>
       <div id="resumeList" class="queueList"></div>
@@ -308,7 +308,7 @@
       </div></div>
       <div id="days"></div>
     </section>
-    <p id="delivery" role="status" hidden>上次桌面提醒发送失败，请检查浏览器与系统通知设置。</p>
+    <p id="delivery" role="status" aria-live="polite" hidden>上次桌面提醒发送失败，请检查浏览器与系统通知设置。</p>
     <div class="row list-head"><h2 id="agendaTitle"></h2><button id="allDays">显示整周</button></div>
     <div id="agenda"></div>
     <p class="fine">点击日期筛选排期。可在「我的追番」中调整或删除每部作品的排期，暂停进度记录不影响提醒。</p>
@@ -321,7 +321,7 @@
     <div id="metrics"></div>
     <section class="timeplot">
       <div class="row"><h2>每日观看时长（分钟）</h2><small id="range"></small></div>
-      <div id="plot"></div><div class="row" id="axis"></div>
+      <div id="plot" role="img" aria-label="每日观看时长柱状图"></div><div class="row" id="axis"></div>
       <div id="rank"></div>
     </section>
     <section class="privacy" id="hubCoverage" hidden>
@@ -340,10 +340,10 @@
     <div class="row"><h2 id="checkTitle">核对正片</h2><button type="button" id="cancelCheck" aria-label="关闭">×</button></div>
     <strong id="checkName"></strong>
     <p class="suggestion">填写 B 站已上线的正片集号，可跳集。第一次保存建立基准，再次补录才计入新增。不会改写播放进度或解锁剧情。</p>
-    <label>已核对集号<textarea id="confirmed" rows="3" placeholder="例如 1-3, 5, 8"></textarea></label>
+    <label>已核对集号<textarea id="confirmed" rows="3" aria-describedby="playedList" placeholder="例如 1-3, 5, 8"></textarea></label>
     <small id="playedList"></small>
     <label>跳过统计的集号（选填）<input id="skipped" type="text" placeholder="例如 2, 5"></label>
-    <div id="releaseImport"><input type="file" id="releaseFile" accept=".json" hidden>
+    <div id="releaseImport"><input type="file" id="releaseFile" accept=".json" aria-label="选择授权发布 JSON 文件" hidden>
       <button type="button" id="chooseRelease">导入授权发布文件</button>
       <small id="fileHint"></small>
     </div>
@@ -359,12 +359,12 @@
     <button id="lookup">联网搜索</button>
   </div>
   <small>输入时只查本地。联网搜索向 Bangumi 发送搜索词，补全时仅发送条目 ID。请核对季数、配音及集号。</small>
-  <p role="status" id="catalogStatus"></p>
+  <p role="status" aria-live="polite" id="catalogStatus"></p>
   <div id="matches"></div>
   <div id="selectedItem" hidden>
     <div class="row"><div><h3 id="subjectTitle"></h3><small id="subjectInfo"></small></div><button id="fetchSubject">联网补全</button></div>
     <p class="suggestion" id="suggested"></p>
-    <p id="attachHint" role="status" hidden></p>
+    <p id="attachHint" role="status" aria-live="polite" hidden></p>
     <label id="attachBox">关联本机播放记录<select id="attach" aria-describedby="attachHint"></select></label>
     <label class="check" id="fillBox"><input type="checkbox" id="fillTotal">采用该季的总集数</label>
     <div class="row choiceActions"><a id="media" target="_blank" rel="noreferrer" hidden>去 B 站核对 ↗</a>
@@ -440,10 +440,10 @@
   <textarea id="batchInput" rows="6" placeholder="例如：&#10;命运石之门&#10;《葬送的芙莉莲》 12/28&#10;孤独摇滚 第5集"></textarea>
   <div class="row batchTools">
     <button type="button" id="previewBatch">离线匹配预览</button>
-    <input type="file" id="externalFileInput" accept=".xml,.csv,.tsv,.txt" hidden>
+    <input type="file" id="externalFileInput" accept=".xml,.csv,.tsv,.txt" aria-label="选择外部片单文件" hidden>
     <button type="button" id="importExternalFile">选择 MAL XML / CSV / TSV / TXT</button>
   </div>
-  <small id="batchStatus" role="status"></small>
+  <small id="batchStatus" role="status" aria-live="polite"></small>
   <div id="batchMatches"></div>
   <div class="row" style="margin-top:12px">
     <button type="button" id="cancelBatch">取消</button>
@@ -464,7 +464,7 @@
     <button type="button" class="kw-preset-btn" data-preset="ending">+ 结局/身份剧透</button>
     <button type="button" id="kwExportBtn">导出词表 JSON</button>
   </div>
-  <p id="kwDialogStatus" role="status"></p>
+  <p id="kwDialogStatus" role="status" aria-live="polite"></p>
   <div class="kw-section">
     <h3>全局屏蔽词</h3>
     <div id="kwGlobalList" class="kw-tags"></div>

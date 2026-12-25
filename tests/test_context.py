@@ -153,3 +153,44 @@ def test_local_review_resumes_and_checks_dataset(tmp_path):
     path.write_bytes(b"[]")
     with pytest.raises(ValueError, match="变动"):
         review(tmp_path)
+
+
+def test_context_malformed_inputs_parity():
+    """验证双端 context 对空数组、负数/NaN/bool 集数与时间戳的容错与判定一致。"""
+    # 负数或非整数集数不得把正集数误标为 future_ep
+    for bad_ep in (-1, 0, False, float("nan")):
+        assert "future_ep" not in describe("第3集队长退场", bad_ep)[1]
+    assert classify([], 3, use_history=True) == {}
+
+    class _RawRow:
+        def __init__(self, text, sec):
+            self.text = text
+            self.video_time_sec = sec
+
+    bad_rows = [
+        _RawRow("第8集队长退场", True),
+        _RawRow("第8集队长退场", -1.5),
+        _RawRow("第8集队长退场", float("nan")),
+        _RawRow(None, 5.0),
+    ]
+    assert classify(bad_rows, 3, use_history=True) == {}
+
+    js = """
+      const assert = require('assert');
+      const ctx = require('./extension/context');
+      for (const badEp of [-1, 0, NaN, 1.5, null]) {
+        assert(!ctx.describe('第3集队长退场', badEp).flags.has('future_ep'));
+      }
+      assert.strictEqual(ctx.classify([], 3, true).size, 0);
+      assert.strictEqual(ctx.classify(null, 3, true).size, 0);
+      assert.strictEqual(ctx.classify([
+        null,
+        {text: '第8集队长退场', video_time_sec: true},
+        {text: '第8集队长退场', video_time_sec: -1.5},
+        {text: '第8集队长退场', video_time_sec: NaN},
+        {text: null, video_time_sec: 5.0},
+      ], 3, true).size, 0);
+      console.log('CONTEXT_EDGE_OK');
+    """
+    proc = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    assert "CONTEXT_EDGE_OK" in proc.stdout
