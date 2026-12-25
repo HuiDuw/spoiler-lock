@@ -119,7 +119,21 @@ input[type="range"] { width: 100%; accent-color: var(--mint); cursor: pointer; }
 .fs-open { color: var(--amber); font-size: 11px; }
 .fs-resolved { color: var(--mint); font-size: 11px; }
 .svg-node { cursor: pointer; }
+.svg-node:focus { outline: none; }
+.svg-node:focus-visible circle {
+  stroke: #ffffff;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 6px rgba(162, 242, 210, 0.85));
+}
 .svg-node circle { transition: stroke-width 0.15s ease, fill 0.15s ease; }
+.sl-hl {
+  background: rgba(255, 173, 133, 0.28);
+  color: #fff;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+#statusMsg[data-kind="error"] { border-color: #c8644f; color: #ffd4c9; }
+#statusMsg[data-kind="warn"] { border-color: #9e7545; color: #ffe3c2; }
 .search-row {
   grid-column: 1 / -1;
   display: flex;

@@ -44,10 +44,18 @@ def test_page_shield_sentence_splitting_and_auto_pause():
     assert.equal(P.shouldAutoPause({manualEpisode: null, follow: watchingRow}), false);
     assert.equal(P.shouldAutoPause({manualEpisode: null, follow: null}), false);
 
-    // 集数提取与自定义屏蔽词匹配验证
+    // 集数提取与自定义屏蔽词匹配验证（含前导零集号与 0 集排除）
     assert.equal(P.extractEpisodeNumber('第12集 命运的抉择'), 12);
+    assert.equal(P.extractEpisodeNumber('第03集 危机降临'), 3);
     assert.equal(P.extractEpisodeNumber('EP4 真凶现身'), 4);
+    assert.equal(P.extractEpisodeNumber('EP01 序章'), 1);
     assert.equal(P.extractEpisodeNumber('P7 下集预告'), 7);
+    assert.equal(P.extractEpisodeNumber('P04 结尾'), 4);
+    assert.equal(P.extractEpisodeNumber('03 秘密'), 3);
+    assert.equal(P.extractEpisodeNumber('003'), 3);
+    assert.equal(P.extractEpisodeNumber('第1集：回忆EP2'), 2);
+    assert.equal(P.extractEpisodeNumber('第0集 预告'), null);
+    assert.equal(P.extractEpisodeNumber('00 宣传'), null);
     assert.equal(P.extractEpisodeNumber('PV 宣传片'), null);
 
     const activeKws = P.collectActiveKeywords({
@@ -493,3 +501,155 @@ def test_wbi_seg_so_endpoint_is_also_intercepted(tmp_path):
             text=True,
         ).strip()
         assert json.loads(decoded_texts) == ["画风真好呀"]
+
+
+def test_page_shield_nested_reco_dedup_modern_ep_guard_and_retry(tmp_path):
+    """验证推荐嵌套标题去重、新版选集容器守卫与表情图免误遮、以及异步失败不污染缓存。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(7500)
+        errors = []
+        ctx.on("page", lambda p: p.on("pageerror", lambda err: errors.append(str(err))))
+
+        html = """<!doctype html><meta charset="utf-8">
+        <title>去重测试番 第02集_哔哩哔哩</title>
+        <body>
+          <div id="bilibili-player"><div class="bpx-player-video-wrap"><video></video></div></div>
+          <div id="reco_list">
+            <div class="video-page-card-small">
+              <div class="pic"><img id="nested-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
+              <img class="emote" id="nested-emote" width="48" height="48" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+              <div class="info">
+                <a id="nested-link" href="/video/BV777" title="后面主角在结局黑化背叛">
+                  <span class="title" id="nested-title" title="后面主角在结局黑化背叛">后面主角在结局黑化背叛</span>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="ep-modern-list">
+            <div class="numberListItem_wrap__abc" id="modern-ep-3">
+              <img class="ep-cover" id="modern-ep-thumb-3" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+              <a href="/bangumi/play/ep303"><span class="title_txt__xyz" id="modern-ep-title-3">第03集 幕后黑手曝光</span></a>
+            </div>
+          </div>
+          <script>
+            document.getElementById('modern-ep-3').addEventListener('click', () => {
+              window.__modernEpClicked = true;
+            });
+          </script>
+        </body>"""
+
+        page = ctx.new_page()
+        page.route("https://www.bilibili.com/video/**", lambda route: route.fulfill(
+            body=html, content_type="text/html; charset=utf-8"))
+        page.goto("https://www.bilibili.com/video/BV909")
+
+        # 1. 嵌套 a[title] > .title 只生成 1 枚遮罩药丸，不重复遮罩；表情图不被误遮
+        pw.expect(page.locator("#nested-title")).to_have_attribute("data-sl-shield", "hidden")
+        assert page.locator("#nested-link").get_attribute("data-sl-shield") is None
+        assert page.locator("#reco_list .sl-mask-pill").count() == 1
+        pw.expect(page.locator("#nested-thumb")).to_have_attribute("data-sl-thumb-shield", "hidden")
+        pw.expect(page.locator("#nested-emote")).not_to_have_attribute("data-sl-thumb-shield", "hidden")
+
+        # 2. 新版 numberListItem 前导零未解锁选集标题与封面同步隐藏，且点击只显影不触发导航
+        pw.expect(page.locator("#modern-ep-title-3")).to_have_attribute("data-sl-shield", "hidden")
+        pw.expect(page.locator("#modern-ep-thumb-3")).to_have_attribute("data-sl-thumb-shield", "hidden")
+        page.click("#modern-ep-title-3")
+        pw.expect(page.locator("#modern-ep-title-3")).to_have_attribute("data-sl-shield", "revealed")
+        pw.expect(page.locator("#modern-ep-thumb-3")).to_have_attribute("data-sl-thumb-shield", "revealed")
+        assert page.url.endswith("/video/BV909")
+
+        # 3. 药丸无障碍状态随显影/隐藏切换
+        pill = page.locator("#reco_list .sl-mask-pill")
+        pw.expect(pill).to_have_attribute("aria-pressed", "false")
+        pill.click()
+        pw.expect(pill).to_have_attribute("aria-pressed", "true")
+        pw.expect(page.locator("#nested-title")).to_have_attribute("data-sl-shield", "revealed")
+        assert not errors
+
+    # 4. Node 单测：filterChunks 短暂失败时不将未决内容永久缓存为安全，下次扫描可重试命中
+    node_script = r"""
+    const assert = require('node:assert/strict');
+    const P = require('./extension/page_shield');
+
+    const attrs = new Map();
+    const styleMap = new Map();
+    const el = {
+      isConnected: true,
+      textContent: '这一段内容需要后端复核',
+      style: {
+        set filter(v) { styleMap.set('filter', v); },
+        set opacity(v) { styleMap.set('opacity', v); },
+        set userSelect(v) { styleMap.set('user-select', v); },
+        removeProperty(k) { styleMap.delete(k); },
+      },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      removeAttribute(k) { attrs.delete(k); },
+      getRootNode() { return rootDoc; },
+      closest() { return null; },
+      parentNode: { insertBefore() {} },
+    };
+    const pillAttrs = new Map();
+    const pill = {
+      type: 'button',
+      className: 'sl-mask-pill',
+      textContent: '',
+      setAttribute(k, v) { pillAttrs.set(k, String(v)); },
+      getAttribute(k) { return pillAttrs.has(k) ? pillAttrs.get(k) : null; },
+      addEventListener() {},
+      remove() {},
+    };
+    const rootDoc = {
+      documentElement: null,
+      querySelectorAll(sel) {
+        if (sel.includes('.reply-content')) return [el];
+        return [];
+      },
+      querySelector(sel) {
+        if (sel.includes('sl-mask-pill')) return pillAttrs.size ? pill : null;
+        return null;
+      },
+      createElement() { return pill; },
+    };
+    global.document = rootDoc;
+    global.MutationObserver = class { observe() {} disconnect() {} };
+    global.ShadowRoot = class {};
+    global.HTMLElement = class {};
+
+    let call = 0;
+    const ctrl = P.createController({
+      engine: { filterBatchStandalone: () => ({ decisions: [] }) },
+      getPacks: () => ({}),
+      getContext: () => ({
+        pack_id: 'generic', episode: 0, playing: 1, manualEpisode: null,
+        config: { enabled: true, riskMode: 'protect', shieldComments: true, shieldRecommendations: true, shieldEpisodeTitles: true },
+        customKeywords: [],
+      }),
+      filterChunks: async ({ items }) => {
+        call++;
+        if (call === 1) return { ok: false };
+        return { ok: true, data: { decisions: items.map(it => ({ id: it.id, blocked: true })) } };
+      },
+      onCountChange: () => {},
+    });
+
+    (async () => {
+      await ctrl.scanNow();
+      assert.equal(el.getAttribute('data-sl-shield'), null);
+      assert.equal(ctrl.getDiagnostics().cacheSize, 0);
+      await ctrl.scanNow();
+      assert.equal(el.getAttribute('data-sl-shield'), 'hidden');
+      assert.equal(ctrl.getDiagnostics().cacheSize, 1);
+      // 模拟异步期间节点卸载，不应再将其重新遮罩
+      el.isConnected = false;
+      ctrl.clearMasks();
+      await ctrl.scanNow();
+      assert.equal(ctrl.getMaskedCount(), 0);
+    })().catch(err => { console.error(err); process.exit(1); });
+    """
+    subprocess.run(["node", "-e", node_script], cwd=PROJECT_ROOT, check=True)

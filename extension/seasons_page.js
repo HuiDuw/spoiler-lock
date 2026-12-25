@@ -8,8 +8,12 @@ globalThis.drawSeason = (() => {
   const markQuery = $("prefQuery"), markList = $("prefVotes"), marksPerPage = 20;
   const supplemented = new Set();
   let markPage = 0;
-  let clearBefore = null, lastVote = null;
+  let clearBefore = null, lastVote = null, pendingFocus = null;
   const rating = {like:"感兴趣",avoid:"不感兴趣"};
+  const validSeasonOf = item => {
+    const id = seasons.sourceQuarter(item?.start);
+    return id !== null && catalog?.seasons.has(id) ? id : null;
+  };
   const button = (label,click) => {
     const el = node("button",label);
     el.type = "button";
@@ -20,25 +24,54 @@ globalThis.drawSeason = (() => {
     season = id;
     selectedDay = null;
     limit = seasons.pageSize;
+    pendingFocus = null;
     dismissFeedback();
     draw();
   }
-  function dismissFeedback() {
+  function dismissFeedback(restoreFocus = false) {
+    const hadFocus = restoreFocus && feedback.contains(document.activeElement);
     lastVote = null;
     feedback.replaceChildren();
     feedback.hidden = true;
+    if (hadFocus) ($("seasonQuery") || $("openSeasonPrefs"))?.focus({preventScroll:true});
+  }
+  function applyPendingFocus(allowFallback = false) {
+    if (!pendingFocus) return false;
+    const {subject, vote: kind} = pendingFocus;
+    const card = grid.querySelector(`[data-subject="${subject}"]`);
+    if (card) {
+      const target = (kind && card.querySelector(`[data-vote="${kind}"]`)) || card.querySelector("button");
+      if (target) {
+        pendingFocus = null;
+        target.focus({preventScroll:true});
+        return true;
+      }
+    }
+    if (allowFallback) {
+      pendingFocus = null;
+      $("openSeasonPrefs")?.focus({preventScroll:true});
+      return true;
+    }
+    return false;
   }
   function message(text, undo) {
     dismissFeedback();
     feedback.hidden = false;
     feedback.append(node("span",text));
-    if (undo) {
+    // 仅当本机当前状态仍与本次操作一致时才提供撤销按钮，避免并发标签页覆盖后出现过期撤销。
+    if (undo && (seasonPreferences.votes[undo.id] || null) === undo.value) {
       lastVote = undo;
-      const revert = button("撤销",() => vote(undo.id,undo.value,undo.before,true));
+      const revert = button("撤销",async () => {
+        revert.disabled = true;
+        const fromFeedback = feedback.contains(document.activeElement);
+        if (fromFeedback) pendingFocus = {subject:String(undo.id),vote:undo.before || undo.value || null,expected:undo.before || null};
+        await vote(undo.id,undo.value,undo.before,true);
+        if (pendingFocus) applyPendingFocus(false);
+      });
       revert.id = "undoSeasonVote";
       feedback.append(revert);
     }
-    const close = button("×",dismissFeedback);
+    const close = button("×",() => dismissFeedback(true));
     close.setAttribute("aria-label","关闭偏好提示");
     feedback.append(close);
   }
@@ -55,6 +88,7 @@ globalThis.drawSeason = (() => {
       if (panel.open) $("prefStatus").textContent = text;
       else message(text,undo);
     } catch (error) {
+      pendingFocus = null;
       if (panel.open) $("prefStatus").textContent = error.message;
       else message(error.message);
     }
@@ -66,10 +100,12 @@ globalThis.drawSeason = (() => {
       undoing ? null : {id,before,value});
   }
   function locate(item) {
+    const target = validSeasonOf(item);
+    if (target === null) return;
     panel.close();
     $("seasonQuery").value = String(item.id);
     $("seasonHide").checked = false;
-    select(seasons.sourceQuarter(item.start));
+    select(target);
     grid.querySelector(`[data-subject="${item.id}"] button`)?.focus();
   }
   function chip(field,id,label) {
@@ -102,7 +138,7 @@ globalThis.drawSeason = (() => {
   }
   function renderMarks() {
     const active = document.activeElement;
-    const focusIndex = [...markList.querySelectorAll("button")].indexOf(active);
+    const focusIndex = markList.contains(active) ? [...markList.querySelectorAll("button")].indexOf(active) : -1;
     const marked = Object.entries(seasonPreferences.votes);
     if (!marked.length) markQuery.value = "";
     markQuery.hidden = !markQuery.value && marked.length <= marksPerPage && active !== markQuery;
@@ -114,8 +150,9 @@ globalThis.drawSeason = (() => {
     const entries = found.slice(start,start+marksPerPage).map(([key,value]) => {
       const id = Number(key), item = catalog.items.get(id), title = item?.title || `Bangumi #${id}`;
       const line = node("div",null,"row");
-      const name = item?.start ? button(title,() => locate(item)) : node("span",title);
-      if (item?.start) {
+      const canLocate = validSeasonOf(item) !== null;
+      const name = canLocate ? button(title,() => locate(item)) : node("span",title);
+      if (canLocate) {
         name.className = "locateSeason";
         name.setAttribute("aria-label",`在番表中查看《${title}》`);
       }
@@ -182,13 +219,16 @@ globalThis.drawSeason = (() => {
     });
     el.append(node("b",String(n)));
     el.setAttribute("aria-pressed",String(id === selectedDay));
+    el.setAttribute("aria-label",`${label}，${n} 部`);
     return el;
   }
   function renderCard({item,startDay,weekday,time,saved,reasons,genres,vote:current}) {
     const el = node("article",null,"seasonCard");
-    const date = startDay.slice(0,4) === item.start.slice(0,4) ? startDay.slice(5).replace("-"," / ") : startDay;
+    const dateText = startDay
+      ? (startDay.slice(0,4) === item.start.slice(0,4) ? startDay.slice(5).replace("-"," / ") : startDay) + " 开播"
+      : "开播日待定";
     const meta = node("div",null,"row");
-    meta.append(node("strong",date+" 开播"),node("span",time ? "每"+days[weekday]+" "+time : "周播时间待定"));
+    meta.append(node("strong",dateText),node("span",time && weekday >= 0 && weekday <= 6 ? "每"+days[weekday]+" "+time : "周播时间待定"));
     el.append(meta,node("h2",item.title));
     if (item.original && item.original !== item.title) el.append(node("small",item.original));
     if (genres.length) {
@@ -209,6 +249,7 @@ globalThis.drawSeason = (() => {
         statusText("已选择《"+item.title+"》，可手动联网核对。");
       }
     });
+    more.setAttribute("aria-label",`查看《${item.title}》资料 #${item.id}`);
     const add = button(saved ? "已在片单" : "＋ 待看",async () => {
       if (busy || saved) return;
       busy = true;
@@ -250,18 +291,24 @@ globalThis.drawSeason = (() => {
       return;
     }
     const current = seasons.quarter(new Date());
-    season ??= catalog.ids.find(id => id <= current) ?? catalog.ids.at(-1);
+    if (season === null || !catalog.seasons.has(season)) {
+      season = catalog.ids.find(id => id <= current) ?? catalog.ids.at(-1);
+    }
     const pos = catalog.ids.indexOf(season);
+    const activeNav = document.activeElement;
     heading.textContent = seasons.name(season);
     choose.value = String(season);
     $("prevSeason").disabled = pos === catalog.ids.length-1;
     $("nextSeason").disabled = pos === 0;
     $("currentSeason").disabled = !catalog.seasons.has(current) || current === season;
+    if (["prevSeason","nextSeason","currentSeason"].includes(activeNav?.id) && activeNav.disabled) {
+      choose.focus({preventScroll:true});
+    }
     const sort = $("seasonSort").value;
     const {results,counts,available,owned,interests,unknown,dismissed,tagged,genreCounts} =
       seasons.browse(catalog,{rows,sources,statuses,notes,plans,preferences:seasonPreferences},
       {season,day:selectedDay,sort,query:$("seasonQuery").value.trim(),hide:$("seasonHide").checked});
-    const entries = catalog.seasons.get(season), total = entries.length;
+    const entries = catalog.seasons.get(season) || [], total = entries.length;
     const extra = entries.filter(row => supplemented.has(row.item.id)).length;
     $("seasonIntro").textContent = `收录 ${total} 部 · 已追 ${owned} 部`+
       (!catalog.seasons.has(current) ? " · 本季未收录，显示所选季度" : "");
@@ -278,24 +325,42 @@ globalThis.drawSeason = (() => {
     renderPreferences();
     $("seasonDays").replaceChildren(renderDay(null,"全部",available),
       ...[1,2,3,4,5,6,0].map(i => renderDay(i,days[i],counts[i])),renderDay(-1,"待定",unknown));
-    $("seasonCount").textContent = `${results.length} 部` + (sort !== "match" ? "" :
+    $("seasonCount").textContent = `${results.length} 部` + (sort !== "match" || !results.length ? "" :
       interests ? ` · ${interests} 部符合偏好、片单或排期` : " · 按开播日距今天的远近排列") +
       (dismissed ? ` · 已隐藏 ${dismissed} 部不感兴趣的作品` : "");
     const active = document.activeElement;
-    const focusId = active?.closest(".seasonCard")?.dataset.subject;
-    const focusIndex = focusId ? [...grid.children].indexOf(active.closest(".seasonCard")) : -1;
+    const activeCard = active?.closest?.(".seasonCard");
+    const focusId = activeCard?.dataset.subject;
+    const focusIndex = focusId ? [...grid.children].indexOf(activeCard) : -1;
+    const focusVote = active?.dataset?.vote;
+    const focusCta = !!active?.classList?.contains("cta");
+    const prevCount = grid.children.length;
+    const fromMore = active?.id === "seasonMore";
     grid.replaceChildren(...results.slice(0,limit).map(renderCard));
     if (!results.length) grid.append(node("p",dismissed ? "可在「推荐偏好」移除标记，或切到「开播先后」查看。" :
       "当前条件下没有作品，试试其他星期或重置筛选。","empty"));
-    if (focusId && active.dataset.vote) {
-      const target = grid.querySelector(`[data-subject="${focusId}"]`) || grid.children[Math.min(focusIndex,grid.children.length-1)];
-      (target?.querySelector(`[data-vote="${active.dataset.vote}"]`) || $("openSeasonPrefs")).focus({preventScroll:true});
+    const pendingHandled = pendingFocus
+      ? applyPendingFocus((seasonPreferences.votes[Number(pendingFocus.subject)] || null) === pendingFocus.expected)
+      : false;
+    if (!pendingHandled) {
+      if (focusId && (focusVote || focusCta)) {
+        const target = grid.querySelector(`[data-subject="${focusId}"]`) || grid.children[Math.min(focusIndex,grid.children.length-1)];
+        const control = focusVote
+          ? target?.querySelector(`[data-vote="${focusVote}"]`)
+          : target?.querySelector(".cta");
+        (control || $("openSeasonPrefs")).focus({preventScroll:true});
+      } else if (fromMore && results.length <= limit) {
+        (grid.children[prevCount]?.querySelector("button") || $("openSeasonPrefs")).focus({preventScroll:true});
+      }
     }
     $("seasonMore").hidden = results.length <= limit;
   }
   $("prevSeason").onclick = () => select(catalog.ids[catalog.ids.indexOf(season)+1]);
   $("nextSeason").onclick = () => select(catalog.ids[catalog.ids.indexOf(season)-1]);
-  $("currentSeason").onclick = () => select(seasons.quarter(new Date()));
+  $("currentSeason").onclick = () => {
+    const current = seasons.quarter(new Date());
+    if (catalog?.seasons.has(current)) select(current);
+  };
   choose.onchange = () => select(Number(choose.value));
   $("seasonMore").onclick = () => { limit += seasons.pageSize; draw(); };
   for (const id of ["seasonHide","seasonQuery","seasonSort"]) {
@@ -308,7 +373,7 @@ globalThis.drawSeason = (() => {
     select(season);
   };
   let ready = false, topics;
-  const genresReady = fetch("assets/anime_genres.json").then(r => r.json()).catch(() => null);
+  const genresReady = fetch("assets/anime_genres.json").then(r => r.ok ? r.json() : null).catch(() => null);
   Promise.all([catalogReady,genresReady]).then(([digest,data]) => {
     if (digest && data?.index_sha256 === digest) topics = seasons.genreIndex(data,supplemented);
   }).catch(() => { topics = new Map(); supplemented.clear(); }).finally(() => { ready = true; draw(); });

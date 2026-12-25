@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from spoiler_lock import __version__
 from spoiler_lock.config import Settings, get_settings
@@ -31,6 +32,7 @@ from spoiler_lock.store.hybrid_retriever import build_embedder
 from spoiler_lock.store.temporal_store import TemporalStore
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
+_logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -75,6 +77,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(studio_router)
     app.mount('/studio-assets', StaticFiles(directory=_STATIC_DIR / 'studio'), name='studio-assets')
 
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        return response
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
+        _logger.exception("未处理的内部异常: %s", type(exc).__name__)
+        return JSONResponse(status_code=500, content={"detail": "服务内部错误"})
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "llm_mode": cfg.llm_mode}
@@ -111,21 +126,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             return store.get_graph_snapshot(pack_id, episode, position_ms)
         except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="未找到指定的知识包") from exc
 
     @app.post("/api/qa", response_model=QAResponse)
     async def ask_qa(req: QARequest) -> QAResponse:
         try:
             return await qa_engine.answer(req)
         except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="未找到指定的知识包或请求参数无效") from exc
 
     @app.post("/api/qa/stream")
     async def ask_qa_stream(req: QARequest) -> StreamingResponse:
         try:
             store.get_pack_meta(req.pack_id)
         except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="未找到指定的知识包") from exc
         return StreamingResponse(
             qa_engine.stream_answer(req),
             media_type="text/event-stream",
@@ -137,14 +152,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             return await qa_engine.compare_arena(req)
         except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="未找到指定的知识包或请求参数无效") from exc
 
     @app.post("/api/recap", response_model=RecapResponse)
     async def build_recap(req: RecapRequest) -> RecapResponse:
         try:
             return await qa_engine.recap(req)
         except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="未找到指定的知识包或请求参数无效") from exc
 
     @app.post("/api/danmaku/filter", response_model=DanmakuFilterResponse)
     async def filter_danmaku(req: DanmakuFilterRequest) -> DanmakuFilterResponse:
@@ -157,7 +172,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     decision.matched_terms = []
             return result
         except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="未找到指定的知识包或请求参数无效") from exc
 
     @app.get("/api/danmaku/samples", response_model=list[DanmakuItem])
     async def danmaku_samples(pack_id: str = Query(default="steins_gate")) -> list[DanmakuItem]:

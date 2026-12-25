@@ -1,14 +1,53 @@
 "use strict";
 const label = kind => kind === "fp" ? "误拦" : "漏拦";
+const EXPORT_KEYS = ["work", "kind", "text", "episode", "position_ms", "risk_mode", "mode"];
+const SENSITIVE_RE = /@|https?[:/]|www\.|mailto:|tel:|t\.me\/|qm\.qq\.com|微信|微信号|v信|威信|加群|qq群|企鹅群|扣扣|群号|手机号|(?<![a-z0-9])(?:qq|vx|wx)[:：\s_-]*\d{5,}|(?<![a-z0-9])(?:vx|wx)[:：\s]+[a-z0-9_-]{5,}|(?<![0-9])1[3-9]\d(?:[\s.-]?\d{4}){2}(?![0-9])|\d{6}|[\p{Cc}\p{Cf}]/iu;
+
+const sensitive = value => SENSITIVE_RE.test(String(value ?? "").normalize("NFKC"));
+
+function sanitizeStatText(value, fallback = "未命名") {
+  const cleaned = String(value ?? "")
+    .normalize("NFKC")
+    .replace(/[\p{Cc}\p{Cf}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return fallback;
+  return sensitive(cleaned) ? "已脱敏" : cleaned;
+}
+
+function sanitizeExportRows(rows) {
+  const safe = [];
+  let skipped = 0;
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || typeof row !== "object") { skipped++; continue; }
+    const validKind = row.kind === "fp" || row.kind === "fn";
+    const validPos = Number.isInteger(row.position_ms) && row.position_ms >= 0;
+    const validText = typeof row.text === "string" && row.text.length > 0 && Array.from(row.text).length <= 96 && !sensitive(row.text);
+    const validWork = typeof row.work === "string" && row.work.length > 0 && !sensitive(row.work);
+    const validEp = row.episode == null || (Number.isInteger(row.episode) && row.episode >= 0);
+    if (!validKind || !validPos || !validText || !validWork || !validEp) {
+      skipped++;
+      continue;
+    }
+    // 仅导出白名单字段，避免历史/篡改记录携带 url、token 等异常属性。
+    const picked = {};
+    for (const k of EXPORT_KEYS) {
+      if (Object.hasOwn(row, k)) picked[k] = row[k];
+    }
+    safe.push(picked);
+  }
+  return { rows: safe, skipped };
+}
 
 function formatAnonymizedStats(rows, title = "全部作品 · 全部类型") {
   const groups = new Map();
   let fpTotal = 0;
   let fnTotal = 0;
-  for (const row of rows || []) {
-    const work = String(row?.work || "未命名");
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || typeof row !== "object" || (row.kind !== "fp" && row.kind !== "fn")) continue;
+    const work = sanitizeStatText(row.work, "未命名");
     const current = groups.get(work) || {fp:0, fn:0};
-    if (row?.kind === "fp") {
+    if (row.kind === "fp") {
       current.fp++;
       fpTotal++;
     } else {
@@ -17,10 +56,11 @@ function formatAnonymizedStats(rows, title = "全部作品 · 全部类型") {
     }
     groups.set(work, current);
   }
+  const safeTitle = sanitizeStatText(title, "全部作品 · 全部类型");
   const lines = [
     "SpoilerLock 纠错脱敏统计",
-    `筛选范围：${title}`,
-    `总计：${(rows || []).length} 条（误拦 ${fpTotal} 条 · 漏拦 ${fnTotal} 条）`,
+    `筛选范围：${safeTitle}`,
+    `总计：${fpTotal + fnTotal} 条（误拦 ${fpTotal} 条 · 漏拦 ${fnTotal} 条）`,
   ];
   for (const work of Array.from(groups.keys()).sort()) {
     const {fp, fn} = groups.get(work);
@@ -30,17 +70,21 @@ function formatAnonymizedStats(rows, title = "全部作品 · 全部类型") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { formatAnonymizedStats };
+  module.exports = { formatAnonymizedStats, sensitive, sanitizeExportRows };
 }
 
 if (typeof document !== "undefined") {
 const $ = id => document.getElementById(id);
-const tab = Number(new URLSearchParams(location.search).get("tab"));
+const parsedTab = Number(new URLSearchParams(location.search).get("tab"));
+const tab = Number.isInteger(parsedTab) && parsedTab > 0 ? parsedTab : 0;
 const statusText = text => { $("status").textContent = text; };
-const time = ms => Math.floor(ms / 60000) + ":" + ((ms % 60000) / 1000).toFixed(3).padStart(6, "0");
-const read = async () => (await chrome.storage.local.get({corrections:[]})).corrections;
+const time = ms => {
+  const safe = Number.isFinite(ms) && ms >= 0 ? Math.floor(ms) : 0;
+  return Math.floor(safe / 60000) + ":" + ((safe % 60000) / 1000).toFixed(3).padStart(6, "0");
+};
+const normalizeRows = data => Array.isArray(data) ? data.filter(r => r && typeof r === "object") : [];
+const read = async () => normalizeRows((await chrome.storage.local.get({corrections:[]})).corrections);
 const key = row => JSON.stringify([row.work, row.episode, row.position_ms, row.text]);
-const sensitive = value => /@|https?[:/]|www\.|微信|加群|qq群|群号|手机号|\d{6}|[\p{Cc}\p{Cf}]/iu.test(value.normalize("NFKC"));
 let selected = null;
 let revision = 0;
 
@@ -208,7 +252,8 @@ async function refresh() {
   const result = await request();
   if (token !== revision) return;
   if (!result?.available) return statusText("请在通用模式开启逐条纠错，刷新播放页，再从护盾进入。");
-  const rows = result.rows.filter(row => row.kind === $("kind").value);
+  const list = Array.isArray(result.rows) ? result.rows : [];
+  const rows = list.filter(row => row?.kind === $("kind").value);
   statusText(rows.length ? "列表仅显示时间。点开单条会显示原文，可能含剧透。" : "这个时间段暂无此类已完成检测的弹幕。");
   rows.forEach((r,i) => $("recent").append(entry(
     time(r.position_ms) + "  ·  #" + (i + 1), "查看原文", () => preview(r.id))));
@@ -218,17 +263,24 @@ $("save").onclick = async () => {
   const work = $("work").value.trim().normalize("NFKC");
   if (!/^[\p{L}\p{N}_-]{1,32}$/u.test(work) || sensitive(work)) return statusText("请用 1 至 32 个字母、汉字、短数字、横线或下划线作为代号。");
   const token = revision;
-  const row = await request(selected?.id);
+  $("save").disabled = true;
+  let row;
+  try {
+    row = await request(selected?.id);
+  } finally {
+    $("save").disabled = false;
+  }
   if (token !== revision) return;
   if (!selected || !row || row.id !== selected.id) {
     hide();
     return statusText("弹幕已离开当前窗口，请刷新列表。");
   }
-  if (!row.text || sensitive(row.text) || Array.from(row.text).length > 96) {
+  if ((row.kind !== "fp" && row.kind !== "fn") || !row.text || sensitive(row.text) || Array.from(row.text).length > 96) {
     return statusText("含疑似联系方式、控制字符或超过 96 字，未保存。");
   }
   const {kind, text, episode, position_ms, risk_mode, mode} = row;
-  const saved = {work, kind, text, episode, position_ms, risk_mode, mode};
+  const safePos = Number.isFinite(position_ms) && position_ms >= 0 ? Math.round(position_ms) : 0;
+  const saved = {work, kind, text, episode, position_ms: safePos, risk_mode, mode};
   hide();
   await update(rows => [...rows.filter(r => key(r) !== key(saved)), saved], "已保存到本机，可在下方导出复核。");
 };
@@ -242,15 +294,26 @@ $("export").onclick = async () => {
       if (!matches(rows, selection(await read(), filter))) {
         return savedStatus("记录已变化，请核对列表后重试。");
       }
+      const { rows: cleanRows, skipped } = sanitizeExportRows(rows);
+      if (!cleanRows.length) {
+        return savedStatus("所选记录均含疑似敏感信息或异常格式，已取消导出。");
+      }
       const link = document.createElement("a");
-      const body = JSON.stringify({format:"spoilerlock-corrections-v1", rows}, null, 2);
-      link.href = URL.createObjectURL(new Blob([body], {type:"application/json"}));
-      link.download = "spoilerlock-corrections.private.json";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      savedStatus(`已请求导出 ${rows.length} 条记录。`);
+      const body = JSON.stringify({format:"spoilerlock-corrections-v1", rows: cleanRows}, null, 2);
+      const objectUrl = URL.createObjectURL(new Blob([body], {type:"application/json"}));
+      try {
+        link.href = objectUrl;
+        link.download = "spoilerlock-corrections.private.json";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } catch (err) {
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+        throw err;
+      }
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+      savedStatus(`已请求导出 ${cleanRows.length} 条记录` + (skipped ? `（已跳过 ${skipped} 条含敏感信息或异常格式的记录）。` : "。"));
     });
   } catch {
     savedStatus("导出失败，请重试。");
@@ -260,6 +323,9 @@ $("copyStats").onclick = async () => {
   const filter = scope();
   const rows = selection(savedRows, filter);
   if (!rows.length) return;
+  if (!navigator.clipboard?.writeText) {
+    return savedStatus("当前环境不支持自动复制，请检查剪贴板权限。");
+  }
   try {
     await navigator.clipboard.writeText(formatAnonymizedStats(rows, filter.title));
     savedStatus(`已复制 ${rows.length} 条记录的脱敏统计（不含任何弹幕原文）。`);
@@ -277,7 +343,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) hide(
 document.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.corrections) renderSaved(changes.corrections.newValue || []);
+  if (changes.corrections) renderSaved(normalizeRows(changes.corrections.newValue));
   if (changes.collectCorrections || changes.enabled) hide();
 });
 read().then(renderSaved).catch(() => savedStatus("读取失败，请重新打开本页。"));

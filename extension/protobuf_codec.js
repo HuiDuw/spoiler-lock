@@ -25,7 +25,11 @@
         return { value: result, nextOffset: pos };
       }
       shift += 7n;
-      if (shift > 70n) {
+      // 64 位无符号整数最多 10 字节；第 10 字节仅允许 0x00 或 0x01（禁止继续位或超出 uint64 上限）。
+      if (shift === 63n && pos < bytes.length && bytes[pos] > 0x01) {
+        throw new Error("Protobuf varint overflow");
+      }
+      if (shift > 63n) {
         throw new Error("Protobuf varint overflow");
       }
     }
@@ -89,10 +93,13 @@
 
     while (pos < elemBytes.length) {
       const tagRes = readVarint(elemBytes, pos);
+      if (tagRes.value <= 0n || tagRes.value > 0xffffffffn) {
+        throw new Error("Invalid protobuf tag");
+      }
       const tag = Number(tagRes.value);
       pos = tagRes.nextOffset;
       const fieldNo = tag >>> 3;
-      if (tagRes.value <= 0n || tagRes.value > 0xffffffffn || fieldNo === 0) {
+      if (fieldNo === 0) {
         throw new Error("Invalid protobuf tag");
       }
       const wireType = tag & 0x07;
@@ -103,7 +110,7 @@
         if (fieldNo === 1) {
           id = valRes.value.toString();
         } else if (fieldNo === 2) {
-          progressMs = Number(valRes.value);
+          progressMs = valRes.value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(valRes.value) : 0;
         }
       } else if (wireType === 2) {
         const { start, end } = readLengthDelimitedRange(elemBytes, pos);
@@ -124,7 +131,11 @@
    * 返回 { elems: [...], extraChunks: [...] }，保留每条完整 tag+len+payload 切片。
    */
   function decodeSegReply(buffer) {
-    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    const bytes = buffer instanceof Uint8Array
+      ? buffer
+      : ArrayBuffer.isView(buffer)
+        ? new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+        : new Uint8Array(buffer);
     const elems = [];
     const extraChunks = [];
     let pos = 0;
@@ -132,10 +143,13 @@
     while (pos < bytes.length) {
       const fieldStart = pos;
       const tagRes = readVarint(bytes, pos);
+      if (tagRes.value <= 0n || tagRes.value > 0xffffffffn) {
+        throw new Error("Invalid protobuf tag");
+      }
       const tag = Number(tagRes.value);
       pos = tagRes.nextOffset;
       const fieldNo = tag >>> 3;
-      if (tagRes.value <= 0n || tagRes.value > 0xffffffffn || fieldNo === 0) {
+      if (fieldNo === 0) {
         throw new Error("Invalid protobuf tag");
       }
       const wireType = tag & 0x07;

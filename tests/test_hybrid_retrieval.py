@@ -96,3 +96,64 @@ def test_hybrid_rrf_popular_hub_packs_cross_term_recall(tmp_path: Path) -> None:
     assert any(f.id == "srf_01" for f in res_sr)
     assert all(f.revealed_at_ep <= 4 for f in res_sr)
     assert "菱形纸垂彦" not in "\n".join(f.summary for f in res_sr)
+
+
+def test_rrf_dedup_concept_boundary_and_embedder_validation() -> None:
+    import httpx
+    import pytest
+    from spoiler_lock.store.hybrid_retriever import (
+        LocalSemanticEmbedder,
+        OpenAICompatibleEmbedder,
+        _build_concept_pattern,
+        reciprocal_rank_fusion,
+    )
+
+    # 1. RRF 去重与负参数校验
+    with pytest.raises(ValueError, match="不能为负数"):
+        reciprocal_rank_fusion([["a"]], k=-1)
+    deduped = reciprocal_rank_fusion([["a", "a", "b"]], k=60)
+    assert abs(deduped["a"] - (1.0 / 61)) < 1e-12
+    assert abs(deduped["b"] - (1.0 / 62)) < 1e-12
+
+    # 2. 概念触发词含点号时的左边界与大小写不敏感匹配
+    pat = _build_concept_pattern(["C.C.", "ZERO"])
+    assert pat.search("是C.C.登场") is not None
+    assert pat.search("c.c.") is not None
+    assert pat.search("abc.c.") is None
+    assert pat.search("zero") is not None
+    assert pat.search("nonzero") is None
+
+    # 3. LocalSemanticEmbedder 维度校验
+    with pytest.raises(ValueError, match="正整数"):
+        LocalSemanticEmbedder(dim=0)
+
+    # 4. OpenAICompatibleEmbedder 拦截 SSRF/凭据 URL 及畸形/错位/NaN 响应
+    for bad_url in (
+        "file:///etc/passwd",
+        "https://user:pass@api.example.invalid/v1",
+        "http://169.254.169.254/latest/meta-data",
+    ):
+        emb = OpenAICompatibleEmbedder(api_base=bad_url, api_key="k", model="m")
+        emb.embed("hello")
+        assert emb.using_fallback is True
+
+    bad_payloads = [
+        {"data": [{"index": 0, "embedding": [1.0, 0.0]}, {"index": 0, "embedding": [0.0, 1.0]}]},  # 重复索引
+        {"data": [{"index": 0, "embedding": [1.0, 0.0]}, {"index": 1, "embedding": [1.0, 0.0, 0.0]}]},  # 维度不一致
+        {"data": [{"index": 0, "embedding": [float("nan"), 0.0]}, {"index": 1, "embedding": [1.0, 0.0]}]},  # NaN
+    ]
+    for payload in bad_payloads:
+        def _make_bad_client(p=payload):
+            return httpx.Client(
+                transport=httpx.MockTransport(lambda _r, _p=p: httpx.Response(200, json=_p))
+            )
+
+        emb = OpenAICompatibleEmbedder(
+            api_base="https://api.example.invalid/v1",
+            api_key="k",
+            model="m",
+            client_factory=_make_bad_client,
+        )
+        vecs = emb.embed_batch(["t1", "t2"])
+        assert emb.using_fallback is True
+        assert len(vecs) == 2

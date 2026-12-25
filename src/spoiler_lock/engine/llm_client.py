@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import math
+import os
+import ipaddress
 from typing import Callable
 from urllib.parse import urlparse
 
@@ -28,6 +33,72 @@ def is_local_api_base(api_base: str) -> bool:
     }
 
 
+def _is_forbidden_ip_literal(hostname: str) -> bool:
+    """拦截非回环的私网、链路本地、云元数据、未指定及保留 IP 字面量（防 SSRF）。"""
+    host = (hostname or "").strip().strip("[]").lower()
+    if not host:
+        return True
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback:
+        return False
+    return (
+        ip.is_private
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _allow_private_llm_url() -> bool:
+    return os.getenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", "").strip().lower() in {"1", "true", "yes"}
+
+
+def _origin_tuple(api_base: str) -> tuple[str, str, int | None] | None:
+    """提取 API 基址的同源三元组 (scheme, hostname, port)，用于防止跨源密钥泄漏。"""
+    try:
+        parsed = urlparse((api_base or "").strip())
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return None
+    default_port = 443 if parsed.scheme == "https" else 80
+    return (parsed.scheme.lower(), parsed.hostname.lower(), parsed.port or default_port)
+
+
+def _parse_retry_after(header_value: str | None) -> float | None:
+    """解析 RFC 9110 Retry-After 头（支持秒数与 HTTP-date），钳位至 [0, 5.0] 秒。"""
+    if header_value is None:
+        return None
+    raw = header_value.strip()
+    if not raw:
+        return None
+    try:
+        parsed_delay = float(raw)
+        if math.isfinite(parsed_delay) and parsed_delay >= 0:
+            return min(parsed_delay, 5.0)
+        return None
+    except ValueError:
+        pass
+    try:
+        target = parsedate_to_datetime(raw)
+        if target.tzinfo is None:
+            target = target.replace(tzinfo=timezone.utc)
+        delta = (target - datetime.now(timezone.utc)).total_seconds()
+        if math.isfinite(delta):
+            return min(max(0.0, delta), 5.0)
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
 class LLMClient:
     """统一的大模型调用封装（OpenAI 兼容连接池 + 瞬态重试 + 离线演示 Mock）。"""
 
@@ -51,10 +122,16 @@ class LLMClient:
         loop = asyncio.get_running_loop()
         if self._client is not None and not self._client.is_closed and self._client_loop is loop:
             return self._client
+        # 旧客户端若绑定已失效或不同的事件循环，主动释放引用避免泄漏
+        old_client = self._client
+        old_loop = self._client_loop
+        if old_client is not None and not old_client.is_closed and old_loop is loop:
+            loop.create_task(old_client.aclose())
+        timeout = max(1.0, float(self.settings.request_timeout))
         client = (
             self._client_factory()
             if self._client_factory is not None
-            else httpx.AsyncClient(timeout=self.settings.request_timeout)
+            else httpx.AsyncClient(timeout=timeout, follow_redirects=False)
         )
         self._client = client
         self._client_loop = loop
@@ -78,12 +155,23 @@ class LLMClient:
     def _resolve_runtime(
         self, runtime_llm: RuntimeLLMConfig | None
     ) -> tuple[str, str, str, str]:
-        """解析生效的调用配置：(mode, api_base, api_key, model)。"""
+        """解析生效的调用配置：(mode, api_base, api_key, model)。
+
+        仅当运行时未覆盖 api_base 或与服务端默认地址同源时才回退服务端密钥，
+        防止客户端传入第三方/本地地址并留空密钥时导致服务端 API Key 跨源泄漏。
+        """
         if runtime_llm is not None:
+            override_base = (runtime_llm.api_base or "").strip()
+            effective_base = override_base or self.settings.api_base
+            same_origin = (
+                not override_base
+                or _origin_tuple(override_base) == _origin_tuple(self.settings.api_base)
+            )
+            effective_key = runtime_llm.api_key or (self.settings.api_key if same_origin else "")
             return (
                 runtime_llm.mode,
-                runtime_llm.api_base or self.settings.api_base,
-                runtime_llm.api_key or self.settings.api_key,
+                effective_base,
+                effective_key,
                 runtime_llm.model or self.settings.model,
             )
         return (
@@ -153,10 +241,18 @@ class LLMClient:
     ) -> str:
         """通过持久化 httpx 连接池调用 OpenAI Chat Completions 兼容端点（带有限瞬态重试）。"""
         base = (api_base or self.settings.api_base).strip().rstrip("/")
-        parsed = urlparse(base)
+        try:
+            parsed = urlparse(base)
+        except ValueError as exc:
+            raise ValueError("无效的 LLM API 地址") from exc
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("无效的 LLM API 地址")
-        key = api_key if api_key is not None else self.settings.api_key
+        if parsed.username or parsed.password:
+            raise ValueError("LLM API 地址不允许包含凭据")
+        is_default_origin = _origin_tuple(base) == _origin_tuple(self.settings.api_base)
+        if not is_default_origin and not _allow_private_llm_url() and _is_forbidden_ip_literal(parsed.hostname):
+            raise ValueError("已拒绝访问私网或链路本地 LLM API 地址")
+        key = (api_key if api_key is not None else self.settings.api_key).strip()
         mdl = model or self.settings.model
         url = f"{base}/chat/completions"
         headers = {
@@ -176,29 +272,39 @@ class LLMClient:
             try:
                 resp = await client.post(url, headers=headers, json=payload)
                 if resp.status_code in _RETRYABLE_STATUS_CODES and attempt < self._max_retries:
-                    delay = self._retry_backoff_sec * (attempt + 1)
-                    if resp.status_code == 429:
-                        retry_after = resp.headers.get("Retry-After")
-                        if retry_after is not None:
-                            try:
-                                parsed_delay = float(retry_after)
-                                if parsed_delay >= 0:
-                                    delay = min(parsed_delay, 5.0)
-                            except ValueError:
-                                pass
+                    delay = min(self._retry_backoff_sec * (attempt + 1), 5.0)
+                    if resp.status_code in {429, 503}:
+                        parsed_delay = _parse_retry_after(resp.headers.get("Retry-After"))
+                        if parsed_delay is not None:
+                            delay = parsed_delay
                     await asyncio.sleep(delay)
                     continue
                 resp.raise_for_status()
-                data = resp.json()
+                try:
+                    data = resp.json()
+                except ValueError as exc:
+                    raise RuntimeError("模型响应不是有效的 JSON") from exc
+                if not isinstance(data, dict):
+                    raise RuntimeError("模型响应格式异常")
                 choices = data.get("choices") or []
-                if not choices:
-                    raise RuntimeError("模型响应缺少 choices")
-                content = (choices[0].get("message") or {}).get("content") or ""
+                if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                    raise RuntimeError("模型响应缺少有效 choices")
+                message = choices[0].get("message")
+                content = (message.get("content") if isinstance(message, dict) else None)
+                if content is None:
+                    return ""
+                if isinstance(content, list):
+                    parts = [
+                        str(item.get("text", ""))
+                        for item in content
+                        if isinstance(item, dict) and item.get("type") in {None, "text"}
+                    ]
+                    return "".join(parts).strip()
                 return str(content).strip()
-            except (httpx.TimeoutException, httpx.ConnectError, httpx.RemoteProtocolError):
+            except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError):
                 if attempt >= self._max_retries:
                     raise
-                await asyncio.sleep(self._retry_backoff_sec * (attempt + 1))
+                await asyncio.sleep(min(self._retry_backoff_sec * (attempt + 1), 5.0))
         raise RuntimeError("模型请求重试耗尽")
 
     def _generate_grounded_mock(

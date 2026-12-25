@@ -8,11 +8,13 @@
   const stamp = snapshot => `${new Date(snapshot.at).toLocaleString("zh-CN")} · ${snapshot.items.length} 部`;
   const command = (mode,params) => commit({type:"transfer",mode,...params});
   const exporting = mode => mode === "save" || mode === "exportFile";
-  let pending = null, preview = null, saving = false;
+  let pending = null, pendingKey = "", preview = null, saving = false, epoch = 0;
 
   function reset() {
+    epoch++;
     pending?.abort();
     pending = preview = null;
+    pendingKey = "";
     $("syncPreview").hidden = $("cancelTransfer").hidden = true;
     all.checked = all.indeterminate = false;
     all.disabled = apply.disabled = true;
@@ -27,17 +29,22 @@
     apply.disabled = value || !preview;
   }
   function recount() {
+    if (!preview) return;
     const chosen = preview.lines.filter(x => x.box.checked);
     const group = preview.lines.filter(x => x.kind === "new" || x.kind === "send");
     const count = group.filter(x => x.box.checked).length;
-    all.disabled = !group.length;
-    all.checked = !!count && count === group.length;
+    const send = exporting(preview.mode);
+    const full = !send && preview.room <= 0;
+    all.disabled = !group.length || full;
+    all.checked = !!count && count === group.length && !full;
     all.indeterminate = !!count && count < group.length;
-    const limit = !exporting(preview.mode) && count > preview.room;
-    $("transferCount").textContent = `已选 ${chosen.length} 部`+(limit ? ` · 只能再加 ${preview.room} 部` : "");
+    const limit = !send && count > preview.room;
+    const suffix = limit ? ` · 只能再加 ${preview.room} 部` : (full && group.length ? " · 片单已满（上限 100 部）" : "");
+    $("transferCount").textContent = `已选 ${chosen.length} 部`+suffix;
     apply.disabled = !chosen.length || limit || saving;
   }
   all.onchange = () => {
+    if (!preview) return;
     let room = exporting(preview.mode) ? 100 : preview.room;
     for (const {kind,box} of preview.lines)
       if (kind === "new" || kind === "send") box.checked = all.checked && room-- > 0;
@@ -64,7 +71,7 @@
     const send = exporting(mode);
     const lines = send ? T.outgoing(state).map(x => ({...x,kind:"send"})) :
       T.preview(state,page ? page.items : T.fromSnapshot(snapshot,lookupIndex));
-    const room = 100-state.watchList.length;
+    const room = Math.max(0,100-state.watchList.length);
     preview = {mode,lines,room,snapshot,page};
     $("syncPreview").hidden = false;
     $("transferTitle").textContent = mode === "exportFile" ? "导出精简片单" :
@@ -84,85 +91,118 @@
     if (page) {
       $("collectionPrev").disabled = !page.offset;
       $("collectionNext").disabled = page.next === null;
-      $("collectionPage").textContent = `${page.end > page.offset ? page.offset+1 : 0}–${page.end} / ${page.total}`;
+      $("collectionPage").textContent = page.end > page.offset
+        ? `${page.offset+1}–${page.end} / ${page.total}`
+        : (page.offset > 0 ? `本页无条目（共 ${page.total} 部）` : `0–0 / ${page.total}`);
     }
     recount();
   }
   async function local(mode,file=null) {
     if (saving) return;
     reset();
+    const ticket = epoch;
     busy(true);
     try {
+      if (mode === "importFile" && !file) throw Error("请选择片单同步导出的精简文件");
       if (file && file.size > T.maxFile) throw Error("请选择片单同步导出的精简文件（上限 8 KiB）");
       const load = mode === "importFile" ? file.text().then(text => ({snapshot:T.parseFile(text)})) :
         mode === "exportFile" ? {snapshot:null} : command("read");
       const [{snapshot},state] = await Promise.all([load,storage(),catalogReady]);
-      if ($("syncView").hidden) return;
+      if (ticket !== epoch || $("syncView").hidden) return;
       if (snapshot === null && !exporting(mode)) return message("此浏览器还没有可读取的快照。");
       if (mode === "remove") {
         if (confirm("从浏览器同步存储中清除片单快照？已导入的本机记录会保留。")) {
           await command(mode,{snapshot});
-          message("已清除浏览器快照。");
+          if (ticket === epoch && !$("syncView").hidden) message("已清除浏览器快照。");
         }
       } else {
         if (snapshot !== null) T.validate(snapshot);
         render(state,mode,snapshot);
       }
-    } catch (err) { message(err.message,true); }
-    finally { busy(false); if (preview) recount(); }
+    } catch (err) {
+      if (ticket === epoch && !$("syncView").hidden) message(err.message,true);
+    } finally { busy(false); if (preview) recount(); }
   }
   async function collection(offset) {
     if (saving) return;
     const username = $("collectionUser").value.trim(), type = Number($("collectionType").value);
+    const reqKey = `${username}\0${type}\0${offset}`;
+    // 防止在途同一查询被连击重复提交而触发远端限流。
+    if (pending && pendingKey === reqKey) return;
     if (preview?.lines.some(x => x.box.checked) && !confirm("重新读取会清除本页尚未导入的选择，继续？")) return;
     reset();
+    const ticket = epoch;
     const task = pending = new AbortController();
+    pendingKey = reqKey;
     $("cancelTransfer").hidden = false;
     message("正在读取公开收藏…");
     let timer;
     try {
       AnimeCatalog.collectionPath(username,type,offset);
       const granted = await chrome.permissions.request({origins:[AnimeCatalog.origin+"/*"]});
-      if (pending !== task) return;
+      if (pending !== task || ticket !== epoch) return;
       if (!granted) return message("未获联网权限，本机片单保持不变。");
       await catalogReady;
-      if (pending !== task) return;
+      if (pending !== task || ticket !== epoch) return;
       timer = setTimeout(() => task.abort(),15000);
       const page = await AnimeCatalog.collections(username,type,offset,lookupIndex,task.signal);
       const state = await storage();
-      if (pending !== task) return;
+      if (pending !== task || ticket !== epoch || $("syncView").hidden) return;
       message(page.total ? "" : "没有查到公开动画收藏，可核对用户名和筛选。");
       render(state,"collection",null,page);
     } catch (err) {
-      if (pending === task) message(task.signal.aborted ? "读取超时，请稍后再试。" : err.message,true);
+      if (pending === task && ticket === epoch) {
+        const text = task.signal.aborted ? "读取超时，请稍后再试。" :
+          (err?.name === "TypeError" ? "无法连接 Bangumi，请检查网络后重试。" : err.message);
+        message(text,true);
+      }
     } finally {
       clearTimeout(timer);
-      if (pending === task) { pending = null; $("cancelTransfer").hidden = true; }
+      if (pending === task) { pending = null; pendingKey = ""; $("cancelTransfer").hidden = true; }
     }
   }
   apply.onclick = async () => {
     if (saving || !preview) return;
     const {mode,snapshot,lines,page} = preview;
     const selected = lines.filter(x => x.box.checked).map(({item,source,before}) => ({item,source,before}));
+    if (!selected.length) return;
     if (mode === "save" && !confirm(`将 ${selected.length} 部作品的编号、状态、集号和总集数写入浏览器同步存储，替换原快照。启用同步后数据可发送到浏览器服务。继续？`)) return;
+    const ticket = epoch;
     busy(true);
     try {
       const result = await command(mode,{snapshot,selected});
+      const stillVisible = ticket === epoch && !$("syncView").hidden;
       reset();
+      const postTicket = epoch;
       if (mode === "exportFile") {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(result.snapshot)],{type:"application/json"}));
+        setTimeout(() => URL.revokeObjectURL(url),10000);
         const link = node("a");
-        link.href = URL.createObjectURL(new Blob([JSON.stringify(result.snapshot)],{type:"application/json"}));
+        link.href = url;
         link.download = "spoilerlock-list.private.json";
+        document.body.appendChild(link);
         link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href),10000);
-        message("已请求下载精简片单。请在另一台设备上选择精简文件并确认导入。");
-      } else if (mode === "save") message(`已写入 ${result.count} 部。跨设备送达取决于浏览器同步设置。`);
-      else {
-        message(`已新增 ${result.added} 部，更新 ${result.updated} 条导入参考。本机播放进度保持不变。`);
-        if (page && !$("syncView").hidden) render(await storage(),mode,null,page);
+        link.remove();
+        if (stillVisible) message("已请求下载精简片单。请在另一台设备上选择精简文件并确认导入。");
+      } else if (mode === "save") {
+        if (stillVisible) message(`已写入 ${result.count} 部。跨设备送达取决于浏览器同步设置。`);
+      } else if (stillVisible) {
+        const summary = `已新增 ${result.added} 部，更新 ${result.updated} 条导入参考。本机播放进度保持不变。`;
+        message(summary);
+        if (page) {
+          const fresh = await storage();
+          // 若等待读取期间用户切换视图或发起了新操作，不再回写旧预览。
+          if (postTicket === epoch && !$("syncView").hidden) {
+            render(fresh,mode,null,page);
+            message(summary);
+          }
+        }
       }
-    } catch (err) { reset(); message(err.message,true); }
-    finally { busy(false); if (preview) recount(); }
+    } catch (err) {
+      const stillVisible = ticket === epoch && !$("syncView").hidden;
+      reset();
+      if (stillVisible) message(err.message,true);
+    } finally { busy(false); if (preview) recount(); }
   };
   $("previewSave").onclick = () => local("save");
   $("previewRead").onclick = () => local("import");
@@ -170,14 +210,14 @@
   $("exportLite").onclick = () => local("exportFile");
   $("importLite").onclick = () => $("liteFile").click();
   $("liteFile").onchange = event => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
     event.target.value = "";
     if (file) local("importFile",file);
   };
   $("collectionForm").onsubmit = event => { event.preventDefault(); collection(0); };
   $("collectionForm").oninput = $("cancelTransfer").onclick = $("discardTransfer").onclick = reset;
-  $("collectionPrev").onclick = () => collection(Math.max(0,preview.page.offset-50));
-  $("collectionNext").onclick = () => collection(preview.page.next);
+  $("collectionPrev").onclick = () => { if (preview?.page?.offset > 0) collection(Math.max(0,preview.page.offset-50)); };
+  $("collectionNext").onclick = () => { if (preview?.page && preview.page.next !== null) collection(preview.page.next); };
   window.addEventListener("hashchange",() => {
     if ($("syncView").hidden) { reset(); $("collectionUser").value = ""; }
   });

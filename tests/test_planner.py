@@ -216,5 +216,69 @@ def test_export_ics_unit():
     assert.ok(ics.includes('TRIGGER:-PT10M\r\n'));
     assert.ok(!ics.includes('已完结番'));
     assert.ok(!ics.includes('搁置中'));
+
+    // RFC 5545 边界：控制字符、裸 \r、超长中文行折行（<= 75 UTF-8 字节且不截断多字节字符）与畸形排期过滤
+    const longTitle = '超长中文标题测试\\n含换行\r与裸回车\x07控制符,逗号;分号' + '星之海的彼端远行记'.repeat(6) + '🔥';
+    const edgeRows = [
+      null,
+      { key: 'long:1', title: longTitle, total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'bad:time1', title: '非法时间1', total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'bad:time2', title: '非法时间2', total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'bad:days', title: '非法星期', total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'bad:lead', title: '非法提醒', total: 12, episodes: [{ number: 1, done: false }] },
+    ];
+    const edgePlans = {
+      'long:1': { days: [1, 1.5, '', null, 5], time: '23:50', notify: true, lead: 15 },
+      'bad:time1': { days: [1], time: '12:', notify: false, lead: 0 },
+      'bad:time2': { days: [1], time: '25:99', notify: false, lead: 0 },
+      'bad:days': { days: [1.5, '', null], time: '20:00', notify: false, lead: 0 },
+      'bad:lead': { days: [2], time: '21:00', notify: true, lead: 10.5 },
+    };
+    const edgeIcs = P.exportIcs(edgeRows, edgePlans, {}, new Date('invalid'));
+    assert.ok(!edgeIcs.includes('NaN'), '无效 now 不应生成 NaN 时间戳');
+    assert.ok(!edgeIcs.includes('非法时间1'));
+    assert.ok(!edgeIcs.includes('非法时间2'));
+    assert.ok(!edgeIcs.includes('非法星期'));
+    assert.ok(edgeIcs.includes('非法提醒'), '有效排期仅 lead 非法时应保留事件并跳过 VALARM');
+    assert.ok(!edgeIcs.includes('TRIGGER:-PT10.5M'));
+    assert.ok(edgeIcs.includes('RRULE:FREQ=WEEKLY;BYDAY=MO,FR\r\n'));
+    assert.ok(edgeIcs.includes('DTEND:') && !edgeIcs.includes('\x07'));
+    for (const rawLine of edgeIcs.split('\r\n')) {
+      assert.ok(Buffer.byteLength(rawLine, 'utf8') <= 75, 'ICS 单行不得超过 75 UTF-8 字节: ' + rawLine);
+      assert.ok(!rawLine.includes('\r') && !rawLine.includes('\n'), '单行内不得包含裸 CR/LF');
+    }
+    const unfolded = edgeIcs.replace(/\r\n /g, '');
+    assert.ok(unfolded.includes('\\\\n含换行\\n与裸回车控制符\\,逗号\\;分号'), '折行展开后转义内容应完整无损');
+    assert.ok(!/(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF])/.test(edgeIcs));
+    assert.ok(unfolded.includes('🔥'));
+
+    // summary() 应忽略 NaN / Infinity / 负数 / 字符串时长，防止统计被污染
+    const todayKey = P.dateKey(now);
+    const badActivity = {
+      [todayKey]: { k1: 120000, k2: NaN, k3: -5000, bad: '1000', inf: Infinity },
+    };
+    const safeSummary = P.summary(
+      [...rows, { key: 'bad', title: 'B', total: 1, episodes: [] }, { key: 'inf', title: 'I', total: 1, episodes: [] }],
+      badActivity,
+      now,
+      7,
+    );
+    assert.equal(safeSummary.total, 120000);
+    assert.equal(safeSummary.active, 1);
+    assert.equal(safeSummary.ranking.length, 1);
+
+    // calendar() 同日参考日期应保持原有输入顺序（避免破坏既有看板排序契约）
+    const calRows = [
+      { key: 'a', title: '乙番', total: 12, episodes: [{ number: 1, done: false }] },
+      { key: 'b', title: '甲番', total: 12, episodes: [{ number: 1, done: false }] },
+    ];
+    const calSources = {
+      a: { dates: [{ day: '2026-12-18', ep: 2, sort: 2 }] },
+      b: { dates: [{ day: '2026-12-18', ep: 1, sort: 1 }] },
+    };
+    const calList = P.calendar(calRows, {}, calSources, now, 7);
+    assert.equal(calList.length, 2);
+    assert.equal(calList[0].row.key, 'a');
+    assert.equal(calList[1].row.key, 'b');
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)

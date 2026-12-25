@@ -1,57 +1,125 @@
 "use strict";
 
 // Retry only the failed build, without sending different files under an old job ID.
-let activeJob;
+let activeJob, pollRevision = 0, pollAbort = null;
+const cancelJobBtn = el("button", "取消构建");
+cancelJobBtn.id = "cancelJob";
+cancelJobBtn.type = "button";
+cancelJobBtn.hidden = true;
+$("discardJob").after(" ", cancelJobBtn);
+
+cancelJobBtn.onclick = async () => {
+  if (!activeJob) return;
+  const id = activeJob;
+  cancelJobBtn.disabled = true;
+  $("jobStatus").textContent = "正在取消构建…";
+  try {
+    await api("jobs/" + id + "/cancel", {});
+  } catch (e) {
+    if (!e.message.includes("404")) notice(e.message);
+  } finally {
+    cancelJobBtn.disabled = false;
+  }
+};
+
+function sleepAbortable(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
+    const id = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(id);
+      reject(new DOMException("Aborted", "AbortError"));
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 async function pollJob(id) {
+  const rev = ++pollRevision;
+  if (pollAbort) pollAbort.abort();
+  const controller = pollAbort = new AbortController();
   activeJob = id;
   try { sessionStorage.setItem("studio-job", id); } catch {}
   $("job").hidden = false;
   $("retryJob").hidden = $("discardJob").hidden = true;
+  cancelJobBtn.hidden = false;
   $("jobStatus").textContent = "等待构建…";
-  for (;;) {
-    let job;
-    try { job = await api("jobs/" + id); }
-    catch (error) {
-      $("jobStatus").textContent = "无法读取构建任务，请刷新重试或清除任务。";
-      $("discardJob").hidden = false;
-      throw error;
+  try {
+    for (;;) {
+      let job;
+      try { job = await api("jobs/" + id, undefined, { signal: controller.signal }); }
+      catch (error) {
+        if (rev !== pollRevision || error.name === "AbortError") return;
+        cancelJobBtn.hidden = true;
+        $("jobStatus").textContent = "无法读取构建任务，请刷新重试或清除任务。";
+        $("discardJob").hidden = false;
+        throw error;
+      }
+      if (rev !== pollRevision) return;
+      if (job.state === "queued") $("jobStatus").textContent = "排队等待构建…";
+      else $("jobStatus").textContent = job.total ? "AI 提取　" + job.done + " / " + job.total + " 个片段" : "正在准备字幕…";
+      if (job.state === "failed") {
+        cancelJobBtn.hidden = true;
+        $("jobStatus").textContent = job.error === "任务已取消"
+          ? "构建已取消，继续将复用原文件与已完成片段。"
+          : "上次构建失败，继续将复用原文件与已完成片段。";
+        $("retryJob").hidden = $("discardJob").hidden = false;
+        throw Error(job.error || "提取失败，请核对模型配置及字幕");
+      }
+      if (job.state === "done") {
+        cancelJobBtn.hidden = true;
+        if (!job.result?.input) {
+          $("jobStatus").textContent = "构建结果不完整，请清除后重新构建。";
+          $("discardJob").hidden = false;
+          throw Error("构建结果不完整，请重新构建。");
+        }
+        $("job").hidden = true;
+        resetJob();
+        const data = job.result.input;
+        files.clear();
+        for (const [name, text] of Object.entries(data.files)) files.set(name,text);
+        $("title").value = data.title;
+        $("slug").value = data.pack_id;
+        $("hints").value = (data.character_hints || []).join("，");
+        $("create").elements.mode.value = data.mode;
+        $("fallback").checked = !!data.allow_fallback;
+        delete job.result.input;
+        listFiles(); privacy(); openReview(job.result);
+        fetch("/api/studio/jobs/" + id, {method:"DELETE"}).catch(() => {});
+        return;
+      }
+      await sleepAbortable(500, controller.signal);
     }
-    $("jobStatus").textContent = job.total ? "AI 提取　" + job.done + " / " + job.total + " 个片段" : "正在准备字幕…";
-    if (job.state === "failed") {
-      $("jobStatus").textContent = "上次构建失败，继续将复用原文件与已完成片段。";
-      $("retryJob").hidden = $("discardJob").hidden = false;
-      throw Error(job.error);
-    }
-    if (job.state === "done") {
-      $("job").hidden = true;
-      resetJob();
-      const data = job.result.input;
-      files.clear();
-      for (const [name, text] of Object.entries(data.files)) files.set(name,text);
-      $("title").value = data.title;
-      $("slug").value = data.pack_id;
-      $("hints").value = data.character_hints.join("，");
-      $("create").elements.mode.value = data.mode;
-      $("fallback").checked = data.allow_fallback;
-      delete job.result.input;
-      listFiles(); privacy(); openReview(job.result);
-      fetch("/api/studio/jobs/" + id, {method:"DELETE"}).catch(() => {});
-      return;
-    }
-    await new Promise(resolve => setTimeout(resolve, 500));
+  } finally {
+    if (pollAbort === controller) pollAbort = null;
   }
 }
-$("retryJob").onclick = () => run($("retryJob"),"续跑中…", async () => {
-  await api("jobs/" + activeJob + "/retry", {});
-  await pollJob(activeJob);
-});
-$("discardJob").onclick = () => run($("discardJob"),"清除中…",async () => {
-  const res = await fetch("/api/studio/jobs/" + activeJob,{method:"DELETE"});
-  if (!res.ok && res.status !== 404) throw Error("清除失败");
-  $("job").hidden = true;
-  resetJob();
-});
+$("retryJob").onclick = () => {
+  if (!activeJob) return;
+  run($("retryJob"),"续跑中…", async () => {
+    await api("jobs/" + activeJob + "/retry", {});
+    await pollJob(activeJob);
+  });
+};
+$("discardJob").onclick = () => {
+  if (!activeJob) { $("job").hidden = true; return; }
+  run($("discardJob"),"清除中…",async () => {
+    const id = activeJob;
+    if (pollAbort) pollAbort.abort();
+    const res = await fetch("/api/studio/jobs/" + id,{method:"DELETE"});
+    if (!res.ok && res.status !== 404) throw Error("清除失败");
+    cancelJobBtn.hidden = true;
+    $("job").hidden = true;
+    resetJob();
+  });
+};
 function resetJob() {
+  pollRevision++;
+  if (pollAbort) { pollAbort.abort(); pollAbort = null; }
+  cancelJobBtn.hidden = true;
   activeJob = null;
   try { sessionStorage.removeItem("studio-job"); } catch {}
 }
@@ -73,12 +141,41 @@ function setView(name) {
 for (const tab of $("tabs").children) tab.onclick = () => setView(tab.dataset.view);
 
 const payload = draft => ({pack:draft,files:Object.fromEntries(files),approved:[...approved]});
+let reportRevision = 0;
+function diffListCount(before, after) {
+  const hasId = (before || []).concat(after || []).some(r => r && r.id != null);
+  if (hasId) {
+    const entries = list => new Map((list || []).map((r,i) => [r.id ?? i, JSON.stringify(r)]));
+    const a = entries(before), b = entries(after);
+    return [...new Set([...a.keys(),...b.keys()])].filter(k => a.get(k) !== b.get(k)).length;
+  }
+  // 无 ID 列表（如 spoiler_lexicon）按多重集计数，避免增删首条导致下标全量偏移
+  const counts = new Map();
+  for (const r of before || []) {
+    const k = JSON.stringify(r);
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  let added = 0;
+  for (const r of after || []) {
+    const k = JSON.stringify(r);
+    const n = counts.get(k) || 0;
+    if (n > 0) counts.set(k, n - 1);
+    else added++;
+  }
+  let removed = 0;
+  for (const n of counts.values()) removed += n;
+  return Math.max(added, removed);
+}
 async function report() {
+  if (!pack) return;
+  const rev = ++reportRevision;
+  const snapshotPack = pack;
   $("metrics").replaceChildren();
   $("verdict").textContent = "正在复核原字幕…";
   $("delta").textContent = "";
   try {
-    const m = await api("check",payload(pack));
+    const m = await api("check",payload(snapshotPack));
+    if (rev !== reportRevision) return;
     for (const [label,value] of [["已审事实",m.approved+" / "+m.facts],["带时间轴",m.timed+" / "+m.facts],
       ["引用字幕",m.cited+" / "+m.total],["剧情事件",m.events]]) {
       const item = el("div");
@@ -86,22 +183,33 @@ async function report() {
       $("metrics").append(item);
     }
     $("verdict").textContent = "证据和结构校验通过。" + (m.approved < m.facts ? "仍有事实待审。" : "可导出知识包。");
-  } catch(e) { $("verdict").textContent = e.message; }
-  const saved = await draftStore("get",null,pack.pack_id).catch(() => null);
+  } catch(e) {
+    if (rev !== reportRevision) return;
+    $("verdict").textContent = e.message;
+  }
+  const saved = await draftStore("get",null,snapshotPack.pack_id).catch(() => null);
+  if (rev !== reportRevision) return;
   if (!saved) { $("delta").textContent = "保存本地草稿后，可在这里对比修改。"; return; }
   const changes = [];
   for (const [key,label] of Object.entries({facts:"事实",entities:"人物",edges:"关系",events:"事件",
     spoiler_lexicon:"词条",foreshadowings:"伏笔"})) {
-    const entries = list => new Map((list || []).map((r,i) => [r.id ?? i,JSON.stringify(r)]));
-    const a = entries(saved.pack[key]), b = entries(pack[key]);
-    const count = [...new Set([...a.keys(),...b.keys()])].filter(k => a.get(k) !== b.get(k)).length;
+    const count = diffListCount(saved.pack[key], snapshotPack[key]);
     if (count) changes.push(label+" "+count+" 条");
   }
   $("delta").textContent = changes.length ? "较上次保存有变动的条目　"+changes.join(" · ") : "与已保存的知识包一致。";
 }
 
-let probeRevision = 0, timer;
+let probeRevision = 0, timer, probeAbort = null, obfuscateAbort = null;
+function resetSimulator() {
+  probeRevision++;
+  obfuscateRevision++;
+  reportRevision++;
+  clearTimeout(timer);
+  if (probeAbort) { probeAbort.abort(); probeAbort = null; }
+  if (obfuscateAbort) { obfuscateAbort.abort(); obfuscateAbort = null; }
+}
 function initSimulator() {
+  if (!pack || !current) return;
   $("probeEp").replaceChildren(...Object.keys(coverage).map(ep => new Option("第 "+ep+" 集",ep)));
   $("examples").hidden = !pack.events.length;
   $("examples").replaceChildren(new Option("选择事件，跳到揭晓前 1 毫秒",""),
@@ -112,6 +220,7 @@ function initSimulator() {
   simulate();
 }
 $("examples").onchange = () => {
+  if (!pack) return;
   const event = pack.events.find(e => e.id === $("examples").value);
   if (!event) return;
   $("probe").value = event.groups.map(g => g[0]).join(" ");
@@ -121,16 +230,19 @@ $("examples").onchange = () => {
   simulate();
 };
 function simulate() {
+  if (!pack) return;
   const revision = ++probeRevision;
   clearTimeout(timer);
+  if (probeAbort) { probeAbort.abort(); probeAbort = null; }
   const ep = Number($("probeEp").value), end = $("probeEnd").checked;
   const ms = Math.round($("probeSec").valueAsNumber * 1000);
   $("scrub").disabled = $("probeSec").disabled = end;
   let max = 1000;
   for (const f of [...pack.facts,...pack.events,...pack.spoiler_lexicon,...pack.entities])
     if (f.revealed_at_ep === ep) max = Math.max(max,f.revealed_at_ms || 0);
-  $("scrub").max = max + 1000;
-  $("scrub").value = ms;
+  const validMs = !end && Number.isFinite(ms) ? Math.min(2147483647, Math.max(0, ms)) : 0;
+  $("scrub").max = Math.max(max + 1000, validMs);
+  if (!end && Number.isFinite(ms)) $("scrub").value = validMs;
   const text = $("probe").value.trim();
   $("outcome").className = "";
   if (!text) { $("outcome").textContent = "输入弹幕后拖动时间轴查看判定。"; return; }
@@ -139,12 +251,17 @@ function simulate() {
   }
   $("outcome").textContent = "判定中…";
   timer = setTimeout(async () => {
+    const controller = probeAbort = new AbortController();
     try {
-      const d = await api("simulate",{pack,text,episode:ep,enable_semantic:$("probeSemantic").checked,position_ms:end ? null : ms});
+      const d = await api("simulate",{pack,text,episode:ep,enable_semantic:$("probeSemantic").checked,position_ms:end ? null : ms},{signal:controller.signal});
       if (revision !== probeRevision) return;
       $("outcome").className = d.blocked ? "blocked" : "safe";
       $("outcome").textContent = (d.blocked ? "拦截" : "放行") + "　" + clock(end ? null : ms) + "　" + (d.stage === "L2_SEMANTIC" ? "语义识别 · " : "") + d.reason;
-    } catch(e) { if (revision === probeRevision) $("outcome").textContent = e.message; }
+    } catch(e) {
+      if (revision === probeRevision && e.name !== "AbortError") $("outcome").textContent = e.message;
+    } finally {
+      if (probeAbort === controller) probeAbort = null;
+    }
   },180);
 }
 for (const id of ["probe","probeEp","probeSec","probeEnd","probeSemantic"]) $(id).oninput = simulate;
@@ -169,7 +286,10 @@ function makeObfuscatedVariants(text) {
 
 let obfuscateRevision = 0;
 $("probeObfuscate").onclick = async () => {
+  if (!pack) return;
   const rev = ++obfuscateRevision;
+  if (obfuscateAbort) obfuscateAbort.abort();
+  const controller = obfuscateAbort = new AbortController();
   const raw = $("probe").value.trim();
   const out = $("obfuscateOutcome");
   out.hidden = false;
@@ -184,7 +304,11 @@ $("probeObfuscate").onclick = async () => {
     out.textContent = "请输入有效秒数。";
     return;
   }
-  const variants = makeObfuscatedVariants(raw);
+  const variants = makeObfuscatedVariants(raw).filter(v => v.text !== raw);
+  if (!variants.length) {
+    out.textContent = "当前文本不含可拆分的连续中英文字符，无法生成混淆变体。";
+    return;
+  }
   out.textContent = "正在验证拆字与零宽混淆变体…";
   try {
     const results = await Promise.all(variants.map(async v => ({
@@ -195,7 +319,7 @@ $("probeObfuscate").onclick = async () => {
         episode: ep,
         enable_semantic: $("probeSemantic").checked,
         position_ms: end ? null : ms,
-      }),
+      }, { signal: controller.signal }),
     })));
     if (rev !== obfuscateRevision) return;
     const blocked = results.filter(r => r.res.blocked).length;
@@ -206,7 +330,9 @@ $("probeObfuscate").onclick = async () => {
     const details = results.map(r => `${r.name}→${r.res.blocked ? "已拦截" : "放行"}`).join(" ｜ ");
     out.textContent = `${summary}（${details}）`;
   } catch (e) {
-    if (rev === obfuscateRevision) out.textContent = e.message;
+    if (rev === obfuscateRevision && e.name !== "AbortError") out.textContent = e.message;
+  } finally {
+    if (obfuscateAbort === controller) obfuscateAbort = null;
   }
 };
 
@@ -262,7 +388,7 @@ function editRecord() {
         const line = el("div",null,"part"), text = el("input"), ep = el("input"), ms = el("input"), drop = el("button","移除");
         text.required = ep.required = true;
         text.value = item[prop] || ""; text.placeholder = title;
-        ep.type = ms.type = "number"; ep.min = 1; ms.min = 0;
+        ep.type = ms.type = "number"; ep.min = 1; ep.step = "1"; ms.min = 0; ms.max = 2147483647; ms.step = "1";
         ep.value = item.revealed_at_ep; ms.value = item.revealed_at_ms ?? "";
         ep.title = "集数"; ms.placeholder = "集末"; ms.title = "毫秒";
         drop.type = "button"; drop.onclick = () => line.remove();
@@ -279,12 +405,22 @@ function editRecord() {
     input.name = key; label.append(input);
     input.required = !["optional","optionalEntity","ms","until","cast"].includes(kind);
     if (kind === "citation") {
-      const items = pack.facts.map(f => ({ep:f.revealed_at_ep,ev:f.evidence}));
+      const items = pack.facts.filter(f => f.evidence).map(f => ({ep:f.revealed_at_ep,ev:f.evidence}));
       if (existing && value) items.unshift({ep:row.revealed_at_ep,ev:value});
       items.forEach(({ep,ev},i) => input.add(new Option("EP"+ep+" · "+ev.source+" #"+ev.cue_ids.join(",")+" · "+clock(ev.end_ms),i)));
-      input.selectedIndex = existing ? 0 : pack.facts.indexOf(current);
-      input.onchange = () => root.querySelector("[name=revealed_at_ms]").value = items[input.value].ev.end_ms ?? "";
-      readers.push(() => { row.evidence = items[input.value].ev; row.revealed_at_ep = items[input.value].ep; });
+      const currentIdx = items.findIndex(item => item.ev === current.evidence);
+      input.selectedIndex = existing ? 0 : Math.max(0, currentIdx);
+      input.onchange = () => {
+        const picked = items[input.value];
+        const msInput = root.querySelector("[name=revealed_at_ms]");
+        if (picked && msInput) msInput.value = picked.ev.end_ms ?? "";
+      };
+      readers.push(() => {
+        const picked = items[input.value];
+        if (!picked) return;
+        row.evidence = structuredClone(picked.ev);
+        row.revealed_at_ep = picked.ep;
+      });
       continue;
     }
     if (choice) {
@@ -299,11 +435,16 @@ function editRecord() {
       input.rows = 4; input.placeholder = "信件，来信\n灯塔";
       input.value = (value || []).map(g => g.join("，")).join("\n");
     } else {
-      if (["ms","ep","until"].includes(kind)) { input.type = "number"; input.min = kind === "ms" ? 0 : 1; }
+      if (["ms","ep","until"].includes(kind)) {
+        input.type = "number";
+        input.min = kind === "ms" ? 0 : 1;
+        input.step = "1";
+        if (kind === "ms") input.max = 2147483647;
+      }
       input.value = value ?? "";
     }
     readers.push(() => {
-      if (kind === "groups") row[key] = input.value.trim().split("\n").map(split);
+      if (kind === "groups") row[key] = input.value.trim().split("\n").map(split).filter(g => g.length > 0);
       else if (kind === "cast") row[key] = [...input.selectedOptions].map(o => o.value);
       else if (input.type === "number") row[key] = input.value === "" ? null : +input.value;
       else row[key] = kind === "optionalEntity" ? input.value || null : input.value.trim();
@@ -341,20 +482,30 @@ function editRecord() {
   };
 }
 async function applyRecord(remove) {
+  if (busy || !pack) return;
   const type = $("collection").value, index = Number($("records").value);
   const draft = structuredClone(pack);
-  if (remove) draft[type].splice(index,1);
-  else draft[type][index] = collect();
+  if (remove) {
+    if (!draft[type][index]) return;
+    draft[type].splice(index,1);
+  } else {
+    draft[type][index] = collect();
+  }
+  busy = true;
   $("review").inert = $("restart").disabled = true;
   try {
     await api("check",payload(draft));
     pack = session.pack = draft;
     approved.clear(); dirty = true;
-    indexTerms(); select(pack.facts.find(f => f.id === current.id));
-    records(remove ? 0 : index);
+    indexTerms();
+    select(pack.facts.find(f => f.id === current.id) || pack.facts[0]);
+    records(remove ? Math.max(0, Math.min(index, pack[type].length - 1)) : index);
     $("recordMessage").textContent = "已应用，相关规则可能影响全部事实，请重新审核。";
   } catch(e) { $("recordMessage").textContent = e.message; }
-  finally { $("review").inert = $("restart").disabled = false; }
+  finally {
+    $("review").inert = $("restart").disabled = false;
+    busy = false;
+  }
 }
 $("recordForm").onsubmit = e => { e.preventDefault(); applyRecord(false); };
 $("removeRow").onclick = () => { if (confirm("删除该条目并重新审核？")) applyRecord(true); };

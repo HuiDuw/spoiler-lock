@@ -3,11 +3,13 @@ const transferAccess = chrome.storage.sync?.setAccessLevel?.({accessLevel:"TRUST
   .then(() => true,() => false);
 
 async function transferShelf(action,watchList) {
+  if (!action || typeof action !== "object") return {ok:false};
   const T = ShelfTransfer, sync = chrome.storage.sync, key = T.key;
   const {mode,selected} = action;
   const remote = async () => {
     if (!await transferAccess) throw Error("此浏览器的同步存储不可用，仍可导出本机备份");
-    return (await sync.get(key))[key] ?? null;
+    const data = await sync.get(key);
+    return data && Object.hasOwn(data,key) ? (data[key] ?? null) : null;
   };
   if (mode === "read") return {ok:true,snapshot:await remote()};
   if (!["save","remove","import","collection","exportFile","importFile"].includes(mode)) return {ok:false};
@@ -17,10 +19,14 @@ async function transferShelf(action,watchList) {
     return current;
   };
   if (mode === "remove") {
-    if (await checkSnapshot() !== null) await sync.remove(key);
+    if (await checkSnapshot() !== null) {
+      try { await sync.remove(key); }
+      catch { throw Error("清除同步快照失败，请稍后重试"); }
+    }
     return {ok:true};
   }
-  if (!Array.isArray(selected) || !selected.length || selected.length > (mode === "collection" ? 50 : 100))
+  if (!Array.isArray(selected) || !selected.length || selected.length > (mode === "collection" ? 50 : 100) ||
+      selected.some(row => !row || typeof row !== "object"))
     throw Error("请重新选择要同步的作品");
   const details = await chrome.storage.local.get({watchSources:{},watchStatuses:{},watchNotes:{}});
   const state = {watchList,...details};
@@ -30,7 +36,10 @@ async function transferShelf(action,watchList) {
     if (!await transferAccess) throw Error("此浏览器的同步存储不可用，仍可导出精简片单");
     const bytes = key.length + new TextEncoder().encode(JSON.stringify(snapshot)).length;
     const [used,old] = await Promise.all([sync.getBytesInUse(null),sync.getBytesInUse(key)]);
-    if (bytes > sync.QUOTA_BYTES_PER_ITEM || used-old+bytes > sync.QUOTA_BYTES)
+    const itemQuota = Number.isFinite(sync.QUOTA_BYTES_PER_ITEM) ? sync.QUOTA_BYTES_PER_ITEM : T.maxFile;
+    const totalQuota = Number.isFinite(sync.QUOTA_BYTES) ? sync.QUOTA_BYTES : 102400;
+    const projected = Math.max(0,(Number(used) || 0) - (Number(old) || 0)) + bytes;
+    if (bytes > itemQuota || projected > totalQuota)
       throw Error("同步空间不足，请减少选中的作品或使用本机备份");
     await checkSnapshot();
     try { await sync.set({[key]:snapshot}); }

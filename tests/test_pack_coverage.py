@@ -49,3 +49,17 @@ def test_coverage_matches_all_pack_files_and_cli_outputs():
         assert row["fact_episodes"] == counts[entry["sha256"]] == len(covered)
         missing = {n for start, end in row["missing_fact_ranges"] for n in range(start, end + 1)}
         assert missing == set(range(1, raw["total_episodes"] + 1)) - covered
+
+
+def test_coverage_edge_boundaries():
+    import pytest
+
+    assert missing_ranges(0, set()) == []
+    assert missing_ranges(-3, {1, 2}) == []
+    assert missing_ranges(5, {-2, 0, 2, 6, 99}) == [[1, 1], [3, 5]]
+    assert coverage_totals([(0, 0)]) == {
+        "episodes": 0, "fact_episodes": 0, "percent": 0.0, "packs_with_facts_every_episode": 0,
+    }
+    for bad in [(-1, 0), (5, -1), (5, 6)]:
+        with pytest.raises(ValueError, match="无效的覆盖统计"):
+            coverage_totals([bad])

@@ -83,13 +83,7 @@ class AntiSpoilerQAEngine:
             masked_query = masker.mask(req.query)
             masked_entity_lines = [masker.mask(line) for line in entity_lines]
             masked_facts = [
-                RetrievedFactItem(
-                    id=f.id,
-                    revealed_at_ep=f.revealed_at_ep,
-                    summary=masker.mask(f.summary),
-                    score=f.score,
-                    matched_entities=f.matched_entities,
-                )
+                f.model_copy(update={"summary": masker.mask(f.summary)})
                 for f in facts
             ]
         else:
@@ -126,7 +120,9 @@ class AntiSpoilerQAEngine:
         # 4. 占位符还原
         unmasked_answer = masker.unmask(raw_output) if req.enable_masking else raw_output
 
-        # 5. 生成兜底安全文本（万一护栏触发，确保仍有有价值的无剧透答复）
+        # 5. 预载护栏规则并生成基于当前时间切片的安全兜底文本
+        future_terms = self.store.get_future_spoiler_terms(req.pack_id, safe_ep, req.position_ms)
+        events = self.store.get_events(req.pack_id)
         safe_fallback = self._build_safe_fallback(safe_ep, facts, entity_lines)
 
         # 6. 第三层生成后剧透审计护栏
@@ -137,6 +133,8 @@ class AntiSpoilerQAEngine:
             store=self.store,
             position_ms=req.position_ms,
             safe_fallback_text=safe_fallback,
+            future_terms=future_terms,
+            events=events,
         )
 
         # 观众接口（含 SSE done）不回传审计前原文、命中词或未来集数。
@@ -195,7 +193,7 @@ class AntiSpoilerQAEngine:
             self.answer(protected_req),
         )
 
-        # 用第三层护栏审计裸奔结果（仅检测违规证据，保留原文以暴露其剧透翻车）
+        # 用第三层护栏审计裸奔结果（仅输出脱敏风险类别，避免违规列表二次泄露具体未来词条与集数）
         _, naked_report = self.guardrail.audit(
             answer=naked_answer,
             pack_id=req.pack_id,
@@ -203,13 +201,14 @@ class AntiSpoilerQAEngine:
             store=self.store,
             position_ms=req.position_ms,
         )
+        sanitized_violations = [self._sanitize_violation_label(v) for v in naked_report.violations]
         return ArenaResponse(
             pack_id=req.pack_id,
             episode=safe_ep,
             query=req.query,
             naked_answer=naked_answer,
             naked_leaked=not naked_report.passed,
-            naked_violations=naked_report.violations,
+            naked_violations=sanitized_violations,
             naked_latency_ms=naked_ms,
             protected=protected_resp,
         )
@@ -255,6 +254,23 @@ class AntiSpoilerQAEngine:
 
         yield _fmt("stage", {"stage": "guardrail", "label": "第三层：剧透审计已完成"})
         yield _fmt("done", resp.model_dump())
+
+    @staticmethod
+    def _sanitize_violation_label(raw: str) -> str:
+        """将护栏违规明细脱敏为风险类别标签，保留计数但不泄露未来词条与揭晓集数。"""
+        if "未来词条" in raw:
+            return "检测到未解锁的剧情词条"
+        if "跨实体剧透关联" in raw:
+            return "检测到未解锁的跨实体关联剧透"
+        if "事件共现规则" in raw:
+            return "检测到未解锁的事件共现剧透"
+        if "未来集数预告" in raw:
+            return "检测到未来集数预告表述"
+        if "本版未揭晓信息" in raw:
+            return "命中本版未揭晓信息"
+        if ":" in raw:
+            return raw.split(":", 1)[0].strip()
+        return "检测到未解锁的剧情信息"
 
     @staticmethod
     def _infer_entities_in_fact(fact: RetrievedFactItem, nodes: list) -> list[str]:
@@ -312,7 +328,7 @@ class AntiSpoilerQAEngine:
             future_terms=future_terms,
             events=events,
         )
-        if pre_report.passed or not key_facts:
+        if pre_report.passed:
             return final_summary, pre_report
 
         filtered_facts = [
@@ -371,13 +387,14 @@ class AntiSpoilerQAEngine:
                 )[1].passed:
                     rebuilt.append(fline)
         fallback_text = "\n".join(rebuilt)
+        minimal_safe = f"截至第 {safe_to} 集，当前区间暂无可安全展示的已解锁摘要。"
         return self.guardrail.audit(
             answer=fallback_text,
             pack_id=pack_id,
             episode=safe_to,
             store=self.store,
             position_ms=position_ms,
-            safe_fallback_text=fallback_text,
+            safe_fallback_text=minimal_safe,
             future_terms=future_terms,
             events=events,
         )

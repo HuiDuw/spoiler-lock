@@ -158,14 +158,16 @@ const malformedSamples = [
   Uint8Array.from([0x16, 0x00]),                             // 非法 wireType=6
   Uint8Array.from([0x00, 0x01]),                             // 非法 0 号 tag
   Uint8Array.from([0x0a, 0x02, 0x00, 0x01]),                 // 内层 DanmakuElem 非法 0 号 tag
+  Uint8Array.from([0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02]), // 第 10 字节超出 uint64 上限
+  Uint8Array.from([0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x81, 0x01]), // 11 字节超长 varint
 ];
 for (const sample of malformedSamples) {{
-  assert.throws(() => codec.decodeSegReply(sample), /Unexpected EOF|exceeds buffer bounds|Unsupported wireType|Invalid protobuf tag/);
+  assert.throws(() => codec.decodeSegReply(sample), /Unexpected EOF|exceeds buffer bounds|Unsupported wireType|Invalid protobuf tag|varint overflow/);
 }}
 
-// 2. 64 位大整数 dmid 与外层未知扩展字段（field 2 varint / field 3 bytes）无损保留
+// 2. 64 位无符号最大值 dmid（10 字节 varint）、带 byteOffset 视图与外层未知扩展字段无损保留
 const baseBuf = codec.buildTestSegReply([
-  {{ id: '1844674407370955161', progressMs: 12000, content: '保留大整数ID弹幕' }},
+  {{ id: '18446744073709551615', progressMs: 12000, content: '保留最大64位ID弹幕' }},
   {{ id: '2002', progressMs: 25000, content: '待过滤弹幕' }},
 ]);
 const extraTail = Uint8Array.from([0x10, 0x05, 0x1a, 0x02, 0xaa, 0xbb]);
@@ -173,19 +175,39 @@ const combined = new Uint8Array(baseBuf.length + extraTail.length);
 combined.set(baseBuf, 0);
 combined.set(extraTail, baseBuf.length);
 
-const decoded = codec.decodeSegReply(combined);
+// 构造带非零 byteOffset 的视图验证切片解码
+const padded = new Uint8Array(combined.length + 5);
+padded.set(combined, 3);
+const offsetView = new Uint8Array(padded.buffer, 3, combined.length);
+
+const decoded = codec.decodeSegReply(offsetView);
 assert.equal(decoded.elems.length, 2);
-assert.equal(decoded.elems[0].id, '1844674407370955161');
+assert.equal(decoded.elems[0].id, '18446744073709551615');
 assert.equal(decoded.extraChunks.length, 2);
 
 const filtered = codec.encodeSegReply(decoded, new Set([0]));
 const redecoded = codec.decodeSegReply(filtered);
 assert.equal(redecoded.elems.length, 1);
-assert.equal(redecoded.elems[0].id, '1844674407370955161');
-assert.equal(redecoded.elems[0].content, '保留大整数ID弹幕');
+assert.equal(redecoded.elems[0].id, '18446744073709551615');
+assert.equal(redecoded.elems[0].content, '保留最大64位ID弹幕');
 assert.equal(redecoded.extraChunks.length, 2);
 assert.deepEqual(Array.from(redecoded.extraChunks[0]), [0x10, 0x05]);
 assert.deepEqual(Array.from(redecoded.extraChunks[1]), [0x1a, 0x02, 0xaa, 0xbb]);
+
+// 3. 异常超大 progressMs（> MAX_SAFE_INTEGER）安全降级为 0
+const hugeProgInner = Uint8Array.from([
+  0x08, 0x01,
+  0x10, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
+  0x3a, 0x03, 0x61, 0x62, 0x63,
+]);
+const hugeProgReply = new Uint8Array(2 + hugeProgInner.length);
+hugeProgReply[0] = 0x0a;
+hugeProgReply[1] = hugeProgInner.length;
+hugeProgReply.set(hugeProgInner, 2);
+const hugeDecoded = codec.decodeSegReply(hugeProgReply);
+assert.equal(hugeDecoded.elems.length, 1);
+assert.equal(hugeDecoded.elems[0].progressMs, 0);
+assert.equal(hugeDecoded.elems[0].content, 'abc');
 console.log('PROTOBUF_HARDENED_OK');
 """
     proc = subprocess.run(
@@ -296,4 +318,135 @@ console.log('INJECT_MAIN_ABORT_CLEAN_OK');
     )
     assert proc.returncode == 0, proc.stderr
     assert "INJECT_MAIN_ABORT_CLEAN_OK" in proc.stdout
+
+
+def test_inject_main_fetch_abort_redirect_and_origin_guard_via_node() -> None:
+    """验证 fetch AbortSignal 取消清理、重定向 WBI 路径识别与跨源/畸形消息防护。"""
+    node_bin = shutil.which("node")
+    assert node_bin is not None, "当前环境缺少 node"
+
+    codec_path = (EXT_DIR / "protobuf_codec.js").as_posix()
+    inject_path = (EXT_DIR / "inject_main.js").as_posix()
+    script = f"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const codec = require({json.dumps(codec_path)});
+const code = fs.readFileSync({json.dumps(inject_path)}, 'utf8');
+
+const segBuf = codec.buildTestSegReply([
+  {{ id: '1', progressMs: 1000, content: '安全弹幕' }},
+  {{ id: '2', progressMs: 2000, content: '剧透弹幕' }},
+]);
+
+const posted = [];
+const listeners = new Map();
+const activeTimers = new Set();
+let nextTimerId = 1;
+let reqSeq = 0;
+
+function makeResponse(url, buf) {{
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  return {{
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    url,
+    headers: new Headers({{ 'content-type': 'application/octet-stream' }}),
+    clone() {{ return {{ arrayBuffer: async () => ab.slice(0) }}; }},
+    arrayBuffer: async () => ab.slice(0),
+  }};
+}}
+
+const sandbox = {{
+  ArrayBuffer,
+  Uint8Array,
+  DOMException,
+  AbortController,
+  SpoilerLockCodec: codec,
+  location: {{ origin: 'https://www.bilibili.com', href: 'https://www.bilibili.com/bangumi/play/ep1' }},
+  crypto: {{ randomUUID: () => 'req-' + (++reqSeq) }},
+  Headers,
+  Response,
+  URL,
+  Event: class {{ constructor(t) {{ this.type = t; }} stopImmediatePropagation() {{}} }},
+  ProgressEvent: class {{ constructor(t) {{ this.type = t; }} stopImmediatePropagation() {{}} }},
+  XMLHttpRequest: class {{}},
+  fetch: async (input) => {{
+    if (String(input).includes('redirect')) {{
+      return makeResponse('https://api.bilibili.com/x/v2/dm/wbi/web/seg.so?segment_index=1', segBuf);
+    }}
+    return makeResponse(String(input), segBuf);
+  }},
+  setTimeout: () => {{ const id = nextTimerId++; activeTimers.add(id); return id; }},
+  clearTimeout: (id) => {{ activeTimers.delete(id); }},
+  addEventListener: (type, fn) => {{
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push(fn);
+  }},
+  postMessage: (msg) => {{ posted.push(msg); }},
+}};
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+vm.runInContext(code, ctx);
+const winProxy = vm.runInContext('window', ctx);
+
+(async () => {{
+  const emitMsg = (origin, data) => {{
+    for (const fn of listeners.get('message') || []) {{
+      fn({{ source: winProxy, origin, data }});
+    }}
+  }};
+
+  // 1. fetch AbortSignal 取消时立即清理 pending 与定时器，不回发 SPOILER_LOCK_APPLIED
+  const ac = new AbortController();
+  const pAbort = sandbox.fetch('https://api.bilibili.com/x/v2/dm/web/seg.so?segment_index=1', {{ signal: ac.signal }});
+  await new Promise(r => setImmediate(r));
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].type, 'SPOILER_LOCK_FILTER_REQUEST');
+  assert.equal(activeTimers.size, 1);
+  ac.abort();
+  await assert.rejects(() => pAbort, (err) => err.name === 'AbortError');
+  assert.equal(activeTimers.size, 0);
+  assert.equal(posted.some(m => m.type === 'SPOILER_LOCK_APPLIED'), false);
+
+  // 2. 重定向至 wbi/seg.so 同样被拦截；跨源结果被忽略；畸形非数组 safeIds/blockedIds 不抛错
+  const pRedir = sandbox.fetch('https://api.bilibili.com/redirect-to-dm');
+  await new Promise(r => setImmediate(r));
+  const reqId = posted[posted.length - 1].requestId;
+  emitMsg('https://evil.example', {{
+    type: 'SPOILER_LOCK_FILTER_RESULT', requestId: reqId, disabled: true, done: true,
+  }});
+  assert.equal(activeTimers.size, 1);
+  emitMsg('https://www.bilibili.com', {{
+    type: 'SPOILER_LOCK_FILTER_RESULT', requestId: reqId, safeIds: 'bad', blockedIds: ['1'], strict: false, done: true,
+  }});
+  const resp = await pRedir;
+  const outBuf = new Uint8Array(await resp.arrayBuffer());
+  const decoded = codec.decodeSegReply(outBuf);
+  assert.deepEqual(decoded.elems.map(e => e.content), ['安全弹幕']);
+  assert.equal(activeTimers.size, 0);
+
+  // 3. 畸形 safeIds 在 strict 默认 true 下保持 fail-closed（隐藏未决项，绝不放行剧透）
+  const pStrict = sandbox.fetch('https://api.bilibili.com/x/v2/dm/web/seg.so?segment_index=2');
+  await new Promise(r => setImmediate(r));
+  const reqId2 = posted[posted.length - 1].requestId;
+  emitMsg('https://www.bilibili.com', {{
+    type: 'SPOILER_LOCK_FILTER_RESULT', requestId: reqId2, safeIds: 'bad', blockedIds: ['1'], done: true,
+  }});
+  const respStrict = await pStrict;
+  const decodedStrict = codec.decodeSegReply(new Uint8Array(await respStrict.arrayBuffer()));
+  assert.deepEqual(decodedStrict.elems.map(e => e.content), []);
+  assert.equal(activeTimers.size, 0);
+  console.log('INJECT_MAIN_FETCH_GUARD_OK');
+}})().catch(err => {{ console.error(err); process.exit(1); }});
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "INJECT_MAIN_FETCH_GUARD_OK" in proc.stdout
 

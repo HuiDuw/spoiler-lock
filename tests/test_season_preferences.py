@@ -294,3 +294,145 @@ def test_unavailable_genre_snapshot_preserves_shelf_and_other_signals(center, tm
     assert "seasonPreferences" not in json.loads(target.read_bytes())
     assert worker.evaluate('chrome.storage.local.get("seasonPreferences")')["seasonPreferences"]["days"] == [1]
     assert not worker.evaluate("chrome.storage.sync.get(null)")
+
+
+def test_date_parsing_sorting_weight_and_count_boundaries():
+    script = r"""
+    const assert = require('node:assert/strict');
+    require('./extension/catalog');
+    const S = require('./extension/seasons');
+
+    // 非法日期与缺失日期不得生成错误季度或 NaN。
+    for (const bad of ["", null, undefined, "invalid", "2026-00-01", "2026-13-01", "2026-02-29", "2026-02-30"]) {
+      assert.equal(S.sourceQuarter(bad), null, String(bad));
+    }
+    assert.equal(S.sourceQuarter("2024-02-29"), 2024 * 4 + 0);
+    assert.equal(S.sourceQuarter("2026-10-15"), 2026 * 4 + 3);
+    assert.equal(S.quarter(new Date("bad")), null);
+    assert.equal(S.quarter(new Date(2026, 3, 1)), 2026 * 4 + 1);
+
+    // 非法首播时刻/周播时刻不产出 NaN-NaN-NaN 或 weekday=NaN，并正确计入 unknown。
+    const synthetic = [
+      {item: {id: 1, title: "非法首播条目", start: "2026-02-30", weekly: ""}, names: ["非法首播条目"], premiere: ""},
+      {item: {id: 2, title: "正常回退条目", start: "2026-04-01", weekly: "not-a-date"}, names: ["正常回退条目"], premiere: "2026-02-30T12:00Z"},
+      {item: {id: 3, title: "正常周播条目", start: "2026-04-02", weekly: "2026-04-02T12:30Z"}, names: ["正常周播条目"], premiere: "2026-04-02T12:30Z"},
+      {item: {id: 4, title: "无日期条目", start: "", weekly: ""}, names: ["无日期条目"], premiere: ""},
+    ];
+    const catalog = S.prepare(synthetic, new Map());
+    assert.deepEqual(catalog.ids, [2026 * 4 + 1]);
+    const springRows = catalog.seasons.get(2026 * 4 + 1);
+    assert.equal(springRows.length, 2);
+    const fallback = springRows.find(r => r.item.id === 2);
+    assert.equal(fallback.startDay, "2026-04-01");
+    assert.equal(fallback.weekday, -1);
+    assert.equal(fallback.time, "");
+
+    const res = S.browse(catalog, {rows: []}, {season: 2026 * 4 + 1, now: new Date("bad")});
+    assert.equal(res.available, 2);
+    assert.equal(res.unknown, 1);
+    assert.equal(res.counts.reduce((a, b) => a + b, 0) + res.unknown, res.available);
+    assert.equal(Object.keys(res.counts).length, 7);
+
+    // 注入非法 startDay 到已准备的季度中，验证排序保持确定且合法日期优先。
+    springRows.push({item: {id: 99, title: "损坏日期", start: "2026-04-03", weekly: ""},
+      startDay: "2026-13-45", names: ["损坏日期"], genres: [], weekday: -1, time: ""});
+    const sortedDate = S.browse(catalog, {rows: []}, {season: 2026 * 4 + 1, sort: "date"}).results.map(r => r.item.id);
+    assert.equal(sortedDate.at(-1), 99);
+    const sortedMatch = S.browse(catalog, {rows: []}, {season: 2026 * 4 + 1, sort: "match", now: new Date(2026, 3, 2)}).results.map(r => r.item.id);
+    assert.equal(sortedMatch.at(-1), 99);
+
+    // 已追高分作品同时被标为感兴趣时，应取更高权重 6 与对应文案；缺失 episodes / 非法排期星期不应崩溃。
+    const baseItems = [
+      {item: {id: 10, title: "星海航线 第一季", start: "2025-04-01", weekly: ""}, names: ["星海航线第一季"], premiere: ""},
+      {item: {id: 11, title: "星海航线 第二季", start: "2026-04-01", weekly: ""}, names: ["星海航线第二季"], premiere: ""},
+      {item: {id: 12, title: "星海航线 外传", start: "2026-04-02", weekly: ""}, names: ["星海航线外传"], premiere: ""},
+    ];
+    const c2 = S.prepare(baseItems, new Map());
+    const state = {
+      rows: [{key: "bgm:10", title: "星海航线 第一季"}],
+      notes: {"bgm:10": {score: 9}},
+      plans: {"bgm:10": {days: [-1, 9, "1", 3]}},
+      preferences: {votes: {10: "like", 12: "avoid"}},
+    };
+    const b2 = S.browse(c2, state, {season: 2026 * 4 + 1, day: -1, now: new Date(2026, 3, 1)});
+    assert.equal(b2.dismissed, 1);
+    assert.equal(b2.results.length, 1);
+    assert.equal(b2.results[0].score, 6);
+    assert.ok(b2.results[0].reasons[0].startsWith("感兴趣的相似番名"));
+
+    // 非法 action 参数抛出明确格式错误而非 TypeError。
+    assert.throws(() => S.change({}, null), /格式有误/);
+    assert.throws(() => S.change({}, "bad"), /格式有误/);
+
+    // 同一部作品多个别名命中相同权重的不同系列时，按 id 确定性选择。
+    const tieItems = [
+      {item: {id: 200, title: "青空物语", start: "2025-04-01", weekly: ""}, names: ["青空物语"], premiere: ""},
+      {item: {id: 100, title: "白昼物语", start: "2025-04-01", weekly: ""}, names: ["白昼物语"], premiere: ""},
+      {item: {id: 300, title: "混合番", start: "2026-04-01", weekly: ""}, names: ["青空物语", "白昼物语"], premiere: ""},
+    ];
+    const c3 = S.prepare(tieItems, new Map());
+    const tieRes = S.browse(c3, {rows: [], preferences: {votes: {200: "like", 100: "like"}}}, {season: 2026 * 4 + 1});
+    assert.equal(tieRes.results[0].reasons[0], "感兴趣的相似番名 · 白昼物语");
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_season_undo_focus_zero_count_and_narrow_viewport(center):
+    expect, worker, open_page = center
+    page = open_page("shelf.html#season")
+    expect(page.locator("#openSeasonPrefs")).to_be_enabled()
+    page.select_option("#seasonSelect", str(2026 * 4 + 3))
+
+    # 320px 窄屏（含展开「推荐依据」）不得产生横向溢出。
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.locator(".seasonSummary summary").click()
+    assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    page.locator(".seasonSummary summary").click()
+
+    # 星期按钮应具备带数量的无障碍标签，与徽标文本一致。
+    first_day = page.locator("#seasonDays button").first
+    badge = first_day.locator("b").inner_text()
+    expect(first_day).to_have_attribute("aria-label", f"全部，{badge} 部")
+
+    # 0 条匹配结果时不应显示「按开播日距今天的远近排列」。
+    page.fill("#seasonQuery", "绝不存在的测试作品名称XYZ")
+    expect(page.locator("#seasonCount")).to_have_text("0 部")
+    page.fill("#seasonQuery", "")
+
+    # 键盘标记「不感兴趣」后通过「撤销」恢复，焦点应回到被恢复卡片的投票按钮。
+    card = page.locator(".seasonCard").first
+    subject = card.get_attribute("data-subject")
+    selector = f'.seasonCard[data-subject="{subject}"]'
+    card.locator('[data-vote="avoid"]').focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(selector)).to_have_count(0)
+    expect(page.locator("#undoSeasonVote")).to_be_visible()
+    page.locator("#undoSeasonVote").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(selector)).to_have_count(1)
+    expect(page.locator(f'{selector} [data-vote="avoid"]:focus')).to_have_count(1)
+
+    # 键盘关闭反馈提示后焦点应回到搜索框而非掉落到 body。
+    card.locator('[data-vote="like"]').click()
+    close_btn = page.locator('#seasonFeedback button[aria-label="关闭偏好提示"]')
+    expect(close_btn).to_be_visible()
+    close_btn.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#seasonQuery:focus")).to_have_count(1)
+
+    # 隐藏已追开启时，键盘加入待看移除卡片后焦点不应掉落到 body。
+    second = page.locator(".seasonCard").first
+    second_id = second.get_attribute("data-subject")
+    second.locator(".cta").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(f'.seasonCard[data-subject="{second_id}"]')).to_have_count(0)
+    assert page.evaluate("() => document.activeElement !== document.body && Boolean(document.getElementById('seasonView').contains(document.activeElement))")
+
+    # 切到最早收录季度导致 #prevSeason 禁用时，焦点应移到 #seasonSelect 而非掉落到 body。
+    oldest = page.locator("#seasonSelect option").last.get_attribute("value")
+    page.select_option("#seasonSelect", oldest)
+    page.locator("#nextSeason").click()
+    page.locator("#prevSeason").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#prevSeason")).to_be_disabled()
+    expect(page.locator("#seasonSelect:focus")).to_have_count(1)

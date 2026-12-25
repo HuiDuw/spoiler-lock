@@ -38,7 +38,8 @@
     for (const row of active) {
       if (plans[row.key] || WatchShelf.stats(row).finished) continue;
       const seen = new Set();
-      for (const record of sources[row.key]?.dates || []) {
+      for (const record of sources?.[row.key]?.dates || []) {
+        if (!record?.day) continue;
         const date = new Date(record.day+"T12:00");
         const id = `${record.day}/${record.ep}/${record.sort}`;
         if (date >= first && date < end && !seen.has(id)) {
@@ -66,8 +67,8 @@
   function recent(activity, today, removed) {
     const first = dateKey(day(today,-29)), last = dateKey(today);
     const kept = {};
-    for (const [key,values] of Object.entries(activity)) {
-      if (key < first || key > last) continue;
+    for (const [key,values] of Object.entries(activity || {})) {
+      if (key < first || key > last || !values || typeof values !== "object") continue;
       const copy = {...values};
       if (removed) delete copy[removed];
       if (Object.keys(copy).length) kept[key] = copy;
@@ -76,13 +77,16 @@
   }
   function summary(rows, activity, today, count) {
     const daily = [], totals = new Map();
+    const safeRows = Array.isArray(rows) ? rows : [];
+    const safeCount = Number.isInteger(count) && count > 0 ? count : 7;
     let total = 0;
-    for (let i = 1-count; i <= 0; i++) {
-      const date = day(today,i), values = activity[dateKey(date)];
+    for (let i = 1-safeCount; i <= 0; i++) {
+      const date = day(today,i), values = activity?.[dateKey(date)];
       let ms = 0;
-      for (const row of rows) {
+      for (const row of safeRows) {
+        if (!row) continue;
         const time = values?.[row.key];
-        if (!time) continue;
+        if (typeof time !== "number" || !Number.isFinite(time) || time <= 0) continue;
         ms += time;
         totals.set(row,(totals.get(row) || 0)+time);
       }
@@ -91,11 +95,45 @@
     }
     return {daily,total,active:daily.filter(d => d.ms).length,ranking:[...totals].sort((a,b) => b[1]-a[1])};
   }
-  const icsEscape = text => String(text || "")
+  const icsEscape = text => String(text ?? "")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
     .replace(/\\/g, "\\\\")
-    .replace(/\r?\n/g, "\\n")
+    .replace(/\r\n|\r|\n/g, "\\n")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,");
+
+  // RFC 5545 §3.1：单行超过 75 UTF-8 字节时按完整字符边界折行，避免截断多字节汉字或 Emoji 代理对
+  function foldIcsLine(line) {
+    const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+    const byteLen = ch => {
+      if (encoder) return encoder.encode(ch).length;
+      const cp = ch.codePointAt(0);
+      if (cp <= 0x7f) return 1;
+      if (cp <= 0x7ff) return 2;
+      if (cp <= 0xffff) return 3;
+      return 4;
+    };
+    const chars = Array.from(String(line || ""));
+    const chunks = [];
+    let current = "";
+    let used = 0;
+    let limit = 75;
+    for (const ch of chars) {
+      const w = byteLen(ch);
+      if (current && used + w > limit) {
+        chunks.push(current);
+        current = ch;
+        used = w;
+        // 续行前导有一个空格（占 1 字节），剩余可用宽度为 74 字节
+        limit = 74;
+      } else {
+        current += ch;
+        used += w;
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks.join("\r\n ");
+  }
 
   function formatIcsLocal(date, hour, minute) {
     return dateKey(date).replaceAll("-", "") + "T" + pad(hour) + pad(minute) + "00";
@@ -104,6 +142,16 @@
   function formatIcsUtc(date) {
     return date.getUTCFullYear() + pad(date.getUTCMonth() + 1) + pad(date.getUTCDate()) + "T" +
       pad(date.getUTCHours()) + pad(date.getUTCMinutes()) + pad(date.getUTCSeconds()) + "Z";
+  }
+
+  function localTimeZone() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (typeof tz === "string" && /^[A-Za-z0-9_+\-/]{1,64}$/.test(tz)) return tz;
+    } catch {
+      // 忽略受限运行环境的 Intl 异常
+    }
+    return "";
   }
 
   function stableHash(text) {
@@ -125,7 +173,12 @@
   function exportIcs(rows, plans, statuses = {}, now = new Date()) {
     const shelf = root.WatchShelf || (typeof require === "function" ? require("./shelf") : null);
     const byDayNames = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-    const stamp = formatIcsUtc(now);
+    const nowDate = now instanceof Date && Number.isFinite(now.getTime()) ? now : (() => {
+      const parsed = new Date(now);
+      return Number.isFinite(parsed.getTime()) ? parsed : new Date();
+    })();
+    const stamp = formatIcsUtc(nowDate);
+    const tz = localTimeZone();
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
@@ -133,24 +186,35 @@
       "CALSCALE:GREGORIAN",
       "X-WR-CALNAME:SpoilerLock 追番日历",
     ];
-    for (const row of rows || []) {
+    if (tz) lines.push("X-WR-TIMEZONE:" + tz);
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (!row || typeof row !== "object") continue;
       const p = plans?.[row.key];
       if (!p || !Array.isArray(p.days) || !p.days.length || typeof p.time !== "string") continue;
       if (statuses?.[row.key]) continue;
       if (shelf?.stats && shelf.stats(row).finished) continue;
-      const [hour, minute] = p.time.split(":").map(Number);
-      if (!Number.isInteger(hour) || !Number.isInteger(minute)) continue;
-      let startDay = day(now, 0);
+      const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(p.time);
+      if (!timeMatch) continue;
+      const hour = Number(timeMatch[1]);
+      const minute = Number(timeMatch[2]);
+      const validDays = [...new Set(p.days)].filter(d => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
+      if (!validDays.length) continue;
+      const validDaySet = new Set(validDays);
+      let startDay = day(nowDate, 0);
       for (let i = 0; i < 7; i++) {
-        const candidate = day(now, i);
-        if (p.days.includes(candidate.getDay())) {
+        const candidate = day(nowDate, i);
+        if (validDaySet.has(candidate.getDay())) {
           startDay = candidate;
           break;
         }
       }
-      const endDate = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate(), hour, minute + 30);
-      const byDay = [...new Set(p.days)].filter(d => d >= 0 && d <= 6).sort((a, b) => a - b).map(d => byDayNames[d]).join(",");
-      if (!byDay) continue;
+      // 使用民用日期与分钟数直接推算结束时刻，避免夏令时切换日出现负时长或偏差
+      const totalEndMinutes = hour * 60 + minute + 30;
+      const endDay = day(startDay, Math.floor(totalEndMinutes / 1440));
+      const endMinOfDay = totalEndMinutes % 1440;
+      const endHour = Math.floor(endMinOfDay / 60);
+      const endMinute = endMinOfDay % 60;
+      const byDay = validDays.map(d => byDayNames[d]).join(",");
       const rawKey = String(row.key || "item");
       const safePrefix = rawKey.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24) || "item";
       const uid = "spoilerlock-" + safePrefix + "-" + stableHash(rawKey) + "@local";
@@ -159,12 +223,12 @@
         "UID:" + uid,
         "DTSTAMP:" + stamp,
         "DTSTART:" + formatIcsLocal(startDay, hour, minute),
-        "DTEND:" + formatIcsLocal(endDate, endDate.getHours(), endDate.getMinutes()),
+        "DTEND:" + formatIcsLocal(endDay, endHour, endMinute),
         "RRULE:FREQ=WEEKLY;BYDAY=" + byDay,
         "SUMMARY:追番更新：《" + icsEscape(row.title || "") + "》",
         "DESCRIPTION:SpoilerLock 本机追番排期（不含账号或剧情信息）"
       );
-      if (p.notify && p.lead > 0) {
+      if (p.notify && Number.isInteger(p.lead) && p.lead > 0) {
         lines.push(
           "BEGIN:VALARM",
           "ACTION:DISPLAY",
@@ -176,7 +240,7 @@
       lines.push("END:VEVENT");
     }
     lines.push("END:VCALENDAR");
-    return lines.join("\r\n") + "\r\n";
+    return lines.map(foldIcsLine).join("\r\n") + "\r\n";
   }
 
   const api = {weekday,dateKey,day,plan,events,calendar,reminders,recent,summary,exportIcs};

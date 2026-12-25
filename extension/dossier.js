@@ -14,14 +14,15 @@
         focusNodeId: "", focusNeighborIds: [], focusEdgeIds: [],
       };
     }
-    const q = String(options.query || "").normalize("NFKC").trim().toLowerCase();
-    const rawFocusId = String(options.focusNodeId || "").trim();
-    const fsStatus = ["open", "resolved"].includes(options.foreshadowStatus) ? options.foreshadowStatus : "all";
+    const opts = options && typeof options === "object" ? options : {};
+    const q = String(opts.query || "").normalize("NFKC").trim().toLowerCase();
+    const rawFocusId = String(opts.focusNodeId || "").trim();
+    const fsStatus = ["open", "resolved"].includes(opts.foreshadowStatus) ? opts.foreshadowStatus : "all";
 
-    const allNodes = snapshot.nodes || [];
-    const allEdges = snapshot.edges || [];
-    const allFacts = snapshot.facts || [];
-    const allFs = snapshot.foreshadowings || [];
+    const allNodes = Array.isArray(snapshot.nodes) ? snapshot.nodes : [];
+    const allEdges = Array.isArray(snapshot.edges) ? snapshot.edges : [];
+    const allFacts = Array.isArray(snapshot.facts) ? snapshot.facts : [];
+    const allFs = Array.isArray(snapshot.foreshadowings) ? snapshot.foreshadowings : [];
 
     const focusNode = rawFocusId ? allNodes.find(n => n.id === rawFocusId) || null : null;
     const focusNodeId = focusNode ? focusNode.id : "";
@@ -58,7 +59,9 @@
       const cleanName = String(focusNode.name || "").normalize("NFKC").trim();
       if (/^[\u4e00-\u9fa5]{4,}$/.test(cleanName)) {
         const prefix = cleanName.slice(0, 2);
-        const collision = allNodes.filter(n => n.id !== focusNode.id && String(n.name || "").startsWith(prefix));
+        const collision = allNodes.filter(
+          n => n.id !== focusNode.id && String(n.name || "").normalize("NFKC").trim().startsWith(prefix)
+        );
         if (!collision.length && !rawTerms.includes(prefix)) rawTerms.push(prefix);
       }
       const termMatchers = rawTerms.map(t => {
@@ -97,7 +100,9 @@
   }
 
   function escXml(raw) {
-    return String(raw || "")
+    return String(raw ?? "")
+      // 移除 XML 1.0 非法控制字符，避免导出的 SVG 无法解析或 PNG 渲染失败。
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -105,13 +110,83 @@
       .replace(/'/g, "&#39;");
   }
 
+  function sanitizeFilenamePart(raw) {
+    const cleaned = String(raw ?? "")
+      .normalize("NFKC")
+      .replace(/[^A-Za-z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 64);
+    return cleaned && cleaned !== ".." ? cleaned : "dossier";
+  }
+
+  function singleLine(raw) {
+    return String(raw ?? "").replace(/\r?\n+/g, " ").trim();
+  }
+
+  function truncateCodePoints(raw, maxLen) {
+    return Array.from(String(raw ?? "")).slice(0, maxLen).join("");
+  }
+
+  /**
+   * 按 NFKC 归一化大小写无关拆分高亮片段，严格映射回原文码点且不触发正则注入或拆断代理对。
+   */
+  function splitHighlightSegments(text, query) {
+    const source = String(text ?? "");
+    const needle = String(query ?? "").normalize("NFKC").trim().toLowerCase();
+    if (!source || !needle) return [{ text: source, match: false }];
+
+    const chars = Array.from(source);
+    let normText = "";
+    const charIndexByNorm = [];
+    for (let i = 0; i < chars.length; i++) {
+      const part = chars[i].normalize("NFKC").toLowerCase();
+      for (let j = 0; j < part.length; j++) charIndexByNorm.push(i);
+      normText += part;
+    }
+
+    const ranges = [];
+    let from = 0;
+    while (from <= normText.length - needle.length) {
+      const idx = normText.indexOf(needle, from);
+      if (idx === -1) break;
+      const startChar = charIndexByNorm[idx];
+      const endChar = charIndexByNorm[idx + needle.length - 1] + 1;
+      if (ranges.length && startChar <= ranges[ranges.length - 1][1]) {
+        ranges[ranges.length - 1][1] = Math.max(ranges[ranges.length - 1][1], endChar);
+      } else {
+        ranges.push([startChar, endChar]);
+      }
+      from = idx + needle.length;
+    }
+
+    if (!ranges.length) return [{ text: source, match: false }];
+    const segments = [];
+    let cursor = 0;
+    for (const [start, end] of ranges) {
+      if (start > cursor) segments.push({ text: chars.slice(cursor, start).join(""), match: false });
+      segments.push({ text: chars.slice(start, end).join(""), match: true });
+      cursor = end;
+    }
+    if (cursor < chars.length) segments.push({ text: chars.slice(cursor).join(""), match: false });
+    return segments;
+  }
+
   function layoutGraphData(viewSnap, width = 680, height = 420, topPad = 0) {
-    const nodes = viewSnap.nodes || [];
-    const cx = Math.round(width / 2);
-    const cy = Math.round(topPad + (height - topPad) / 2);
-    const rx = Math.min(Math.round(width * 0.36), 120 + nodes.length * 14);
-    const ry = Math.min(Math.round((height - topPad) * 0.36), 95 + nodes.length * 8);
+    const W = Math.max(240, Math.round(Number(width) || 680));
+    const H = Math.max(200, Math.round(Number(height) || 420));
+    const padTop = Math.max(0, Math.min(H - 120, Math.round(Number(topPad) || 0)));
+    const nodes = Array.isArray(viewSnap?.nodes) ? viewSnap.nodes.filter(Boolean) : [];
     const pos = new Map();
+    if (!nodes.length) return { pos, placedEdges: [] };
+
+    const nodeR = 26;
+    const padX = Math.max(48, nodeR + 22);
+    const padY = Math.max(42, nodeR + 18);
+    const cx = Math.round(W / 2);
+    const cy = Math.round(padTop + (H - padTop) / 2);
+    const rx = Math.max(40, Math.min(Math.round((W - padX * 2) * 0.5), 110 + nodes.length * 14));
+    const ry = Math.max(36, Math.min(Math.round((H - padTop - padY * 2) * 0.5), 90 + nodes.length * 8));
+
     nodes.forEach((n, idx) => {
       const angle = (-Math.PI / 2) + (2 * Math.PI * idx) / nodes.length;
       pos.set(n.id, {
@@ -120,38 +195,159 @@
       });
     });
 
+    const clampPill = (x, y, pillW, pillH) => {
+      const minX = Math.round(pillW / 2 + 8);
+      const maxX = Math.max(minX, Math.round(W - pillW / 2 - 8));
+      const minY = Math.round(padTop + pillH / 2 + 8);
+      const maxY = Math.max(minY, Math.round(H - pillH / 2 - 8));
+      return {
+        x: Math.max(minX, Math.min(maxX, Math.round(x))),
+        y: Math.max(minY, Math.min(maxY, Math.round(y))),
+      };
+    };
+
+    const rectsOverlap = (ax, ay, aw, ah, bx, by, bw, bh, gap = 6) =>
+      Math.abs(ax - bx) * 2 < (aw + bw + gap * 2) &&
+      Math.abs(ay - by) * 2 < (ah + bh + gap * 2);
+
+    const nodeBoxes = nodes.map(n => {
+      const p = pos.get(n.id);
+      return { id: n.id, x: p.x, y: p.y, w: nodeR * 2, h: nodeR * 2 };
+    });
+
+    // 统计无序节点对的平行边数量，以便对多条边分配对称弧线避免重叠。
+    const rawEdges = (Array.isArray(viewSnap?.edges) ? viewSnap.edges : [])
+      .filter(e => e && pos.has(e.source) && pos.has(e.target));
+    const pairCounts = new Map();
+    const pairSeen = new Map();
+    for (const e of rawEdges) {
+      const key = e.source === e.target
+        ? `self:${e.source}`
+        : (e.source < e.target ? `${e.source}\0${e.target}` : `${e.target}\0${e.source}`);
+      pairCounts.set(key, (pairCounts.get(key) || 0) + 1);
+    }
+
     const placedEdges = [];
-    const seenMids = [];
-    for (let idx = 0; idx < (viewSnap.edges || []).length; idx++) {
-      const e = viewSnap.edges[idx];
-      const a = pos.get(e.source), b = pos.get(e.target);
-      if (!a || !b) continue;
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      let t = idx % 2 === 0 ? 0.5 : 0.44;
-      let mx = Math.round(a.x + dx * t);
-      let my = Math.round(a.y + dy * t);
-      for (const prev of seenMids) {
-        if (Math.hypot(mx - prev.mx, my - prev.my) < 34) {
-          const shift = (idx % 2 === 0 ? 1 : -1) * 16;
-          mx = Math.round(mx + nx * shift);
-          my = Math.round(my + ny * shift);
+    const placedBoxes = [];
+    const scoreCandidate = (x, y, pillW, pillH) => {
+      let score = 0;
+      for (const box of placedBoxes) {
+        if (rectsOverlap(x, y, pillW, pillH, box.x, box.y, box.w, box.h, 6)) {
+          const ox = (pillW + box.w) / 2 + 6 - Math.abs(x - box.x);
+          const oy = (pillH + box.h) / 2 + 6 - Math.abs(y - box.y);
+          score += ox * oy * 4;
         }
       }
-      seenMids.push({ mx, my });
-      const text = Array.from(String(e.relation || "")).slice(0, 14).join("");
+      for (const nb of nodeBoxes) {
+        if (rectsOverlap(x, y, pillW, pillH, nb.x, nb.y, nb.w, nb.h, 4)) {
+          const ox = (pillW + nb.w) / 2 + 4 - Math.abs(x - nb.x);
+          const oy = (pillH + nb.h) / 2 + 4 - Math.abs(y - nb.y);
+          score += ox * oy * 6;
+        }
+      }
+      return score;
+    };
+
+    for (let idx = 0; idx < rawEdges.length; idx++) {
+      const e = rawEdges[idx];
+      const a = pos.get(e.source), b = pos.get(e.target);
+      const isSelfLoop = e.source === e.target;
+      const key = isSelfLoop
+        ? `self:${e.source}`
+        : (e.source < e.target ? `${e.source}\0${e.target}` : `${e.target}\0${e.source}`);
+      const totalInPair = pairCounts.get(key) || 1;
+      const ordinal = pairSeen.get(key) || 0;
+      pairSeen.set(key, ordinal + 1);
+
+      const text = truncateCodePoints(e.relation, 14);
       let estW = 14;
       for (const ch of text) estW += /[\u0000-\u00ff]/.test(ch) ? 6.5 : 11.2;
+      const pillW = Math.max(38, Math.round(estW));
+      const pillH = 19;
+
+      let pathD = null;
+      let baseX;
+      let baseY;
+      let nx = 0;
+      let ny = -1;
+      let tx = 1;
+      let ty = 0;
+
+      if (isSelfLoop) {
+        const vx = a.x - cx;
+        const vy = a.y - cy;
+        const vLen = Math.hypot(vx, vy) || 1;
+        const dirX = Math.hypot(vx, vy) < 1 ? 0 : vx / vLen;
+        const dirY = Math.hypot(vx, vy) < 1 ? -1 : vy / vLen;
+        const perpX = -dirY;
+        const perpY = dirX;
+        const loopReach = 54 + ordinal * 24;
+        const spread = 24 + ordinal * 10;
+        const c1x = Math.round(a.x + dirX * loopReach + perpX * spread);
+        const c1y = Math.round(a.y + dirY * loopReach + perpY * spread);
+        const c2x = Math.round(a.x + dirX * loopReach - perpX * spread);
+        const c2y = Math.round(a.y + dirY * loopReach - perpY * spread);
+        pathD = `M ${a.x} ${a.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${a.x} ${a.y}`;
+        baseX = a.x + dirX * (loopReach * 0.78);
+        baseY = a.y + dirY * (loopReach * 0.78);
+        nx = dirX;
+        ny = dirY;
+        tx = perpX;
+        ty = perpY;
+      } else {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        tx = dx / len;
+        ty = dy / len;
+        nx = -dy / len;
+        ny = dx / len;
+        if (totalInPair > 1) {
+          const offsetStep = 30;
+          const centered = ordinal - (totalInPair - 1) / 2;
+          const curveOffset = Math.round(centered * offsetStep * 2);
+          const qx = Math.round((a.x + b.x) / 2 + nx * curveOffset);
+          const qy = Math.round((a.y + b.y) / 2 + ny * curveOffset);
+          pathD = `M ${a.x} ${a.y} Q ${qx} ${qy} ${b.x} ${b.y}`;
+          baseX = 0.25 * a.x + 0.5 * qx + 0.25 * b.x;
+          baseY = 0.25 * a.y + 0.5 * qy + 0.25 * b.y;
+        } else {
+          const t = idx % 2 === 0 ? 0.5 : 0.44;
+          baseX = a.x + dx * t;
+          baseY = a.y + dy * t;
+        }
+      }
+
+      const start = clampPill(baseX, baseY, pillW, pillH);
+      let best = { x: start.x, y: start.y, score: scoreCandidate(start.x, start.y, pillW, pillH) };
+      if (best.score > 0) {
+        const ringOffsets = [
+          [0, 24], [0, -24], [28, 0], [-28, 0],
+          [0, 48], [0, -48], [32, 24], [-32, 24], [32, -24], [-32, -24],
+          [0, 72], [0, -72], [56, 0], [-56, 0],
+          [54, 34], [-54, 34], [54, -34], [-54, -34],
+        ];
+        for (const [nOff, tOff] of ringOffsets) {
+          const cand = clampPill(baseX + nx * nOff + tx * tOff, baseY + ny * nOff + ty * tOff, pillW, pillH);
+          const sc = scoreCandidate(cand.x, cand.y, pillW, pillH);
+          if (sc < best.score) {
+            best = { x: cand.x, y: cand.y, score: sc };
+            if (sc === 0) break;
+          }
+        }
+      }
+
+      placedBoxes.push({ x: best.x, y: best.y, w: pillW, h: pillH });
       placedEdges.push({
         edge: e,
         a,
         b,
-        mx,
-        my,
+        mx: best.x,
+        my: best.y,
         label: text,
-        pillW: Math.max(38, Math.round(estW)),
-        pillH: 19,
+        pillW,
+        pillH,
+        pathD,
+        isSelfLoop,
       });
     }
     return { pos, placedEdges };
@@ -161,8 +357,8 @@
    * 严格仅基于已锁死快照构建可独立保存的矢量关系图 SVG（绝不引入未解锁内容）。
    */
   function buildExportSvgMarkup(viewSnap, options = {}) {
-    const W = Number(options.width) || 960;
-    const H = Number(options.height) || 620;
+    const W = Math.max(320, Math.min(4096, Math.round(Number(options?.width) || 960)));
+    const H = Math.max(240, Math.min(4096, Math.round(Number(options?.height) || 620)));
     if (!viewSnap || !Array.isArray(viewSnap.nodes)) return "";
     const focusSet = new Set(viewSnap.focusNeighborIds || []);
     const focusEdgeSet = new Set(viewSnap.focusEdgeIds || []);
@@ -181,17 +377,33 @@
       `<text x="38" y="70" font-family="system-ui,Microsoft YaHei,sans-serif" font-size="12" fill="#a6c4bd">${escXml(subStats)}</text>`,
     ];
 
+    if (!viewSnap.nodes.length) {
+      out.push(
+        `<text x="${Math.round(W / 2)}" y="${Math.round(H / 2)}" text-anchor="middle" ` +
+        `font-family="system-ui,Microsoft YaHei,sans-serif" font-size="15" fill="#a6c4bd">当前进度暂无已解锁角色档案</text>`
+      );
+    }
+
     for (const item of placedEdges) {
       const active = !hasFocus || focusEdgeSet.has(item.edge.id);
-      out.push(
-        `<line x1="${item.a.x}" y1="${item.a.y}" x2="${item.b.x}" y2="${item.b.y}" ` +
-        `stroke="${active ? "#5dd3b4" : "#224640"}" stroke-width="${active ? "2.4" : "1.3"}" stroke-opacity="${active ? "0.9" : "0.3"}"/>`
-      );
+      const stroke = active ? "#5dd3b4" : "#224640";
+      const sw = active ? "2.4" : "1.3";
+      const so = active ? "0.9" : "0.3";
+      if (item.pathD) {
+        out.push(
+          `<path d="${item.pathD}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${so}"/>`
+        );
+      } else {
+        out.push(
+          `<line x1="${item.a.x}" y1="${item.a.y}" x2="${item.b.x}" y2="${item.b.y}" ` +
+          `stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${so}"/>`
+        );
+      }
     }
     for (const item of placedEdges) {
       const active = !hasFocus || focusEdgeSet.has(item.edge.id);
       out.push(
-        `<rect x="${Math.round(item.mx - item.pillW / 2)}" y="${Math.round(item.my - 10)}" width="${item.pillW}" height="${item.pillH}" ` +
+        `<rect x="${Math.round(item.mx - item.pillW / 2)}" y="${Math.round(item.my - item.pillH / 2)}" width="${item.pillW}" height="${item.pillH}" ` +
         `rx="6" fill="#0a1f1c" fill-opacity="${active ? "0.92" : "0.55"}" stroke="${active ? "#2f645b" : "#1c3b36"}" stroke-width="1"/>`
       );
       out.push(
@@ -200,7 +412,8 @@
       );
     }
     for (const n of viewSnap.nodes) {
-      const p = pos.get(n.id);
+      const p = n && pos.get(n.id);
+      if (!p) continue;
       const isSelected = viewSnap.focusNodeId === n.id;
       const isNeighbor = !hasFocus || focusSet.has(n.id);
       out.push(`<g opacity="${isNeighbor ? "1" : "0.35"}">`);
@@ -210,7 +423,7 @@
       );
       out.push(
         `<text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-family="system-ui,Microsoft YaHei,sans-serif" ` +
-        `font-size="13" font-weight="bold" fill="#ffffff">${escXml(Array.from(String(n.name || "")).slice(0, 6).join(""))}</text>`
+        `font-size="13" font-weight="bold" fill="#ffffff">${escXml(truncateCodePoints(n.name, 6))}</text>`
       );
       out.push(`</g>`);
     }
@@ -225,7 +438,7 @@
     if (!snapshot || !snapshot.pack_id) return "";
     const epTag = scopeLabel(snapshot);
     const lines = [
-      `# 《${snapshot.title || "未命名作品"}》无剧透剧情档案（截至 ${epTag}）`,
+      `# 《${singleLine(snapshot.title || "未命名作品")}》无剧透剧情档案（截至 ${epTag}）`,
       "",
       `> 由 SpoilerLock 纯本地生成 · 角色 ${(snapshot.nodes || []).length} 名 · 关系 ${(snapshot.edges || []).length} 条 · 事实 ${(snapshot.facts || []).length} 条`,
       "",
@@ -233,17 +446,18 @@
     ];
     if (snapshot.nodes && snapshot.nodes.length) {
       for (const n of snapshot.nodes) {
-        const aliasStr = n.aliases && n.aliases.length ? `（别名：${n.aliases.join("、")}）` : "";
-        lines.push(`- **${n.name}**${aliasStr}：${n.summary || "暂未补充档案"}`);
+        const cleanAliases = Array.isArray(n.aliases) ? n.aliases.map(singleLine).filter(Boolean) : [];
+        const aliasStr = cleanAliases.length ? `（别名：${cleanAliases.join("、")}）` : "";
+        lines.push(`- **${singleLine(n.name)}**${aliasStr}：${singleLine(n.summary) || "暂未补充档案"}`);
       }
     } else {
       lines.push("- 暂无已解锁角色");
     }
     lines.push("", "## 当前人物关系");
     if (snapshot.edges && snapshot.edges.length) {
-      const nameMap = new Map((snapshot.nodes || []).map(n => [n.id, n.name]));
+      const nameMap = new Map((snapshot.nodes || []).map(n => [n.id, singleLine(n.name)]));
       for (const e of snapshot.edges) {
-        lines.push(`- ${nameMap.get(e.source) || e.source} —[${e.relation}]→ ${nameMap.get(e.target) || e.target}`);
+        lines.push(`- ${nameMap.get(e.source) || singleLine(e.source)} —[${singleLine(e.relation)}]→ ${nameMap.get(e.target) || singleLine(e.target)}`);
       }
     } else {
       lines.push("- 暂无已解锁人物关系");
@@ -251,7 +465,8 @@
     lines.push("", "## 已发生关键剧情");
     if (snapshot.facts && snapshot.facts.length) {
       for (const f of snapshot.facts) {
-        lines.push(`- **[EP${String(f.revealed_at_ep).padStart(2, "0")}]** ${f.summary}`);
+        const epNum = Number.isInteger(f.revealed_at_ep) ? f.revealed_at_ep : 0;
+        lines.push(`- **[EP${String(epNum).padStart(2, "0")}]** ${singleLine(f.summary)}`);
       }
     } else {
       lines.push("- 暂无已解锁剧情事实");
@@ -259,10 +474,14 @@
     lines.push("", "## 伏笔追踪");
     if (snapshot.foreshadowings && snapshot.foreshadowings.length) {
       for (const fs of snapshot.foreshadowings) {
-        if (fs.status === "resolved" && fs.resolved_desc) {
-          lines.push(`- [已回收 · EP${fs.resolved_ep}] **${fs.title}**：${fs.planted_desc} → 揭晓：${fs.resolved_desc}`);
+        const title = singleLine(fs.title);
+        const planted = singleLine(fs.planted_desc);
+        if (fs.status === "resolved") {
+          const resolvedDesc = singleLine(fs.resolved_desc);
+          const reveal = resolvedDesc ? ` → 揭晓：${resolvedDesc}` : "";
+          lines.push(`- [已回收 · EP${fs.resolved_ep}] **${title}**：${planted}${reveal}`);
         } else {
-          lines.push(`- [悬而未决 · EP${fs.planted_ep} 埋设] **${fs.title}**：${fs.planted_desc}`);
+          lines.push(`- [悬而未决 · EP${fs.planted_ep} 埋设] **${title}**：${planted}`);
         }
       }
     } else {
@@ -277,13 +496,16 @@
     if (!pack || !ep) {
       return { episode: 0, newNodeIds: [], newAliases: [], newEdgeIds: [], newFactIds: [], resolvedFsIds: [] };
     }
+    const gateMs = positionMs == null
+      ? null
+      : (typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0 ? positionMs : -1);
     const newNodeIds = snap.nodes.filter(n => n.revealed_at_ep === ep).map(n => n.id);
     const newAliases = [];
     for (const node of snap.nodes) {
       const rawEnt = (pack.entities || []).find(e => e.id === node.id);
       if (!rawEnt) continue;
       for (const al of rawEnt.aliases || []) {
-        if (al.revealed_at_ep === ep && isVisible(al, ep, positionMs)) {
+        if (al.revealed_at_ep === ep && isVisible(al, ep, gateMs)) {
           newAliases.push({ nodeId: node.id, name: node.name, alias: al.alias });
         }
       }
@@ -296,7 +518,19 @@
     return { episode: ep, newNodeIds, newAliases, newEdgeIds, newFactIds, resolvedFsIds };
   }
 
-  const api = { isVisible, playerPoint, buildDossierSnapshot, filterDossierSnapshot, buildExportSvgMarkup, exportDossierMarkdown, computeEpisodeDelta };
+  const api = {
+    isVisible,
+    playerPoint,
+    scopeLabel,
+    buildDossierSnapshot,
+    filterDossierSnapshot,
+    layoutGraphData,
+    splitHighlightSegments,
+    sanitizeFilenamePart,
+    buildExportSvgMarkup,
+    exportDossierMarkdown,
+    computeEpisodeDelta,
+  };
   root.SpoilerDossier = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -312,9 +546,70 @@
   let lastViewSnap = null;
   let searchQuery = "";
   let fsFilter = "all";
+  let statusNoticeOwner = "";
+  let copyMdResetTimer = null;
+  let pngExporting = false;
+  const pendingObjectUrls = new Set();
+
+  function showStatus(msg, kind = "info", owner = "link") {
+    const el = $("statusMsg");
+    if (!el) return;
+    statusNoticeOwner = owner;
+    el.dataset.kind = kind;
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  function clearStatus(owner = "") {
+    const el = $("statusMsg");
+    if (!el) return;
+    if (owner && statusNoticeOwner !== owner) return;
+    statusNoticeOwner = "";
+    delete el.dataset.kind;
+    el.textContent = "";
+    el.hidden = true;
+  }
+
+  function appendHighlighted(container, text, query) {
+    const segments = splitHighlightSegments(text, query);
+    for (const seg of segments) {
+      if (!seg.text) continue;
+      if (seg.match) {
+        const mark = document.createElement("mark");
+        mark.className = "sl-hl";
+        mark.textContent = seg.text;
+        container.appendChild(mark);
+      } else {
+        container.appendChild(document.createTextNode(seg.text));
+      }
+    }
+  }
+
+  function revokeTrackedObjectUrl(entry) {
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    if (pendingObjectUrls.delete(entry)) {
+      try { URL.revokeObjectURL(entry.url); } catch {}
+    }
+  }
+
+  function flushObjectUrls() {
+    for (const entry of Array.from(pendingObjectUrls)) revokeTrackedObjectUrl(entry);
+    if (copyMdResetTimer) {
+      clearTimeout(copyMdResetTimer);
+      copyMdResetTimer = null;
+    }
+  }
+
+  window.addEventListener("pagehide", flushObjectUrls);
 
   function renderGraph(viewSnap) {
     const svg = $("graphSvg");
+    const activeEl = document.activeElement;
+    const prevKeyboardNodeId = activeEl && svg.contains(activeEl)
+      ? activeEl.getAttribute("data-node-id")
+      : null;
+
     svg.replaceChildren();
     const nodes = viewSnap.nodes;
     if (!nodes.length) {
@@ -336,24 +631,34 @@
     for (const item of placedEdges) {
       const e = item.edge;
       const active = !hasFocus || focusEdgeSet.has(e.id);
-      const line = document.createElementNS(SVG_NS, "line");
-      line.setAttribute("x1", item.a.x);
-      line.setAttribute("y1", item.a.y);
-      line.setAttribute("x2", item.b.x);
-      line.setAttribute("y2", item.b.y);
-      line.setAttribute("stroke", active ? "#5dd3b4" : "#224640");
-      line.setAttribute("stroke-width", active ? "2.2" : "1.2");
-      line.setAttribute("stroke-opacity", active ? "0.9" : "0.28");
-      svg.appendChild(line);
+      const edgeEl = document.createElementNS(SVG_NS, item.pathD ? "path" : "line");
+      if (item.pathD) {
+        edgeEl.setAttribute("d", item.pathD);
+        edgeEl.setAttribute("fill", "none");
+      } else {
+        edgeEl.setAttribute("x1", item.a.x);
+        edgeEl.setAttribute("y1", item.a.y);
+        edgeEl.setAttribute("x2", item.b.x);
+        edgeEl.setAttribute("y2", item.b.y);
+      }
+      edgeEl.setAttribute("stroke", active ? "#5dd3b4" : "#224640");
+      edgeEl.setAttribute("stroke-width", active ? "2.2" : "1.2");
+      edgeEl.setAttribute("stroke-opacity", active ? "0.9" : "0.28");
+      svg.appendChild(edgeEl);
     }
 
     for (const item of placedEdges) {
       const e = item.edge;
       const active = !hasFocus || focusEdgeSet.has(e.id);
+      const pillGroup = document.createElementNS(SVG_NS, "g");
+      const tip = document.createElementNS(SVG_NS, "title");
+      tip.textContent = String(e.relation || "");
+      pillGroup.appendChild(tip);
+
       const pill = document.createElementNS(SVG_NS, "rect");
       pill.setAttribute("class", "edge-pill");
       pill.setAttribute("x", String(Math.round(item.mx - item.pillW / 2)));
-      pill.setAttribute("y", String(Math.round(item.my - 10)));
+      pill.setAttribute("y", String(Math.round(item.my - item.pillH / 2)));
       pill.setAttribute("width", String(item.pillW));
       pill.setAttribute("height", String(item.pillH));
       pill.setAttribute("rx", "6");
@@ -361,7 +666,6 @@
       pill.setAttribute("fill-opacity", active ? "0.9" : "0.5");
       pill.setAttribute("stroke", active ? "#2d5f56" : "#1b3a35");
       pill.setAttribute("stroke-width", "1");
-      svg.appendChild(pill);
 
       const label = document.createElementNS(SVG_NS, "text");
       label.setAttribute("x", item.mx);
@@ -371,10 +675,13 @@
       label.setAttribute("fill", active ? "#ffad85" : "#4b716b");
       label.setAttribute("opacity", active ? "1" : "0.45");
       label.textContent = item.label;
-      svg.appendChild(label);
+      pillGroup.append(pill, label);
+      svg.appendChild(pillGroup);
     }
 
-    for (const n of nodes) {
+    const nodeEls = [];
+    for (let idx = 0; idx < nodes.length; idx++) {
+      const n = nodes[idx];
       const p = pos.get(n.id);
       const g = document.createElementNS(SVG_NS, "g");
       g.setAttribute("class", "svg-node");
@@ -391,6 +698,9 @@
         `${n.name}（EP${String(n.revealed_at_ep).padStart(2, "0")} 登场），${isSelected ? "已聚焦，按回车取消" : "按回车聚焦关系"}`
       );
 
+      const tip = document.createElementNS(SVG_NS, "title");
+      tip.textContent = n.aliases && n.aliases.length ? `${n.name}（${n.aliases.join("、")}）` : n.name;
+
       const circle = document.createElementNS(SVG_NS, "circle");
       circle.setAttribute("cx", p.x);
       circle.setAttribute("cy", p.y);
@@ -406,21 +716,41 @@
       nameEl.setAttribute("font-size", "12");
       nameEl.setAttribute("font-weight", "bold");
       nameEl.setAttribute("fill", "#ffffff");
-      nameEl.textContent = n.name.slice(0, 5);
+      nameEl.textContent = truncateCodePoints(n.name, 5);
 
       const toggleNodeFocus = () => {
         selectedNodeId = selectedNodeId === n.id ? null : n.id;
         renderCurrent();
       };
-      g.append(circle, nameEl);
+      g.append(tip, circle, nameEl);
       g.addEventListener("click", toggleNodeFocus);
       g.addEventListener("keydown", e => {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           toggleNodeFocus();
+          return;
+        }
+        if (e.altKey || e.ctrlKey || e.metaKey || nodeEls.length <= 1) return;
+        let nextIdx = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") nextIdx = (idx + 1) % nodeEls.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") nextIdx = (idx - 1 + nodeEls.length) % nodeEls.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = nodeEls.length - 1;
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          nodeEls[nextIdx].focus();
         }
       });
+      nodeEls.push(g);
       svg.appendChild(g);
+    }
+
+    // 重绘 SVG 后恢复键盘焦点，避免回车聚焦/取消聚焦后焦点丢失回 body。
+    if (prevKeyboardNodeId) {
+      const targetIdx = nodes.findIndex(n => n.id === prevKeyboardNodeId);
+      if (targetIdx >= 0) nodeEls[targetIdx].focus();
     }
   }
 
@@ -437,7 +767,8 @@
     const head = document.createElement("div");
     head.className = "detail-head";
     const title = document.createElement("strong");
-    title.textContent = `${node.name}（EP${String(node.revealed_at_ep).padStart(2, "0")} 登场）`;
+    appendHighlighted(title, node.name, searchQuery);
+    title.appendChild(document.createTextNode(`（EP${String(node.revealed_at_ep).padStart(2, "0")} 登场）`));
     head.appendChild(title);
     if (viewSnap.focusNodeId) {
       const clearBtn = document.createElement("button");
@@ -453,9 +784,14 @@
     }
     const aliases = document.createElement("div");
     aliases.className = "aliases";
-    aliases.textContent = node.aliases.length ? "已解锁别名：" + node.aliases.join("、") : "暂无已解锁别名";
+    if (node.aliases.length) {
+      aliases.appendChild(document.createTextNode("已解锁别名："));
+      appendHighlighted(aliases, node.aliases.join("、"), searchQuery);
+    } else {
+      aliases.textContent = "暂无已解锁别名";
+    }
     const summary = document.createElement("p");
-    summary.textContent = node.summary;
+    appendHighlighted(summary, node.summary, searchQuery);
     detail.append(head, aliases, summary);
   }
 
@@ -497,9 +833,9 @@
           left.appendChild(badge);
         }
         const tags = document.createElement("small");
-        tags.textContent = (f.tags || []).slice(0, 3).join(" · ");
+        appendHighlighted(tags, (f.tags || []).slice(0, 3).join(" · "), searchQuery);
         const body = document.createElement("div");
-        body.textContent = f.summary;
+        appendHighlighted(body, f.summary, searchQuery);
         head.append(left, tags);
         card.append(head, body);
         factsEl.appendChild(card);
@@ -524,7 +860,7 @@
       const head = document.createElement("div");
       head.className = "item-head";
       const title = document.createElement("strong");
-      title.textContent = fs.title;
+      appendHighlighted(title, fs.title, searchQuery);
       const right = document.createElement("span");
       right.className = "item-tags";
       if (isResolvedNow) {
@@ -540,30 +876,37 @@
         : `EP${fs.planted_ep} 埋设 · 真相已锁定`;
       right.appendChild(badge);
       const body = document.createElement("div");
-      body.textContent = fs.status === "resolved" && fs.resolved_desc
+      const fsText = fs.status === "resolved" && fs.resolved_desc
         ? `${fs.planted_desc} → 揭晓：${fs.resolved_desc}`
         : fs.planted_desc;
+      appendHighlighted(body, fsText, searchQuery);
       head.append(title, right);
       card.append(head, body);
       fsEl.appendChild(card);
     }
   }
 
+  function safeTotalEpisodes(pack) {
+    const raw = Number(pack && pack.total_episodes);
+    return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+  }
+
   function renderCurrent() {
     const pack = packs[currentPackId];
     if (!pack) return;
-    const totalEps = pack.total_episodes || 1;
+    const totalEps = safeTotalEpisodes(pack);
     const slider = $("epSlider");
     slider.max = String(totalEps);
-    requestedEp = Math.max(1, Math.min(requestedEp, totalEps));
+    requestedEp = Math.max(1, Math.min(Math.floor(Number(requestedEp) || 1), totalEps));
     slider.value = String(requestedEp);
     // Moving the slider or pressing an arrow may preview a target, never new content.
-    const currentEp = Math.min(requestedEp, limit.episode);
-    const currentMs = currentEp === limit.episode ? limit.ms : null;
+    const safeLimitEp = Math.max(1, Math.min(limit.episode, totalEps));
+    const currentEp = Math.min(requestedEp, safeLimitEp);
+    const currentMs = currentEp === safeLimitEp ? limit.ms : null;
     const pending = requestedEp > currentEp;
     $("prevEpBtn").disabled = requestedEp <= 1;
     $("nextEpBtn").disabled = requestedEp >= totalEps;
-    $("epLabel").textContent = `EP${String(currentEp).padStart(2, "0")} / ${pack.total_episodes}`;
+    $("epLabel").textContent = `EP${String(currentEp).padStart(2, "0")} / ${totalEps}`;
     $("msLabel").textContent = currentMs != null ? `· ${(currentMs / 1000).toFixed(1)} 秒` : "· 集末";
     $("lockBadge").textContent = `${scopeNames[limit.source]} · 《${pack.title}》 EP${String(currentEp).padStart(2, "0")}`;
     $("progressHint").textContent = pending ? `选中第 ${requestedEp} 集，确认后将显示后续剧情。` :
@@ -571,7 +914,7 @@
       currentMs != null ? "本集仅展示已到时间点的内容。" : "调整档案范围不会修改片单。";
     $("revealEpBtn").hidden = !pending && currentMs == null;
     $("revealEpBtn").textContent = `显示至第 ${requestedEp} 集末`;
-    $("resetEpBtn").hidden = limit.source !== "manual" && requestedEp === limit.episode;
+    $("resetEpBtn").hidden = limit.source !== "manual" && requestedEp === safeLimitEp;
 
     const delta = computeEpisodeDelta(pack, currentEp, currentMs);
     if ($("deltaSummary")) {
@@ -607,54 +950,64 @@
 
   async function init() {
     const watchKeys = ["watchList", "watchSources", "watchStatuses", "watchUpdates"];
+    const packKeys = ["customPacks", "hubPacks", "hubCatalog"];
+    const allSyncKeys = [...packKeys, ...watchKeys];
     const [registry, builtIn] = await Promise.all([
       fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
       fetch(chrome.runtime.getURL("assets/packs_bundle.json")).then(r => r.json()).catch(() => ({})),
     ]);
-    const stored = await chrome.storage.local.get(["customPacks", "hubPacks", "hubCatalog", ...watchKeys]);
+    const stored = await chrome.storage.local.get(allSyncKeys);
     packs = SpoilerHub.merge(builtIn, stored, registry);
-    const entries = SpoilerHub.latest(registry, stored.hubCatalog).packs;
+    let entries = SpoilerHub.latest(registry, stored.hubCatalog).packs;
     const list = Object.values(packs);
     if (!list.length) {
-      $("statusMsg").hidden = false;
-      $("statusMsg").textContent = "暂无已启用的知识包。";
+      showStatus("暂无已启用的知识包。", "warn", "empty");
       return;
     }
     const params = new URLSearchParams(location.search);
     const reqPack = params.get("pack") || "";
-    currentPackId = Object.hasOwn(packs,reqPack) ? reqPack : list[0].pack_id;
+    currentPackId = Object.hasOwn(packs, reqPack) ? reqPack : list[0].pack_id;
     const start = {episode:1,ms:0,source:"start"};
-    let unconfirmedPack = (params.has("pack") && !Object.hasOwn(packs,reqPack)) ||
+    let unconfirmedPack = (params.has("pack") && !Object.hasOwn(packs, reqPack)) ||
       (!reqPack && ["ep","ms","end"].some(k => params.has(k))) || params.getAll("pack").length > 1;
+    let hasInvalidPoint = false;
     function initialLimit() {
+      hasInvalidPoint = false;
       if (unconfirmedPack) return start;
       const pack = packs[currentPackId];
       if (currentPackId === reqPack && ["ep","ms","end"].some(k => params.has(k))) {
-        const point = playerPoint(params,pack);
-        return point ? {...point,source:"player"} : start;
+        const point = playerPoint(params, pack);
+        if (point) return {...point, source:"player"};
+        hasInvalidPoint = true;
+        return start;
       }
-      const point = WatchShelf.dossierProgress(pack,stored,entries);
-      return point ? {...point,source:"watch"} : start;
-    }
-    if (unconfirmedPack) {
-      $("statusMsg").hidden = false;
-      $("statusMsg").textContent = "未能确认链接中的作品，请在上方重新选择。";
+      const point = WatchShelf.dossierProgress(pack, stored, entries);
+      return point ? {...point, source:"watch"} : start;
     }
     limit = initialLimit();
+    if (unconfirmedPack) {
+      showStatus("未能确认链接中的作品，请在上方重新选择。", "warn", "link");
+    } else if (hasInvalidPoint) {
+      showStatus("链接中的集数或时间点无效，已安全回退至起点保护。", "warn", "link");
+    }
     requestedEp = limit.episode;
 
-    $("packSelect").replaceChildren(...list.map(p => new Option(`${p.title} (${p.total_episodes}集)`, p.pack_id)));
+    $("packSelect").replaceChildren(...list.map(p => new Option(`${p.title} (${safeTotalEpisodes(p)}集)`, p.pack_id)));
     $("packSelect").value = currentPackId;
     function resetLimit() {
       limit = initialLimit();
       requestedEp = limit.episode;
       selectedNodeId = null;
+      if (hasInvalidPoint) {
+        showStatus("链接中的集数或时间点无效，已安全回退至起点保护。", "warn", "link");
+      }
       renderCurrent();
     }
     $("packSelect").onchange = () => {
       currentPackId = $("packSelect").value;
       unconfirmedPack = false;
-      $("statusMsg").hidden = true;
+      hasInvalidPoint = false;
+      clearStatus();
       resetLimit();
     };
     $("resetEpBtn").onclick = resetLimit;
@@ -663,34 +1016,81 @@
       renderCurrent();
     };
     chrome.storage.onChanged.addListener((changes,area) => {
-      if (area !== "local" || !watchKeys.some(key => changes[key])) return;
-      for (const key of watchKeys) if (changes[key]) stored[key] = changes[key].newValue;
+      if (area !== "local" || !allSyncKeys.some(key => changes[key])) return;
+      for (const key of allSyncKeys) if (changes[key]) stored[key] = changes[key].newValue;
+      const packChanged = packKeys.some(key => changes[key]);
+      if (packChanged) {
+        packs = SpoilerHub.merge(builtIn, stored, registry);
+        entries = SpoilerHub.latest(registry, stored.hubCatalog).packs;
+        const nextList = Object.values(packs);
+        if (!nextList.length) {
+          currentPackId = "";
+          lastViewSnap = null;
+          $("packSelect").replaceChildren();
+          showStatus("暂无已启用的知识包。", "warn", "empty");
+          return;
+        }
+        if (!Object.hasOwn(packs, currentPackId)) {
+          currentPackId = nextList[0].pack_id;
+          unconfirmedPack = true;
+          limit = start;
+          requestedEp = 1;
+          selectedNodeId = null;
+          showStatus("当前作品的知识包已变更或移除，已安全切换并回退至起点保护。", "warn", "link");
+        }
+        $("packSelect").replaceChildren(...nextList.map(p => new Option(`${p.title} (${safeTotalEpisodes(p)}集)`, p.pack_id)));
+        $("packSelect").value = currentPackId;
+        const totalEps = safeTotalEpisodes(packs[currentPackId]);
+        if (limit.episode > totalEps) {
+          limit = { ...limit, episode: totalEps, ms: 0 };
+        }
+        requestedEp = Math.max(1, Math.min(requestedEp, totalEps));
+        // 若正在查看手动/播放器进度且发生知识包热修复，仍需重绘以应用最新防剧透规则。
+        if (limit.source === "player" || limit.source === "manual") {
+          renderCurrent();
+          return;
+        }
+      }
       if (limit.source === "player" || limit.source === "manual") return;
       const next = initialLimit();
-      if (next.episode === limit.episode && next.ms === limit.ms && next.source === limit.source) return;
-      requestedEp = requestedEp === limit.episode ? next.episode : Math.min(requestedEp,next.episode);
+      if (!packChanged && next.episode === limit.episode && next.ms === limit.ms && next.source === limit.source) return;
+      requestedEp = requestedEp === limit.episode ? next.episode : Math.min(requestedEp, next.episode);
       limit = next;
       renderCurrent();
     });
     $("epSlider").oninput = () => {
-      requestedEp = Number($("epSlider").value) || 1;
+      const pack = packs[currentPackId];
+      const totalEps = safeTotalEpisodes(pack);
+      const val = Number($("epSlider").value);
+      requestedEp = Number.isFinite(val) ? Math.max(1, Math.min(Math.floor(val), totalEps)) : 1;
       renderCurrent();
     };
     const stepEpisode = deltaEp => {
-      requestedEp += deltaEp;
+      const pack = packs[currentPackId];
+      if (!pack) return;
+      const totalEps = safeTotalEpisodes(pack);
+      requestedEp = Math.max(1, Math.min(requestedEp + deltaEp, totalEps));
       renderCurrent();
     };
     if ($("prevEpBtn")) $("prevEpBtn").onclick = () => stepEpisode(-1);
     if ($("nextEpBtn")) $("nextEpBtn").onclick = () => stepEpisode(1);
     document.addEventListener("keydown", e => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape" && selectedNodeId) {
         selectedNodeId = null;
         renderCurrent();
         return;
       }
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || active?.isContentEditable) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        $("dossierSearch")?.focus();
+        return;
+      }
+      if (active?.closest?.("#graphSvg")) return;
       if (e.key === "ArrowLeft") stepEpisode(-1);
       else if (e.key === "ArrowRight") stepEpisode(1);
     });
@@ -718,22 +1118,43 @@
       });
     });
 
+    const buildExportFilename = (snap, ext) =>
+      `spoilerlock-dossier-${sanitizeFilenamePart(snap.pack_id)}-ep${String(snap.episode).padStart(2, "0")}.${ext}`;
+
     const downloadBlob = (blob, filename) => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      let entry = null;
+      try {
+        const url = URL.createObjectURL(blob);
+        entry = { url, timer: null };
+        pendingObjectUrls.add(entry);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        try {
+          a.click();
+        } finally {
+          a.remove();
+        }
+        entry.timer = setTimeout(() => revokeTrackedObjectUrl(entry), 10000);
+        clearStatus("export");
+        return true;
+      } catch {
+        if (entry) revokeTrackedObjectUrl(entry);
+        showStatus("导出失败，请重试或检查浏览器下载权限。", "error", "export");
+        return false;
+      }
     };
 
     if ($("exportSvgBtn")) {
       $("exportSvgBtn").addEventListener("click", () => {
         if (!lastViewSnap) return;
         const svgText = buildExportSvgMarkup(lastViewSnap);
-        const name = `spoilerlock-dossier-${lastViewSnap.pack_id}-ep${String(lastViewSnap.episode).padStart(2, "0")}.svg`;
+        if (!svgText) {
+          showStatus("当前快照无法生成 SVG。", "error", "export");
+          return;
+        }
+        const name = buildExportFilename(lastViewSnap, "svg");
         downloadBlob(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }), name);
       });
     }
@@ -741,23 +1162,71 @@
     if ($("exportPngBtn")) {
       $("exportPngBtn").addEventListener("click", () => {
         const snap = lastViewSnap;
-        if (!snap) return;
+        if (!snap || pngExporting) return;
         const svgText = buildExportSvgMarkup(snap, { width: 960, height: 620 });
-        const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          canvas.width = 1920;
-          canvas.height = 1240;
-          const ctx2d = canvas.getContext("2d");
-          if (ctx2d) {
-            ctx2d.scale(2, 2);
-            ctx2d.drawImage(img, 0, 0, 960, 620);
+        if (!svgText) {
+          showStatus("当前快照无法生成 PNG。", "error", "export");
+          return;
+        }
+        pngExporting = true;
+        const btn = $("exportPngBtn");
+        btn.disabled = true;
+        let svgUrl = "";
+        let released = false;
+        const release = () => {
+          if (released) return;
+          released = true;
+          pngExporting = false;
+          if ($("exportPngBtn")) $("exportPngBtn").disabled = false;
+          if (svgUrl) {
+            try { URL.revokeObjectURL(svgUrl); } catch {}
+            svgUrl = "";
           }
-          const name = `spoilerlock-dossier-${snap.pack_id}-ep${String(snap.episode).padStart(2, "0")}.png`;
-          canvas.toBlob(blob => { if (blob) downloadBlob(blob, name); }, "image/png");
         };
-        img.src = dataUrl;
+        try {
+          const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+          svgUrl = URL.createObjectURL(svgBlob);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            try {
+              canvas.width = 1920;
+              canvas.height = 1240;
+              const ctx2d = canvas.getContext("2d");
+              if (!ctx2d) {
+                release();
+                showStatus("无法初始化画布，请改用「导出 SVG」。", "error", "export");
+                return;
+              }
+              ctx2d.scale(2, 2);
+              ctx2d.drawImage(img, 0, 0, 960, 620);
+              const name = buildExportFilename(snap, "png");
+              canvas.toBlob(blob => {
+                canvas.width = 0;
+                canvas.height = 0;
+                release();
+                if (!blob) {
+                  showStatus("PNG 编码失败，请改用「导出 SVG」。", "error", "export");
+                  return;
+                }
+                downloadBlob(blob, name);
+              }, "image/png");
+            } catch {
+              canvas.width = 0;
+              canvas.height = 0;
+              release();
+              showStatus("PNG 导出失败，请改用「导出 SVG」。", "error", "export");
+            }
+          };
+          img.onerror = () => {
+            release();
+            showStatus("SVG 渲染为图片失败，请改用「导出 SVG」。", "error", "export");
+          };
+          img.src = svgUrl;
+        } catch {
+          release();
+          showStatus("PNG 导出失败，请改用「导出 SVG」。", "error", "export");
+        }
       });
     }
 
@@ -765,20 +1234,31 @@
       $("exportMdBtn").addEventListener("click", () => {
         if (!lastViewSnap) return;
         const md = exportDossierMarkdown(lastViewSnap);
-        const name = `spoilerlock-dossier-${lastViewSnap.pack_id}-ep${String(lastViewSnap.episode).padStart(2, "0")}.md`;
+        if (!md) {
+          showStatus("当前快照无法生成 Markdown 笔记。", "error", "export");
+          return;
+        }
+        const name = buildExportFilename(lastViewSnap, "md");
         downloadBlob(new Blob([md], { type: "text/markdown;charset=utf-8" }), name);
       });
     }
 
-    let copyMdResetTimer = null;
     if ($("copyMdBtn")) {
       $("copyMdBtn").addEventListener("click", async () => {
         const snap = lastViewSnap;
         if (!snap) return;
         const btn = $("copyMdBtn");
         const md = exportDossierMarkdown(snap);
+        if (!md) {
+          showStatus("当前快照无法生成 Markdown 笔记。", "error", "export");
+          return;
+        }
         try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            throw new Error("clipboard unavailable");
+          }
           await navigator.clipboard.writeText(md);
+          clearStatus("export");
           btn.textContent = "已复制 ✓";
           if (copyMdResetTimer) clearTimeout(copyMdResetTimer);
           copyMdResetTimer = setTimeout(() => {
@@ -786,10 +1266,7 @@
             if ($("copyMdBtn")) $("copyMdBtn").textContent = "复制笔记 MD";
           }, 1800);
         } catch {
-          if ($("statusMsg")) {
-            $("statusMsg").hidden = false;
-            $("statusMsg").textContent = "复制失败，请使用「导出笔记 MD」下载文件。";
-          }
+          showStatus("复制失败，请使用「导出笔记 MD」下载文件。", "error", "export");
         }
       });
     }
@@ -798,8 +1275,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     init().catch(err => {
-      $("statusMsg").hidden = false;
-      $("statusMsg").textContent = "加载档案失败：" + (err?.message || err);
+      showStatus("加载档案失败：" + (err?.message || err), "error", "init");
     });
   });
 })(globalThis);

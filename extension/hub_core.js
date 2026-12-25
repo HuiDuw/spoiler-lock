@@ -4,7 +4,7 @@
   const seed = "frieren_s1";
   const maxPack = 4 * 1024 * 1024;
   const validId = id => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id)
-    && !["generic", "constructor", "prototype"].includes(id);
+    && !["generic", "constructor", "prototype", "__proto__"].includes(id);
   const label = str => typeof str === "string" && !!str.trim() && str.length <= 160 && !/[\u0000-\u001f]/.test(str);
   const positive = n => Number.isSafeInteger(n) && n > 0;
   const check = (ok, msg) => { if (!ok) throw Error(msg); };
@@ -108,11 +108,17 @@
   }
   function merge(bundled, stored, local) {
     const result = {...bundled};
-    for (const [id, item] of Object.entries(stored.hubPacks || {})) {
-      const original = local.packs.find(e => e.id === id && e.builtin);
+    const safeStored = stored && typeof stored === "object" ? stored : {};
+    const localPacks = Array.isArray(local?.packs) ? local.packs : [];
+    for (const [id, item] of Object.entries(safeStored.hubPacks || {})) {
+      // 防御损坏的存储条目（缺 pack/entry/version）抛出 TypeError
+      if (!validId(id) || !item || typeof item !== "object" || !item.pack || typeof item.pack !== "object") continue;
+      if (!item.entry || typeof item.entry !== "object" || typeof item.entry.version !== "string") continue;
+      const original = localPacks.find(e => e.id === id && e.builtin);
       if (!original || compare(item.entry.version, original.version) > 0) result[id] = item.pack;
     }
-    return {...result, ...stored.customPacks};
+    const custom = safeStored.customPacks && typeof safeStored.customPacks === "object" ? safeStored.customPacks : {};
+    return {...result, ...custom};
   }
   const normalize = s => s.normalize("NFKC").toLowerCase().replace(/[\u200b-\u200f\ufeff]/gu, "");
   const norm = s => normalize(s).replace(/[《》\s]/gu, "");
@@ -237,7 +243,7 @@
     return Array.from(byId.values());
   }
 
-  const api = {catalog, advance, latest, compare, upgrade, verify, refresh, fetchPack, merge, match, matchWatchList, playback, seed};
+  const api = {catalog, advance, latest, compare, upgrade, verify, refresh, fetchPack, merge, match, matchWatchList, playback, seed, validId};
   root.SpoilerHub = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

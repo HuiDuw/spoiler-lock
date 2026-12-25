@@ -208,6 +208,11 @@ def serve(
     include_hub: bool = typer.Option(False, "--include-hub", help="同时加载 hub/packs 下的全部可选知识包"),
 ) -> None:
     """启动 FastAPI 服务与世界线防剧透交互工作台。"""
+    if host.strip().lower() not in {"127.0.0.1", "localhost", "::1", "[::1]"}:
+        console.print(
+            f"[bold yellow]安全警告：服务监听在非回环地址 {host}:{port}，且接口默认无鉴权。"
+            "请勿直接暴露至公网，或置于受控反向代理/防火墙后使用。[/bold yellow]"
+        )
     if include_hub:
         from spoiler_lock.server.app import create_app
 
@@ -341,6 +346,9 @@ def doctor(
         registry_ok = hub_count == len(cat.get("packs", {})) and hub_rev == int(cat.get("revision", 0))
         for entry in reg.get("packs", []):
             pid = str(entry.get("id", ""))
+            if not valid_pack_id(pid):
+                sha256_mismatches.append(f"{pid}: 非法知识包 ID")
+                continue
             pack_dir = PROJECT_ROOT / ("data/packs" if entry.get("builtin") else "hub/packs")
             pack_path = pack_dir / f"{pid}.json"
             if not pack_path.is_file():

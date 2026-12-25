@@ -11,9 +11,13 @@ def fact_episodes(pack: SpoilerPack) -> set[int]:
 
 def missing_ranges(episodes: int, covered: set[int]) -> list[list[int]]:
     """Inclusive intervals for contributors, bounded by the number of recorded facts."""
+    if episodes <= 0:
+        return []
+    # 过滤越界集数，避免脏输入导致缺失区间超过总集数
+    valid = sorted(number for number in covered if 1 <= number <= episodes)
     gaps = []
     start = 1
-    for number in [*sorted(covered), episodes + 1]:
+    for number in [*valid, episodes + 1]:
         if start < number:
             gaps.append([start, number - 1])
         start = number + 1
@@ -23,9 +27,11 @@ def missing_ranges(episodes: int, covered: set[int]) -> list[list[int]]:
 def coverage_totals(counts: Iterable[tuple[int, int]]) -> dict:
     episodes = covered = complete = 0
     for total, recorded in counts:
+        if total < 0 or recorded < 0 or recorded > total:
+            raise ValueError(f"无效的覆盖统计：{recorded}/{total}")
         episodes += total
         covered += recorded
-        complete += recorded == total
+        complete += total > 0 and recorded == total
     return {
         "episodes": episodes,
         "fact_episodes": covered,

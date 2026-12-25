@@ -12,15 +12,27 @@
     } catch { return false; }
   };
 
+  function makeAbortError(signal) {
+    if (signal?.reason !== undefined) return signal.reason;
+    return typeof DOMException !== "undefined"
+      ? new DOMException("The operation was aborted.", "AbortError")
+      : Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+  }
+
   window.addEventListener("message", event => {
-    if (event.source !== window || event.data?.type !== "SPOILER_LOCK_FILTER_RESULT") return;
+    if (event.source !== window || (event.origin && event.origin !== location.origin) ||
+        event.data?.type !== "SPOILER_LOCK_FILTER_RESULT") return;
     const result = event.data;
     const job = pending.get(result.requestId);
     if (!job) return;
     if (result.disabled) return job.finish(true);
     job.strict = result.strict !== false;
-    for (const id of result.safeIds || []) job.safe.add(id);
-    for (const id of result.blockedIds || []) job.blocked.add(id);
+    if (Array.isArray(result.safeIds)) {
+      for (const id of result.safeIds) job.safe.add(id);
+    }
+    if (Array.isArray(result.blockedIds)) {
+      for (const id of result.blockedIds) job.blocked.add(id);
+    }
     if (result.done) job.finish(false);
   });
 
@@ -56,7 +68,14 @@
             type: "SPOILER_LOCK_APPLIED", requestId, count: decoded.elems.length - keep.size,
             undecided, strict: job.strict,
           }, location.origin);
-          resolve(keep.size === decoded.elems.length ? buffer : codec.encodeSegReply(decoded, keep).buffer);
+          if (keep.size === decoded.elems.length) {
+            resolve(buffer);
+          } else {
+            const encoded = codec.encodeSegReply(decoded, keep);
+            resolve(encoded.byteOffset === 0 && encoded.byteLength === encoded.buffer.byteLength
+              ? encoded.buffer
+              : encoded.slice().buffer);
+          }
         },
       };
       const timer = setTimeout(() => job.finish(false), timeoutMs);
@@ -69,6 +88,8 @@
           }
         });
       }
+      // 若注册取消回调时已同步取消，不再向隔离世界发送无效请求。
+      if (!pending.has(requestId)) return;
       window.postMessage({ type: "SPOILER_LOCK_FILTER_REQUEST", requestId, items }, location.origin);
     });
   }
@@ -76,9 +97,34 @@
   const origFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     const response = await origFetch(input, init);
-    if (!response.ok || !isSegment(input?.url || input)) return response;
+    const reqUrl = input?.url || input;
+    if (!response.ok || response.status === 204 || (!isSegment(reqUrl) && !isSegment(response.url))) {
+      return response;
+    }
+    const signal = init && Object.prototype.hasOwnProperty.call(init, "signal")
+      ? init.signal
+      : input?.signal;
+    if (signal?.aborted) throw makeAbortError(signal);
     const original = await response.clone().arrayBuffer();
-    const result = await filter(original);
+    if (signal?.aborted) throw makeAbortError(signal);
+
+    let cancelFilter = null;
+    let abortedDuringFilter = false;
+    const onAbort = () => {
+      abortedDuringFilter = true;
+      cancelFilter?.();
+    };
+    signal?.addEventListener?.("abort", onAbort, { once: true });
+    let result;
+    try {
+      result = await filter(original, fn => {
+        cancelFilter = fn;
+        if (abortedDuringFilter) fn();
+      });
+    } finally {
+      signal?.removeEventListener?.("abort", onAbort);
+    }
+    if (abortedDuringFilter || signal?.aborted) throw makeAbortError(signal);
     if (original === result) return response;
     const headers = new Headers(response.headers);
     headers.delete("content-length");

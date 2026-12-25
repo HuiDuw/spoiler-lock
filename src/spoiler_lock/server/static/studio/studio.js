@@ -23,10 +23,16 @@ function notice(message = "", good = false) {
   $("notice").textContent = message;
   if (message) $("notice").scrollIntoView({block:"nearest"});
 }
-async function api(path, data) {
-  const res = await fetch("/api/studio/" + path, data ? {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)
-  } : {});
+async function api(path, data, opts = {}) {
+  const init = {};
+  if (opts.method) init.method = opts.method;
+  if (opts.signal) init.signal = opts.signal;
+  if (data !== undefined) {
+    init.method = init.method || "POST";
+    init.headers = {"Content-Type":"application/json"};
+    init.body = JSON.stringify(data);
+  }
+  const res = await fetch("/api/studio/" + path, init);
   const raw = await res.text();
   let result = {};
   if (raw) {
@@ -35,7 +41,8 @@ async function api(path, data) {
   }
   if (!res.ok) {
     const err = Array.isArray(result.detail) ? result.detail[0] : null;
-    throw Error(err ? err.loc.slice(2).join(" / ") + "　" + err.msg : result.detail || `HTTP ${res.status}`);
+    const loc = err && Array.isArray(err.loc) ? err.loc.slice(2).join(" / ") : "";
+    throw Error(err ? (loc ? loc + "　" : "") + err.msg : result.detail || `HTTP ${res.status}`);
   }
   return result;
 }
@@ -45,11 +52,14 @@ async function run(button, label, task) {
   notice();
   const old = button.textContent;
   button.textContent = label;
-  $("create").inert = $("review").inert = $("restart").disabled = true;
+  // 构建或异步操作期间同时锁定示例载入与草稿区，保留 #job 以便主动取消任务
+  $("create").inert = $("review").inert = $("saved").inert = true;
+  $("restart").disabled = $("demo").disabled = true;
   try { await task(); }
-  catch (e) { notice(e.message); }
+  catch (e) { if (e.name !== "AbortError") notice(e.message); }
   finally {
-    $("create").inert = $("review").inert = $("restart").disabled = false;
+    $("create").inert = $("review").inert = $("saved").inert = false;
+    $("restart").disabled = $("demo").disabled = false;
     button.textContent = old;
     busy = false;
   }
@@ -76,7 +86,10 @@ function listFiles() {
   }
 }
 async function addFiles(items) {
+  if (!items.length) return;
   const batch = new Map();
+  let totalChars = 0;
+  for (const existing of files.values()) totalChars += existing.length;
   try {
     notice();
     for (const file of items) {
@@ -84,6 +97,8 @@ async function addFiles(items) {
       if (!/\.(srt|ass|ssa|vtt|txt)$/i.test(file.name)) throw Error("文件格式不支持：" + file.name);
       if (file.size > 40000000 || files.size + batch.size >= 200) throw Error("单次最多导入 200 个文件、1000 万字符。");
       const text = new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      totalChars += text.length;
+      if (totalChars > 10000000) throw Error("字幕总长度超过 1000 万字符，请分批导入。");
       batch.set(file.name, text);
     }
     for (const [name,text] of batch) files.set(name,text);
@@ -128,7 +143,8 @@ function issues(f) {
   const errors = [], ms = f.revealed_at_ms;
   if (!f.summary.trim()) errors.push("请填写剧情摘要");
   if (ms != null && (!Number.isInteger(ms) || ms < (f.evidence.end_ms ?? Infinity) || ms > 2147483647))
-    errors.push("解锁时间不能早于 " + clock(f.evidence.end_ms) + "，最多保留三位小数");
+    errors.push(f.evidence.end_ms == null ? "纯文本证据仅允许在集末解锁"
+      : "解锁时间不能早于 " + clock(f.evidence.end_ms) + "，最多保留三位小数");
   const at = point(f), text = [f.summary,...f.tags].join("\n").toLowerCase();
   for (const [term,unlock] of terms) {
     if (unlock <= at || !text.includes(term)) continue;
@@ -205,8 +221,14 @@ function select(f) {
   if (!pack.entities.length) $("cast").textContent = "未识别到角色";
   $("sourceName").textContent = f.evidence.source;
   $("lines").replaceChildren();
+  const sourceCues = cues.get(f.evidence.source);
   for (const id of f.evidence.cue_ids) {
-    const c = cues.get(f.evidence.source).get(id), line = el("section");
+    const c = sourceCues?.get(id), line = el("section");
+    if (!c) {
+      line.append(el("div", "#" + id + "　缺失","clock"),el("p","未找到对应字幕行，请核对原文件。"));
+      $("lines").append(line);
+      continue;
+    }
     const range = c.start_ms == null ? "纯文本" : clock(c.start_ms) + " – " + clock(c.end_ms);
     line.append(el("div", "#" + id + "　" + range,"clock"),el("p",c.text));
     $("lines").append(line);
@@ -284,7 +306,7 @@ for (const id of ["summary","tags","cast","seconds","end"]) {
   $(id).oninput = () => {
     if (id === "end") {
       $("seconds").disabled = $("end").checked;
-      if (!$("seconds").value) $("seconds").value = current.evidence.end_ms / 1000;
+      if (!$("seconds").value && current.evidence.end_ms != null) $("seconds").value = current.evidence.end_ms / 1000;
     }
     edit();
   };
@@ -303,6 +325,7 @@ $("redo").onclick = () => {
       (mode === "openai" ? "引用的字幕会再次发送给模型。" : ""))) return;
   run($("redo"),"提取中…",async () => {
     const name = current.evidence.source;
+    if (!files.has(name)) throw Error("缺少原始字幕文件：" + name);
     const result = await api("reextract",{...options(),mode,allow_fallback:false,files:{[name]:files.get(name)},fact:current});
     current.summary = result.summary;
     current.tags = result.tags;
@@ -325,11 +348,14 @@ $("export").onclick = () => run($("export"),"正在核验…",async () => {
 });
 $("restart").onclick = () => {
   if (dirty && !confirm("返回导入页会丢失未保存的审核进度，继续吗？")) return;
+  if (typeof resetSimulator === "function") resetSimulator();
   dirty = false; notice(); $("review").hidden = $("restart").hidden = true; $("setup").hidden = false;
 };
 window.addEventListener("beforeunload",e => { if (dirty || busy) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("review").hidden && !$("approve").disabled) {
+  // 中文 IME 组合输入或非事实审核标签页下不触发快捷键确认
+  if (e.isComposing || e.keyCode === 229 || busy) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("review").hidden && !$("desk").hidden && !$("approve").disabled) {
     e.preventDefault();
     $("approve").click();
   }
@@ -341,13 +367,20 @@ function draftStore(action, data, key = $("projects").value) {
     const req = indexedDB.open("spoilerlock-studio",1);
     req.onupgradeneeded = () => req.result.createObjectStore("drafts");
     req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(Error("浏览器草稿库被其他标签页占用，请关闭多余标签页后重试。"));
     req.onsuccess = () => {
       const db = req.result;
-      const tx = db.transaction("drafts", action === "get" ? "readonly" : "readwrite");
-      const store = tx.objectStore("drafts");
-      const request = action === "put" ? store.put(data,key) : action === "getAllKeys" ? store.getAllKeys() : store[action](key);
-      tx.oncomplete = () => { db.close(); resolve(request.result); };
-      tx.onabort = () => { db.close(); reject(tx.error); };
+      try {
+        const tx = db.transaction("drafts", action === "get" || action === "getAllKeys" ? "readonly" : "readwrite");
+        const store = tx.objectStore("drafts");
+        const request = action === "put" ? store.put(data,key) : action === "getAllKeys" ? store.getAllKeys() : store[action](key);
+        tx.oncomplete = () => { db.close(); resolve(request.result); };
+        tx.onerror = () => { db.close(); reject(tx.error || request.error); };
+        tx.onabort = () => { db.close(); reject(tx.error || request.error); };
+      } catch (err) {
+        db.close();
+        reject(err);
+      }
     };
   });
 }
@@ -356,13 +389,26 @@ function showSaved(data) {
   if (data) $("savedTitle").textContent = data.pack.title + "　·　已审 " + data.approved.length +
     " / " + data.pack.facts.length + "　·　" + new Date(data.savedAt).toLocaleString();
 }
+let projectRevision = 0;
 async function refreshProjects(preferred) {
+  const rev = ++projectRevision;
   const ids = await draftStore("getAllKeys");
+  if (rev !== projectRevision) return;
   $("projects").replaceChildren(...ids.map(id => new Option(id,id)));
   if (ids.includes(preferred)) $("projects").value = preferred;
-  showSaved(ids.length ? await draftStore("get") : null);
+  const data = ids.length ? await draftStore("get") : null;
+  if (rev !== projectRevision) return;
+  showSaved(data);
 }
-$("projects").onchange = async () => showSaved(await draftStore("get"));
+$("projects").onchange = async () => {
+  const rev = ++projectRevision;
+  try {
+    const data = await draftStore("get");
+    if (rev === projectRevision) showSaved(data);
+  } catch (e) {
+    if (rev === projectRevision) notice(e.message || "读取草稿失败。");
+  }
+};
 refreshProjects().catch(() => {
   $("save").disabled = true;
   notice("浏览器无法访问本地草稿，仍可正常构建和导出。");
@@ -386,7 +432,7 @@ $("resume").onclick = () => run($("resume"),"正在恢复…",async () => {
   for (const [name,text] of Object.entries(data.files)) files.set(name,text);
   $("title").value = data.pack.title;
   $("slug").value = data.pack.pack_id;
-  $("hints").value = data.options.character_hints.join("，");
+  $("hints").value = (data.options?.character_hints || []).join("，");
   $("create").elements.mode.value = data.mode;
   $("fallback").checked = false;
   privacy(); listFiles(); openReview(data);

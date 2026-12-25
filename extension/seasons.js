@@ -8,8 +8,37 @@
   const days = [1,2,3,4,5,6,0];
   const votes = ["like","avoid"];
   const pageSize = 18;
-  const quarter = date => date.getFullYear()*4 + Math.floor(date.getMonth()/3);
-  const sourceQuarter = day => Number(day.slice(0,4))*4 + Math.floor((Number(day.slice(5,7))-1)/3);
+  // 严格校验 YYYY-MM-DD 日历日期并转为 UTC 午夜时间戳，避免非法日期静默滚入相邻月/年或产出 NaN。
+  // 严格校验 ISO 日期时刻（如 YYYY-MM-DDTHH:MMZ / 带秒或时区偏移），防止 V8 将 2026-02-30 静默滚入 2026-03-02。
+  const parseTimestamp = raw => {
+    if (typeof raw !== "string") return null;
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|([+-]\d{2}):(\d{2}))$/.exec(raw);
+    if (!m || !Number.isFinite(parseDayMs(m[1]))) return null;
+    const hh = Number(m[2]), mm = Number(m[3]), ss = Number(m[4] || 0);
+    if (hh > 23 || mm > 59 || ss > 59) return null;
+    if (m[5]) {
+      const oh = Math.abs(Number(m[5])), om = Number(m[6]);
+      if (oh > 23 || om > 59) return null;
+    }
+    const d = new Date(raw);
+    return Number.isFinite(+d) ? d : null;
+  };
+  const parseDayMs = day => {
+    if (typeof day !== "string") return NaN;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    if (!m) return NaN;
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    const ms = Date.UTC(y, mo - 1, d);
+    const check = new Date(ms);
+    return check.getUTCFullYear() === y && check.getUTCMonth() === mo - 1 && check.getUTCDate() === d ? ms : NaN;
+  };
+  const quarter = date => date instanceof Date && Number.isFinite(+date) ? date.getFullYear()*4 + Math.floor(date.getMonth()/3) : null;
+  const sourceQuarter = day => {
+    const ms = parseDayMs(day);
+    if (!Number.isFinite(ms)) return null;
+    const d = new Date(ms);
+    return d.getUTCFullYear()*4 + Math.floor(d.getUTCMonth()/3);
+  };
   const name = id => `${Math.floor(id/4)} 年 ${labels[id%4]}`;
   const pad = n => String(n).padStart(2,"0");
   const localDay = date => `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
@@ -29,6 +58,7 @@
 
   // Apply to the latest state under the worker's lock. Reject stale undos or bulk clears.
   function change(raw, action) {
+    if (!action || typeof action !== "object") throw Error("推荐偏好格式有误");
     const next = preferences(raw);
     const stale = () => { throw Error("另一页已经修改了偏好，请核对后重试。"); };
     if (action.field === "clear") {
@@ -81,12 +111,14 @@
       names.set(item.id,entry.names);
       items.set(item.id,item);
       if (!item.start) continue;
-      // Keep source quarters stable even if the premiere lands in another local month.
+      // 按原始首播日稳定分季，避免跨时区首播日期偏移到相邻季度；跳过非法日期条目。
       const id = sourceQuarter(item.start);
-      const startDay = entry.premiere ? localDay(new Date(entry.premiere)) : item.start;
-      const when = item.weekly ? new Date(item.weekly) : null;
+      if (id === null) continue;
+      const premiereDate = parseTimestamp(entry.premiere);
+      const startDay = premiereDate ? localDay(premiereDate) : item.start;
+      const when = parseTimestamp(item.weekly);
       if (!seasons.has(id)) seasons.set(id,[]);
-      seasons.get(id).push({item,startDay,names:entry.names,genres:topics.get(item.id) || [],weekday:when?.getDay() ?? -1,
+      seasons.get(id).push({item,startDay,names:entry.names,genres:topics.get(item.id) || [],weekday:when ? when.getDay() : -1,
         time:when ? pad(when.getHours())+":"+pad(when.getMinutes()) : ""});
     }
     return {seasons,names,items,topics,ids:[...seasons.keys()].sort((a,b) => b-a)};
@@ -113,8 +145,13 @@
       if (statuses[row.key] || score && score < 6) continue;
       const id = sources[row.key]?.id || Number(row.key.match(/^bgm:(\d+)$/)?.[1]);
       if (prefs.votes[id] === "avoid") continue;
-      add(row.title,id,score >= 8 ? 5 : prefs.votes[id] === "like" ? 6 : row.episodes.length ? 4 : 3);
-      for (const day of plans[row.key]?.days || []) weekdays.add(day);
+      // 显式「感兴趣」权重（6）高于高分（5），避免已追高分作品再标记感兴趣时被降权或文案失真。
+      const weight = prefs.votes[id] === "like" ? 6 : score >= 8 ? 5 :
+        Array.isArray(row.episodes) && row.episodes.length ? 4 : 3;
+      add(row.title,id,weight);
+      for (const day of plans[row.key]?.days || []) {
+        if (Number.isInteger(day) && day >= 0 && day <= 6) weekdays.add(day);
+      }
     }
     for (const [key, vote] of Object.entries(prefs.votes)) {
       const id = Number(key);
@@ -142,6 +179,8 @@
     const counts = Array(7).fill(0), results = [];
     const genreCounts = Object.fromEntries(genres.map(tag => [tag,0]));
     const q = norm(query);
+    const safeNow = now instanceof Date && Number.isFinite(+now) ? now : new Date();
+    const todayMs = Date.UTC(safeNow.getFullYear(),safeNow.getMonth(),safeNow.getDate());
     let owned = 0, interests = 0, unknown = 0, available = 0, dismissed = 0, tagged = 0;
     for (const entry of catalog.seasons.get(season) || []) {
       const {item,names,weekday} = entry;
@@ -156,7 +195,7 @@
         continue;
       }
       available++;
-      if (weekday < 0) unknown++;
+      if (weekday < 0 || weekday > 6) unknown++;
       else counts[weekday]++;
       if (day !== null && day !== weekday) continue;
       const reasons = [];
@@ -167,7 +206,7 @@
           score += 20;
         }
         const match = names.map(n => series.get(family(n))).filter(v => v && v.id !== item.id)
-          .sort((a,b) => b.weight-a.weight)[0];
+          .sort((a,b) => b.weight-a.weight || (Number.isFinite(a.id) ? a.id : Infinity)-(Number.isFinite(b.id) ? b.id : Infinity))[0];
         if (match) {
           const reason = match.weight === 6 ? "感兴趣的相似番名" : match.weight === 5 ? "你给过高分" : "片单有相似番名";
           reasons.push(reason+" · "+match.title);
@@ -195,14 +234,17 @@
         }
         if (score) interests++;
       }
-      // Compare calendar dates without favouring tomorrow over yesterday in the evening.
-      const distance = Math.abs(Date.parse(entry.startDay) - Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+      // 按自然日比较距今天数，避免晚间时段偏向明天而非昨天；非法日期置为 Infinity 确保排序确定。
+      const dayMs = parseDayMs(entry.startDay);
+      const distance = Number.isFinite(dayMs) ? Math.abs(dayMs - todayMs) : Infinity;
       results.push({...entry,saved,score,reasons,distance,vote});
     }
     results.sort((a,b) => {
       if (sort === "name") return a.item.title.localeCompare(b.item.title,"zh-CN") || a.item.id-b.item.id;
       if (sort === "match" && (a.score !== b.score || a.distance !== b.distance))
         return b.score-a.score || a.distance-b.distance;
+      const aOk = Number.isFinite(parseDayMs(a.startDay)), bOk = Number.isFinite(parseDayMs(b.startDay));
+      if (aOk !== bOk) return aOk ? -1 : 1;
       return a.startDay.localeCompare(b.startDay) || a.item.id-b.item.id;
     });
     return {counts,results:sort === "match" && !q ? diversify(results) : results,

@@ -33,7 +33,9 @@
 #recapFacts>div:last-child:before {background:var(--orange)}
 #recapFacts b {font-size:13px;color:var(--teal)}
 #recapFacts p,#assistantAnswer {margin-top:4px;line-height:1.7}
-#moreFacts,#recapThreads {margin-top:12px}
+#moreFacts {margin-top:0}
+.recapFactActions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#recapThreads {margin-top:12px}
 #recapThreads {padding:10px 13px;font-size:14px}
 #recapThreads summary {cursor:pointer;color:var(--teal);font-weight:600}
 #recapThreads p {margin-top:8px}
@@ -43,10 +45,20 @@
 #assistantQuery {font:inherit;resize:vertical;width:100%;border-radius:10px;border:1px solid #c8d9d1;padding:10px;
   color:inherit;display:block;margin:12px 0;min-height:70px}
 #assistantQuestion .row {justify-content:flex-start}
-#assistantReply {color:var(--ink);background:var(--paper);margin-top:12px;border-radius:10px;padding:12px;font-size:14px}
+#assistantShortcutHint {margin-top:6px;font-size:12px;color:var(--muted)}
+#assistantReply {color:var(--ink);background:var(--paper);margin-top:12px;border-radius:10px;padding:12px;font-size:14px;border:1px solid transparent}
+#assistantReply[data-tone="warn"] {background:#fff7f1;border-color:#f0c9b0}
 #assistantAnswer {white-space:pre-wrap}
 #replyMode {color:var(--teal)}
+.replyActions {gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#assistantView .assistantCopy {font-size:13px;padding:4px 10px;white-space:nowrap}
+.assistantCopy[data-copied="true"] {background:var(--mint);border-color:var(--teal);color:var(--teal)}
+.assistantCopy[data-failed="true"] {color:#8c4b31;border-color:#e3b396;background:#ffeddf}
 #assistantMode {margin-top:10px}
+#assistantMode[data-warn="true"] {color:#8c4b31;background:#ffeddf;padding:6px 10px;border-radius:8px}
+#assistantStatus a,#assistantStatus button {margin-left:8px}
+#assistantStatus button {padding:3px 10px;font-size:13px}
+#recapFacts .emptyFactAction {margin-top:8px;font-size:13px}
 @media(max-width:800px) {
   .recapColumns {grid-template-columns:minmax(0,1fr)}
   #assistantView section {padding:16px}

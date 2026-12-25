@@ -7,6 +7,7 @@ import json
 import math
 import re
 import sqlite3
+import threading
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
@@ -70,19 +71,39 @@ class TemporalStore:
     """
 
     def __init__(self, db_path: str | Path, embedder=None) -> None:
-        self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        raw_path = str(db_path)
+        self._is_memory = raw_path == ":memory:"
+        self.db_path = Path(raw_path)
+        self._mem_conn: sqlite3.Connection | None = None
+        self._mem_lock = threading.RLock()
+        if not self._is_memory:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._local_embedder = LocalSemanticEmbedder()
         self._embedder = embedder or self._local_embedder
         self._init_schema()
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        """创建数据库连接并在上下文结束时自动提交/回滚且关闭文件句柄。"""
-        conn = sqlite3.connect(str(self.db_path), timeout=5.0)
+        """创建数据库连接并在上下文结束时自动提交/回滚且关闭文件句柄（内存库复用单连接）。"""
+        if self._is_memory:
+            with self._mem_lock:
+                if self._mem_conn is None:
+                    self._mem_conn = sqlite3.connect(":memory:", timeout=10.0, check_same_thread=False)
+                    self._mem_conn.row_factory = sqlite3.Row
+                    self._mem_conn.execute("PRAGMA foreign_keys = ON;")
+                conn = self._mem_conn
+                try:
+                    yield conn
+                    conn.commit()
+                except Exception:
+                    conn.rollback()
+                    raise
+            return
+
+        conn = sqlite3.connect(str(self.db_path), timeout=10.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
-        conn.execute("PRAGMA busy_timeout = 5000;")
+        conn.execute("PRAGMA busy_timeout = 10000;")
         try:
             yield conn
             conn.commit()
@@ -92,10 +113,18 @@ class TemporalStore:
         finally:
             conn.close()
 
+    def close(self) -> None:
+        """显式关闭内存数据库连接（文件库按调用自动关闭）。"""
+        if self._is_memory:
+            with self._mem_lock:
+                if self._mem_conn is not None:
+                    self._mem_conn.close()
+                    self._mem_conn = None
+
     def _init_schema(self) -> None:
         """初始化 SQLite 表结构、WAL 并发日志模式与复合索引。"""
         with self._connect() as conn:
-            if str(self.db_path) != ":memory:":
+            if not self._is_memory:
                 conn.execute("PRAGMA journal_mode = WAL;")
                 conn.execute("PRAGMA synchronous = NORMAL;")
             conn.executescript(
@@ -197,6 +226,7 @@ class TemporalStore:
                     PRIMARY KEY (pack_id, fact_id, model_key),
                     FOREIGN KEY (pack_id) REFERENCES packs(pack_id) ON DELETE CASCADE
                 );
+                CREATE INDEX IF NOT EXISTS idx_fact_embeddings_model ON fact_embeddings(pack_id, model_key);
                 """
             )
 
@@ -575,13 +605,22 @@ class TemporalStore:
         )
 
     def identify_query_entities(self, pack_id: str, episode: int, query: str, position_ms: int | None = None) -> list[str]:
-        """根据当前集数已揭晓的名称/别名，识别提问中指代的标准实体 ID。"""
-        q_lower = query.lower()
+        """根据当前集数已揭晓的名称/别名，识别提问中指代的标准实体 ID（含 ASCII 词边界与反混淆）。"""
+        from spoiler_lock.danmaku.shield import matches_normalized_term, normalize_danmaku_text
+
+        q_clean = normalize_danmaku_text(query)
+        if not q_clean:
+            return []
+        q_lower = q_clean.lower()
         nodes = self.get_revealed_entities(pack_id, episode, position_ms)
         matched: list[str] = []
         for node in nodes:
-            candidates = [node.name, *node.aliases]
-            if any(c.lower() in q_lower for c in candidates if c):
+            candidates = (node.name, *node.aliases)
+            if any(
+                matches_normalized_term(q_clean, q_lower, c)
+                for c in candidates
+                if c and c.strip()
+            ):
                 matched.append(node.id)
         return matched
 
@@ -595,6 +634,11 @@ class TemporalStore:
         position_ms: int | None = None,
     ) -> list[RetrievedFactItem]:
         """严格物理时间切片混合检索（Sparse BM25 + Dense 语义向量 + RRF 融合）。"""
+        if top_k <= 0:
+            return []
+
+        from spoiler_lock.danmaku.shield import matches_normalized_term, normalize_danmaku_text
+
         with self._connect() as conn:
             meta = self._get_pack_meta_conn(conn, pack_id)
             safe_ep = max(1, min(episode, meta.total_episodes))
@@ -607,33 +651,50 @@ class TemporalStore:
                 """,
                 (pack_id, *moment(safe_ep, position_ms)),
             ).fetchall()
-            emb_rows = (
-                conn.execute(
-                    "SELECT fact_id, model_key, dim, text_sha256, vec_blob FROM fact_embeddings WHERE pack_id = ?",
-                    (pack_id,),
-                ).fetchall()
-                if rows and mode == "hybrid"
-                else []
-            )
 
         if not rows:
             return []
 
-        q_lower = query.lower()
-        query_entities = {
-            node.id for node in nodes if any(c.lower() in q_lower for c in (node.name, *node.aliases) if c)
-        }
-
-        q_tokens = _extract_cjk_ngrams(query)
-        q_counter = Counter(q_tokens)
         q_vec = self._embedder.embed(query) if mode == "hybrid" else None
+        if q_vec is not None:
+            q_vec = np.asarray(q_vec, dtype=np.float32).ravel()
         used_dense_remote = (
             q_vec is not None
             and getattr(self._embedder, "model_key", "local_hash_128") != "local_hash_128"
             and not getattr(self._embedder, "using_fallback", False)
         )
-        active_embedder = self._local_embedder if (q_vec is not None and getattr(self._embedder, "using_fallback", False)) else self._embedder
+        active_embedder = (
+            self._local_embedder
+            if (q_vec is not None and getattr(self._embedder, "using_fallback", False))
+            else self._embedder
+        )
         model_key = getattr(active_embedder, "model_key", "local_hash_128")
+        emb_rows = []
+        if mode == "hybrid":
+            with self._connect() as conn:
+                emb_rows = conn.execute(
+                    """
+                    SELECT fact_id, model_key, dim, text_sha256, vec_blob
+                    FROM fact_embeddings
+                    WHERE pack_id = ? AND model_key = ?
+                    """,
+                    (pack_id, model_key),
+                ).fetchall()
+
+        q_clean = normalize_danmaku_text(query)
+        q_lower = q_clean.lower()
+        query_entities = {
+            node.id
+            for node in nodes
+            if q_clean and any(
+                matches_normalized_term(q_clean, q_lower, c)
+                for c in (node.name, *node.aliases)
+                if c and c.strip()
+            )
+        }
+
+        q_tokens = _extract_cjk_ngrams(query)
+        q_counter = Counter(q_tokens)
 
         docs: list[tuple[sqlite3.Row, list[str], list[str], list[str], str]] = []
         df: Counter[str] = Counter()
@@ -652,15 +713,23 @@ class TemporalStore:
                 row["fact_id"]: hashlib.sha256(full_text.encode("utf-8")).hexdigest()
                 for row, *_rest, full_text in docs
             }
-            cached_map = {r["fact_id"]: r for r in emb_rows if r["model_key"] == model_key}
+            expected_bytes = int(q_vec.shape[0]) * 4
+            cached_map = {r["fact_id"]: r for r in emb_rows}
             missing: list[tuple[str, str]] = []
             for row, *_rest, full_text in docs:
                 fid = row["fact_id"]
                 c = cached_map.get(fid)
-                if c and c["text_sha256"] == hashes[fid] and c["dim"] == q_vec.shape[0]:
-                    doc_vecs[fid] = np.frombuffer(c["vec_blob"], dtype=np.float32)
-                else:
-                    missing.append((fid, full_text))
+                if (
+                    c
+                    and c["text_sha256"] == hashes[fid]
+                    and c["dim"] == q_vec.shape[0]
+                    and len(c["vec_blob"]) == expected_bytes
+                ):
+                    arr = np.frombuffer(c["vec_blob"], dtype=np.float32)
+                    if np.all(np.isfinite(arr)):
+                        doc_vecs[fid] = arr
+                        continue
+                missing.append((fid, full_text))
 
             if missing:
                 missing_texts = [t for _, t in missing]
@@ -671,7 +740,7 @@ class TemporalStore:
                 )
                 if getattr(active_embedder, "using_fallback", False):
                     used_dense_remote = False
-                    q_vec = self._local_embedder.embed(query)
+                    q_vec = np.asarray(self._local_embedder.embed(query), dtype=np.float32).ravel()
                     doc_vecs.clear()
                     model_key = self._local_embedder.model_key
                     computed = self._local_embedder.embed_batch([t for _, _, _, _, t in docs])
@@ -679,7 +748,9 @@ class TemporalStore:
 
                 to_write: list[tuple[str, str, str, int, str, bytes]] = []
                 for (fid, _full_text), d_vec in zip(missing, computed, strict=True):
-                    arr = np.asarray(d_vec, dtype=np.float32)
+                    arr = np.asarray(d_vec, dtype=np.float32).ravel()
+                    if not np.all(np.isfinite(arr)):
+                        continue
                     doc_vecs[fid] = arr
                     to_write.append((pack_id, fid, model_key, int(arr.shape[0]), hashes[fid], arr.tobytes()))
                 if to_write:
@@ -721,7 +792,8 @@ class TemporalStore:
             meta_by_id[fid] = (row, overlap_entities)
 
             if q_vec is not None and fid in doc_vecs and doc_vecs[fid].shape == q_vec.shape:
-                dense_map[fid] = float(np.dot(q_vec, doc_vecs[fid]))
+                raw_dot = float(np.dot(q_vec, doc_vecs[fid]))
+                dense_map[fid] = raw_dot if math.isfinite(raw_dot) else 0.0
             else:
                 dense_map[fid] = 0.0
 
@@ -842,7 +914,10 @@ class TemporalStore:
                 (pack_id, *cutoff),
             )
             terms = [SpoilerTerm(**dict(row)) for row in rows]
-            for row in conn.execute("SELECT * FROM entities WHERE pack_id = ?", (pack_id,)):
+            for row in conn.execute(
+                "SELECT entity_id, name, revealed_at_ep, revealed_at_ms, aliases_json FROM entities WHERE pack_id = ?",
+                (pack_id,),
+            ):
                 if moment(row["revealed_at_ep"], row["revealed_at_ms"]) > cutoff:
                     terms.append(SpoilerTerm(
                         term=row["name"], revealed_at_ep=row["revealed_at_ep"],

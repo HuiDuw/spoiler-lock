@@ -528,3 +528,213 @@ def test_preference_conflict_labels_cover_all_fields() -> None:
     """
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
+
+def test_core_security_hardening_via_node() -> None:
+    """回归验证 hub_core、background、popup 与 content 的关键安全加固。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+
+    // 1. hub_core.validId 与 merge() 防御损坏条目
+    const hub = require('./extension/hub_core');
+    for (const bad of ['generic', 'constructor', 'prototype', '__proto__', '../bad', '']) {
+      assert.equal(hub.validId(bad), false, 'validId should reject: ' + bad);
+    }
+    assert.equal(hub.validId('frieren_s1'), true);
+    const merged = hub.merge(
+      { base: { pack_id: 'base' } },
+      {
+        hubPacks: {
+          broken_null: null,
+          missing_entry: { pack: { pack_id: 'missing_entry' } },
+          bad_ver: { entry: {}, pack: { pack_id: 'bad_ver' } },
+          missing_pack: { entry: { version: '1.0.0' } },
+          constructor: { entry: { version: '1.0.0' }, pack: { pack_id: 'x' } },
+          valid_hub: { entry: { version: '1.2.0' }, pack: { pack_id: 'valid_hub' } },
+        },
+        customPacks: { local_one: { pack_id: 'local_one' } },
+      },
+      { packs: [{ id: 'valid_hub', builtin: true, version: '1.0.0' }] },
+    );
+    assert.deepEqual(Object.keys(merged).sort(), ['base', 'local_one', 'valid_hub']);
+
+    // 2. background.js: 回环校验、sender 校验、feedback 白名单、filter 载荷校验与 loadStorage 可重试
+    let storageCalls = 0;
+    let onMessageListener = null;
+    const bgCtx = {
+      URL,
+      URLSearchParams,
+      Map,
+      Set,
+      Object,
+      Array,
+      Number,
+      String,
+      JSON,
+      Promise,
+      Date,
+      Math,
+      RegExp,
+      AbortSignal,
+      navigator: { locks: { request: async (_n, fn) => fn() } },
+      fetch: async () => { throw new Error('unexpected fetch'); },
+      importScripts() {},
+      SpoilerHub: hub,
+      SpoilerLockStandalone: { StandaloneEngine: class { loadModel() {} } },
+      PREFERENCE_DEFAULTS: { enabled: true, runMode: 'standalone', apiBase: 'http://127.0.0.1:8000', riskMode: 'protect', offlineFallback: false },
+      SpoilerTrial: { update: s => s, active: () => false },
+      saveWatchList: async () => ({ ok: true }),
+      chrome: {
+        runtime: {
+          getURL: p => 'chrome-extension://ext123/' + p,
+          onMessage: { addListener: fn => { onMessageListener = fn; } },
+        },
+        storage: {
+          local: {
+            get: async () => {
+              storageCalls += 1;
+              if (storageCalls === 1) throw new Error('transient');
+              return { customPacks: { demo: { pack_id: 'demo' } }, hubPacks: {} };
+            },
+            set: async () => {},
+            remove: async () => {},
+          },
+          onChanged: { addListener() {} },
+        },
+        tabs: { create: async () => {} },
+        action: { setBadgeText: async () => {} },
+      },
+    };
+    bgCtx.self = bgCtx;
+    bgCtx.globalThis = bgCtx;
+    vm.runInNewContext(fs.readFileSync('extension/background.js', 'utf8'), bgCtx);
+
+    for (const badUrl of [
+      'https://evil.example',
+      'http://user:pass@127.0.0.1:8000',
+      'http://127.0.0.1:8000/?a=1',
+      'http://127.0.0.1:8000/#x',
+      'http://localhost.evil.example:8000',
+      'javascript:alert(1)',
+    ]) {
+      assert.equal(bgCtx.safeApiBase(badUrl), '', 'background safeApiBase should reject: ' + badUrl);
+    }
+    assert.equal(bgCtx.safeApiBase('http://127.0.0.1:8000/'), 'http://127.0.0.1:8000');
+    assert.equal(bgCtx.safeApiBase('http://localhost:8000'), 'http://localhost:8000');
+    assert.equal(bgCtx.safeApiBase('http://[::1]:8000/'), 'http://[::1]:8000');
+
+    assert.equal(bgCtx.isTrustedSender({ url: 'https://evil.example/page', tab: { id: 1 } }), false);
+    assert.equal(bgCtx.isTrustedSender({ url: 'chrome-extension://other/popup.html' }), false);
+    assert.equal(bgCtx.isTrustedSender({ url: 'chrome-extension://ext123/popup.html' }), true);
+    assert.equal(bgCtx.isTrustedSender({ url: 'https://www.bilibili.com/video/BV1', tab: { id: 1 } }), true);
+
+    assert.equal(bgCtx.sanitizeLocalFeedback({ kind: 'fp', pack_id: 'generic', episode: 1, position_ms: 0, mode: 'standalone', strict: true, text: '泄漏原文' }), null);
+    assert.equal(bgCtx.sanitizeLocalFeedback({ junk: 'x' }), null);
+    assert.deepEqual(
+      { ...bgCtx.sanitizeLocalFeedback({ kind: 'fn', pack_id: 'steins_gate', episode: 3, position_ms: null, mode: 'standalone', strict: true }) },
+      { kind: 'fn', pack_id: 'steins_gate', episode: 3, position_ms: null, mode: 'standalone', strict: true },
+    );
+
+    assert.equal(bgCtx.sanitizeFilterPayload({ items: [] }), null);
+    assert.equal(bgCtx.sanitizeFilterPayload({ items: Array.from({ length: 501 }, (_, i) => ({ id: String(i), text: 'a' })) }), null);
+    assert.equal(bgCtx.sanitizeFilterPayload({ items: [{ id: 123, text: 'bad id type' }] }), null);
+    assert.ok(bgCtx.sanitizeFilterPayload({ pack_id: 'generic', episode: 1, items: [{ id: '1', text: 'ok', video_time_sec: 12.5 }] }));
+
+    // 3. popup.js 回环校验函数（提取函数体独立验证）
+    const popupCode = fs.readFileSync('extension/popup.js', 'utf8');
+    const matchFn = popupCode.match(/function safeLoopbackUrl\(raw\) \{[\s\S]*?\n\}/);
+    assert.ok(matchFn, 'safeLoopbackUrl not found in popup.js');
+    const popupCtx = { URL, String };
+    vm.runInNewContext(matchFn[0] + '\nthis.safeLoopbackUrl = safeLoopbackUrl;', popupCtx);
+    assert.equal(popupCtx.safeLoopbackUrl('https://evil.example'), '');
+    assert.equal(popupCtx.safeLoopbackUrl('http://user:pw@localhost:8000'), '');
+    assert.equal(popupCtx.safeLoopbackUrl('http://127.0.0.1:8000/?k=v'), '');
+    assert.equal(popupCtx.safeLoopbackUrl('http://[::1]:8000/'), 'http://[::1]:8000');
+
+    // 4. loadStorage 首次失败后重试成功，且未信任来源请求被拒绝
+    (async () => {
+      await new Promise(r => setImmediate(r));
+      assert.equal(storageCalls, 1);
+      await bgCtx.loadStorage();
+      assert.equal(storageCalls, 2);
+      const unauthorized = await new Promise(resolve => {
+        onMessageListener({ type: 'GET_CONFIG' }, { url: 'https://evil.example/' }, resolve);
+      });
+      assert.equal(unauthorized.ok, false);
+      const badDossier = await new Promise(resolve => {
+        onMessageListener({ type: 'OPEN_DOSSIER', pack_id: 'generic' }, { url: 'https://www.bilibili.com/video/BV1', tab: { id: 1 } }, resolve);
+      });
+      assert.equal(badDossier.ok, false);
+    })().catch(err => { console.error(err); process.exit(1); });
+
+    // 5. content.js postMessage 来源/长度/重复 requestId/items 规模校验
+    let msgHandler = null;
+    const posted = [];
+    const contentCode = fs.readFileSync('extension/content.js', 'utf8');
+    const contentCtx = {
+      SpoilerLockStandalone: { StandaloneEngine: class { filterBatchStandalone() { return { decisions: [] }; } } },
+      SpoilerHub: { latest: () => ({ packs: [] }), merge: () => ({}), playback: () => ({ episode: 0, conflict: false }), match: () => null },
+      WatchShelf: { identify: () => null },
+      SpoilerTrial: { active: () => false },
+      crypto: { randomUUID: () => 'sess-1' },
+      location: { origin: 'https://www.bilibili.com', pathname: '/video/BV1', search: '', href: 'https://www.bilibili.com/video/BV1' },
+      URLSearchParams,
+      Map, Set, Array, Object, Number, String, JSON, Promise, Date, Math,
+      setTimeout: () => 1,
+      clearTimeout() {},
+      setInterval: () => 1,
+      fetch: async () => ({ json: async () => ({}) }),
+      chrome: {
+        runtime: { getURL: p => 'chrome-extension://ext123/' + p, sendMessage: async () => ({ ok: true }), onMessage: { addListener() {} } },
+        storage: { local: { get: async d => d || {} }, onChanged: { addListener() {} } },
+      },
+      document: {
+        title: '', readyState: 'complete', body: null, hidden: false,
+        querySelector: () => null, querySelectorAll: () => [],
+        getElementById: () => null, addEventListener() {},
+      },
+      window: null,
+    };
+    contentCtx.window = {
+      addEventListener: (type, fn) => { if (type === 'message') msgHandler = fn; },
+      postMessage: (data) => posted.push(data),
+    };
+    vm.runInNewContext(contentCode, contentCtx);
+    assert.ok(msgHandler, 'content.js message handler missing');
+    // 跨域 origin 直接丢弃
+    msgHandler({ source: contentCtx.window, origin: 'https://evil.example', data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: 'r1', items: [] } });
+    // 非法/超长 requestId 直接丢弃
+    msgHandler({ source: contentCtx.window, origin: 'https://www.bilibili.com', data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: '', items: [] } });
+    msgHandler({ source: contentCtx.window, origin: 'https://www.bilibili.com', data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: 'a'.repeat(65), items: [] } });
+    assert.equal(posted.length, 0);
+    // 超量 items 返回 done:true 而不发起过滤
+    msgHandler({
+      source: contentCtx.window,
+      origin: 'https://www.bilibili.com',
+      data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: 'big', items: Array.from({ length: 5001 }, (_, i) => ({ id: String(i), text: 'x' })) },
+    });
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].done, true);
+    // 重复 requestId 忽略
+    msgHandler({
+      source: contentCtx.window,
+      origin: 'https://www.bilibili.com',
+      data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: 'dup1', items: [{ id: '1', text: 'hi' }] },
+    });
+    msgHandler({
+      source: contentCtx.window,
+      origin: 'https://www.bilibili.com',
+      data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: 'dup1', items: [{ id: '2', text: 'hi' }] },
+    });
+    // 畸形 item 返回 done:true
+    msgHandler({
+      source: contentCtx.window,
+      origin: 'https://www.bilibili.com',
+      data: { type: 'SPOILER_LOCK_FILTER_REQUEST', requestId: 'baditem', items: [{ id: 1, text: 'hi' }] },
+    });
+    assert.equal(posted.at(-1).requestId, 'baditem');
+    assert.equal(posted.at(-1).done, true);
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+

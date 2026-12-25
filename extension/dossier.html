@@ -61,7 +61,7 @@
       </div>
     </section>
 
-    <div id="statusMsg" class="card" hidden></div>
+    <div id="statusMsg" class="card" role="status" aria-live="polite" hidden></div>
 
     <div class="grid">
       <section class="card graph-panel">
@@ -76,7 +76,7 @@
           </div>
         </div>
         <div class="svg-box">
-          <svg id="graphSvg" viewBox="0 0 680 420" role="img" aria-label="角色关系图谱"></svg>
+          <svg id="graphSvg" viewBox="0 0 680 420" role="group" aria-label="角色关系图谱"></svg>
         </div>
         <div id="nodeDetail" class="node-detail">
           <strong>点击上方任意角色查看截至当前集数的安全档案</strong>

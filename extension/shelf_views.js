@@ -43,7 +43,7 @@ function drawWeek() {
   const events = WatchPlanner.calendar(activeRows,plans,sources,start,7);
   $("addPlan").disabled = !rows.length;
   if ($("exportIcs")) {
-    const hasScheduled = activeRows.some(r => !!plans[r.key] && !stats(r).finished);
+    const hasScheduled = activeRows.some(r => Array.isArray(plans[r.key]?.days) && plans[r.key].days.length > 0 && !stats(r).finished);
     $("exportIcs").disabled = !hasScheduled;
   }
   $("dates").textContent = start.getFullYear()+" 年　"+md(start)+" – "+md(day(start,6));
@@ -110,12 +110,12 @@ function loadPlan() {
   $("planError").textContent = "";
 }
 function openPlan(row) {
-  const statusNote = r => stats(r).finished
-    ? "（已看完，排期暂停）"
-    : statuses[r.key] === "hold"
-      ? "（已搁置，排期暂停）"
-      : statuses[r.key] === "dropped"
-        ? "（已弃番，排期暂停）"
+  const statusNote = r => statuses[r.key] === "hold"
+    ? "（已搁置，排期暂停）"
+    : statuses[r.key] === "dropped"
+      ? "（已弃番，排期暂停）"
+      : stats(r).finished
+        ? "（已看完，排期暂停）"
         : "";
   $("work").replaceChildren(...rows.map(r => new Option(r.title + statusNote(r), r.key)));
   $("work").value = row.key;
@@ -124,7 +124,10 @@ function openPlan(row) {
 }
 $("work").onchange = loadPlan;
 $("remind").onchange = () => { $("leadBox").hidden = !$("remind").checked; };
-$("addPlan").onclick = () => openPlan(rows.find(r => !plans[r.key] && !stats(r).finished && !statuses[r.key]) || rows.find(r => !statuses[r.key]) || rows[0]);
+$("addPlan").onclick = () => {
+  if (!rows.length) return;
+  openPlan(rows.find(r => !plans[r.key] && !stats(r).finished && !statuses[r.key]) || rows.find(r => !statuses[r.key]) || rows[0]);
+};
 $("cancelPlan").onclick = () => $("schedule").close();
 async function submitPlan(remove) {
   const key = $("work").value, before = original;
@@ -151,9 +154,10 @@ $("planForm").onsubmit = event => { event.preventDefault(); submitPlan(false); }
 $("deletePlan").onclick = () => { if (confirm("删除这部作品的每周排期并停止提醒？")) submitPlan(true); };
 
 function duration(ms) {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "0 分钟";
   const minutes = Math.floor(ms/60000);
-  if (ms > 0 && ms < 1000) return "不足 1 秒";
-  if (!minutes) return ms ? Math.floor(ms/1000)+" 秒" : "0 分钟";
+  if (ms < 1000) return "不足 1 秒";
+  if (!minutes) return Math.floor(ms/1000)+" 秒";
   return (minutes >= 60 ? Math.floor(minutes/60)+" 小时 " : "") + minutes%60+" 分钟";
 }
 function drawStats() {
@@ -184,7 +188,7 @@ function drawStats() {
       $("axis").append(node("small",weekday(date)));
     }
   }
-  if (period === 30) for (const i of [0,7,14,21,29]) $("axis").append(node("small",md(daily[i].date)));
+  if (period === 30) for (const i of [0,7,14,21,29]) if (daily[i]) $("axis").append(node("small",md(daily[i].date)));
   $("rank").replaceChildren();
   if (!ranking.length) $("rank").append(node("p","这段时间还没有观看时长记录。","fine"));
   for (const [row,ms] of ranking) {
@@ -230,44 +234,77 @@ $("clearTime").onclick = async () => {
 };
 if ($("exportIcs")) {
   $("exportIcs").onclick = () => {
-    const ics = WatchPlanner.exportIcs(rows, plans, statuses, new Date());
-    const blob = new Blob([ics], {type:"text/calendar;charset=utf-8"});
-    const a = node("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "spoilerlock-calendar.ics";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    notify("已导出标准 .ics 追番日历，可导入苹果/Google/Outlook 日历。");
-  };
-}
-if ($("exportCard")) {
-  $("exportCard").onclick = () => {
-    const summary = WatchCard.buildSummary({rows, activity, notes, statuses, period, now: new Date()});
-    const canvas = document.createElement("canvas");
-    WatchCard.renderCanvas(canvas, summary);
-    const triggerDownload = (href, onAfter) => {
+    try {
+      const ics = WatchPlanner.exportIcs(rows, plans, statuses, new Date());
+      if (!/BEGIN:VEVENT/.test(ics)) {
+        notify("当前没有可导出的有效追番排期。");
+        return;
+      }
+      const blob = new Blob([ics], {type:"text/calendar;charset=utf-8"});
       const a = node("a");
-      a.href = href;
-      a.download = "spoilerlock-watch-card.png";
+      a.href = URL.createObjectURL(blob);
+      a.download = "spoilerlock-calendar.ics";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      if (onAfter) onAfter();
-      notify("已生成近 " + period + " 天高清追番战报卡（1080×1350 PNG）。");
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      notify("已导出标准 .ics 追番日历，可导入苹果/Google/Outlook 日历。");
+    } catch (err) {
+      notify("导出追番日历失败：" + (err?.message || "未知错误"));
+    }
+  };
+}
+if ($("exportCard")) {
+  let cardExporting = false;
+  $("exportCard").onclick = () => {
+    if (cardExporting) return;
+    cardExporting = true;
+    $("exportCard").disabled = true;
+    const finish = () => {
+      cardExporting = false;
+      $("exportCard").disabled = false;
     };
-    if (typeof canvas.toBlob === "function") {
-      canvas.toBlob(blob => {
-        if (!blob) {
-          triggerDownload(canvas.toDataURL("image/png"));
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        triggerDownload(url, () => setTimeout(() => URL.revokeObjectURL(url), 10000));
-      }, "image/png");
-    } else {
-      triggerDownload(canvas.toDataURL("image/png"));
+    const triggerDownload = (href, onAfter) => {
+      try {
+        const a = node("a");
+        a.href = href;
+        a.download = "spoilerlock-watch-card.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (onAfter) onAfter();
+        notify("已生成近 " + period + " 天高清追番战报卡（1080×1350 PNG）。");
+      } catch (err) {
+        if (onAfter) onAfter();
+        notify("导出战报卡失败：" + (err?.message || "未知错误"));
+      } finally {
+        finish();
+      }
+    };
+    try {
+      const summary = WatchCard.buildSummary({rows, activity, notes, statuses, period, now: new Date()});
+      const canvas = document.createElement("canvas");
+      WatchCard.renderCanvas(canvas, summary);
+      if (typeof canvas.toBlob === "function") {
+        canvas.toBlob(blob => {
+          if (!blob) {
+            try {
+              triggerDownload(canvas.toDataURL("image/png"));
+            } catch (err) {
+              notify("导出战报卡失败：" + (err?.message || "未知错误"));
+              finish();
+            }
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          triggerDownload(url, () => setTimeout(() => URL.revokeObjectURL(url), 10000));
+        }, "image/png");
+      } else {
+        triggerDownload(canvas.toDataURL("image/png"));
+      }
+    } catch (err) {
+      notify("生成战报卡失败：" + (err?.message || "未知错误"));
+      finish();
     }
   };
 }

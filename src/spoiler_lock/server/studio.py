@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 
@@ -21,7 +21,25 @@ from spoiler_lock.schemas import (
 )
 from spoiler_lock.danmaku.shield import DanmakuShield
 
-router = APIRouter()
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_MAX_SIMULATE_PACK_BYTES = 2_000_000
+
+
+def _require_same_origin(request: Request) -> None:
+    """拒绝来自跨站或非回环 Origin 的本地 Studio 写请求，防止 CSRF 滥用本机接口。"""
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return
+    if (request.headers.get("sec-fetch-site") or "").lower() == "cross-site":
+        raise HTTPException(403, "已拒绝跨站请求")
+    origin = request.headers.get("origin")
+    if origin:
+        parsed = urlparse(origin)
+        host = (parsed.hostname or "").lower()
+        if origin.lower() == "null" or parsed.scheme not in {"http", "https"} or host not in _LOOPBACK_HOSTS:
+            raise HTTPException(403, "已拒绝非本地来源的请求")
+
+
+router = APIRouter(dependencies=[Depends(_require_same_origin)])
 STATIC = Path(__file__).parent / "static"
 
 
@@ -42,7 +60,11 @@ class Sources(BaseModel):
     def parse(self):
         if sum(len(text) for text in self.files.values()) > 10_000_000:
             raise HTTPException(413, "字幕总长度超过 1000 万字符，请分批导入")
-        if any(not name or len(name) > 255 or any(c in name for c in "/\\\x00") for name in self.files):
+        if any(
+            not name or not name.strip() or name in {".", ".."} or len(name) > 255
+            or any(c in "/\\\x00" or ord(c) < 32 for c in name)
+            for name in self.files
+        ):
             raise HTTPException(422, "请只提交文件名")
         try:
             return parse_sources(self.files)
@@ -84,8 +106,8 @@ def build(data: Build, request: Request):
     return _build(data, request.app.state.settings)
 
 
-def _build(data, settings, builder=None):
-    episodes = data.parse()
+def _build(data, settings, builder=None, episodes=None):
+    episodes = data.parse() if episodes is None else episodes
     pack, builder = _extract(data, settings, episodes, builder)
     return {
         "usage": {"calls": builder.calls, "cache_hits": builder.cache_hits, "tokens": builder.tokens},
@@ -133,7 +155,7 @@ def _check_structure(pack: SpoilerPack):
         return moment(ep, ms)
 
     require(valid_pack_id(pack.pack_id) and pack.title.strip() and pack.facts, "请检查知识包 ID、标题和事实")
-    for rows in [pack.entities, pack.facts, pack.edges, pack.foreshadowings]:
+    for rows in [pack.entities, pack.facts, pack.edges, pack.foreshadowings, pack.events]:
         require(len({r.id for r in rows if r.id.strip()}) == len(rows), "缺失或重复的条目 ID")
     entities = {e.id: at(e.revealed_at_ep, e.revealed_at_ms) for e in pack.entities}
     for e in pack.entities:
@@ -161,6 +183,10 @@ def _check_structure(pack: SpoilerPack):
                 f"{fact.id} 关联角色不存在或尚未登场")
         require(fact.evidence and point >= moment(fact.revealed_at_ep, fact.evidence.end_ms),
                 f"{fact.id} 解锁早于字幕结束，纯文本只能在集末解锁")
+    for event in pack.events:
+        point = at(event.revealed_at_ep, event.revealed_at_ms)
+        require(all(e in entities and entities[e] <= point for e in event.entity_ids),
+                f"{event.id} 关联角色不存在或尚未登场")
     invariant_errors = validate_pack_invariants(pack)
     if invariant_errors:
         raise HTTPException(422, invariant_errors[0])
@@ -190,6 +216,10 @@ def _verify(data):
     return pack
 
 
+class _JobCancelled(Exception):
+    """构建任务被主动取消或服务关闭时用于协同中止提取流程。"""
+
+
 class BuildJobs:
     """One isolated cache per random job ID. Never expose credentials, prompts or server paths."""
 
@@ -198,14 +228,23 @@ class BuildJobs:
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="studio")
         self.lock = Lock()
         self.jobs = {}
+        self._closed = False
 
     def close(self):
+        with self.lock:
+            self._closed = True
+            for job in self.jobs.values():
+                job["cancelled"] = True
+                future = job.get("future")
+                if future is not None:
+                    future.cancel()
+            self.jobs.clear()
         self.pool.shutdown(wait=False, cancel_futures=True)
-        self.jobs.clear()
 
     def _prune(self):
+        now = time.monotonic()
         for key, job in list(self.jobs.items()):
-            if job["state"] in ("done", "failed") and time.monotonic() - job["updated"] > 1800:
+            if job["state"] in ("done", "failed") and now - job.get("updated", 0) > 1800:
                 del self.jobs[key]
 
     def _get(self, key):
@@ -215,55 +254,116 @@ class BuildJobs:
         return self.jobs[key]
 
     def submit(self, data=None, key=None):
+        episodes = None
+        if not key:
+            if not valid_pack_id(data.pack_id) or not data.title.strip():
+                raise HTTPException(422, "请检查知识包 ID 和标题")
+            episodes = data.parse()
         with self.lock:
+            if self._closed:
+                raise HTTPException(503, "服务正在关闭，无法提交任务")
             self._prune()
+            is_new = key is None
             if key:
                 job = self._get(key)
                 if job["state"] != "failed":
                     raise HTTPException(409, "只有失败的任务可以续跑")
+                previous_error = job.get("error")
+                previous_updated = job.get("updated", time.monotonic())
             else:
                 if len(self.jobs) >= 8:
                     raise HTTPException(429, "任务队列已满，请清理已完成任务")
                 key = secrets.token_urlsafe(24)
                 job = self.jobs[key] = dict(data=data, cache={}, calls=0, tokens=0)
-            job.update(state="queued", done=0, total=0, error=None)
-            self.pool.submit(self._run, job)
+                previous_error = None
+                previous_updated = time.monotonic()
+            job.update(
+                state="queued", done=0, total=0, error=None, result=None,
+                cancelled=False, updated=time.monotonic(), future=None,
+            )
+            try:
+                future = self.pool.submit(self._run, job, episodes)
+            except RuntimeError as exc:
+                if is_new:
+                    self.jobs.pop(key, None)
+                else:
+                    job.update(state="failed", error=previous_error, updated=previous_updated)
+                raise HTTPException(503, "服务正在关闭，无法提交任务") from exc
+            job["future"] = future
             return {"id": key}
 
-    def _run(self, job):
+    def _run(self, job, episodes=None):
+        with self.lock:
+            if self._closed or job.get("cancelled"):
+                job.update(state="failed", error="任务已取消", updated=time.monotonic(), future=None)
+                return
+            job.update(state="running", updated=time.monotonic())
+
         builder = PackBuilder(self.settings)
         builder.scene_cache = job["cache"]
 
         def progress(done, total):
             with self.lock:
-                job.update(done=done, total=total)
+                if self._closed or job.get("cancelled"):
+                    raise _JobCancelled()
+                job.update(done=done, total=total, updated=time.monotonic())
 
         builder.progress = progress
-        with self.lock:
-            job["state"] = "running"
         try:
-            result = _build(job["data"], self.settings, builder)
+            result = _build(job["data"], self.settings, builder, episodes=episodes)
+        except _JobCancelled:
+            with self.lock:
+                job.update(
+                    state="failed", error="任务已取消", updated=time.monotonic(), future=None,
+                    calls=job["calls"] + builder.calls, tokens=job["tokens"] + builder.tokens,
+                )
         except Exception as exc:
             error = exc.detail if isinstance(exc, HTTPException) else "提取失败，请核对模型配置及字幕"
             with self.lock:
-                job.update(state="failed", error=error, updated=time.monotonic(),
-                           calls=job["calls"] + builder.calls, tokens=job["tokens"] + builder.tokens)
+                job.update(
+                    state="failed", error=error, updated=time.monotonic(), future=None,
+                    calls=job["calls"] + builder.calls, tokens=job["tokens"] + builder.tokens,
+                )
         else:
-            result["input"] = job["data"].model_dump()
-            result["usage"]["calls"] += job["calls"]
-            result["usage"]["tokens"] += job["tokens"]
             with self.lock:
-                job.update(state="done", result=result, data=None, cache={}, updated=time.monotonic())
+                if self._closed or job.get("cancelled"):
+                    job.update(
+                        state="failed", error="任务已取消", updated=time.monotonic(), future=None,
+                        calls=job["calls"] + builder.calls, tokens=job["tokens"] + builder.tokens,
+                    )
+                    return
+                result["input"] = job["data"].model_dump()
+                result["usage"]["calls"] += job["calls"]
+                result["usage"]["tokens"] += job["tokens"]
+                job.update(state="done", result=result, data=None, cache={}, updated=time.monotonic(), future=None)
 
     def status(self, key):
         with self.lock:
             job = self._get(key)
             return {k: job.get(k) for k in ("state", "done", "total", "error", "result")}
 
+    def cancel(self, key):
+        with self.lock:
+            job = self._get(key)
+            if job["state"] not in ("queued", "running"):
+                raise HTTPException(409, "只有排队或运行中的任务可以取消")
+            job["cancelled"] = True
+            job["updated"] = time.monotonic()
+            future = job.get("future")
+            if future is not None and future.cancel():
+                job.update(state="failed", error="任务已取消", future=None)
+            return {"id": key, "cancelled": True, "state": job["state"]}
+
     def remove(self, key):
         with self.lock:
-            if self._get(key)["state"] in ("queued", "running"):
-                raise HTTPException(409, "任务运行中")
+            job = self._get(key)
+            if job["state"] == "queued":
+                future = job.get("future")
+                if future is None or not future.cancel():
+                    raise HTTPException(409, "任务运行中，请先取消")
+            elif job["state"] == "running":
+                raise HTTPException(409, "任务运行中，请先取消")
+            job["cancelled"] = True
             del self.jobs[key]
 
 
@@ -282,6 +382,11 @@ def retry_job(key: str, request: Request):
     return request.app.state.jobs.submit(key=key)
 
 
+@router.post("/api/studio/jobs/{key}/cancel")
+def cancel_job(key: str, request: Request):
+    return request.app.state.jobs.cancel(key)
+
+
 @router.delete("/api/studio/jobs/{key}")
 def forget_job(key: str, request: Request):
     request.app.state.jobs.remove(key)
@@ -293,9 +398,10 @@ def quality(data: Export):
     pack = _verify(data)
     total = sum(len(cues) for _, cues in data.parse().values())
     cited = {(f.evidence.source, n) for f in pack.facts for n in f.evidence.cue_ids}
+    approved_set = set(data.approved)
     return {"facts": len(pack.facts), "events": len(pack.events),
             "timed": sum(f.revealed_at_ms is not None for f in pack.facts),
-            "approved": sum(f.id in data.approved for f in pack.facts),
+            "approved": sum(f.id in approved_set for f in pack.facts),
             "cited": len(cited), "total": total}
 
 
@@ -341,8 +447,12 @@ class DraftStore:
 
 @router.post("/api/studio/simulate")
 async def simulate(data: Simulation, request: Request):
+    if not data.text.strip():
+        raise HTTPException(422, "请输入弹幕内容")
     if data.episode > data.pack.total_episodes or not valid_pack_id(data.pack.pack_id):
         raise HTTPException(422, "作品或集数无效")
+    if len(data.pack.model_dump_json()) > _MAX_SIMULATE_PACK_BYTES:
+        raise HTTPException(413, "草稿知识包过大，请精简后再模拟")
     state = request.app.state
     shield = DanmakuShield(DraftStore(data.pack), state.settings, state.danmaku_shield.l2_scorer,
                            enable_semantic=data.enable_semantic)

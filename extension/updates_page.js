@@ -2,59 +2,70 @@
 
 const refreshing = new Set();
 let checking = null;
+let releaseTicket = 0;
 function checkEpisodes({row,state,source}) {
+  releaseTicket++;
   checking = {row,id:source?.id || 0,before:JSON.stringify([state.confirmed || [],state.skipped || []])};
   $("confirmed").value = WatchUpdates.ranges(state.confirmed || []);
   $("skipped").value = WatchUpdates.ranges(state.skipped || []);
   $("checkName").textContent = row.title;
   $("playedList").textContent = "本机已记录 "+WatchUpdates.ranges(row.episodes.map(e => e.number))+" 集，无需重复填写。";
   $("checkError").textContent = "";
+  $("saveCheck").disabled = false;
   $("releaseImport").hidden = !row.key.startsWith("ss:");
   $("fileHint").textContent = "仅接受本季 "+row.key+" 的 spoilerlock-releases-v1 JSON，导入后需保存。";
-  $("checkDialog").showModal();
+  if (!$("checkDialog").open) $("checkDialog").showModal();
 }
 $("cancelCheck").onclick = $("backCheck").onclick = () => $("checkDialog").close();
-$("checkDialog").onclose = () => { checking = null; };
+$("checkDialog").onclose = () => { checking = null; releaseTicket++; };
 $("chooseRelease").onclick = () => $("releaseFile").click();
 $("releaseFile").onchange = async () => {
-  const file = $("releaseFile").files[0], context = checking;
+  const file = $("releaseFile").files?.[0], context = checking;
+  const ticket = ++releaseTicket;
   $("releaseFile").value = "";
   if (!file || !context) return;
   try {
     if (file.size > 2000000) throw Error("请选择 2 MB 以内的发布文件");
     const releases = WatchUpdates.releases(JSON.parse(await file.text()),context.row,Date.now());
-    if (context !== checking) return;
+    if (context !== checking || ticket !== releaseTicket) return;
     const existing = WatchUpdates.parseRanges($("confirmed").value,context.row.total || 9999);
     $("confirmed").value = WatchUpdates.ranges([...existing,...releases]);
     $("fileHint").textContent = "文件含 "+releases.length+" 集已发布正片，已合并到输入框。";
     $("checkError").textContent = "";
   } catch (err) {
-    if (context === checking) $("checkError").textContent = err instanceof SyntaxError ? "发布文件格式错误" : err.message;
+    if (context === checking && ticket === releaseTicket)
+      $("checkError").textContent = err instanceof SyntaxError ? "发布文件格式错误" : err.message;
   }
 };
 $("checkForm").onsubmit = async event => {
   event.preventDefault();
-  if (!checking) return;
-  const {row,id,before} = checking;
+  const context = checking;
+  if (!context || $("saveCheck").disabled) return;
+  const {row,id,before} = context;
   $("saveCheck").disabled = true;
   try {
     await commit({type:"checkIn",key:row.key,id,before,confirmed:$("confirmed").value,skipped:$("skipped").value});
-    $("checkDialog").close();
-    notify("正片记录已保存，播放进度保持不变。");
-  } catch (err) { $("checkError").textContent = err.message; }
-  finally { $("saveCheck").disabled = false; }
+    if (checking === context) {
+      $("checkDialog").close();
+      notify("正片记录已保存，播放进度保持不变。");
+    }
+  } catch (err) {
+    if (checking === context) $("checkError").textContent = err.message;
+  } finally { $("saveCheck").disabled = false; }
 };
 async function changeSync(item,type) {
   const {row,source,state} = item;
+  // 在权限弹窗前先加锁，防止双击或并发点击重复发起请求。
+  if (refreshing.has(row.key)) return;
   const enabled = (type === "auto" || type === "alerts") && !state[type];
+  refreshing.add(row.key);
+  display();
   try {
     if (type === "alerts" && enabled && !await chrome.permissions.request({permissions:["notifications"]}))
       return notify("未获得通知权限，仍可在更新页查看变动。");
     if ((type === "refresh" || (type === "auto" && enabled)) &&
         !await chrome.permissions.request({origins:[AnimeCatalog.origin+"/*"]}))
       return notify("未获得 Bangumi 访问权限，已保留本地资料。");
-    refreshing.add(row.key);
-    display();
     await commit({type,key:row.key,id:source?.id || 0,enabled,last:state.last});
     notify(type === "alerts" ? (enabled ? "自动刷新发现排期变动时将显示桌面通知。" : "已关闭变动通知。") :
       type === "auto" ? (enabled ? "已开启，首次检查将在约一分钟后开始。" : "已关闭定期刷新。") :
@@ -102,8 +113,8 @@ function updateCard(item) {
     if (plans[row.key] && (changes.length || gap)) box.append(node("small","已保留手动排期和提醒，请在日历中核对。"));
   }
   const actions = node("div","","row updateActions");
+  const busy = refreshing.has(row.key);
   if (source) {
-    const busy = refreshing.has(row.key);
     actions.append(actionButton(busy ? "处理中…" : "立即刷新",() => changeSync(item,"refresh"),busy));
     const auto = actionButton(state.auto ? "关闭自动刷新" : "开启自动刷新",() => changeSync(item,"auto"),busy);
     auto.setAttribute("aria-pressed",String(!!state.auto));
@@ -113,7 +124,7 @@ function updateCard(item) {
       alerts.setAttribute("aria-pressed",String(!!state.alerts));
       actions.append(alerts);
     }
-    if (source.media) {
+    if (Number.isInteger(source.media) && source.media > 0 && source.media < 1e9) {
       const link = node("a","去 B 站核对 ↗");
       link.href = "https://www.bilibili.com/bangumi/media/md"+source.media+"/";
       link.target = "_blank";
@@ -122,7 +133,7 @@ function updateCard(item) {
     }
   } else actions.append(actionButton("关联资料",() => openCatalog(row)));
   if (!waiting) actions.append(actionButton("核对正片",() => checkEpisodes(item)));
-  if (added.length || changes.length) actions.append(actionButton("标为已读",() => changeSync(item,"acknowledge")));
+  if (added.length || changes.length) actions.append(actionButton("标为已读",() => changeSync(item,"acknowledge"),busy));
   box.append(actions);
   return box;
 }
@@ -141,6 +152,10 @@ function drawUpdates(report) {
   const filter = $("onlyChanges").getAttribute("aria-pressed") === "true";
   const items = report.items.filter(i => !filter || (!i.paused && rank(i)>=4)).sort((a,b) => rank(b)-rank(a));
   $("updateCards").replaceChildren(...items.map(updateCard));
-  if (!items.length) $("updateCards").append(node("section",report.items.length ?
-    "目前没有未读变动。" : "先在「我的追番」搜索作品，或从 B 站播放页加入追番。"));
+  if (!items.length) {
+    const mutedChanges = filter && report.items.some(i => i.paused && (i.added.length || i.changes.length));
+    $("updateCards").append(node("section",report.items.length
+      ? (mutedChanges ? "目前没有未读变动（已搁置或弃番作品已静音）。" : "目前没有未读变动。")
+      : "先在「我的追番」搜索作品，或从 B 站播放页加入追番。"));
+  }
 }

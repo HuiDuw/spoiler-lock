@@ -128,27 +128,68 @@ function renderLibrary(board) {
   }
   render();
 }
+const TAB_LABELS = {all:"全部", watching:"在看", done:"已看完", pending:"待看", paused:"暂停记录", hold:"搁置", dropped:"弃番"};
+function resetFilters() {
+  filter = "all";
+  $("search").value = "";
+  for (const button of $("tabs").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === "all"));
+  }
+  render();
+  $("search").focus();
+}
 function render() {
-  const search = $("search").value.trim().toLowerCase();
+  const searchRaw = $("search").value.trim().normalize("NFKC").toLowerCase();
   const sortBy = $("sortBy")?.value || "recent";
-  const visible = rows.filter(row => {
-    const source = sources[row.key];
+  const statsByKey = new Map();
+  const tabCounts = {all: rows.length, watching: 0, done: 0, pending: 0, paused: 0, hold: 0, dropped: 0};
+  const visible = [];
+  for (const row of rows) {
+    const rowStats = stats(row);
+    statsByKey.set(row.key, rowStats);
     const st = statuses[row.key] || "";
-    const noteText = notes[row.key]?.note || "";
-    if (![row.title,source?.title,source?.original,noteText].some(name => name?.toLowerCase().includes(search))) return false;
-    if (filter === "all") return true;
-    if (filter === "paused") return !st && !WatchShelf.pending(row) && !row.active;
-    return filter === WatchShelf.statusOf(row,statuses);
-  });
+    const bucket = WatchShelf.statusOf(row, statuses, rowStats);
+    if (bucket in tabCounts) tabCounts[bucket]++;
+    const isPaused = !st && !WatchShelf.pending(row) && !row.active;
+    if (isPaused) tabCounts.paused++;
+    if (searchRaw) {
+      const source = sources[row.key];
+      const noteText = notes[row.key]?.note || "";
+      const haystacks = [row.title, source?.title, source?.original, source?.id != null ? String(source.id) : "", noteText];
+      if (!haystacks.some(name => typeof name === "string" && name.normalize("NFKC").toLowerCase().includes(searchRaw))) continue;
+    }
+    if (filter === "all" || (filter === "paused" ? isPaused : filter === bucket)) {
+      visible.push(row);
+    }
+  }
   if (sortBy === "score") {
     visible.sort((a, b) => (notes[b.key]?.score || 0) - (notes[a.key]?.score || 0));
   } else if (sortBy === "progress") {
-    const ratio = r => r.total ? stats(r).completed / r.total : (stats(r).completed ? 0.5 : 0);
-    visible.sort((a, b) => ratio(b) - ratio(a) || stats(b).completed - stats(a).completed);
+    const ratio = r => {
+      const doneCount = statsByKey.get(r.key)?.completed || 0;
+      return r.total ? doneCount / r.total : (doneCount ? 0.5 : 0);
+    };
+    visible.sort((a, b) => ratio(b) - ratio(a) || (statsByKey.get(b.key)?.completed || 0) - (statsByKey.get(a.key)?.completed || 0));
   }
   $("cards").replaceChildren(...visible.map(card));
-  if (!visible.length && rows.length) $("cards").append(node("p","没有符合条件的作品。"));
-  $("tabs").firstElementChild.textContent = "全部 " + rows.length;
+  if (!visible.length && rows.length) {
+    const emptyMsg = node("p", "没有符合条件的作品。");
+    if (searchRaw || filter !== "all") {
+      const clearBtn = node("button", "清除筛选");
+      clearBtn.type = "button";
+      clearBtn.style.marginLeft = "8px";
+      clearBtn.onclick = resetFilters;
+      emptyMsg.append(clearBtn);
+    }
+    $("cards").append(emptyMsg);
+  }
+  for (const button of $("tabs").children) {
+    const key = button.dataset.filter;
+    const label = TAB_LABELS[key];
+    if (!label) continue;
+    const count = tabCounts[key] || 0;
+    button.textContent = key === "all" || count > 0 ? `${label} ${count}` : label;
+  }
 }
 
 function fields(row, ep) {
@@ -200,7 +241,9 @@ function openEditor(row, number = row.latest) {
 function seconds(id) {
   const match = /^(\d{1,5})[:：]([0-5]\d)$/.exec($(id).value.trim());
   if (!match) throw Error("请用分:秒填写位置，例如 12:05");
-  return Number(match[1])*60 + Number(match[2]);
+  const total = Number(match[1])*60 + Number(match[2]);
+  if (total > 604800) throw Error("时间位置超出有效范围（最大 10080:00）");
+  return total;
 }
 async function commit(payload) {
   const result = await chrome.runtime.sendMessage({type:"WATCH_LIST",payload});
@@ -210,6 +253,7 @@ async function commit(payload) {
 $("editForm").onsubmit = async event => {
   event.preventDefault();
   const context = editing;
+  if (!context) return;
   const {row,annotations} = context;
   const number = Number($("ep").value);
   const before = {...fields(row,episode(row,number)),...annotations};
@@ -227,10 +271,11 @@ $("editForm").onsubmit = async event => {
     $("editor").close();
     notify("修改已保存到本机。");
   } catch (err) { if (editing === context) $("error").textContent = err.message; }
-  finally { $("save").disabled = $("remove").disabled = false; }
+  finally { if (editing === context) $("save").disabled = $("remove").disabled = false; }
 };
 $("remove").onclick = async () => {
   const context = editing;
+  if (!context) return;
   if (!confirm("移出《" + context.row.title + "》并删除本机分集记录、评分短评、作品屏蔽词、偏好、正片核对、自动刷新、排期和观看时长？")) return;
   $("save").disabled = $("remove").disabled = true;
   try {
@@ -239,14 +284,15 @@ $("remove").onclick = async () => {
     $("editor").close();
     notify("已移出追番并停止记录。");
   } catch (err) { if (editing === context) $("error").textContent = err.message; }
-  finally { $("save").disabled = $("remove").disabled = false; }
+  finally { if (editing === context) $("save").disabled = $("remove").disabled = false; }
 };
 $("close").onclick = () => $("editor").close();
 $("ep").onchange = selectEpisode;
 $("tabs").onclick = event => {
-  if (!event.target.dataset.filter) return;
-  filter = event.target.dataset.filter;
-  for (const button of $("tabs").children) button.setAttribute("aria-pressed",String(button === event.target));
+  const button = event.target.closest("button[data-filter]");
+  if (!button || !$("tabs").contains(button)) return;
+  filter = button.dataset.filter;
+  for (const item of $("tabs").children) item.setAttribute("aria-pressed",String(item === button));
   render();
 };
 $("search").oninput = render;
@@ -254,16 +300,20 @@ if ($("sortBy")) $("sortBy").onchange = render;
 if ($("exportMarkdown")) {
   $("exportMarkdown").onclick = () => {
     if (!rows.length) return;
-    const md = AnimeCatalog.exportWatchlistMarkdown(rows, statuses, notes, new Date());
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const a = node("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `spoilerlock-notes-${WatchPlanner.dateKey(new Date())}.md`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    notify("已导出本机追番手账 Markdown 文件。");
+    try {
+      const md = AnimeCatalog.exportWatchlistMarkdown(rows, statuses, notes, new Date());
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const a = node("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `spoilerlock-notes-${WatchPlanner.dateKey(new Date())}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      notify("已导出本机追番手账 Markdown 文件。");
+    } catch (err) {
+      notify("导出追番手账失败：" + (err?.message || "未知错误"));
+    }
   };
 }
 $("export").onclick = () => {
@@ -307,36 +357,74 @@ $("file").onchange = async () => {
   finally { $("file").value = ""; }
 };
 
+const MAX_KEYWORDS = 80;
+const MAX_KEYWORD_LEN = 40;
+function normalizeKeyword(raw) {
+  if (typeof raw !== "string") return "";
+  return raw.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/gu, " ").trim();
+}
 function cleanKeywordList(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
   const seen = new Set();
   for (const raw of list) {
-    if (typeof raw !== "string") continue;
-    const clean = raw.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/gu, " ").trim();
-    if (!clean || clean.length > 40) continue;
+    const clean = normalizeKeyword(raw);
+    if (!clean || clean.length > MAX_KEYWORD_LEN) continue;
     const key = clean.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(clean);
-    if (out.length >= 80) break;
+    if (out.length >= MAX_KEYWORDS) break;
+  }
+  return out;
+}
+function cleanWorkKeywordsMap(rawWorks) {
+  const out = {};
+  if (!rawWorks || typeof rawWorks !== "object") return out;
+  for (const [k, list] of Object.entries(rawWorks)) {
+    const cleaned = cleanKeywordList(list);
+    if (cleaned.length) out[k] = cleaned;
   }
   return out;
 }
 
+let kwMutating = false;
+function setKwControlsDisabled(disabled) {
+  if ($("kwAddGlobal")) $("kwAddGlobal").disabled = disabled;
+  document.querySelectorAll(".kw-preset-btn").forEach(btn => { btn.disabled = disabled; });
+}
 async function mutateCustomKeywords(updater, statusMsg) {
-  await navigator.locks.request("spoilerlock-keywords", async () => {
-    const stored = await chrome.storage.local.get({ customKeywords: { global: [], works: {} } });
-    const current = {
-      global: cleanKeywordList(stored.customKeywords?.global),
-      works: { ...(stored.customKeywords?.works || {}) },
-    };
-    const next = updater(current);
-    await chrome.storage.local.set({ customKeywords: next });
-    keywords = next;
-  });
-  renderKeywordsModal();
-  if ($("kwDialogStatus") && statusMsg) $("kwDialogStatus").textContent = statusMsg;
+  if (kwMutating) return false;
+  kwMutating = true;
+  setKwControlsDisabled(true);
+  try {
+    let resolvedMsg = statusMsg;
+    await navigator.locks.request("spoilerlock-keywords", async () => {
+      const stored = await chrome.storage.local.get({ customKeywords: { global: [], works: {} } });
+      const current = {
+        global: cleanKeywordList(stored.customKeywords?.global),
+        works: cleanWorkKeywordsMap(stored.customKeywords?.works),
+      };
+      const result = updater(current);
+      const next = result && typeof result === "object" && "next" in result ? result.next : result;
+      if (result && typeof result === "object" && typeof result.message === "string") {
+        resolvedMsg = result.message;
+      }
+      await chrome.storage.local.set({ customKeywords: next });
+      keywords = next;
+    });
+    renderKeywordsModal();
+    if ($("kwDialogStatus") && resolvedMsg) $("kwDialogStatus").textContent = resolvedMsg;
+    return true;
+  } catch (err) {
+    if ($("kwDialogStatus")) {
+      $("kwDialogStatus").textContent = "保存屏蔽词失败：" + (err?.message || "请重试");
+    }
+    return false;
+  } finally {
+    kwMutating = false;
+    setKwControlsDisabled(false);
+  }
 }
 
 function renderKeywordsModal() {
@@ -346,7 +434,11 @@ function renderKeywordsModal() {
     const del = node("button", "×");
     del.type = "button";
     del.setAttribute("aria-label", "删除屏蔽词 " + word);
-    del.onclick = () => onRemove();
+    del.onclick = () => {
+      if (kwMutating) return;
+      del.disabled = true;
+      onRemove().finally(() => { del.disabled = false; });
+    };
     chip.append(del);
     return chip;
   };
@@ -359,13 +451,13 @@ function renderKeywordsModal() {
         }), `已移除全局屏蔽词「${word}」。`)))
       : [node("small", "暂无全局屏蔽词。")])
   );
-  const workEntries = Object.entries(keywords?.works || {}).filter(([, arr]) => Array.isArray(arr) && arr.length);
+  const workEntries = Object.entries(cleanWorkKeywordsMap(keywords?.works));
   $("kwWorkGroups").replaceChildren(...workEntries.map(([workKey, arr]) => {
     const box = node("div", "", "kw-group");
     const rowTitle = rows.find(r => r.key === workKey)?.title || workKey.replace(/^pack:/, "知识包 ");
     box.append(node("h3", `作品专属：${rowTitle}`));
     const tags = node("div", "", "kw-tags");
-    tags.replaceChildren(...cleanKeywordList(arr).map(word => makeTag(word, () => mutateCustomKeywords(cur => {
+    tags.replaceChildren(...arr.map(word => makeTag(word, () => mutateCustomKeywords(cur => {
       const rest = (cur.works[workKey] || []).filter(w => w.toLowerCase() !== word.toLowerCase());
       if (rest.length) cur.works[workKey] = rest;
       else delete cur.works[workKey];
@@ -398,55 +490,87 @@ if ($("manageKeywords") && $("keywordsDialog")) {
     $("keywordsDialog").showModal();
   };
   $("closeKwDialog").onclick = () => $("keywordsDialog").close();
-  $("kwAddGlobal").onclick = async () => {
+  const submitGlobalKeywords = async () => {
     const raw = ($("kwBatchInput").value || "").trim();
-    if (!raw) return;
+    if (!raw) {
+      if ($("kwDialogStatus")) $("kwDialogStatus").textContent = "请输入至少一个屏蔽词。";
+      return;
+    }
     const parts = raw.split(/[,，、\r\n]+/).map(s => s.trim()).filter(Boolean);
     if (!parts.length) return;
-    $("kwBatchInput").value = "";
-    await mutateCustomKeywords(cur => ({
-      ...cur,
-      global: cleanKeywordList([...cur.global, ...parts]),
-    }), `已添加并同步至播放页屏蔽规则。`);
+    let added = 0;
+    const ok = await mutateCustomKeywords(cur => {
+      const seen = new Set(cur.global.map(w => w.toLowerCase()));
+      const nextGlobal = [...cur.global];
+      let dupes = 0, tooLong = 0, capped = 0;
+      for (const part of parts) {
+        const clean = normalizeKeyword(part);
+        if (!clean) continue;
+        if (clean.length > MAX_KEYWORD_LEN) { tooLong++; continue; }
+        const lower = clean.toLowerCase();
+        if (seen.has(lower)) { dupes++; continue; }
+        if (nextGlobal.length >= MAX_KEYWORDS) { capped++; continue; }
+        seen.add(lower);
+        nextGlobal.push(clean);
+        added++;
+      }
+      const notesList = [];
+      if (dupes) notesList.push(`跳过 ${dupes} 条重复`);
+      if (tooLong) notesList.push(`忽略 ${tooLong} 条超 ${MAX_KEYWORD_LEN} 字`);
+      if (capped) notesList.push(`超出上限 ${MAX_KEYWORDS} 条未加入 ${capped} 条`);
+      const suffix = notesList.length ? `（${notesList.join("，")}）` : "";
+      const message = added > 0
+        ? `已新增 ${added} 条并同步至播放页屏蔽规则${suffix}。`
+        : `未新增屏蔽词${suffix || "（词条无效）"}。`;
+      return { next: { ...cur, global: nextGlobal }, message };
+    });
+    if (ok && added > 0) $("kwBatchInput").value = "";
   };
+  $("kwAddGlobal").onclick = submitGlobalKeywords;
+  $("kwBatchInput")?.addEventListener("keydown", event => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      submitGlobalKeywords();
+    }
+  });
   document.querySelectorAll(".kw-preset-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       const preset = KEYWORD_PRESETS[btn.dataset.preset];
       if (!preset) return;
-      let added = 0;
       await mutateCustomKeywords(cur => {
         const beforeCount = cur.global.length;
         const merged = cleanKeywordList([...cur.global, ...preset.words]);
-        added = Math.max(0, merged.length - beforeCount);
-        return { ...cur, global: merged };
-      });
-      if ($("kwDialogStatus")) {
-        $("kwDialogStatus").textContent = added > 0
+        const added = Math.max(0, merged.length - beforeCount);
+        const message = added > 0
           ? `已导入「${preset.label}」预设（新增 ${added} 条，已同步至播放页）。`
-          : `「${preset.label}」预设词条已全部在列。`;
-      }
+          : cur.global.length >= MAX_KEYWORDS
+            ? `全局屏蔽词已达 ${MAX_KEYWORDS} 条上限，未能导入「${preset.label}」。`
+            : `「${preset.label}」预设词条已全部在列。`;
+        return { next: { ...cur, global: merged }, message };
+      });
     });
   });
   if ($("kwExportBtn")) {
     $("kwExportBtn").onclick = () => {
-      const cleanGlobals = cleanKeywordList(keywords?.global);
-      const cleanWorks = Object.fromEntries(
-        Object.entries(keywords?.works || {})
-          .map(([k, list]) => [k, cleanKeywordList(list)])
-          .filter(([, list]) => list.length > 0)
-      );
-      const payload = { format: "spoilerlock-keywords-v1", global: cleanGlobals, works: cleanWorks };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "spoilerlock-keywords.json";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if ($("kwDialogStatus")) {
-        const workCount = Object.values(cleanWorks).reduce((s, arr) => s + arr.length, 0);
-        $("kwDialogStatus").textContent = `已导出 ${cleanGlobals.length} 条全局词与 ${workCount} 条作品词。`;
+      try {
+        const cleanGlobals = cleanKeywordList(keywords?.global);
+        const cleanWorks = cleanWorkKeywordsMap(keywords?.works);
+        const payload = { format: "spoilerlock-keywords-v1", global: cleanGlobals, works: cleanWorks };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "spoilerlock-keywords.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        if ($("kwDialogStatus")) {
+          const workCount = Object.values(cleanWorks).reduce((s, arr) => s + arr.length, 0);
+          $("kwDialogStatus").textContent = `已导出 ${cleanGlobals.length} 条全局词与 ${workCount} 条作品词。`;
+        }
+      } catch (err) {
+        if ($("kwDialogStatus")) $("kwDialogStatus").textContent = "导出失败：" + (err?.message || "请重试");
       }
     };
   }

@@ -180,31 +180,38 @@ function ping() {
   });
 }
 
+/**
+ * 校验并规范化本地后端地址，仅允许回环地址（localhost / 127.0.0.1 / ::1）且禁止凭据、查询参数与锚点。
+ */
+function safeLoopbackUrl(raw) {
+  try {
+    const parsed = new URL(String(raw || "").trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    if (!["localhost", "127.0.0.1", "[::1]", "::1"].includes(parsed.hostname.toLowerCase())) return "";
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+    return parsed.href.replace(/\/+$/u, "");
+  } catch {
+    return "";
+  }
+}
+
 el("btnSave").onclick = () => {
   if (prefs.pending.has("apiBase")) {
     const raw = String(prefs.value("apiBase") || "").trim() || PREFERENCE_DEFAULTS.apiBase;
-    try {
-      const parsed = new URL(raw);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-    } catch {
+    const normalized = safeLoopbackUrl(raw);
+    if (!normalized) {
       el("saveStatus").style.color = "#ac2434";
-      el("saveStatus").textContent = "本地服务地址须以 http:// 或 https:// 开头";
+      el("saveStatus").textContent = "本地服务地址须为 http:// 或 https:// 开头，且仅限 localhost、127.0.0.1 或 [::1]（不含凭据/参数/锚点）";
       return;
     }
-    prefs.edit("apiBase", raw);
+    prefs.edit("apiBase", normalized);
   }
   prefs.save();
 };
 document.getElementById("btnPing").addEventListener("click", ping);
 document.getElementById("btnOpenDashboard").addEventListener("click", async () => {
   const cfg = await chrome.storage.local.get(PREFERENCE_DEFAULTS);
-  let targetUrl = PREFERENCE_DEFAULTS.apiBase;
-  try {
-    const parsed = new URL(String(cfg.apiBase || "").trim());
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") targetUrl = parsed.href;
-  } catch {
-    targetUrl = PREFERENCE_DEFAULTS.apiBase;
-  }
+  const targetUrl = safeLoopbackUrl(cfg.apiBase) || PREFERENCE_DEFAULTS.apiBase;
   chrome.tabs.create({ url: targetUrl });
 });
 

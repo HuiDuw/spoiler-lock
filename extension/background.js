@@ -35,9 +35,25 @@ const standaloneEngine = new self.SpoilerLockStandalone.StandaloneEngine();
 let packsBundle = null;
 let bundled = {}, localRegistry;
 let storage = {};
-const loadStorage = chrome.storage.local.get(["customPacks","hubPacks"]).then(data => {
-  storage = {...data,...storage};
-}).catch(() => {});
+let storageLoaded = false;
+let storageLoadPromise = null;
+/**
+ * 加载本地自定义与 Hub 知识包；首次失败后不固化错误状态，允许后续请求重试。
+ */
+function loadStorage() {
+  if (storageLoaded) return Promise.resolve();
+  if (storageLoadPromise) return storageLoadPromise;
+  storageLoadPromise = chrome.storage.local.get(["customPacks", "hubPacks"]).then(data => {
+    storage = { ...data, ...storage };
+    storageLoaded = true;
+  }).catch(() => {
+    // 读取失败时保留未就绪状态，待下次调用重试
+  }).finally(() => {
+    storageLoadPromise = null;
+  });
+  return storageLoadPromise;
+}
+loadStorage();
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !(changes.customPacks || changes.hubPacks)) return;
   for (const key of ["customPacks","hubPacks"]) if (changes[key]) storage[key] = changes[key].newValue || {};
@@ -55,7 +71,7 @@ async function ensureStandaloneLoaded() {
       fetch(chrome.runtime.getURL("assets/textcnn_meta.json")),
       fetch(chrome.runtime.getURL("assets/packs_bundle.json")).catch(() => null),
       fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
-      loadStorage,
+      loadStorage(),
     ]);
     const [binBuf, metaJson, packsJson] = await Promise.all([
       binResp.arrayBuffer(),
@@ -85,14 +101,100 @@ async function tryOfflineCompanionFallback(cfg, packId, runOffline) {
   return { ok: true, data: runOffline(), fallback: true };
 }
 
+const EXT_BASE_URL = chrome.runtime.getURL("");
+const FEEDBACK_ALLOWED_KEYS = new Set(["kind", "pack_id", "episode", "position_ms", "mode", "strict"]);
+const PACK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const FILTER_MAX_ITEMS = 500;
+const FILTER_MAX_TEXT = 2000;
+const FILTER_MAX_ID = 128;
+
 /**
- * 校验并规范化本地后端 API 基址，仅允许 http/https 协议。
+ * 判断消息是否来自受信任的扩展自身页面或 B 站页面。
+ */
+function isTrustedSender(sender) {
+  const url = sender?.url;
+  if (typeof url !== "string") return false;
+  if (url.startsWith(EXT_BASE_URL)) return true;
+  return Boolean(sender?.tab && url.startsWith("https://www.bilibili.com/"));
+}
+
+/**
+ * 校验并提取无原文隐私的进度反馈白名单字段，限制序列化体积 <= 4096。
+ */
+function sanitizeLocalFeedback(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  for (const key of Object.keys(payload)) {
+    if (!FEEDBACK_ALLOWED_KEYS.has(key)) return null;
+  }
+  const { kind, pack_id, episode, position_ms = null, mode, strict } = payload;
+  if (kind !== "fp" && kind !== "fn") return null;
+  if (typeof pack_id !== "string" || !PACK_ID_RE.test(pack_id)) return null;
+  if (!Number.isSafeInteger(episode) || episode < 0 || episode > 9999) return null;
+  if (position_ms !== null && (!Number.isSafeInteger(position_ms) || position_ms < 0 || position_ms > 2147483647)) {
+    return null;
+  }
+  if (mode !== "standalone" && mode !== "local_backend") return null;
+  if (typeof strict !== "boolean") return null;
+  const cleaned = { kind, pack_id, episode, position_ms, mode, strict };
+  try {
+    const serialized = JSON.stringify(cleaned);
+    if (!serialized || serialized.length > 4096) return null;
+  } catch {
+    return null;
+  }
+  return cleaned;
+}
+
+/**
+ * 校验 FILTER_DANMAKU 请求载荷及单条弹幕类型与规模上限。
+ */
+function sanitizeFilterPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > FILTER_MAX_ITEMS) return null;
+  const packId = payload.pack_id ?? "generic";
+  if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) return null;
+  const episode = payload.episode ?? 0;
+  if (!Number.isSafeInteger(episode) || episode < 0 || episode > 9999) return null;
+  const positionMs = payload.position_ms ?? null;
+  if (positionMs !== null && (!Number.isSafeInteger(positionMs) || positionMs < 0 || positionMs > 2147483647)) {
+    return null;
+  }
+  const items = [];
+  for (const row of payload.items) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+    if (typeof row.id !== "string" || row.id.length > FILTER_MAX_ID) return null;
+    if (typeof row.text !== "string" || row.text.length > FILTER_MAX_TEXT) return null;
+    const item = { id: row.id, text: row.text };
+    if (row.video_time_sec !== undefined && row.video_time_sec !== null) {
+      if (typeof row.video_time_sec !== "number" || !Number.isFinite(row.video_time_sec) ||
+          row.video_time_sec < 0 || row.video_time_sec > 2147483) {
+        return null;
+      }
+      item.video_time_sec = row.video_time_sec;
+    }
+    items.push(item);
+  }
+  return {
+    packId,
+    episode,
+    position_ms: positionMs,
+    riskMode: payload.riskMode,
+    startedAt: typeof payload.startedAt === "number" && Number.isFinite(payload.startedAt) ? payload.startedAt : 0,
+    offlineOnly: payload.offlineOnly === true,
+    items,
+  };
+}
+
+/**
+ * 校验并规范化本地后端 API 基址，仅允许回环地址并拒绝凭据、查询参数与锚点。
  */
 function safeApiBase(raw) {
   try {
-    const parsed = new URL(String(raw || ""));
+    const parsed = new URL(String(raw || "").trim());
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-    return parsed.href.replace(/\/$/, "");
+    if (!["localhost", "127.0.0.1", "[::1]", "::1"].includes(parsed.hostname.toLowerCase())) return "";
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+    return parsed.href.replace(/\/+$/u, "");
   } catch {
     return "";
   }
@@ -112,11 +214,15 @@ async function readJsonSafe(resp) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (!message || typeof message !== "object") {
+      sendResponse({ ok: false, error: "invalid message" });
+      return;
+    }
     if (message.type === "WATCH_LIST") {
       sendResponse(await saveWatchList(sender, message.payload));
       return;
     }
-    if (message.type === "OPEN_SHELF" && sender.tab) {
+    if (message.type === "OPEN_SHELF" && sender.tab && isTrustedSender(sender)) {
       await chrome.tabs.create({url:chrome.runtime.getURL("shelf.html")});
       sendResponse({ok:true});
       return;
@@ -139,12 +245,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:true});
       return;
     }
-    if (message.type === "OPEN_HUB" && sender.tab && /^[A-Za-z0-9_-]{1,64}$/.test(message.id)) {
+    if (message.type === "OPEN_HUB" && sender.tab && isTrustedSender(sender) && SpoilerHub.validId(message.id)) {
       await chrome.tabs.create({url:chrome.runtime.getURL("hub.html") + "#" + message.id});
       sendResponse({ok:true});
       return;
     }
-    if (message.type === "OPEN_DOSSIER" && sender.tab && /^[A-Za-z0-9_-]{1,64}$/.test(message.pack_id)) {
+    if (message.type === "OPEN_DOSSIER" && sender.tab && isTrustedSender(sender) && SpoilerHub.validId(message.pack_id)) {
       const params = new URLSearchParams({ pack: message.pack_id });
       if (Number.isInteger(message.ep) && message.ep >= 1) params.set("ep", String(message.ep));
       if (Number.isInteger(message.ms) && message.ms >= 0) params.set("ms", String(message.ms));
@@ -153,40 +259,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:true});
       return;
     }
-    if (message.type === "OPEN_CORRECTIONS" && sender.tab?.id) {
+    if (message.type === "OPEN_CORRECTIONS" && sender.tab?.id && isTrustedSender(sender)) {
       await chrome.tabs.create({url:chrome.runtime.getURL("corrections.html") + "?tab=" + sender.tab.id});
       sendResponse({ok:true});
       return;
     }
-    if (message.type === "LOCAL_FEEDBACK" && sender.tab) {
-      const payload = message.payload;
-      let serialized = "";
-      if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-        try {
-          serialized = JSON.stringify(payload);
-        } catch {
-          serialized = "";
-        }
-      }
-      if (!serialized || serialized.length > 4096) {
+    if (message.type === "LOCAL_FEEDBACK" && sender.tab && isTrustedSender(sender)) {
+      const cleaned = sanitizeLocalFeedback(message.payload);
+      if (!cleaned) {
         sendResponse({ ok: false, error: "invalid payload" });
         return;
       }
       feedbackQueue = feedbackQueue.catch(() => {}).then(async () => {
         const {feedback} = await chrome.storage.local.get({feedback: []});
-        await chrome.storage.local.set({feedback: [...feedback.slice(-499), payload]});
+        await chrome.storage.local.set({feedback: [...feedback.slice(-499), cleaned]});
       });
       await feedbackQueue;
       sendResponse({ok:true});
       return;
     }
-    if (message.type === "SET_BADGE" && sender.tab?.id) {
+    if (message.type === "SET_BADGE" && sender.tab?.id && isTrustedSender(sender)) {
       const tabId = sender.tab.id;
       const rawCount = message.payload?.count;
       const n = Number.isInteger(rawCount) && rawCount > 0 ? rawCount : 0;
       const text = n ? (n > 999 ? "999+" : String(n)) : "";
       await chrome.action.setBadgeText({ tabId, text });
       sendResponse({ ok: true });
+      return;
+    }
+    if (!isTrustedSender(sender)) {
+      sendResponse({ ok: false, error: "unauthorized sender" });
       return;
     }
     const cfg = await getConfig();
@@ -230,16 +332,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "FILTER_DANMAKU") {
-      const override = message.payload.riskMode;
+      const checked = sanitizeFilterPayload(message.payload);
+      if (!checked) {
+        sendResponse({ ok: false, error: "invalid payload" });
+        return;
+      }
+      const override = checked.riskMode;
       const riskMode = ["protect", "balanced", "off"].includes(override) ? override : cfg.riskMode;
       if (!cfg.enabled) {
         sendResponse({ ok: false, disabled: true });
         return;
       }
-      const packId = message.payload.pack_id || "generic";
-      await loadStorage;
-
-      const {items, episode, position_ms, startedAt, offlineOnly} = message.payload;
+      const { packId, items, episode, position_ms, startedAt, offlineOnly } = checked;
+      await loadStorage();
       async function offline(batch) {
         await ensureStandaloneLoaded();
         const data = standaloneEngine.filterBatchStandalone(
@@ -305,8 +410,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "ASK_QA") {
-      const packId = message.payload.pack_id || "generic";
-      await loadStorage;
+      const payload = message.payload;
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        sendResponse({ ok: false, error: "invalid payload" });
+        return;
+      }
+      const packId = payload.pack_id || "generic";
+      if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) {
+        sendResponse({ ok: false, error: "invalid payload" });
+        return;
+      }
+      await loadStorage();
 
       if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
         try {
@@ -383,8 +497,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === "GET_RECAP") {
-      const packId = message.payload.pack_id || "generic";
-      await loadStorage;
+      const payload = message.payload;
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        sendResponse({ ok: false, error: "invalid payload" });
+        return;
+      }
+      const packId = payload.pack_id || "generic";
+      if (typeof packId !== "string" || !PACK_ID_RE.test(packId)) {
+        sendResponse({ ok: false, error: "invalid payload" });
+        return;
+      }
+      await loadStorage();
 
       if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
         try {

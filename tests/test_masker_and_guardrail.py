@@ -165,3 +165,196 @@ def test_qa_engine_avoids_redundant_store_queries_and_guardrail_preload(tmp_path
     )
     assert not rep.passed
     assert "护栏已拦截" in out
+
+
+def test_entity_masker_obfuscation_special_regex_and_placeholder_safety() -> None:
+    from spoiler_lock.schemas import GraphNodeView
+
+    nodes = [
+        GraphNodeView(
+            id="c_cpp",
+            name="C++",
+            role_type="concept",
+            revealed_at_ep=1,
+            aliases=["C++(核心)", "a[b].*?+"],
+            summary="",
+        ),
+        GraphNodeView(
+            id="org_sern",
+            name="SERN",
+            role_type="organization",
+            revealed_at_ep=1,
+            aliases=["CHAR_01"],
+            summary="",
+        ),
+        GraphNodeView(
+            id="char_kurisu",
+            name="牧濑红莉栖",
+            role_type="character",
+            revealed_at_ep=1,
+            aliases=["红莉栖"],
+            summary="",
+        ),
+    ]
+    masker = EntityMasker(nodes=nodes, show_titles=["命运石之门", "Steins;Gate: Extended"])
+    sample = "《命运石之门》里，ＳＥＲＮ 调查 牧\u200b濑红莉栖 和 C++(核心) 与 a[b].*?+。"
+    masked = masker.mask(sample)
+    assert "命运石之门" not in masked
+    assert "ＳＥＲＮ" not in masked
+    assert "牧濑红莉栖" not in masked
+    assert "C++(核心)" not in masked
+    assert "a[b].*?+" not in masked
+    # 再次 mask 已有占位符不应把 [CHAR_01] 二次套壳为 [[CHAR_01]]
+    assert "[[" not in masker.mask(masked)
+    restored = masker.unmask(masked)
+    # 还原应保留作品主标题“命运石之门”，而非更长的英文别名
+    assert "《命运石之门》" in restored
+    assert "牧濑红莉栖" in restored
+
+
+def test_guardrail_extra_deobfuscation_and_dynamic_future_ep(tmp_path: Path) -> None:
+    store = TemporalStore(tmp_path / "guard_adv.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    guard = SpoilerGuardrail()
+
+    # 空文本直接放行
+    assert guard.audit("", "steins_gate", 5, store)[1].passed is True
+
+    # 西里尔同形字 / 单字母空格拆字 / 长分隔符 / 动态未来集数预告
+    leaks = [
+        "店长其实就是 ЅЕRΝ 关联的 F B",
+        "店长就是 F---B 幕后",
+        "真····由····理····遇····害",
+        "铃羽的身份将在EP14揭晓",
+        "第12集揭示了重大反转",
+    ]
+    for sample in leaks:
+        _out, rep = guard.audit(sample, "steins_gate", 5, store)
+        assert not rep.passed, f"未拦截对抗样本: {sample}"
+
+    # 已揭晓集数讨论不得被动态集数预告规则误杀
+    safe_past = "第5集揭示了电话微波炉的初步实验现象。"
+    assert guard.audit(safe_past, "steins_gate", 5, store)[1].passed is True
+
+
+def test_qa_engine_arena_sanitization_and_recap_empty_facts_guard(tmp_path: Path) -> None:
+    import asyncio
+    from spoiler_lock.engine.qa_engine import AntiSpoilerQAEngine
+    from spoiler_lock.schemas import (
+        ArenaRequest, Entity, EntityProfile, RecapRequest, SpoilerPack, SpoilerTerm,
+    )
+
+    store = TemporalStore(tmp_path / "qa_sec.db")
+    store.ingest_from_dir(PROJECT_ROOT / "data" / "packs")
+    pack = SpoilerPack(
+        pack_id="empty_facts_guard",
+        title="空事实护栏测试",
+        total_episodes=4,
+        entities=[
+            Entity(
+                id="npc",
+                name="神秘路人",
+                revealed_at_ep=1,
+                profiles=[EntityProfile(revealed_at_ep=1, summary="隐藏身份其实是最终boss")],
+            )
+        ],
+        facts=[],
+        spoiler_lexicon=[SpoilerTerm(term="最终boss", revealed_at_ep=4, category="plot")],
+    )
+    store.ingest_pack(pack)
+    engine = AntiSpoilerQAEngine(store=store)
+
+    # 1. 空 facts 时仍应过滤不安全的角色简介
+    recap_resp = asyncio.run(engine.recap(RecapRequest(pack_id="empty_facts_guard", from_ep=1, to_ep=1)))
+    assert "最终boss" not in recap_resp.summary
+
+    # 2. compare_arena 的 naked_violations 不应泄露具体未来词条与揭晓集数
+    arena_resp = asyncio.run(
+        engine.compare_arena(ArenaRequest(pack_id="steins_gate", episode=5, query="店长是谁？"))
+    )
+    assert arena_resp.naked_leaked is True
+    assert len(arena_resp.naked_violations) >= 1
+    joined = "\n".join(arena_resp.naked_violations)
+    assert "第 20 集" not in joined
+    assert "闪光的指压师" not in joined
+
+
+def test_llm_client_security_retry_and_response_hardening() -> None:
+    import asyncio
+    import httpx
+    import pytest
+    from spoiler_lock.config import Settings
+    from spoiler_lock.engine.llm_client import LLMClient
+    from spoiler_lock.schemas import RuntimeLLMConfig
+
+    async def _run() -> None:
+        settings = Settings(
+            llm_mode="openai",
+            api_base="https://api.example.invalid/v1",
+            api_key="sk-server-secret",
+            model="default-model",
+        )
+        client = LLMClient(settings, max_retries=1, retry_backoff_sec=0.01)
+
+        # 1. 跨源 override 且留空密钥时严禁回退泄露服务端密钥
+        _, base_other, key_other, _ = client._resolve_runtime(
+            RuntimeLLMConfig(mode="openai", api_base="https://attacker.example/v1", api_key="")
+        )
+        assert base_other == "https://attacker.example/v1"
+        assert key_other == ""
+
+        # 同源时允许沿用服务端密钥
+        _, _, key_same, _ = client._resolve_runtime(
+            RuntimeLLMConfig(mode="openai", api_base="https://api.example.invalid/v1", api_key="")
+        )
+        assert key_same == "sk-server-secret"
+
+        # 2. 拦截 URL 凭据与私网/元数据 IP SSRF
+        with pytest.raises(ValueError, match="凭据"):
+            await client._call_openai_compatible("s", "u", api_base="https://u:p@api.example.invalid/v1")
+        with pytest.raises(ValueError, match="私网"):
+            await client._call_openai_compatible("s", "u", api_base="http://169.254.169.254/latest/meta-data")
+        with pytest.raises(ValueError, match="私网"):
+            await client._call_openai_compatible("s", "u", api_base="http://10.0.0.1/v1")
+        await client.aclose()
+
+        # 3. ReadError 瞬态重试 + list content block 容错提取
+        calls = 0
+
+        def handler(_req: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise httpx.ReadError("reset by peer")
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": [{"type": "text", "text": "分段"}, {"type": "text", "text": "成功"}]}}]},
+            )
+
+        retry_client = LLMClient(
+            settings,
+            max_retries=1,
+            retry_backoff_sec=0.01,
+            client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+        try:
+            assert await retry_client._call_openai_compatible("s", "u") == "分段成功"
+            assert calls == 2
+        finally:
+            await retry_client.aclose()
+
+        # 4. 非法 JSON 与顶层非 dict 抛受控 RuntimeError
+        bad_client = LLMClient(
+            settings,
+            max_retries=0,
+            client_factory=lambda: httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _r: httpx.Response(200, text="<html>bad</html>"))
+            ),
+        )
+        try:
+            with pytest.raises(RuntimeError, match="JSON"):
+                await bad_client._call_openai_compatible("s", "u")
+        finally:
+            await bad_client.aclose()
+
+    asyncio.run(_run())

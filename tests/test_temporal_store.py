@@ -148,3 +148,96 @@ def test_concurrent_reads_and_writes_under_wal(tmp_path: Path) -> None:
         futures = [pool.submit(read_task, i) for i in range(40)] + [pool.submit(write_task, i) for i in range(4)]
         results = [f.result() for f in futures]
     assert all(results)
+
+
+def test_memory_store_persists_and_closes_cleanly() -> None:
+    from spoiler_lock.schemas import Entity, EpisodeFact, SpoilerPack
+
+    store = TemporalStore(":memory:")
+    pack = SpoilerPack(
+        pack_id="mem_demo",
+        title="内存库测试",
+        total_episodes=2,
+        entities=[Entity(id="hero", name="主角", revealed_at_ep=1)],
+        facts=[EpisodeFact(id="f1", revealed_at_ep=1, summary="第一集开端", entity_ids=["hero"])],
+    )
+    assert store.ingest_pack(pack) is True
+    assert store.get_pack_meta("mem_demo").fact_count == 1
+    assert store.search_facts("mem_demo", 1, "主角", top_k=3)
+    store.close()
+    assert store._mem_conn is None
+
+
+def test_identify_entities_and_search_facts_boundaries(tmp_path: Path) -> None:
+    import hashlib
+    import numpy as np
+    import pytest
+    from spoiler_lock.schemas import AliasEntry, Entity, EpisodeFact, SpoilerPack
+
+    class _CountingEmbedder:
+        model_key = "local_hash_128"
+        using_fallback = False
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def embed(self, text: str) -> np.ndarray:
+            self.calls += 1
+            return np.ones(128, dtype=np.float32) / np.sqrt(128.0)
+
+        def embed_batch(self, texts: list[str]) -> list[np.ndarray]:
+            self.calls += len(texts)
+            return [np.ones(128, dtype=np.float32) / np.sqrt(128.0) for _ in texts]
+
+    embedder = _CountingEmbedder()
+    store = TemporalStore(tmp_path / "bounds.db", embedder=embedder)
+    pack = SpoilerPack(
+        pack_id="ascii_demo",
+        title="ASCII边界番",
+        total_episodes=2,
+        entities=[
+            Entity(
+                id="det_l",
+                name="L",
+                aliases=[AliasEntry(alias="   ", revealed_at_ep=1), AliasEntry(alias="FB", revealed_at_ep=1)],
+                revealed_at_ep=1,
+            )
+        ],
+        facts=[EpisodeFact(id="f1", revealed_at_ep=1, summary="关于线索的记录", entity_ids=["det_l"])],
+    )
+    assert store.ingest_pack(pack) is True
+
+    # 短英文代号不应误命中 HTML / afbc，纯空白别名不应命中任意文本
+    assert store.identify_query_entities("ascii_demo", 1, "HTML 页面里的 afbc 测试") == []
+    assert store.identify_query_entities("ascii_demo", 1, "这是关于 F·B 的线索") == ["det_l"]
+
+    # top_k <= 0 应返回空列表；无效 pack_id 不应触发远端 embedder
+    assert store.search_facts("ascii_demo", 1, "线索", top_k=0) == []
+    assert store.search_facts("ascii_demo", 1, "线索", top_k=-1) == []
+    calls_before = embedder.calls
+    with pytest.raises(ValueError, match="未找到知识包"):
+        store.search_facts("missing_pack", 1, "线索", top_k=3)
+    assert embedder.calls == calls_before
+
+    # 损坏/含 NaN 的缓存向量不应崩溃或污染评分，并应安全重算
+    bad_hash = hashlib.sha256("关于线索的记录 ".encode("utf-8")).hexdigest()
+    nan_vec = np.full(128, np.nan, dtype=np.float32)
+    with store._connect() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO fact_embeddings VALUES (?, ?, ?, ?, ?, ?)",
+            ("ascii_demo", "f1", "local_hash_128", 128, bad_hash, nan_vec.tobytes()),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO fact_embeddings VALUES (?, ?, ?, ?, ?, ?)",
+            ("ascii_demo", "f1", "other_model_999", 4, bad_hash, b"\x00" * 16),
+        )
+    hits = store.search_facts("ascii_demo", 1, "线索", top_k=3, mode="hybrid")
+    assert len(hits) == 1
+    assert np.isfinite(hits[0].score)
+    assert np.isfinite(hits[0].dense_score)
+    # 损坏缓存应已被正常有限向量替换
+    with store._connect() as conn:
+        row = conn.execute(
+            "SELECT vec_blob FROM fact_embeddings WHERE pack_id='ascii_demo' AND fact_id='f1' AND model_key='local_hash_128'"
+        ).fetchone()
+    assert np.all(np.isfinite(np.frombuffer(row["vec_blob"], dtype=np.float32)))

@@ -26,23 +26,34 @@
 
   /**
    * 从选集/分P 文本中提取正整数集号（1..9999），无法识别返回 null。
+   * 遇多个集号（如“第1集：回忆EP2”）取最大值以保守防剧透。
    */
   function extractEpisodeNumber(raw) {
     const clean = normalizeText(raw);
     if (!clean) return null;
-    const patterns = [
-      /第\s*([1-9]\d{0,3})\s*[话話集]/u,
-      /\b(?:EP|E|P)\s*([1-9]\d{0,3})(?=\b|\s|[:：._\-|])/iu,
-      /^([1-9]\d{0,3})(?:\s+|[:：.\-、]+)\S/u,
-      /^([1-9]\d{0,3})$/u,
+    const nums = [];
+    const globalPatterns = [
+      /第\s*0*([1-9]\d{0,3})\s*[话話集]/gu,
+      /\b(?:EP|E|P)\s*0*([1-9]\d{0,3})(?=\b|\s|[:：._\-|])/giu,
     ];
-    for (const re of patterns) {
+    for (const re of globalPatterns) {
+      let m;
+      while ((m = re.exec(clean)) !== null) {
+        const num = Number(m[1]);
+        if (Number.isInteger(num) && num >= 1 && num <= 9999) nums.push(num);
+      }
+    }
+    const leadPatterns = [
+      /^0*([1-9]\d{0,3})(?:\s+|[:：.\-、]+)\S/u,
+      /^0*([1-9]\d{0,3})$/u,
+    ];
+    for (const re of leadPatterns) {
       const m = re.exec(clean);
       if (!m) continue;
       const num = Number(m[1]);
-      if (Number.isInteger(num) && num >= 1 && num <= 9999) return num;
+      if (Number.isInteger(num) && num >= 1 && num <= 9999) nums.push(num);
     }
-    return null;
+    return nums.length ? Math.max(...nums) : null;
   }
 
   /**
@@ -81,23 +92,38 @@
   }
 
   /**
-   * 使用自定义词表做同源反混淆匹配；纯 ASCII 词施加词边界隔离防止误杀英文单词，返回命中的屏蔽词或 null。
+   * 预编译自定义屏蔽词匹配器，单次扫描内复用正则与反混淆结果。
    */
-  function matchCustomKeyword(text, keywords) {
-    if (!Array.isArray(keywords) || !keywords.length) return null;
-    const clean = deobfuscateCjk(text).toLowerCase();
-    if (!clean) return null;
+  function compileKeywordMatchers(keywords) {
+    if (!Array.isArray(keywords) || !keywords.length) return [];
+    const compiled = [];
     for (const kw of keywords) {
       const needle = deobfuscateCjk(kw).toLowerCase();
       if (!needle) continue;
       if (/^[a-z0-9_]+$/.test(needle)) {
-        const re = new RegExp(`(?<![a-z0-9_])${needle}(?![a-z0-9_])`);
-        if (re.test(clean)) return kw;
-      } else if (clean.includes(needle)) {
-        return kw;
+        compiled.push({ kw, needle, re: new RegExp(`(?<![a-z0-9_])${needle}(?![a-z0-9_])`) });
+      } else {
+        compiled.push({ kw, needle, re: null });
       }
     }
+    return compiled;
+  }
+
+  function matchCompiledKeyword(text, compiled) {
+    if (!compiled.length) return null;
+    const clean = deobfuscateCjk(text).toLowerCase();
+    if (!clean) return null;
+    for (const entry of compiled) {
+      if (entry.re ? entry.re.test(clean) : clean.includes(entry.needle)) return entry.kw;
+    }
     return null;
+  }
+
+  /**
+   * 使用自定义词表做同源反混淆匹配；纯 ASCII 词施加词边界隔离防止误杀英文单词，返回命中的屏蔽词或 null。
+   */
+  function matchCustomKeyword(text, keywords) {
+    return matchCompiledKeyword(text, compileKeywordMatchers(keywords));
   }
 
   function splitSentences(raw) {
@@ -219,13 +245,16 @@
   const CARD_CONTAINER_SELECTORS = [
     ".video-page-card-small",
     ".video-page-operator-card-small",
+    ".bpx-player-ending-related-item",
     ".bili-video-card",
     ".recommend-video-card",
     ".video-card-common",
     ".ep-item",
+    "[class*='numberListItem']",
     ".video-pod__item",
     ".pod-item",
     ".list-box li",
+    ".multi-page li",
   ].join(", ");
 
   const THUMB_SELECTORS = [
@@ -278,9 +307,21 @@
     const maskedElements = new Set();
     let initialDiscovered = false;
     let timer = null;
+    let scheduleSince = 0;
     let scanning = false;
     let rescanNeeded = false;
     let idSeq = 0;
+
+    function isOwnOverlayNode(node) {
+      return Boolean(node && node.nodeType === 1 &&
+        (node.classList?.contains("sl-mask-pill") || node.hasAttribute?.("data-sl-page-style")));
+    }
+
+    function isInsideMaskPill(node) {
+      if (!node) return false;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      return Boolean(el?.closest?.(".sl-mask-pill"));
+    }
 
     function injectShadowStyle(shadowRoot) {
       if (!shadowRoot || shadowRoot.querySelector("[data-sl-page-style]")) return;
@@ -291,17 +332,18 @@
     }
 
     function registerShadowRoot(sr) {
-      if (!sr) return;
-      if (!trackedShadowRoots.has(sr)) trackedShadowRoots.add(sr);
+      if (!sr) return false;
+      const isNew = !trackedShadowRoots.has(sr);
+      if (isNew) trackedShadowRoots.add(sr);
       observeRoot(sr);
+      return isNew;
     }
 
     function discoverSubtree(node) {
       if (!node) return;
       if (node.nodeType === 1) {
         if (node.tagName?.includes("-")) potentialHosts.add(node);
-        if (node.shadowRoot) {
-          registerShadowRoot(node.shadowRoot);
+        if (node.shadowRoot && registerShadowRoot(node.shadowRoot)) {
           discoverSubtree(node.shadowRoot);
         }
       }
@@ -310,8 +352,7 @@
       let el = walker.nextNode();
       while (el) {
         if (el.tagName?.includes("-")) potentialHosts.add(el);
-        if (el.shadowRoot) {
-          registerShadowRoot(el.shadowRoot);
+        if (el.shadowRoot && registerShadowRoot(el.shadowRoot)) {
           discoverSubtree(el.shadowRoot);
         }
         el = walker.nextNode();
@@ -325,13 +366,18 @@
         let shouldSchedule = false;
         for (const m of mutations) {
           if (m.type === "attributes" && m.attributeName?.startsWith("data-sl-")) continue;
-          const added = [...m.addedNodes];
-          if (added.length && added.every(n => n instanceof HTMLElement &&
-              (n.classList?.contains("sl-mask-pill") || n.hasAttribute?.("data-sl-page-style")))) {
-            continue;
-          }
-          for (const n of added) {
-            if (n.nodeType === 1) discoverSubtree(n);
+          if (isInsideMaskPill(m.target) || isOwnOverlayNode(m.target)) continue;
+          if (m.type === "childList") {
+            const added = [...m.addedNodes];
+            const removed = [...m.removedNodes];
+            if ((added.length || removed.length) &&
+                added.every(isOwnOverlayNode) &&
+                removed.every(isOwnOverlayNode)) {
+              continue;
+            }
+            for (const n of added) {
+              if (n.nodeType === 1) discoverSubtree(n);
+            }
           }
           shouldSchedule = true;
         }
@@ -419,12 +465,17 @@
           }
         }
         if (enableRecos) {
-          for (const el of r.querySelectorAll(RECO_SELECTORS)) {
-            if (!seenEl.has(el)) {
-              seenEl.add(el);
-              const text = normalizeText(el.getAttribute("title") || el.textContent);
-              targets.push({ el, kind: "recommendation", text });
+          const recoNodes = [...r.querySelectorAll(RECO_SELECTORS)];
+          const recoSet = new Set(recoNodes);
+          for (const el of recoNodes) {
+            if (seenEl.has(el)) continue;
+            // 若外层链接（如 a[title]）内部已包含更精确的 .title 节点，则跳过外层避免双药丸重复遮罩。
+            if (el.querySelectorAll && [...el.querySelectorAll(".title")].some(child => child !== el && recoSet.has(child))) {
+              continue;
             }
+            seenEl.add(el);
+            const text = normalizeText(el.getAttribute("title") || el.textContent);
+            targets.push({ el, kind: "recommendation", text });
           }
         }
         if (enableEpTitles) {
@@ -451,7 +502,7 @@
         seen.add(img);
         if (img.closest?.(".sl-mask-pill")) continue;
         const cls = String(img.className || "").toLowerCase();
-        if (/(?:avatar|face|badge|icon)/.test(cls)) continue;
+        if (/(?:avatar|face|badge|icon|logo|emoji|emote)/.test(cls)) continue;
         const inCoverWrap = Boolean(
           img.closest?.(".pic, .pic-box, .b-img__inner, .cover, .ep-cover") ||
           /(?:cover|thumb|poster)/.test(cls)
@@ -464,11 +515,22 @@
       return out;
     }
 
+    function safeMaskId(raw) {
+      return typeof raw === "string" && /^m\d+$/.test(raw) ? raw : "";
+    }
+
+    function queryMaskPill(rootNode, maskId) {
+      const safe = safeMaskId(maskId);
+      if (!safe || !rootNode?.querySelector) return null;
+      return rootNode.querySelector(`.sl-mask-pill[data-sl-mask-for="${safe}"]`);
+    }
+
     function syncThumbnails(el, maskId, kind, revealed) {
       const rootNode = el.getRootNode?.();
+      const safe = safeMaskId(maskId);
       const thumbs = new Set(findCardThumbnails(el, kind));
-      if (maskId && rootNode?.querySelectorAll) {
-        for (const existing of rootNode.querySelectorAll(`[data-sl-thumb-for="${maskId}"]`)) {
+      if (safe && rootNode?.querySelectorAll) {
+        for (const existing of rootNode.querySelectorAll(`[data-sl-thumb-for="${safe}"]`)) {
           thumbs.add(existing);
         }
       }
@@ -480,7 +542,7 @@
           img.style.removeProperty("opacity");
           continue;
         }
-        if (maskId) img.setAttribute("data-sl-thumb-for", maskId);
+        if (safe) img.setAttribute("data-sl-thumb-for", safe);
         if (revealed) {
           img.setAttribute("data-sl-thumb-shield", "revealed");
           img.style.removeProperty("filter");
@@ -503,12 +565,14 @@
         el.style.removeProperty("opacity");
         el.style.removeProperty("user-select");
         pill.setAttribute("data-revealed", "true");
+        pill.setAttribute("aria-pressed", "true");
         pill.textContent = "已显示 · 点击重新隐藏";
       } else {
         el.style.filter = "blur(7px)";
         el.style.opacity = "0.45";
         el.style.userSelect = "none";
         pill.setAttribute("data-revealed", "false");
+        pill.setAttribute("aria-pressed", "false");
         const epNum = el.getAttribute("data-sl-ep");
         pill.textContent = kind === "episode_title"
           ? (epNum ? `🛡 第 ${epNum} 集未解锁标题 · 点击显影` : "🛡 疑似剧透选集标题 · 点击显影")
@@ -521,20 +585,33 @@
     function ensureMask(el, kind, epNum = null) {
       const state = el.getAttribute("data-sl-shield");
       if (state === "hidden" || state === "revealed") {
-        if (epNum != null) el.setAttribute("data-sl-ep", String(epNum));
-        if (state === "hidden") syncThumbnails(el, el.getAttribute("data-sl-mask-id"), kind, false);
+        const prevKind = el.getAttribute("data-sl-kind");
+        const prevEp = el.getAttribute("data-sl-ep");
+        const nextEp = epNum != null ? String(epNum) : null;
+        el.setAttribute("data-sl-kind", kind);
+        if (nextEp != null) el.setAttribute("data-sl-ep", nextEp);
+        else el.removeAttribute("data-sl-ep");
+        if (state === "hidden") {
+          const maskId = el.getAttribute("data-sl-mask-id");
+          syncThumbnails(el, maskId, kind, false);
+          if (prevKind !== kind || prevEp !== nextEp) {
+            const rootNode = el.getRootNode?.();
+            const pill = queryMaskPill(rootNode, maskId);
+            if (pill) setRevealed(el, pill, false);
+          }
+        }
         maskedElements.add(el);
         return;
       }
       const rootNode = el.getRootNode();
       if (rootNode instanceof ShadowRoot) injectShadowStyle(rootNode);
-      const maskId = el.getAttribute("data-sl-mask-id") || ("m" + (++idSeq));
+      const maskId = safeMaskId(el.getAttribute("data-sl-mask-id")) || ("m" + (++idSeq));
       el.setAttribute("data-sl-mask-id", maskId);
       el.setAttribute("data-sl-kind", kind);
       if (epNum != null) el.setAttribute("data-sl-ep", String(epNum));
       else el.removeAttribute("data-sl-ep");
 
-      let pill = rootNode.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`) || null;
+      let pill = queryMaskPill(rootNode, maskId);
       if (!pill) {
         pill = document.createElement("button");
         pill.type = "button";
@@ -550,11 +627,12 @@
       }
 
       if (kind === "recommendation" || kind === "episode_title") {
-        const guardTarget = el.closest?.("a, .ep-item, .video-pod__item, .pod-item, .list-box li") ||
+        const guardTarget = el.closest?.("a, .ep-item, [class*='numberListItem'], .video-pod__item, .pod-item, .list-box li, .multi-page li, .bpx-player-ending-related-item") ||
           (el.tagName === "A" ? el : null);
         if (guardTarget && !guardTarget.hasAttribute("data-sl-link-guarded")) {
           guardTarget.setAttribute("data-sl-link-guarded", "1");
           guardTarget.addEventListener("click", event => {
+            if (isInsideMaskPill(event.target)) return;
             const hiddenEl = guardTarget.getAttribute("data-sl-shield") === "hidden"
               ? guardTarget
               : guardTarget.querySelector?.('[data-sl-shield="hidden"]');
@@ -563,7 +641,7 @@
             event.stopPropagation();
             const curMaskId = hiddenEl.getAttribute("data-sl-mask-id");
             const curRoot = hiddenEl.getRootNode?.() || rootNode;
-            const currentPill = curMaskId && curRoot?.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${curMaskId}"]`);
+            const currentPill = queryMaskPill(curRoot, curMaskId);
             if (currentPill) setRevealed(hiddenEl, currentPill, true);
           }, true);
         }
@@ -576,9 +654,7 @@
       const maskId = el.getAttribute("data-sl-mask-id");
       const kind = el.getAttribute("data-sl-kind");
       const rootNode = el.getRootNode();
-      if (maskId && rootNode?.querySelector) {
-        rootNode.querySelector(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`)?.remove();
-      }
+      queryMaskPill(rootNode, maskId)?.remove();
       syncThumbnails(el, maskId, kind, null);
       el.removeAttribute("data-sl-shield");
       el.removeAttribute("data-sl-kind");
@@ -623,7 +699,7 @@
       for (const el of active) {
         const maskId = el.getAttribute("data-sl-mask-id");
         const rootNode = el.getRootNode();
-        const pill = maskId && rootNode?.querySelector?.(`.sl-mask-pill[data-sl-mask-for="${maskId}"]`);
+        const pill = queryMaskPill(rootNode, maskId);
         if (pill) setRevealed(el, pill, shouldReveal);
       }
       return { count: active.length, revealed: shouldReveal };
@@ -652,6 +728,7 @@
         const packs = getPacks();
         const riskMode = ctx.pack ? cfg.riskMode : ctx.pageRisk || ctx.follow?.policy || cfg.riskMode;
         const activeKeywords = normalizeKeywordList(ctx.customKeywords || []);
+        const compiledKeywords = compileKeywordMatchers(activeKeywords);
         const currentEp = ctx.manualEpisode !== null && ctx.manualEpisode !== undefined
           ? ctx.manualEpisode
           : (ctx.playing || 0);
@@ -669,13 +746,13 @@
               continue;
             }
             // 已看过的选集（epNum <= currentEp）：仅在命中用户自定义屏蔽词时才遮罩，避免模型误拦日常词汇如“序章”。
-            const hitKw = !!matchCustomKeyword(item.text, activeKeywords);
+            const hitKw = !!matchCompiledKeyword(item.text, compiledKeywords);
             decisionCache.set(cacheKey, hitKw);
             if (hitKw) ensureMask(item.el, item.kind, item.epNum);
             else removeMask(item.el);
             continue;
           }
-          if (matchCustomKeyword(item.text, activeKeywords)) {
+          if (matchCompiledKeyword(item.text, compiledKeywords)) {
             decisionCache.set(cacheKey, true);
             ensureMask(item.el, item.kind, item.epNum);
             continue;
@@ -740,11 +817,20 @@
           const latestKws = normalizeKeywordList(latestCtx.customKeywords || []);
           const latestSig = [latestCtx.pack_id, latestCtx.episode, latestEp, latestRisk, latestKws.join("\u001f")].join("|");
           if (latestSig === pageSig && latestCtx.config?.enabled && !shouldAutoPause(latestCtx)) {
+            const latestCfg = latestCtx.config;
             for (const target of pendingTargets) {
+              const kindEnabled = target.kind === "comment"
+                ? !!latestCfg.shieldComments
+                : target.kind === "recommendation"
+                  ? !!latestCfg.shieldRecommendations
+                  : latestCfg.shieldEpisodeTitles !== false;
               const blocked = target.chunks.some(chunk => verdictMap.get(uniqueChunks.get(chunk)) === true);
-              decisionCache.set(target.cacheKey, blocked);
+              const allResolved = target.chunks.every(chunk => verdictMap.has(uniqueChunks.get(chunk)));
+              // 仅在命中剧透或全部分片均拿到明确判定时才写入缓存，防止服务短暂异常把剧透永久放行。
+              if (blocked || allResolved) decisionCache.set(target.cacheKey, blocked);
+              if (!kindEnabled || !target.el.isConnected) continue;
               if (blocked) ensureMask(target.el, target.kind, target.epNum);
-              else removeMask(target.el);
+              else if (allResolved) removeMask(target.el);
             }
           }
         }
@@ -759,11 +845,18 @@
     }
 
     function schedule() {
+      const now = Date.now();
+      if (!scheduleSince) scheduleSince = now;
+      const elapsed = now - scheduleSince;
+      // 连续高频变更时限制最长等待 600ms，避免防抖饥饿导致剧透延迟遮罩。
+      if (elapsed >= 600 && timer) return;
       if (timer) clearTimeout(timer);
+      const delay = Math.max(0, Math.min(180, 600 - elapsed));
       timer = setTimeout(() => {
         timer = null;
+        scheduleSince = 0;
         scanNow().catch(() => {});
-      }, 180);
+      }, delay);
     }
 
     function resetCache() {

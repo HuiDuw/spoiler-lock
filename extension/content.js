@@ -2,6 +2,9 @@
 (function () {
   const engine = new SpoilerLockStandalone.StandaloneEngine();
   const jobs = new Map();
+  const inFlight = new Set();
+  const MAX_ACTIVE_JOBS = 16;
+  const MAX_BRIDGE_ITEMS = 5000;
   // Only the opt-in correction flow keeps recent decisions in this isolated world.
   let recent = [];
   let pageRisk = "";
@@ -581,14 +584,34 @@
   }
 
   window.addEventListener("message", event => {
-    if (event.source !== window || !event.data) return;
+    if (event.source !== window || event.origin !== location.origin || !event.data || typeof event.data !== "object") return;
     const { type, requestId, items } = event.data;
     if (type === "SPOILER_LOCK_DECODE_ERROR") {
       warning = "无法解析弹幕，此段未过滤。";
       refresh();
     } else if (type === "SPOILER_LOCK_FILTER_REQUEST" && Array.isArray(items)) {
-      run(requestId, items).catch(() => reply(requestId, { done: true }));
-    } else if (type === "SPOILER_LOCK_APPLIED" && jobs.has(requestId)) {
+      if (typeof requestId !== "string" || !requestId || requestId.length > 64) return;
+      if (jobs.has(requestId) || inFlight.has(requestId)) return;
+      if (jobs.size + inFlight.size >= MAX_ACTIVE_JOBS || items.length > MAX_BRIDGE_ITEMS) {
+        reply(requestId, { done: true });
+        return;
+      }
+      const validItems = items.every(it =>
+        it && typeof it === "object" && typeof it.id === "string" && it.id.length <= 128 &&
+        typeof it.text === "string" && it.text.length <= 2000 &&
+        (it.video_time_sec === undefined || it.video_time_sec === null ||
+          (typeof it.video_time_sec === "number" && Number.isFinite(it.video_time_sec) &&
+            it.video_time_sec >= 0 && it.video_time_sec <= 2147483))
+      );
+      if (!validItems) {
+        reply(requestId, { done: true });
+        return;
+      }
+      inFlight.add(requestId);
+      run(requestId, items)
+        .catch(() => reply(requestId, { done: true }))
+        .finally(() => inFlight.delete(requestId));
+    } else if (type === "SPOILER_LOCK_APPLIED" && typeof requestId === "string" && requestId.length <= 64 && jobs.has(requestId)) {
       const job = jobs.get(requestId);
       jobs.delete(requestId);
       context();

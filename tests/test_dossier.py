@@ -392,3 +392,231 @@ def test_dossier_partial_episode_search_export_switch_and_bad_links(tmp_path):
             pw.expect(page.locator("#msLabel")).to_contain_text("0.0 秒")
             pw.expect(page.locator("#factCount")).to_have_text("0")
         assert not errors
+
+
+def test_dossier_core_boundaries_layout_highlight_and_export_unit():
+    script = r"""
+    const assert = require('node:assert/strict');
+    const D = require('./extension/dossier');
+
+    // 1. 时间切片与超界集数容错：非法时间戳 fail-closed，小数/负数/NaN/Infinity 集数安全钳制
+    const pack = {
+      pack_id: 'edge_case',
+      title: '边界\u0007测试\n标题',
+      total_episodes: 3,
+      entities: [
+        {
+          id: 'n1', name: '甲🔥', role_type: 'character', revealed_at_ep: 1, revealed_at_ms: 0,
+          aliases: [{ alias: '旧名', revealed_at_ep: 1, revealed_at_ms: 1000 }],
+          profiles: [
+            { revealed_at_ep: 1, summary: 'EP01 档案 A' },
+            { revealed_at_ep: 1, summary: 'EP01 档案 B' },
+            { revealed_at_ep: 2, revealed_at_ms: '', summary: '空字符串毫秒不得泄露' },
+            { revealed_at_ep: 2, revealed_at_ms: 5000, summary: 'EP02 5秒档案' },
+          ],
+        },
+        { id: 'n2', name: '乙', role_type: 'character', revealed_at_ep: 1, revealed_at_ms: 0, aliases: [], profiles: [] },
+      ],
+      edges: [
+        { id: 'e_self', source: 'n1', target: 'n1', relation: '自我怀疑', valid_from_ep: 1 },
+        { id: 'e_p1', source: 'n1', target: 'n2', relation: '合作', valid_from_ep: 1 },
+        { id: 'e_p2', source: 'n2', target: 'n1', relation: '暗中监视对方', valid_from_ep: 1 },
+        { id: 'e_exp', source: 'n1', target: 'n2', relation: '临时约定', valid_from_ep: 1, valid_to_ep: 2, valid_to_ms: 4000 },
+        { id: 'e_empty_to', source: 'n1', target: 'n2', relation: '空结束集', valid_from_ep: 1, valid_to_ep: '' },
+      ],
+      facts: [
+        { id: 'f1', revealed_at_ep: 1, revealed_at_ms: 1000, tags: ['EP01'], summary: '第一行\n第二行' },
+        { id: 'f2_str_ms', revealed_at_ep: 2, revealed_at_ms: '', tags: [], summary: '字符串毫秒' },
+        { id: 'f2_zero', revealed_at_ep: 2, revealed_at_ms: 0, tags: [], summary: '零毫秒事实' },
+        { id: 'f2_late', revealed_at_ep: 2, revealed_at_ms: 10000, tags: [], summary: '十秒事实' },
+      ],
+      foreshadowings: [
+        { id: 'fs_nodesc', title: '无说明回收', planted_ep: 1, planted_desc: '埋下线索\n换行', resolved_ep: 2, resolved_desc: '' },
+      ],
+    };
+
+    const sFloat = D.buildDossierSnapshot(pack, 2.9, 6000);
+    assert.equal(sFloat.episode, 2);
+    assert.equal(sFloat.nodes[0].summary, 'EP02 5秒档案');
+    assert.ok(!sFloat.edges.some(e => e.id === 'e_exp'), '超过 valid_to_ms 的边应已失效');
+    assert.ok(sFloat.edges.some(e => e.id === 'e_empty_to'), '空字符串 valid_to_ep 不得误删边');
+    assert.deepEqual(sFloat.facts.map(f => f.id), ['f1', 'f2_zero']);
+
+    const sInvalidMs = D.buildDossierSnapshot(pack, 2, -50);
+    assert.equal(sInvalidMs.position_ms, 0);
+    assert.deepEqual(sInvalidMs.facts.map(f => f.id), ['f1'], '非法负时间戳不得泄露同集 0ms 事实');
+    const sNaNMs = D.buildDossierSnapshot(pack, 2, Number.NaN);
+    assert.deepEqual(sNaNMs.facts.map(f => f.id), ['f1'], 'NaN 时间戳不得泄露同集事实');
+    const sInfMs = D.buildDossierSnapshot(pack, 2, Number.POSITIVE_INFINITY);
+    assert.deepEqual(sInfMs.facts.map(f => f.id), ['f1'], 'Infinity 时间戳不得泄露同集事实');
+    const sBadStrMs = D.buildDossierSnapshot(pack, 2, 'bad');
+    assert.deepEqual(sBadStrMs.facts.map(f => f.id), ['f1'], '字符串时间戳不得泄露同集事实');
+
+    assert.equal(D.buildDossierSnapshot(pack, 99).episode, 3);
+    assert.equal(D.buildDossierSnapshot(pack, -5).episode, 1);
+    assert.equal(D.buildDossierSnapshot(pack, Number.NaN).episode, 1);
+    assert.equal(D.buildDossierSnapshot(null, 1).position_ms, null);
+    assert.equal(D.isVisible({ revealed_at_ep: 1, revealed_at_ms: false }, 1, 0), false);
+    assert.equal(D.isVisible({ revealed_at_ep: 1, revealed_at_ms: '' }, 1, 0), false);
+    assert.equal(D.scopeLabel({ episode: 2, position_ms: Number.NaN }), 'EP02');
+    assert.equal(D.scopeLabel({ episode: 2.7, position_ms: -10 }), 'EP02');
+
+    // 2. playerPoint 容错：允许无关附加参数，拒绝无效包/缺失集数/超界集数
+    assert.deepEqual(D.playerPoint(new URLSearchParams('pack=edge_case&ep=2&ms=500&utm_source=test'), pack), { episode: 2, ms: 500 });
+    assert.equal(D.playerPoint(new URLSearchParams('pack=edge_case&ep=1&ms=0'), { pack_id: 'edge_case', total_episodes: 0 }), null);
+    assert.equal(D.playerPoint(null, pack), null);
+    assert.equal(D.playerPoint(new URLSearchParams('pack=edge_case&ep=2&ms=0'), null), null);
+
+    // 3. computeEpisodeDelta 在非法时间戳下不得泄露同集别名
+    const deltaPack = {
+      ...pack,
+      entities: [{ ...pack.entities[0], aliases: [{ alias: 'ep2秘密别名', revealed_at_ep: 2, revealed_at_ms: 0 }] }],
+    };
+    assert.deepEqual(D.computeEpisodeDelta(deltaPack, 2, -1).newAliases, []);
+    assert.equal(D.computeEpisodeDelta(deltaPack, 2, 0).newAliases.length, 1);
+
+    // 4. SVG 关系网布局避让：自环、平行边曲线分离、多节点密集标签不越界且无矩形重叠
+    const { pos: pSmall, placedEdges: peSmall } = D.layoutGraphData(sFloat, 680, 420, 0);
+    const selfEdge = peSmall.find(it => it.edge.id === 'e_self');
+    assert.ok(selfEdge && selfEdge.isSelfLoop && selfEdge.pathD && selfEdge.pathD.startsWith('M '));
+    const n1p = pSmall.get('n1');
+    assert.ok(Math.hypot(selfEdge.mx - n1p.x, selfEdge.my - n1p.y) > 20, '自环标签不得覆盖节点中心');
+    const par1 = peSmall.find(it => it.edge.id === 'e_p1');
+    const par2 = peSmall.find(it => it.edge.id === 'e_p2');
+    assert.ok(par1.pathD && par2.pathD && par1.pathD !== par2.pathD, '平行边应分配不同弧线路径');
+
+    const denseSnap = {
+      nodes: Array.from({ length: 8 }, (_, i) => ({ id: 'c' + i, name: '角色' + i, revealed_at_ep: 1, aliases: [] })),
+      edges: Array.from({ length: 12 }, (_, i) => ({
+        id: 'de' + i,
+        source: 'c' + (i % 8),
+        target: 'c' + ((i + 1 + (i >= 8 ? 2 : 0)) % 8),
+        relation: '第' + (i + 1) + '集同场协作',
+      })),
+    };
+    const { placedEdges: densePlaced } = D.layoutGraphData(denseSnap, 680, 420, 0);
+    for (const item of densePlaced) {
+      assert.ok(item.mx - item.pillW / 2 >= 0 && item.mx + item.pillW / 2 <= 680, '标签横坐标越界: ' + item.label);
+      assert.ok(item.my - item.pillH / 2 >= 0 && item.my + item.pillH / 2 <= 420, '标签纵坐标越界: ' + item.label);
+    }
+
+    // 5. filterDossierSnapshot 容错（null options）与 NFKC 搜索高亮分段
+    assert.equal(D.filterDossierSnapshot(sFloat, null).nodes.length, 2);
+    const segNfkc = D.splitHighlightSegments('在ＥＰ０５见到[a+b]🔥', 'ep05');
+    assert.deepEqual(segNfkc.filter(s => s.match).map(s => s.text), ['ＥＰ０５']);
+    const segMeta = D.splitHighlightSegments('公式 [a+b] 成立', '[A+B]');
+    assert.deepEqual(segMeta.filter(s => s.match).map(s => s.text), ['[a+b]']);
+    const segEmoji = D.splitHighlightSegments('你好🔥世界', '🔥');
+    assert.deepEqual(segEmoji, [
+      { text: '你好', match: false },
+      { text: '🔥', match: true },
+      { text: '世界', match: false },
+    ]);
+
+    // 6. SVG 控制字符清洗 / 尺寸钳制 / Markdown 单行化与无说明已回收伏笔 / 安全文件名
+    const svgXml = D.buildExportSvgMarkup(sFloat, { width: -500, height: 99999 });
+    assert.ok(!svgXml.includes('\u0007'), 'SVG 应剔除 XML 1.0 非法控制字符');
+    assert.ok(svgXml.includes('width="320" height="4096"'));
+    assert.ok(svgXml.includes('<path d="M '));
+
+    const mdFloat = D.exportDossierMarkdown(sFloat);
+    assert.ok(mdFloat.includes('悬而未决'), '同集缺少 resolved_ms 时在集内秒级切片下不得提前标记已回收');
+    assert.ok(mdFloat.includes('**[EP01]** 第一行 第二行'), '多行事实应折叠为单行避免破坏列表');
+    const sEp2End = D.buildDossierSnapshot(pack, 2, null);
+    const mdEnd = D.exportDossierMarkdown(sEp2End);
+    assert.ok(mdEnd.includes('[已回收 · EP2] **无说明回收**：埋下线索 换行'), '已回收但无描述的伏笔不得误标为悬而未决');
+    assert.ok(!mdEnd.includes('悬而未决'));
+
+    assert.equal(D.sanitizeFilenamePart('../evil:pack/a*b?'), 'evil_pack_a_b');
+    assert.equal(D.sanitizeFilenamePart('..'), 'dossier');
+    assert.equal(D.sanitizeFilenamePart('steins_gate'), 'steins_gate');
+    """
+    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+
+
+def test_dossier_e2e_highlight_keyboard_nav_png_export_and_url_revoke(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    extension = PROJECT_ROOT / "extension"
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "profile"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    ) as ctx:
+        ctx.set_default_timeout(8000)
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        url = worker.url.rsplit("/", 1)[0] + "/dossier.html"
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+
+        # 1. 非法/超界集数 URL 应明确提示回退至起点保护
+        page.goto(url + "?pack=tide_letters&ep=99&ms=1000")
+        pw.expect(page.locator("#lockBadge")).to_contain_text("起点保护")
+        pw.expect(page.locator("#statusMsg")).to_be_visible()
+        pw.expect(page.locator("#statusMsg")).to_contain_text("无效")
+
+        # 2. 合法链接携带无关附加参数应正常定位到秒级进度
+        page.goto(url + "?pack=tide_letters&ep=2&ms=16800&utm_source=test")
+        pw.expect(page.locator("#lockBadge")).to_contain_text("播放器进度")
+        pw.expect(page.locator("#msLabel")).to_contain_text("16.8 秒")
+        pw.expect(page.locator("#factCount")).to_have_text("3")
+
+        # 3. 快捷键 `/` 聚焦搜索框 + 搜索高亮 <mark class="sl-hl"> + 防 XSS 注入
+        page.keyboard.press("/")
+        assert page.evaluate("document.activeElement?.id") == "dossierSearch"
+        page.fill("#dossierSearch", "灯塔")
+        pw.expect(page.locator("#factsList mark.sl-hl").first).to_have_text("灯塔")
+        page.fill("#dossierSearch", "<img src=x onerror=window.__xss=1>")
+        pw.expect(page.locator("#factCount")).to_have_text("0")
+        assert page.evaluate("Boolean(window.__xss)") is False
+        page.click("#clearSearchBtn")
+
+        # 4. SVG 节点键盘导航：Enter 聚焦后保留焦点，ArrowRight 切换节点不改集数
+        nodes = page.locator("#graphSvg .svg-node")
+        pw.expect(nodes).to_have_count(3)
+        first_id = nodes.first.get_attribute("data-node-id")
+        nodes.first.focus()
+        page.keyboard.press("Enter")
+        pw.expect(page.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(1)
+        assert page.evaluate("document.activeElement?.getAttribute('data-node-id')") == first_id
+        page.keyboard.press("ArrowRight")
+        second_id = page.evaluate("document.activeElement?.getAttribute('data-node-id')")
+        assert second_id and second_id != first_id
+        pw.expect(page.locator("#lockBadge")).to_contain_text("EP02")
+        page.keyboard.press("Home")
+        assert page.evaluate("document.activeElement?.getAttribute('data-node-id')") == first_id
+        page.keyboard.press("Escape")
+        pw.expect(page.locator("#graphSvg .svg-node[data-focused='true']")).to_have_count(0)
+
+        # 5. SVG 与 PNG 导出均可真实下载且所有 Object URL 都会被释放
+        page.evaluate("""() => {
+          window.__createdUrls = [];
+          window.__revokedUrls = [];
+          const origCreate = URL.createObjectURL.bind(URL);
+          const origRevoke = URL.revokeObjectURL.bind(URL);
+          URL.createObjectURL = blob => {
+            const u = origCreate(blob);
+            window.__createdUrls.push(u);
+            return u;
+          };
+          URL.revokeObjectURL = u => {
+            window.__revokedUrls.push(u);
+            return origRevoke(u);
+          };
+        }""")
+        with page.expect_download() as dl_svg:
+            page.click("#exportSvgBtn")
+        assert dl_svg.value.suggested_filename == "spoilerlock-dossier-tide_letters-ep02.svg"
+        svg_bytes = dl_svg.value.path().read_bytes()
+        assert b"<svg" in svg_bytes
+
+        with page.expect_download() as dl_png:
+            page.click("#exportPngBtn")
+        assert dl_png.value.suggested_filename == "spoilerlock-dossier-tide_letters-ep02.png"
+        png_bytes = dl_png.value.path().read_bytes()
+        assert png_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+
+        # PNG 内部使用的临时 SVG Object URL 应在解码后立刻释放；下载 URL 在 pagehide 时应全部回收
+        page.wait_for_function("window.__createdUrls.length >= 3 && window.__revokedUrls.length >= 1")
+        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        page.wait_for_function("window.__createdUrls.length > 0 && window.__createdUrls.every(u => window.__revokedUrls.includes(u))")
+        assert not errors

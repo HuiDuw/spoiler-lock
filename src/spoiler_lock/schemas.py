@@ -1,9 +1,14 @@
 """SpoilerLock 全链路 Pydantic 数据模型定义。"""
 
+import ipaddress
+import os
 from typing import Annotated, Literal, Optional
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+
+_CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+_METADATA_HOSTS = {"metadata.google.internal", "metadata.internal"}
 
 
 Millis = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
@@ -270,9 +275,41 @@ class RuntimeLLMConfig(BaseModel):
         cleaned = (value or "").strip()
         if not cleaned:
             return ""
-        parsed = urlparse(cleaned)
+        try:
+            parsed = urlparse(cleaned)
+        except ValueError as exc:
+            raise ValueError("api_base 必须为有效的 http/https 地址") from exc
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("api_base 必须为有效的 http/https 地址")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("api_base 不允许包含用户名或密码凭据")
+        host = parsed.hostname.lower().strip("[]")
+        if host in _METADATA_HOSTS:
+            raise ValueError("api_base 不允许指向云元数据服务")
+        allow_private = os.getenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        try:
+            ip = ipaddress.ip_address(host)
+        except ValueError:
+            ip = None
+        if ip is not None:
+            mapped = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) else None
+            effective = mapped or ip
+            if not effective.is_loopback:
+                if effective.is_link_local:
+                    raise ValueError("api_base 不允许指向链路本地或云元数据地址")
+                is_cgnat = isinstance(effective, ipaddress.IPv4Address) and effective in _CGNAT_NETWORK
+                if not allow_private and (
+                    effective.is_private
+                    or effective.is_multicast
+                    or effective.is_reserved
+                    or effective.is_unspecified
+                    or is_cgnat
+                ):
+                    raise ValueError("api_base 默认禁止非回环私网或保留 IP，如需放行请设置 SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL=1")
         return cleaned
 
 

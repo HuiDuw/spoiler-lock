@@ -836,4 +836,247 @@ def test_hub_download_content_length_and_worker_safety(tmp_path):
         assert not errors
 
 
+def test_corrections_sanitization_and_export_safety(tmp_path):
+    """验证纠错页脱敏过滤、统计 PII 遮罩与导出白名单安全性。"""
+    script = r"""
+    const assert = require('node:assert/strict');
+    const { formatAnonymizedStats, sensitive, sanitizeExportRows } = require('./extension/corrections');
+
+    // 1. 敏感信息识别（覆盖变形手机号、QQ/微信、外链、BiDi/零宽字符）
+    for (const bad of [
+      '138-1234-5678', '138 1234 5678', 'qq: 12345', 'vx: myid99',
+      'wx：hello_1', 'mailto:test@example.com', 'tel:123456', 't.me/spoiler',
+      '加v信联系', '企鹅群走起', 'abc\u202edef', '正常\u200b文字',
+    ]) {
+      assert.equal(sensitive(bad), true, `should flag sensitive: ${JSON.stringify(bad)}`);
+    }
+    // 普通弹幕不应误判
+    for (const good of ['这集好燃', '2024-10-01', 'EP12作画神了', '01:23:45', '100%还原', 'v1.0']) {
+      assert.equal(sensitive(good), false, `should not flag normal: ${JSON.stringify(good)}`);
+    }
+
+    // 2. 脱敏统计遮罩异常作品代号与标题，剔除非法 kind/非对象，保持总计一致
+    const stats = formatAnonymizedStats([
+      { work: 'A01', kind: 'fp', text: 'secret' },
+      { work: 'user@example.com', kind: 'fn', text: 'secret2' },
+      { work: 'B\n02\u202e', kind: 'fp', text: 'secret3' },
+      { work: 'A01', kind: 'maybe', text: 'invalid' },
+      null,
+    ], '作品 13800138000 · 全部类型');
+    assert.equal(stats.includes('user@example.com'), false);
+    assert.equal(stats.includes('13800138000'), false);
+    assert.equal(stats.includes('\u202e'), false);
+    assert.equal(stats.includes('secret'), false);
+    assert.equal(stats.includes('总计：3 条（误拦 2 条 · 漏拦 1 条）'), true);
+    assert.equal(stats.includes('已脱敏'), true);
+    assert.equal(formatAnonymizedStats(null).includes('总计：0 条'), true);
+
+    // 3. 导出白名单字段剥离与敏感/畸形记录过滤
+    const cleaned = sanitizeExportRows([
+      { work: 'Demo', kind: 'fp', text: '普通吐槽', episode: 3, position_ms: 1200, risk_mode: 'protect', mode: 'generic', url: 'https://evil', token: 'abc' },
+      { work: 'Demo', kind: 'fn', text: '加我138-1234-5678', episode: 3, position_ms: 1300 },
+      { work: '123456', kind: 'fp', text: '正常文本', episode: 3, position_ms: 1400 },
+      { work: 'Demo', kind: 'fp', text: '长'.repeat(97), episode: 3, position_ms: 1500 },
+      { work: 'Demo', kind: 'fp', text: '负数时间', episode: 3, position_ms: -1 },
+      { work: 'Demo', kind: 'invalid', text: '非法类型', episode: 3, position_ms: 100 },
+    ]);
+    assert.equal(cleaned.skipped, 5);
+    assert.equal(cleaned.rows.length, 1);
+    assert.equal('url' in cleaned.rows[0], false);
+    assert.equal('token' in cleaned.rows[0], false);
+    assert.equal(cleaned.rows[0].text, '普通吐槽');
+    console.log('CORRECTIONS_SAFETY_OK');
+    """
+    proc = subprocess.run(
+        ["node", "-e", script],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert "CORRECTIONS_SAFETY_OK" in proc.stdout
+
+    # Chromium E2E：验证全敏感记录导出会被安全取消、混合记录只导出脱敏安全行且剥离多余字段
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "corr_safety"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+
+        poisoned = [
+            {"work": "Demo", "kind": "fp", "text": "联系138-1234-5678", "episode": 1, "position_ms": 1000, "risk_mode": "protect", "mode": "generic"},
+        ]
+        worker.evaluate("corrections => chrome.storage.local.set({corrections})", poisoned)
+        page.goto(base + "/corrections.html")
+        pw.expect(page.locator("#export")).to_be_enabled()
+        page.click("#export")
+        pw.expect(page.locator("#savedStatus")).to_contain_text("已取消导出")
+
+        mixed = poisoned + [
+            {"work": "Demo", "kind": "fn", "text": "合法记录", "episode": 2, "position_ms": 2000, "risk_mode": "protect", "mode": "generic", "url": "https://leak"},
+        ]
+        worker.evaluate("corrections => chrome.storage.local.set({corrections})", mixed)
+        pw.expect(page.locator("#saved .entry")).to_have_count(2)
+        with page.expect_download() as dl:
+            page.click("#export")
+        exported = json.loads(dl.value.path().read_bytes())
+        assert len(exported["rows"]) == 1
+        assert exported["rows"][0]["text"] == "合法记录"
+        assert "url" not in exported["rows"][0]
+        pw.expect(page.locator("#savedStatus")).to_contain_text("已跳过 1 条")
+        assert not errors
+
+
+def test_hub_edge_cases_in_chromium(tmp_path):
+    """验证知识包中心搜索规范化、hashchange 置顶、details 保持、部分失败警告与容错。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    raw = json.loads(REGISTRY.read_bytes())
+    target_ids = ["frieren_s1", "monster", "odd_taxi", "erased"]
+    seed_body = (EXT / "assets/hub_seed.json").read_bytes()
+    seed_obj = json.loads(seed_body)
+    updated_frieren = json.dumps({**seed_obj, "description": "batch v2"}, ensure_ascii=False).encode()
+    raw["revision"] += 1
+    for p in raw["packs"]:
+        if p["id"] == "frieren_s1":
+            p.update(version="1.2.0", bytes=len(updated_frieren), sha256=hashlib.sha256(updated_frieren).hexdigest())
+        elif p["id"] in target_ids[1:]:
+            fake_bytes = b'{"bad":true}'
+            p.update(version="2.0.0", bytes=len(fake_bytes), sha256=hashlib.sha256(fake_bytes).hexdigest())
+
+    def serve(route):
+        url = route.request.url
+        if url == REMOTE + "extension/assets/registry.json":
+            return route.fulfill(body=json.dumps(raw).encode(), content_type="application/json")
+        if url == REMOTE + "hub/packs/frieren_s1.json":
+            return route.fulfill(body=updated_frieren, content_type="application/json")
+        if url == REMOTE + "hub/packs/monster.json":
+            return route.fulfill(body=b'{"bad":false}', content_type="application/json")
+        if url == REMOTE + "hub/packs/odd_taxi.json":
+            return route.abort("failed")
+        if url == REMOTE + "hub/packs/erased.json":
+            return route.fulfill(status=500, body=b"err")
+        route.abort()
+
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "hub_edges"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
+    ) as ctx:
+        ctx.set_default_timeout(8000)
+        ctx.route("https://**/*", serve)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        # 预置一条损坏的 hubPacks 记录与正常可更新副本，页面不应崩溃
+        steins = json.loads((PROJECT_ROOT / "data/packs/steins_gate.json").read_bytes())
+        orig_reg = json.loads(REGISTRY.read_bytes())
+        seed_entry = next(p for p in orig_reg["packs"] if p["id"] == "frieren_s1")
+        monster_entry = next(p for p in orig_reg["packs"] if p["id"] == "monster")
+        odd_entry = next(p for p in orig_reg["packs"] if p["id"] == "odd_taxi")
+        erased_entry = next(p for p in orig_reg["packs"] if p["id"] == "erased")
+        worker.evaluate("""([seed, m, o, e, sg]) => chrome.storage.local.set({
+          hubPacks: {
+            broken_item: null,
+            frieren_s1: { entry: seed, pack: sg },
+            monster: { entry: m, pack: sg },
+            odd_taxi: { entry: o, pack: sg },
+            erased: { entry: e, pack: sg },
+          }
+        })""", [seed_entry, monster_entry, odd_entry, erased_entry, steins])
+
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(base + "/hub.html")
+        pw.expect(page.locator('[data-id="frieren_s1"]')).to_be_visible()
+
+        # 书名号与零宽字符搜索
+        page.fill("#query", "《葬送的\u200b芙莉莲》")
+        pw.expect(page.locator("#list article")).to_have_count(1)
+        pw.expect(page.locator("#list article").first).to_have_attribute("data-id", "frieren_s1")
+        page.fill("#query", "")
+
+        # hashchange 动态置顶
+        page.evaluate("location.hash = 'steins_gate'")
+        pw.expect(page.locator("#list article").first).to_have_attribute("data-id", "steins_gate")
+        pw.expect(page.locator('[data-id="steins_gate"]')).to_have_class("entry recommended")
+
+        # details 展开状态在排序/重绘后保持
+        page.locator('[data-id="frieren_s1"] summary').click()
+        assert page.locator('[data-id="frieren_s1"] details').evaluate("el => el.open") is True
+        page.select_option("#sortOrder", "title")
+        assert page.locator('[data-id="frieren_s1"] details').evaluate("el => el.open") is True
+
+        # 取消移除确认不应删除已安装副本
+        page.once("dialog", lambda d: d.dismiss())
+        page.locator('[data-id="frieren_s1"] .secondary').click()
+        assert worker.evaluate("async () => Boolean((await chrome.storage.local.get('hubPacks')).hubPacks.frieren_s1)")
+
+        # 批量更新部分失败：1 成功 + 3 失败 -> warn 样式 + “ 等”省略 + 友好网络错误文案
+        page.click("#refresh")
+        pw.expect(page.locator("#updateAll")).to_contain_text("一键更新全部 (4)")
+        page.click("#updateAll")
+        pw.expect(page.locator("#status")).to_have_class("warn")
+        pw.expect(page.locator("#status")).to_contain_text("已更新并校验 1 部知识包")
+        pw.expect(page.locator("#status")).to_contain_text("失败 3 部")
+        pw.expect(page.locator("#status")).to_contain_text(" 等")
+        assert "Failed to fetch" not in page.locator("#status").inner_text()
+
+        # 窄屏无横向溢出
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors
+
+
+def test_start_sandbox_edge_cases_in_chromium(tmp_path):
+    """验证指南页离线 INT8 沙盒空态重置、原因展示、策略联动、超长保护及模型加载失败态。"""
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
+        str(tmp_path / "start_sandbox"), channel="chromium", headless=True,
+        args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
+    ) as ctx:
+        ctx.set_default_timeout(7000)
+        errors = []
+        worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        base = worker.url.rsplit("/", 1)[0]
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(base + "/start.html")
+        pw.expect(page.locator("#engine")).to_have_text("离线引擎就绪")
+        pw.expect(page.locator("#sandboxBtn")).to_be_enabled()
+
+        # 检测剧透示例应包含判定与来源说明，清空输入应重置为闲置提示
+        page.fill("#sandboxInput", "真·凶·就·是·他")
+        page.press("#sandboxInput", "Enter")
+        pw.expect(page.locator("#sandboxResult")).to_have_attribute("data-blocked", "true")
+        pw.expect(page.locator("#sandboxResult")).to_contain_text("将隐藏")
+        page.fill("#sandboxInput", "")
+        pw.expect(page.locator("#sandboxResult")).to_contain_text("纯本机 INT8 推理试测")
+        assert page.locator("#sandboxResult").get_attribute("data-blocked") is None
+
+        # 绕过 maxlength 填入超长文本应给出友好提示
+        page.evaluate("() => { document.getElementById('sandboxInput').value = '剧'.repeat(100); }")
+        page.click("#sandboxBtn")
+        pw.expect(page.locator("#sandboxResult")).to_contain_text("最多 96 字")
+
+        # 模拟模型文件 500 失败：应提示加载失败而非永远“仍在加载”
+        fail_page = ctx.new_page()
+        fail_page.on("pageerror", lambda e: errors.append(str(e)))
+        fail_page.route("**/assets/textcnn_int8.bin", lambda r: r.fulfill(status=500, body=b"boom"))
+        fail_page.goto(base + "/start.html")
+        pw.expect(fail_page.locator("#engine")).to_contain_text("加载失败")
+        pw.expect(fail_page.locator("#sandboxBtn")).to_be_disabled()
+        fail_page.fill("#sandboxInput", "测试弹幕")
+        fail_page.press("#sandboxInput", "Enter")
+        pw.expect(fail_page.locator("#sandboxResult")).to_contain_text("加载失败")
+        assert not errors
+
+
+
 

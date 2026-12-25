@@ -11,11 +11,23 @@ const storage = chrome.storage.local;
 const keys = ["hubCatalog","hubPacks","customPacks","hubChecked","watchList","watchSources","watchStatuses"];
 let local, registry, saved, filter = "all", sortOrder = "default", busy = false;
 let coverage = {};
+let reloadSeq = 0;
+const openDetails = new Set();
 const focusId = () => location.hash.slice(1);
-const message = (value, error = false) => {
-  $("status").hidden = !value;
-  $("status").textContent = value;
-  $("status").classList.toggle("error",error);
+const normText = x => String(x || "").normalize("NFKC").toLowerCase().replace(/[\u200b-\u200f\ufeff《》\s]/gu,"");
+function formatError(e) {
+  const name = e?.name;
+  if (name === "TypeError" || name === "TimeoutError" || name === "AbortError") {
+    return "网络不可用或响应无效，请稍后重试。";
+  }
+  return e?.message || String(e || "未知错误");
+}
+const message = (value, level = false) => {
+  const status = $("status");
+  status.hidden = !value;
+  status.textContent = value;
+  status.classList.toggle("error", level === true || level === "error");
+  status.classList.toggle("warn", level === "warn");
 };
 
 // Decorative geometric book covers. Only packaged shapes and palette values are used.
@@ -28,7 +40,8 @@ function cover(id) {
     ["#115065","#5fa7ab","#ffeece",'<circle cx="24" cy="26" r="10" fill="var(--b)"/><path d="M0 51Q14 38 34 51T68 51V88H0" fill="var(--a)"/><path d="M0 65Q14 52 34 65T68 65" stroke="var(--b)" stroke-width="2" fill="none"/>']
   ];
   const index = ["frieren_s1","madoka_magica","re_zero","steins_gate","tide_letters"].indexOf(id);
-  const [c,a,b,shape] = art[index < 0 ? id.length % art.length : index];
+  const key = String(id || "");
+  const [c,a,b,shape] = art[index < 0 ? key.length % art.length : index];
   const node = el("div",null,"cover");
   node.setAttribute("aria-hidden","true");
   node.innerHTML = '<svg viewBox="0 0 68 88" style="--a:'+a+';--b:'+b+';--c:'+c+'"><rect width="68" height="88" fill="'+c+'"/>'+shape+'<path d="M5 0v88" stroke="white" opacity=".25"/></svg>';
@@ -43,11 +56,12 @@ function sourceFor(id, state) {
 function factCount(row) {
   const {p,custom,installed} = row;
   // Never apply an older snapshot's count to an updated catalog entry or a custom override.
-  const pack = custom ? saved.customPacks[p.id] :
-    installed?.sha256 === p.sha256 ? saved.hubPacks[p.id].pack : null;
+  const pack = custom ? saved.customPacks?.[p.id] :
+    installed?.sha256 === p.sha256 ? saved.hubPacks?.[p.id]?.pack : null;
   if (pack && Array.isArray(pack.facts)) {
     const total = pack.total_episodes;
-    const count = new Set(pack.facts.map(f => f.revealed_at_ep).filter(n => Number.isInteger(n) && n > 0 && n <= total)).size;
+    if (!Number.isInteger(total) || total <= 0) return null;
+    const count = new Set(pack.facts.map(f => f?.revealed_at_ep).filter(n => Number.isInteger(n) && n > 0 && n <= total)).size;
     return {count,total};
   }
   const count = coverage[p.sha256];
@@ -57,7 +71,7 @@ function rows() {
   const entries = new Map(registry.packs.map(p => [p.id,p]));
   for (const p of local.packs) if (p.builtin && !entries.has(p.id)) entries.set(p.id,p);
   for (const item of Object.values(saved.hubPacks || {})) {
-    if (!entries.has(item.entry.id)) entries.set(item.entry.id,item.entry);
+    if (item?.entry?.id && !entries.has(item.entry.id)) entries.set(item.entry.id,item.entry);
   }
   return Array.from(entries.values(), p => {
     const source = sourceFor(p.id,saved);
@@ -76,10 +90,14 @@ function rows() {
 function render() {
   const data = rows();
   const matchedList = hub.matchWatchList(saved.watchList || [], registry.packs, saved.watchSources || {});
-  const missingMatched = matchedList.filter(
-    m => saved.watchStatuses?.[m.rowKey] !== "dropped" && !sourceFor(m.entry.id, saved).active && !sourceFor(m.entry.id, saved).custom
-  );
+  const missingMatched = matchedList.filter(m => {
+    if (saved.watchStatuses?.[m.rowKey] === "dropped") return false;
+    const src = sourceFor(m.entry.id, saved);
+    return !src.active && !src.custom;
+  });
   const updatable = data.filter(r => r.update).map(r => r.p);
+  const main = document.querySelector("main");
+  if (main) main.setAttribute("aria-busy", String(busy));
 
   const watchBanner = $("watchMatches");
   if (watchBanner) {
@@ -109,17 +127,24 @@ function render() {
   }
   const time = saved.hubChecked ? new Date(saved.hubChecked).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 已检查" : "离线目录";
   $("revision").textContent = "r"+registry.revision+" · "+time;
-  const norm = x => x.normalize("NFKC").toLowerCase().replace(/\s/g,"");
-  const q = norm($("query").value);
+  const q = normText($("query").value);
+  // 在清空列表前同步快照当前展开的校验详情，避免 <details> 异步 toggle 事件尚未派发导致状态丢失。
+  for (const d of $("list").querySelectorAll("details")) {
+    const id = d.closest("article")?.dataset.id;
+    if (!id) continue;
+    if (d.open) openDetails.add(id);
+    else openDetails.delete(id);
+  }
   $("list").replaceChildren();
   for (const row of data.filter(tests[filter])) {
     const {p,base,installed,active,custom,update} = row;
-    if (![p.id,p.title,...p.aliases].some(x => norm(x).includes(q))) continue;
+    if (q && ![p.id,p.title,...(p.aliases || [])].some(x => normText(x).includes(q))) continue;
     const item = el("article",null,"entry");
     item.dataset.id = p.id;
     item.classList.toggle("recommended",p.id===focusId());
     const body = el("div",null,"body"), info = el("div",null,"info");
     const detail = el("details");
+    detail.open = openDetails.has(p.id);
     const timing = p.timed === 0 ? "按集解锁" : p.timed === p.episodes ? "秒级解锁" : p.timed+" 集有时间轴";
     info.append(el("span",p.edition),el("span",p.episodes+" 集"),el("span",timing,p.timed ? "timed" : ""));
     const facts = factCount(row);
@@ -132,10 +157,10 @@ function render() {
       el("p",p.id+" · SpoilerPack "+p.schema+" · SHA-256 "+p.sha256));
     body.append(el("h2",p.title),info,detail);
     const actions = el("div",null,"actions");
-    function button(text,action,cls) {
+    function button(text,action,cls,skipWrap = false) {
       const b = el("button",text,cls);
       b.disabled = busy;
-      b.onclick = () => run(action);
+      b.onclick = skipWrap ? action : () => run(action);
       actions.append(b);
     }
     if (custom) {
@@ -149,7 +174,7 @@ function render() {
       button("安装并启用",() => install(p),"primary");
       if (isSeed(p)) actions.append(el("small","可离线安装"));
     }
-    if (installed) button(base ? "恢复内置" : "移除",() => remove(p,installed),"secondary");
+    if (installed) button(base ? "恢复内置" : "移除",() => confirmRemove(p,installed),"secondary",true);
     if (active || custom) {
       const link = el("a", "剧情档案 ↗", "dossier-link");
       // A recommendation can use fuzzy titles. Only the dossier may resolve viewing progress.
@@ -160,11 +185,20 @@ function render() {
     $("list").append(item);
   }
   $("empty").hidden = !!$("list").childElementCount;
-  $("empty").textContent = q ? "没有匹配项，试试其他名称。" : filter === "updates" ? "当前目录中没有待更新的知识包。" : "暂无知识包。";
+  const emptyHints = {
+    updates: "当前目录中没有待更新的知识包。",
+    installed: "还没有已启用的知识包。",
+    optional: "当前没有可选扩展包。",
+  };
+  $("empty").textContent = q ? "没有匹配项，试试其他名称或清空搜索。" : (emptyHints[filter] || "暂无知识包。");
 }
 
 async function reload() {
-  saved = await storage.get(keys);
+  const seq = ++reloadSeq;
+  const next = await storage.get(keys);
+  // 丢弃过期并发读取，避免旧快照覆盖新状态。
+  if (seq !== reloadSeq) return;
+  saved = next;
   registry = hub.latest(local,saved.hubCatalog);
   render();
 }
@@ -174,11 +208,15 @@ async function run(action) {
   render();
   try { await action(); }
   catch(e) {
-    message((e.name === "TypeError" || e.name === "TimeoutError" ? "网络不可用或响应无效，请稍后重试。" : e.message) +
-      " 本地知识包保持不变。",true);
+    message(formatError(e) + " 本地知识包保持不变。", true);
   } finally {
     busy = $("refresh").disabled = false;
-    await reload();
+    try {
+      await reload();
+    } catch (reloadErr) {
+      render();
+      if ($("status").hidden) message("刷新目录状态失败：" + formatError(reloadErr), true);
+    }
     if (!$("status").hidden) $("status").scrollIntoView({block:"nearest"});
   }
 }
@@ -231,27 +269,34 @@ async function install(p) {
   message("《"+p.title+"》v"+p.version+" 已校验并启用。刷新已打开的播放页可重新过滤弹幕。");
 }
 async function installBatch(entries, actionLabel = "安装") {
-  if (!entries.length) return;
+  const unique = Array.from(new Map(entries.filter(p => p?.id).map(p => [p.id, p])).values());
+  if (!unique.length) return;
   let ok = 0;
   const failed = [];
-  for (const p of entries) {
-    message(`正在${actionLabel}《${p.title}》（${ok + failed.length + 1}/${entries.length}）…`);
+  for (const p of unique) {
+    message(`正在${actionLabel}《${p.title}》（${ok + failed.length + 1}/${unique.length}）…`);
     try {
       await applyPack(p);
       ok++;
     } catch (err) {
-      failed.push(`《${p.title}》(${err.message || err})`);
+      failed.push(`《${p.title}》(${formatError(err)})`);
     }
   }
+  const failSuffix = failed.length > 2 ? " 等" : "";
   const summary = `已${actionLabel}并校验 ${ok} 部知识包` +
-    (failed.length ? `；失败 ${failed.length} 部：${failed.slice(0, 2).join("、")}` : "。刷新已打开的播放页可重新过滤弹幕。");
-  message(summary, failed.length > 0 && ok === 0);
+    (failed.length ? `；失败 ${failed.length} 部：${failed.slice(0, 2).join("、")}${failSuffix}` : "。刷新已打开的播放页可重新过滤弹幕。");
+  const level = failed.length === 0 ? false : ok === 0 ? "error" : "warn";
+  message(summary, level);
+}
+function confirmRemove(p, previous) {
+  if (busy) return;
+  if (!confirm("移除《"+p.title+"》的 Hub 副本？内置包和手动包将保留。")) return;
+  run(() => remove(p, previous));
 }
 async function remove(p,previous) {
-  if (!confirm("移除《"+p.title+"》的 Hub 副本？内置包和手动包将保留。")) return;
   await locked(async state => {
-    const entries = state.hubPacks || {};
-    if (entries[p.id]?.entry.sha256 !== previous.sha256) throw Error("安装状态已变化，请重试。");
+    const entries = {...(state.hubPacks || {})};
+    if (entries[p.id]?.entry?.sha256 !== previous.sha256) throw Error("安装状态已变化，请重试。");
     delete entries[p.id];
     await storage.set({hubPacks:entries});
   });
@@ -271,8 +316,12 @@ async function init() {
   $("query").oninput = render;
   if ($("sortOrder")) $("sortOrder").onchange = () => { sortOrder = $("sortOrder").value; render(); };
   for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => { filter=tab.dataset.filter; render(); };
+  window.addEventListener("hashchange", render);
   chrome.storage.onChanged.addListener((changes,area) => {
-    if (area==="local" && keys.some(k => changes[k]) && !busy) reload();
+    if (area==="local" && keys.some(k => changes[k]) && !busy) reload().catch(() => {});
   });
 }
-init().catch(e => message("无法加载本地目录。" + e.message,true));
+init().catch(e => {
+  $("refresh").disabled = true;
+  message("无法加载本地目录。" + formatError(e), true);
+});

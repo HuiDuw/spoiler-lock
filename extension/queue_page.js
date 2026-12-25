@@ -3,7 +3,9 @@
 // Keep the selected episode local to this view. It is never a new playback record.
 const chosenEpisodes = new Map();
 let queueFeedback = null;
+let queueActionSeq = 0;
 function clearQueueFeedback() {
+  queueActionSeq++;
   queueFeedback = null;
   $("queueMessage").replaceChildren();
 }
@@ -35,11 +37,13 @@ function addSeasonLink(actions,row) {
 async function toggleCompletion(row,ep,button) {
   if (button.disabled) return;
   button.disabled = true;
+  const ticket = ++queueActionSeq;
   const message = $("queueMessage");
   try {
     await commit({type:"completion",key:row.key,number:ep.number,before:ep});
-    if ($("queueView").hidden || !rows.some(r => r.key === row.key && r.title === row.title)) return;
-    queueFeedback = {key:row.key,title:row.title};
+    if (ticket !== queueActionSeq || $("queueView").hidden || statuses?.[row.key] ||
+        !rows.some(r => r.key === row.key && r.title === row.title)) return;
+    queueFeedback = {key:row.key,title:row.title,number:ep.number};
     message.textContent = `《${row.title}》第 ${ep.number} 集${ep.done ? "已恢复为未看完" : "已标记看完"}。`;
     if (!ep.done) {
       const undo = actionButton("撤销",() => toggleCompletion(row,{...ep,done:true},undo));
@@ -47,8 +51,8 @@ async function toggleCompletion(row,ep,button) {
       undo.focus({preventScroll:true});
     }
   } catch (err) {
-    message.textContent = err.message;
-    button.disabled = false;
+    if (ticket === queueActionSeq && !$("queueView").hidden) message.textContent = err.message;
+    if (button.isConnected) button.disabled = false;
   }
 }
 
@@ -72,7 +76,9 @@ function resumeLine({row,episode:recommended,episodes}) {
     select.replaceChildren(...episodes.map(e => new Option(`第 ${e.number} 集 · ${clock(e.at)}`,e.number)));
     select.value = ep.number;
     select.onchange = () => {
-      ep = episodes.find(e => e.number === Number(select.value));
+      const next = episodes.find(e => e.number === Number(select.value));
+      if (!next) return;
+      ep = next;
       chosenEpisodes.set(row.key,ep.number);
       show();
     };
@@ -91,9 +97,9 @@ function catchupLine({item,numbers}) {
   addSeasonLink(actions,row);
   return line;
 }
-function agendaLine({row,plan,records}) {
+function agendaLine({row,plan,records},now = new Date()) {
   const {line,text,actions} = queueLine(row,plan ? plan.time : "全天");
-  const description = plan ? `每${weekday(new Date())} · 手动排期` :
+  const description = plan ? `每${weekday(now)} · 手动排期` :
     "Bangumi 放送参考 · "+records.map(episodeText).join("、");
   text.append(node("small",description));
   actions.append(actionButton(plan ? "编辑排期" : "设置排期",() => openPlan(row)));
@@ -101,13 +107,16 @@ function agendaLine({row,plan,records}) {
   return line;
 }
 function drawQueue(board,now) {
-  if (queueFeedback && !rows.some(r => r.key === queueFeedback.key && r.title === queueFeedback.title))
+  // 作品被移除、改名、暂停静音或对应分集消失时，清理旧的撤销反馈避免误操作。
+  if (queueFeedback && (statuses?.[queueFeedback.key] || !rows.some(r =>
+      r.key === queueFeedback.key && r.title === queueFeedback.title &&
+      r.episodes.some(ep => ep.number === queueFeedback.number))))
     clearQueueFeedback();
   $("queueDate").textContent = `${md(now)}　${weekday(now)}`;
   $("resumeCount").textContent = board.resume.length+" 部";
   $("catchupCount").textContent = board.missing+" 集";
   $("agendaCount").textContent = board.agenda.length+" 部";
-  const groups = {resume:resumeLine,catchup:catchupLine,agenda:agendaLine};
+  const groups = {resume:resumeLine,catchup:catchupLine,agenda:entry => agendaLine(entry,now)};
   const route = location.hash.slice("#queue/".length);
   const mode = Object.hasOwn(groups,route) ? route : "";
   const hash = mode ? "#queue/"+mode : "#queue";

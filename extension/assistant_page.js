@@ -6,23 +6,101 @@
   const work = $("assistantWork"), question = $("assistantQuery"), span = $("recapSpan");
   const active = () => location.hash.split("/")[0] === "#assistant";
   const stamp = (ep,ms) => `第 ${ep} 集`+(ms === null ? " · 已看完" : ` · ${clock(ms/1000)}`);
-  const getAsset = file => fetch(chrome.runtime.getURL("assets/"+file+".json")).then(r => r.json());
+  const isMac = /mac/i.test(navigator.platform || navigator.userAgent || "");
+  const getAsset = file => fetch(chrome.runtime.getURL("assets/"+file+".json")).then(r => {
+    if (!r.ok) throw Error("asset_http_error");
+    return r.json();
+  });
+  const stable = value => JSON.stringify(value,(_,v) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    return Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]]));
+  });
   const nav = (label,href) => {
     const a = node("a",label);
     a.href = href;
     return a;
   };
-  let assets, catalogData, state, options = [], view = null, version = 0, pending = null, selectedKey, today;
+  const copyButton = (id,label) => {
+    const btn = node("button",label,"assistantCopy");
+    btn.type = "button";
+    btn.id = id;
+    return btn;
+  };
+  // 动态挂载复制按钮与快捷键提示，无需修改共享的 shelf.html。
+  const replyActions = node("div",null,"row replyActions");
+  const copyReply = copyButton("copyReply","复制内容");
+  copyReply.hidden = true;
+  const stopService = $("stopService");
+  stopService.before(replyActions);
+  replyActions.append(copyReply,stopService);
+  const moreFacts = $("moreFacts");
+  const factActions = node("div",null,"recapFactActions");
+  const copyRecap = copyButton("copyRecap","复制回顾");
+  copyRecap.hidden = true;
+  moreFacts.before(factActions);
+  factActions.append(moreFacts,copyRecap);
+  const shortcutHint = node("small",`${isMac ? "⌘+Enter" : "Ctrl+Enter"} 离线查找 · Esc 取消请求`);
+  shortcutHint.id = "assistantShortcutHint";
+  $("assistantQuestion").append(shortcutHint);
 
+  let assets, catalogData, state, options = [], view = null, version = 0, pending = null, selectedKey, today;
+  let composing = false, assetFailed = false, optionSignature = "";
+  const copyTimers = new Map();
+  const isImeEvent = event => composing || event?.isComposing === true || event?.keyCode === 229;
+
+  function resetCopy(btn) {
+    clearTimeout(copyTimers.get(btn));
+    copyTimers.delete(btn);
+    if (btn.dataset.label) btn.textContent = btn.dataset.label;
+    delete btn.dataset.copied;
+    delete btn.dataset.failed;
+  }
+  async function writeClipboard(text) {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly","");
+    helper.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.append(helper);
+    helper.select();
+    try {
+      if (!document.execCommand("copy")) throw Error("copy_failed");
+    } finally {
+      helper.remove();
+    }
+  }
+  async function handleCopy(btn,text) {
+    if (!text) return;
+    btn.dataset.label ??= btn.textContent;
+    resetCopy(btn);
+    try {
+      await writeClipboard(text);
+      btn.textContent = "已复制";
+      btn.dataset.copied = "true";
+    } catch {
+      btn.textContent = "复制失败";
+      btn.dataset.failed = "true";
+    }
+    copyTimers.set(btn,setTimeout(() => resetCopy(btn),1800));
+  }
   function cancel() {
     pending?.abort();
     pending = null;
+    resetCopy(copyReply);
+    copyReply.hidden = true;
+    stopService.hidden = true;
     $("assistantReply").hidden = true;
+    delete $("assistantReply").dataset.tone;
     $("assistantAnswer").textContent = $("replyMode").textContent = "";
     $("askService").disabled = $("recapService").disabled = false;
   }
   function clearRecap(hide=true) {
     cancel();
+    resetCopy(copyRecap);
+    copyRecap.hidden = true;
     view = null;
     $("recapView").hidden = hide;
     $("recapDossier").removeAttribute("href");
@@ -30,17 +108,27 @@
     $("recapThreads").querySelector("div").replaceChildren();
     $("recapThreads").open = false;
   }
-  function reply(label,answer,waiting=false) {
-    $("assistantReply").hidden = false;
-    $("stopService").hidden = !waiting;
+  function reply(label,answer,waiting=false,tone="") {
+    const box = $("assistantReply");
+    box.hidden = false;
+    if (tone) box.dataset.tone = tone;
+    else delete box.dataset.tone;
+    stopService.hidden = !waiting;
+    copyReply.hidden = waiting || !answer;
+    if (waiting) resetCopy(copyReply);
     $("askService").disabled = $("recapService").disabled = waiting;
     $("replyMode").textContent = label;
     $("assistantAnswer").textContent = answer;
   }
   function localAnswer() {
     cancel();
-    if (!view || !question.value.trim()) return question.focus();
-    reply("离线查找",A.askLocal(view,question.value.trim()));
+    const query = question.value.trim();
+    if (!view) return;
+    if (!query) {
+      reply("提示","请先输入人名或已出现的剧情线索。",false,"warn");
+      return question.focus();
+    }
+    reply("离线查找",A.askLocal(view,query));
   }
   function renderToday(board,now) {
     $("assistantDate").textContent = `${md(now)} · ${weekday(now)}`;
@@ -65,20 +153,31 @@
     facts.replaceChildren();
     for (const f of expanded ? view.facts : view.facts.slice(-4)) {
       const line = node("div");
-      const at = f.revealed_at_ms == null ? "" : ` · ${f.revealed_at_ms/1000} 秒`;
-      line.append(node("b","第 "+f.revealed_at_ep+" 集"+at),node("p",f.summary));
+      const at = A.formatFactTime(f.revealed_at_ms);
+      line.append(node("b","第 "+f.revealed_at_ep+" 集"+(at ? " · "+at : "")),node("p",f.summary));
       facts.append(line);
     }
-    if (!view.facts.length) facts.append(node("p","这段进度内还没有可展示的剧情事实。未标明秒数的本集内容会在看完后解锁。"));
-    $("moreFacts").hidden = view.facts.length <= 4;
-    $("moreFacts").textContent = expanded ? "只看最近 4 条" : `展开本段全部 ${view.facts.length} 条`;
-    $("moreFacts").onclick = () => drawFacts(!expanded);
+    if (!view.facts.length) {
+      facts.append(node("p","这段进度内还没有可展示的剧情事实。未标明秒数的本集内容会在看完后解锁。"));
+      if (Number(span.value) === 1 && view.snap.facts.length > 0) {
+        const widen = actionButton("改为自动范围查看前情",() => {
+          span.value = "0";
+          renderChoice();
+        });
+        widen.className = "emptyFactAction";
+        facts.append(widen);
+      }
+    }
+    moreFacts.hidden = view.facts.length <= 4;
+    moreFacts.textContent = expanded ? "只看最近 4 条" : `展开本段全部 ${view.facts.length} 条`;
+    moreFacts.onclick = () => drawFacts(!expanded);
   }
   function renderChoice(live=false) {
     const choice = options.find(x => x.row.key === work.value);
     if (!choice) return clearRecap();
     const {row,latest,gap,reason} = choice;
-    if (selectedKey !== row.key) {
+    const switchedWork = selectedKey !== row.key;
+    if (switchedWork) {
       question.value = "";
       span.value = "0";
     }
@@ -86,8 +185,9 @@
     $("lastPosition").textContent = latest ? `第 ${latest.number} 集 · ${clock(latest.at)}`+(latest.done ? " · 已看完" : "") : "还没有本机播放记录";
     $("lastActivity").textContent = gap === null ? "近 30 天没有可用的观看时长记录" :
       "最近一次时长记录 · "+(gap ? `${gap} 天前` : "今天");
-    $("assistantReason").hidden = !reason;
-    $("assistantReason").textContent = reason;
+    const displayReason = reason || (assetFailed && !choice.pack ? "内置知识包资料读取失败，请点击重试或稍后刷新页面。" : "");
+    $("assistantReason").hidden = !displayReason;
+    $("assistantReason").textContent = displayReason;
     const actions = $("assistantActions");
     actions.replaceChildren();
     if (latest) {
@@ -100,11 +200,15 @@
         actionButton("设置排期",() => openPlan(row)),actionButton("管理待看",() => openEditor(row)));
     }
     const next = A.windowFor(choice,Number(span.value));
-    const samePack = live && next && view && next.pack === view.pack;
-    const unchanged = samePack && next.episode === view.episode && next.ms === view.ms && next.from === view.from;
-    if (unchanged) return;
-    if (!next || (view && (!samePack || next.episode < view.episode ||
-        (next.episode === view.episode && (next.ms ?? Infinity) < (view.ms ?? Infinity))))) question.value = "";
+    const samePackId = next && view && next.pack.pack_id === view.pack.pack_id;
+    const samePackRef = live && samePackId && next.pack === view.pack;
+    const unchangedView = samePackRef && next.episode === view.episode && next.ms === view.ms && next.from === view.from;
+    if (unchangedView) return;
+    // 切换回顾范围或进度前进时保留草稿；仅在切换作品、更换知识包版本或进度回退时清空提问。
+    const rolledBack = samePackId && (next.episode < view.episode ||
+      (next.episode === view.episode && (next.ms ?? Infinity) < (view.ms ?? Infinity)));
+    const resetDraft = !next || switchedWork || (view && (!samePackId || (live && !samePackRef) || rolledBack));
+    if (resetDraft) question.value = "";
     clearRecap(!next);
     view = next;
     if (!view) return;
@@ -114,6 +218,7 @@
     const title = view.from === view.episode ? `第 ${view.from} 集` : `第 ${view.from}–${view.episode} 集`;
     $("recapDescription").textContent = `${title} · ${view.facts.length} 条已解锁事实 · 本机生成`;
     drawFacts();
+    copyRecap.hidden = !view.facts.length && !view.open.length;
     const threads = $("recapThreads");
     threads.hidden = !view.open.length;
     for (const f of view.open) {
@@ -128,15 +233,29 @@
       });
       $("recapCharacters").append(pick);
     }
-    const enabled = A.endpoint(state) && !Object.hasOwn(state.customPacks,view.pack.pack_id);
+    question.placeholder = view.snap.nodes.length ?
+      "输入人名或已出现的线索，也可以点上方人物查看档案" :
+      "当前进度尚未解锁登场角色，可先输入线索关键词查找";
+    const base = A.endpoint(state);
+    const isCustom = Object.hasOwn(state.customPacks || {},view.pack.pack_id);
+    const invalidEndpoint = state.runMode === "local_backend" && !base;
+    const enabled = Boolean(base) && !isCustom;
     $("askService").hidden = $("recapService").hidden = !enabled;
-    $("assistantMode").textContent = enabled ? "默认离线。调用本地服务前会确认发送范围。" :
-      Object.hasOwn(state.customPacks,view.pack.pack_id) ? "自定义知识包仅在本机查找。" :
-      "默认离线。可在扩展弹窗的引擎设置中连接本机 Python 服务，按需使用 AI。";
+    const modeEl = $("assistantMode");
+    if (invalidEndpoint) {
+      modeEl.dataset.warn = "true";
+      modeEl.textContent = "本机服务地址无效（仅支持 http/https 的 localhost 或 127.0.0.1，不含账号密码、查询参数或锚点），已保持离线模式。";
+    } else {
+      delete modeEl.dataset.warn;
+      modeEl.textContent = enabled ? "默认离线。调用本地服务前会确认发送范围。" :
+        isCustom ? "自定义知识包仅在本机查找。" :
+        "默认离线。可在扩展弹窗的引擎设置中连接本机 Python 服务，按需使用 AI。";
+    }
   }
   function renderState(live=false) {
     const saved = state, [registry,builtins] = catalogData;
-    $("assistantStatus").textContent = "";
+    const statusEl = $("assistantStatus");
+    statusEl.replaceChildren();
     try {
       const now = new Date();
       today = dateKey(now);
@@ -149,43 +268,61 @@
         clearRecap();
         $("assistantBody").hidden = true;
         work.replaceChildren();
+        optionSignature = "";
         selectedKey = null;
         question.value = "";
-        $("assistantStatus").textContent = saved.watchList.length ?
-          "搁置和弃番作品已隐藏。恢复追番后即可回顾。" : "在 B 站护盾中加入追番后，可按本机进度回顾已看内容。";
+        if (saved.watchList.length) {
+          statusEl.append(document.createTextNode("搁置和弃番作品已隐藏。恢复追番后即可回顾。"),nav("前往我的追番 →","#library"));
+        } else {
+          statusEl.append(document.createTextNode("在 B 站护盾中加入追番后，可按本机进度回顾已看内容。"),nav("逛逛新番 →","#season"));
+        }
         return;
       }
-      work.replaceChildren(...options.map(x => new Option(x.row.title+(x.point ? "" : " · 暂无回顾"),x.row.key)));
+      const nextSignature = options.map(x => `${x.row.key}\0${x.row.title}\0${x.point ? 1 : 0}`).join("\n");
       const pick = options.find(x => x.row.key === selectedKey) ||
         options.find(x => x.point && board.resume.some(r => r.row.key === x.row.key)) ||
         options.find(x => x.point) || options.find(x => x.latest) || options[0];
+      if (nextSignature !== optionSignature) {
+        optionSignature = nextSignature;
+        work.replaceChildren(...options.map(x => new Option(x.row.title+(x.point ? "" : " · 暂无回顾"),x.row.key)));
+      }
       work.value = pick.row.key;
+      if (assetFailed) {
+        statusEl.append(document.createTextNode("未能读取内置知识包资料，部分回顾可能不可用。"),actionButton("重试",refresh));
+      }
       renderChoice(live);
       $("assistantBody").hidden = false;
     } catch {
       clearRecap();
       $("assistantBody").hidden = true;
       $("assistantPicks").replaceChildren();
-      $("assistantStatus").textContent = "未能核对片单或知识包，请检查本机记录。";
+      optionSignature = "";
+      statusEl.append(document.createTextNode("未能核对片单或知识包，请检查本机记录。"),actionButton("重试",refresh));
     }
   }
   async function refresh() {
     const current = ++version;
     clearRecap();
     state = null;
+    optionSignature = "";
     $("assistantBody").hidden = true;
     $("assistantPicks").replaceChildren();
-    $("assistantStatus").textContent = "";
+    $("assistantStatus").replaceChildren();
     options = [];
     if (!active()) {
       selectedKey = null;
       span.value = "0";
       question.value = "";
+      composing = false;
       return;
     }
     try {
-      assets ??= Promise.all([getAsset("registry"),getAsset("packs_bundle")]).catch(() => {
+      assets ??= Promise.all([getAsset("registry"),getAsset("packs_bundle")]).then(data => {
+        assetFailed = false;
+        return data;
+      }).catch(() => {
         assets = null;
+        assetFailed = true;
         return [{packs:[],revision:0},{}];
       });
       const [saved,data] = await Promise.all([chrome.storage.local.get(keys),assets]);
@@ -194,42 +331,124 @@
       catalogData = data;
       renderState();
     } catch {
-      if (current === version) $("assistantStatus").textContent = "未能读取本机片单。";
+      if (current === version) {
+        $("assistantStatus").replaceChildren(document.createTextNode("未能读取本机片单。"),actionButton("重试",refresh));
+      }
     }
   }
-  const unchanged = async task => {
+  const unchanged = async (task,currentView,currentKey) => {
     const checked = await chrome.storage.local.get(keys).catch(() => null);
-    if (task !== pending || !active()) return false;
-    if (!checked || Object.keys(keys).some(key => JSON.stringify(checked[key]) !== JSON.stringify(state[key]))) {
+    if (task !== pending || !active() || view !== currentView || selectedKey !== currentKey) return false;
+    if (!checked) {
+      question.value = "";
+      refresh();
+      return false;
+    }
+    const resetKeys = ["hubPacks","customPacks","hubCatalog","runMode","apiBase"];
+    if (resetKeys.some(key => stable(checked[key]) !== stable(state[key]))) {
+      question.value = "";
+      refresh();
+      return false;
+    }
+    try {
+      const [registry,builtins] = catalogData;
+      const packs = SpoilerHub.merge(builtins,checked,registry);
+      const nextChoice = A.choices(checked,packs,SpoilerHub.latest(registry,checked.hubCatalog).packs,new Date())
+        .find(x => x.row.key === currentKey);
+      const next = A.windowFor(nextChoice,Number(span.value));
+      if (!next || next.pack.pack_id !== currentView.pack.pack_id) {
+        question.value = "";
+        refresh();
+        return false;
+      }
+      if (next.episode !== currentView.episode || next.ms !== currentView.ms ||
+          next.from !== currentView.from || stable(next.facts) !== stable(currentView.facts)) {
+        const rolledBack = next.episode < currentView.episode ||
+          (next.episode === currentView.episode && (next.ms ?? Infinity) < (currentView.ms ?? Infinity));
+        if (rolledBack) question.value = "";
+        refresh();
+        return false;
+      }
+    } catch {
       question.value = "";
       refresh();
       return false;
     }
     return true;
   };
+  const MAX_SERVICE_BYTES = 512 * 1024;
+  async function readJsonWithLimit(response,limit = MAX_SERVICE_BYTES) {
+    const rawLen = response.headers?.get?.("Content-Length");
+    if (rawLen != null && rawLen.trim() !== "") {
+      const len = Number(rawLen);
+      if (!Number.isFinite(len) || len < 0 || len > limit) throw Error("response_too_large");
+    }
+    if (!response.body?.getReader) {
+      const text = await response.text();
+      if (new TextEncoder().encode(text).length > limit) throw Error("response_too_large");
+      return JSON.parse(text);
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const {value,done} = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        throw Error("response_too_large");
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { merged.set(chunk,offset); offset += chunk.byteLength; }
+    return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(merged));
+  }
   async function service(ask) {
+    if (!state || !view || pending) return;
     const base = A.endpoint(state), query = ask ? question.value.trim() : "";
-    if (!view || !base || pending || Object.hasOwn(state.customPacks,view.pack.pack_id)) return;
-    if (ask && !query) return question.focus();
-    const payload = A.payload(view,query);
-    if (!confirm(`将《${view.pack.title}》的知识包编号、${stamp(view.episode,view.ms)}和${ask ? "当前问题" : "回顾范围"}发送至 ${base}？服务可能使用已配置的外部模型并产生费用。`)) return;
+    if (!base || Object.hasOwn(state.customPacks || {},view.pack.pack_id)) return;
+    if (ask && !query) {
+      reply("提示","请先输入人名或已出现的剧情线索。",false,"warn");
+      return question.focus();
+    }
+    const currentView = view, currentKey = selectedKey, currentVersion = version;
+    const payload = A.payload(currentView,query);
+    if (!confirm(`将《${currentView.pack.title}》的知识包编号、${stamp(currentView.episode,currentView.ms)}和${ask ? "当前问题" : "回顾范围"}发送至 ${base}？服务可能使用已配置的外部模型并产生费用。`)) return;
+    // 确认对话框期间可能发生切换作品、进度回退或配置变更，需再次校验快照一致性。
+    if (currentVersion !== version || !active() || !state || view !== currentView || selectedKey !== currentKey ||
+        pending || A.endpoint(state) !== base || Object.hasOwn(state.customPacks || {},currentView.pack.pack_id) ||
+        (ask && question.value.trim() !== query)) return;
     const task = pending = new AbortController();
+    let timedOut = false;
+    let httpFailed = false;
     reply("本地服务处理中","仍可取消或改用离线查找。",true);
-    const timer = setTimeout(() => task.abort(),20000);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      task.abort();
+    },20000);
     try {
-      if (!await unchanged(task)) return;
+      if (!await unchanged(task,currentView,currentKey)) return;
       const response = await fetch(base+(ask ? "/api/qa" : "/api/recap"),{
         method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
         credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:task.signal
       });
-      const data = response.ok ? await response.json() : null;
-      if (!await unchanged(task)) return;
-      const answer = A.checkedAnswer(view,query,data);
-      if (!answer || task.signal.aborted) throw Error();
+      if (!response.ok) {
+        httpFailed = true;
+        throw Error("http_error");
+      }
+      const data = await readJsonWithLimit(response);
+      if (!await unchanged(task,currentView,currentKey)) return;
+      const answer = A.checkedAnswer(currentView,query,data);
+      if (!answer || task.signal.aborted || view !== currentView) throw Error("invalid_answer");
       reply(ask ? "本地服务 · 剧情问答" : "本地服务 · 前情回顾",answer);
     } catch {
-      if (task !== pending || !active() || !await unchanged(task)) return;
-      reply("服务未返回可核对的内容 · 已切回离线",ask ? A.askLocal(view,query) : "请查看本机生成的前情回顾。");
+      if (task !== pending || !active() || !await unchanged(task,currentView,currentKey)) return;
+      const label = timedOut ? "本地服务响应超时 · 已切回离线" :
+        httpFailed ? "本地服务暂不可用 · 已切回离线" : "服务未返回可核对的内容 · 已切回离线";
+      reply(label,ask ? A.askLocal(currentView,query) : "请查看本机生成的前情回顾。",false,"warn");
     } finally {
       clearTimeout(timer);
       if (task === pending) pending = null;
@@ -238,14 +457,54 @@
   work.onchange = span.onchange = () => renderChoice();
   globalThis.openWatchAssistant = key => {
     selectedKey = key;
+    if (active()) {
+      if (state && catalogData) renderState();
+      else refresh();
+      return;
+    }
     location.hash = "#assistant";
   };
-  $("assistantQuestion").onsubmit = event => { event.preventDefault(); localAnswer(); };
+  copyReply.onclick = () => handleCopy(copyReply,$("assistantAnswer").textContent.trim());
+  copyRecap.onclick = () => handleCopy(copyRecap,A.formatRecapText(view));
+  question.addEventListener("compositionstart",() => { composing = true; });
+  question.addEventListener("compositionend",() => { composing = false; });
+  question.addEventListener("blur",() => { composing = false; });
+  question.addEventListener("keydown",event => {
+    if (isImeEvent(event)) return;
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      localAnswer();
+    }
+  });
+  document.addEventListener("keydown",event => {
+    if (!active() || isImeEvent(event) || document.querySelector("dialog[open]")) return;
+    if (event.key === "Escape") {
+      if (pending || !$("assistantReply").hidden) {
+        event.preventDefault();
+        cancel();
+      }
+      return;
+    }
+    const target = event.target;
+    const editable = target && (target.matches?.("input,textarea,select,button,[contenteditable='true']") || target.isContentEditable);
+    if (event.key === "/" && !editable && !event.ctrlKey && !event.metaKey && !event.altKey && !$("recapView").hidden) {
+      event.preventDefault();
+      question.focus();
+    }
+  });
+  $("assistantQuestion").onsubmit = event => {
+    event.preventDefault();
+    if (composing) return;
+    localAnswer();
+  };
   $("askService").onclick = () => service(true);
   $("recapService").onclick = () => service(false);
-  question.oninput = $("stopService").onclick = cancel;
+  question.oninput = stopService.onclick = cancel;
   window.addEventListener("hashchange",refresh);
-  window.addEventListener("pagehide",clearRecap);
+  window.addEventListener("pagehide",() => {
+    composing = false;
+    clearRecap();
+  });
   window.addEventListener("pageshow",e => { if (e.persisted) refresh(); });
   chrome.storage.onChanged.addListener((changes,area) => {
     if (area !== "local" || !active() || !Object.keys(changes).some(k => Object.hasOwn(keys,k))) return;

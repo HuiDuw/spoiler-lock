@@ -456,3 +456,94 @@ def test_draft_store_timed_future_terms_and_simulate_cleanup(client, monkeypatch
     assert r_late.json()["blocked"] is False
     assert close_calls == 2
 
+
+def test_studio_validation_origin_and_job_cancel_lifecycle(client, monkeypatch):
+    import threading
+    import time
+
+    # 1. 非法文件名、空白标题、非法 pack_id 与空白模拟文本必须立即被 422 拒绝（不占用任务队列）
+    for bad_name in ("..", ".", "   ", "EP01\n.srt"):
+        res = client.post("/api/studio/jobs", json={**DATA, "files": {bad_name: SRT}})
+        assert res.status_code == 422
+    assert client.post("/api/studio/jobs", json={**DATA, "title": "   "}).status_code == 422
+    assert client.post("/api/studio/jobs", json={**DATA, "pack_id": "generic"}).status_code == 422
+    assert client.post("/api/studio/jobs", json={**DATA, "files": {"noep.srt": SRT}}).status_code == 422
+
+    pack = client.post("/api/studio/build", json=DATA).json()["pack"]
+    assert client.post(
+        "/api/studio/simulate",
+        json={"pack": pack, "text": "   ", "episode": 1},
+    ).status_code == 422
+
+    # 2. 事件引用未知或尚未登场实体必须被 export 拒绝
+    bad_event_pack = json.loads(json.dumps(pack))
+    bad_event_pack["events"].append({
+        "id": "bad_cast_event",
+        "revealed_at_ep": 1,
+        "revealed_at_ms": 2250,
+        "groups": [["潮水"], ["来了"]],
+        "entity_ids": ["ghost_entity"],
+        "evidence": dict(bad_event_pack["facts"][0]["evidence"]),
+    })
+    assert client.post(
+        "/api/studio/export",
+        json={"pack": bad_event_pack, "files": DATA["files"], "approved": [f["id"] for f in bad_event_pack["facts"]]},
+    ).status_code == 422
+
+    # 3. 跨站/非回环 Origin 写请求必须被 403 拦截
+    assert client.post("/api/studio/build", json=DATA, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/studio/build", json=DATA, headers={"Origin": "null"}).status_code == 403
+    assert client.post("/api/studio/build", json=DATA, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    assert client.post("/api/studio/build", json=DATA, headers={"Origin": "http://127.0.0.1:8000"}).status_code == 200
+
+    # 4. 运行中任务支持协同取消，取消后可清理或续跑且不会写入旧结果
+    entered = threading.Event()
+    release = threading.Event()
+    call_count = 0
+
+    def slow_provider(self, system, prompt):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            entered.set()
+            release.wait(timeout=5)
+        return '{"facts":[{"summary":"潮水到了","cue_ids":[7]}]}'
+
+    monkeypatch.setattr(PackBuilder, "_invoke_llm", slow_provider)
+    job_id = client.post("/api/studio/jobs", json={**DATA, "mode": "openai"}).json()["id"]
+    url = f"/api/studio/jobs/{job_id}"
+    assert entered.wait(timeout=3)
+    cancel_res = client.post(url + "/cancel")
+    assert cancel_res.status_code == 200 and cancel_res.json()["cancelled"] is True
+    assert client.delete(url).status_code == 409
+    release.set()
+
+    for _ in range(100):
+        status = client.get(url).json()
+        if status["state"] in {"done", "failed"}:
+            break
+        time.sleep(0.02)
+    assert status["state"] == "failed" and status["error"] == "任务已取消" and status["result"] is None
+    assert client.post(url + "/cancel").status_code == 409
+    assert client.delete(url).status_code == 200
+    assert client.get(url).status_code == 404
+
+    # 5. simulate 对超限草稿包返回 413
+    oversized = json.loads(json.dumps(pack))
+    oversized["facts"][0]["summary"] = "x" * 2_050_000
+    assert client.post(
+        "/api/studio/simulate",
+        json={"pack": oversized, "text": "潮水", "episode": 1},
+    ).status_code == 413
+
+
+def test_build_jobs_close_prevents_new_submissions(tmp_path):
+    from fastapi import HTTPException
+    from spoiler_lock.server.studio import Build, BuildJobs
+
+    jobs = BuildJobs(Settings(db_path=str(tmp_path / "closed.db")))
+    jobs.close()
+    with pytest.raises(HTTPException) as exc:
+        jobs.submit(Build(**DATA))
+    assert exc.value.status_code == 503
+

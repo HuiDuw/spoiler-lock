@@ -509,3 +509,160 @@ def test_batch_file_preview_limits_and_late_duplicate(center):
     assert data["watchNotes"]["bgm:328609"]["note"] == "暂存评论"
     assert data["watchList"][1]["latest"] == 0 and not data["watchList"][1]["episodes"]
     assert "watchUpdates" not in data
+
+
+def test_queue_clears_undo_feedback_when_work_is_muted(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => {
+      const ep = (number,at,done=false) => ({number,at,done,peak:at+5,path:'/bangumi/play/ep'+(90+number)});
+      return chrome.storage.local.set({
+        watchList:[{key:'ss:41',title:'晚风电车',total:12,policy:'',active:true,latest:2,
+          episodes:[ep(1,60),ep(2,120)]}],
+      });
+    }""")
+    page = open_page("shelf.html#queue")
+    page.locator("#resumeList").get_by_text("标记看完", exact=True).click()
+    expect(page.locator("#queueMessage")).to_contain_text("第 2 集已标记看完")
+    expect(page.locator("#queueMessage button")).to_be_visible()
+    # 另一标签页将该作品改为搁置（静音）后，撤销提示应自动清除。
+    worker.evaluate("() => chrome.storage.local.set({watchStatuses:{'ss:41':'hold'}})")
+    expect(page.locator("#queueMessage")).to_be_empty()
+    expect(page.locator("#queueEmpty")).to_contain_text("今天没有")
+
+
+def test_batch_control_lines_xml_bom_and_confirm_debounce(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[{key:'ss:88',title:'已追第一季',total:0,policy:'',active:true,latest:1,
+        episodes:[{number:1,path:'/video/BV1',at:10,peak:20,done:false}]}],
+      watchSources:{'ss:88':{id:400602,title:'葬送的芙莉莲',checked:'',dates:[]}}
+    })""")
+    page = open_page()
+    page.click("#batchImport")
+    # 仅含零宽字符的空行不应触发“仅预览前 50 条”提示，且候选下拉应标示“已在片单”。
+    zw_lines = "\n".join(["\u200b\u200c"] * 55 + ["芙莉莲"])
+    page.fill("#batchInput", zw_lines)
+    page.click("#previewBatch")
+    expect(page.locator("#batchStatus")).not_to_contain_text("仅预览前 50 条")
+    expect(page.locator(".batch-row select option", has_text="400602")).to_contain_text("已在片单")
+
+    # 带 UTF-8 BOM 的非 .xml 扩展名文件仍应识别为 MAL XML。
+    bom_xml = "\ufeff<myanimelist><anime><series_title>孤独摇滚</series_title><my_watched_episodes>3</my_watched_episodes><series_episodes>12</series_episodes></anime></myanimelist>"
+    page.set_input_files("#externalFileInput", {"name": "export.dat", "mimeType": "text/plain", "buffer": bom_xml.encode("utf-8")})
+    expect(page.locator("#batchStatus")).to_contain_text("MAL XML")
+    expect(page.locator("#batchStatus")).to_contain_text("可新增 1 部")
+
+    # 验证 .csv 扩展名即使首个单元格以 '<' 开头也按 CSV 解析而不是误判为 XML。
+    weird_csv = "<标题>,进度\n奇巧计程车,2/13"
+    page.set_input_files("#externalFileInput", {"name": "weird.csv", "mimeType": "text/csv", "buffer": weird_csv.encode("utf-8")})
+    expect(page.locator("#batchStatus")).to_contain_text("CSV/TSV")
+    expect(page.locator("#batchStatus")).to_contain_text("可新增 1 部")
+
+    # 验证确认加入期间重入点击不会重复发送 batchAdd。
+    page.evaluate("""() => {
+      window.__batchCalls = 0;
+      const orig = commit;
+      window.commit = async payload => {
+        if (payload.type === 'batchAdd') {
+          window.__batchCalls++;
+          await new Promise(r => setTimeout(r, 80));
+        }
+        return orig(payload);
+      };
+    }""")
+    page.evaluate("""() => {
+      const btn = document.getElementById('confirmBatch');
+      btn.click();
+      btn.click();
+    }""")
+    expect(page.locator("#batchDialog")).to_be_hidden()
+    assert page.evaluate("window.__batchCalls") == 1
+
+
+def test_updates_debounce_during_permission_prompt_and_muted_filter_hint(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[
+        {key:'ss:501',title:'活跃更新番',total:12,policy:'',active:true,latest:1,
+          episodes:[{number:1,path:'/bangumi/play/ep501',at:10,peak:20,done:false}]},
+        {key:'ss:502',title:'已搁置有变动',total:12,policy:'',active:false,latest:1,
+          episodes:[{number:1,path:'/bangumi/play/ep502',at:10,peak:20,done:false}]}
+      ],
+      watchSources:{'ss:501':{id:501,title:'活跃更新番',checked:'2026-12-10',dates:[]}},
+      watchStatuses:{'ss:502':'hold'},
+      watchUpdates:{
+        'ss:501':{confirmed:[1,2],skipped:[],added:[2]},
+        'ss:502':{confirmed:[1,2,3],skipped:[],added:[2,3]}
+      }
+    })""")
+    page = open_page("shelf.html#updates")
+    # 权限弹窗挂起期间双击“立即刷新”只应触发一次授权请求，且“标为已读”应同步禁用。
+    page.evaluate("""() => {
+      window.__permCalls = 0;
+      chrome.permissions.request = () => {
+        window.__permCalls++;
+        return new Promise(resolve => { window.__resolvePerm = resolve; });
+      };
+    }""")
+    active_card = page.locator(".updateCard", has_text="活跃更新番")
+    active_card.get_by_role("button", name="立即刷新").evaluate("btn => { btn.click(); }")
+    expect(active_card.get_by_role("button", name="处理中…")).to_be_disabled()
+    expect(active_card.get_by_role("button", name="标为已读")).to_be_disabled()
+    page.evaluate("() => window.__resolvePerm(false)")
+    expect(page.locator("#notice")).to_contain_text("未获得")
+    assert page.evaluate("window.__permCalls") == 1
+
+    # 仅有静音作品存在未读变动时，“只看变动”应明确提示静音原因。
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchUpdates:{
+        'ss:501':{confirmed:[1],skipped:[],added:[]},
+        'ss:502':{confirmed:[1,2,3],skipped:[],added:[2,3]}
+      }
+    })""")
+    page.click("#onlyChanges")
+    expect(page.locator("#updateCards")).to_contain_text("已搁置或弃番作品已静音")
+
+
+def test_catalog_online_search_clears_selection_and_save_race_guard(center):
+    expect, worker, open_page = center
+    worker.evaluate("""() => chrome.storage.local.set({
+      watchList:[{key:'bgm:328609',title:'孤独摇滚',total:12,policy:'',active:false,latest:0,episodes:[]}],
+      watchSources:{'bgm:328609':{id:328609,title:'孤独摇滚',checked:'',dates:[],eps:12}}
+    })""")
+    page = open_page()
+    page.click("#discover")
+    expect(page.locator("#catalog")).to_be_visible()
+    page.fill("#query", "孤独摇滚")
+    page.locator("#matches button").first.click()
+    expect(page.locator("#selectedItem")).to_be_visible()
+
+    # 模拟联网搜索成功返回并隐藏 #selectedItem 后，selectedItem 应清空，防止误点补全或崩溃。
+    page.evaluate("""() => {
+      chrome.permissions.request = async () => true;
+      AnimeCatalog.online = async () => [{id:999,title:'新结果',original:'New',start:'2026-01-01',media:0,eps:12,weekly:'',end:'',checked:'',undated:[],dates:[]}];
+    }""")
+    page.click("#lookup")
+    expect(page.locator("#matches")).to_contain_text("新结果")
+    expect(page.locator("#selectedItem")).to_be_hidden()
+    page.evaluate("() => network(true)")
+    expect(page.locator("#catalogStatus")).to_contain_text("请先选择一部作品")
+    assert page.evaluate("(() => { updateBinding(); return chosenKey(); })()") == ""
+
+    # 模拟保存关联挂起时关闭并重开弹窗，旧的保存返回不得关闭新打开的弹窗。
+    page.locator("#matches button").first.click()
+    page.evaluate("""() => {
+      const orig = commit;
+      window.commit = payload => {
+        if (payload.type === 'bind') {
+          return new Promise(resolve => { window.__resolveBind = () => resolve({ok:true}); });
+        }
+        return orig(payload);
+      };
+    }""")
+    page.click("#applySubject")
+    expect(page.locator("#applySubject")).to_be_disabled()
+    page.evaluate("() => { document.getElementById('catalog').close(); openCatalog(); }")
+    expect(page.locator("#catalog")).to_be_visible()
+    page.evaluate("() => window.__resolveBind()")
+    page.wait_for_timeout(50)
+    expect(page.locator("#catalog")).to_be_visible()

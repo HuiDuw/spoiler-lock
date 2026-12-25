@@ -67,3 +67,38 @@ def test_only_neutral_metadata_is_returned_to_viewers(tmp_path):
                 "pack_id": "death_note", "episode": episode, "items": [{"text": "十三日规则是假的"}],
             })
             assert result.json()["decisions"][0]["blocked"] is not visible
+
+
+def test_review_edge_cases_do_not_crash_or_misreport():
+    pack = SpoilerPack.model_validate_json((PROJECT_ROOT / "hub/packs/monster.json").read_bytes())
+    # 1. 三重重复摘要都应指向首次出现的规范路径，空摘要不参与查重
+    f0, f1, f2, f3 = pack.facts[:4]
+    f0.summary = "完全相同的客观事件记录。"
+    f1.summary = f0.summary
+    f2.summary = f0.summary
+    f3.summary = "   "
+    # 2. 仅标点触发词不应误报 overlapping_triggers
+    pack.events[0].groups[0].append("！？")
+    pack.events[0].groups[1].append("……")
+    # 3. 未知实体 ID 不应触发 KeyError，且需输出无剧透指针
+    pack.events[0].entity_ids.append("nonexistent_cast_id")
+    # 4. 仅标点的别名不应互相冲突
+    pack.entities[0].aliases.append(pack.entities[0].aliases[0].model_copy(update={"alias": "！"}))
+    pack.entities[1].aliases.append(pack.entities[1].aliases[0].model_copy(update={"alias": "？"}))
+    # 5. 无「集/话」后缀的未来 EP 引用应被识别
+    pack.facts[4].revealed_at_ep = 1
+    pack.facts[4].summary = "关于 EP12 之后的走向线索"
+
+    report = review_pack(pack)
+    by_code = {}
+    for item in report["issues"]:
+        by_code.setdefault(item["code"], []).append(item)
+
+    dup_items = [item for item in by_code["duplicate_summary"] if item["path"] in {"/facts/1", "/facts/2"}]
+    assert {item["other"] for item in dup_items} == {"/facts/0"}
+    assert any(item["path"] == "/facts/3" for item in by_code["empty_summary"])
+    assert any(item["path"] == "/events/0" for item in by_code["event_unknown_cast"])
+    assert "overlapping_triggers" not in by_code
+    assert not any(item["path"].startswith("/entities/1/aliases/") and item["code"] == "shared_alias"
+                   and item.get("other", "").startswith("/entities/0/aliases/") for item in report["issues"])
+    assert any(item["path"] == "/facts/4" for item in by_code["future_reference"])

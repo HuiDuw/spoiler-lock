@@ -93,6 +93,90 @@ def test_watch_notes_batch_parse_and_card_summary_unit():
     const clipped = Card.clipText(fakeCtx, '命运石之门🔥🔥🔥🔥🔥', 100);
     assert.equal(clipped, '命运石之门🔥🔥…');
     assert.ok(!/(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF])/.test(clipped));
+    assert.equal(Card.clipText(fakeCtx, '第一行\r\n第二行\t内容', 500), '第一行 第二行 内容');
+    assert.equal(Card.clipText(fakeCtx, '任意内容', 0), '');
+    assert.equal(Card.clipText(fakeCtx, '长文本'.repeat(500), 120).length, 12);
+
+    // 3c. buildSummary 与 formatDuration 边界防御
+    const emptyCardSummary = Card.buildSummary();
+    assert.equal(emptyCardSummary.totalShows, 0);
+    assert.equal(emptyCardSummary.period, 30);
+    const badMetaSummary = Card.buildSummary({
+      rows: [rowA],
+      activity: {[todayKey]: {'pack:steins_gate': -999}},
+      notes: {'pack:steins_gate': {score: 99, note: '  带空格短评  '}},
+      period: -5,
+      now: new Date('invalid'),
+    });
+    assert.equal(badMetaSummary.period, 30);
+    assert.equal(badMetaSummary.totalMs, 0);
+    assert.equal(badMetaSummary.avgScore, null);
+    assert.equal(Card.formatDuration(-100), '0 分钟');
+    assert.equal(Card.formatDuration(NaN), '0 分钟');
+    assert.equal(Card.formatDuration(Infinity), '0 分钟');
+    assert.equal(Card.formatDuration(500), '不足 1 秒');
+
+    // 3d. renderCanvas 防溢出与数量截断验证（含无原生 ctx.roundRect 兼容回退）
+    const drawnTexts = [];
+    const mockCtx = {
+      font: '',
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      createLinearGradient: () => ({ addColorStop() {} }),
+      fillRect() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
+      arcTo() {},
+      fill() {},
+      stroke() {},
+      measureText: s => ({ width: Array.from(String(s)).length * 14 }),
+      fillText(text, x, y) {
+        const w = this.measureText(text).width;
+        const left = this.textAlign === 'right' ? x - w : x;
+        const right = this.textAlign === 'right' ? x : x + w;
+        drawnTexts.push({ text, x, y, left, right, align: this.textAlign });
+      },
+    };
+    const mockCanvas = { width: 0, height: 0, getContext: () => mockCtx };
+    const overflowSummary = {
+      period: 30,
+      generatedDate: '2026-12-25',
+      totalShows: 99,
+      activeShows: 50,
+      pendingShows: 10,
+      finishedShows: 30,
+      holdShows: 5,
+      droppedShows: 4,
+      totalMs: 3600000 * 125,
+      activeDays: 30,
+      completedEps: 999,
+      avgScore: 9.5,
+      topWatched: Array.from({length: 8}, (_, i) => ({
+        title: `超长番剧名称测试第${i + 1}部`.repeat(6),
+        ms: 3600000 * (200 - i * 10),
+        score: 10,
+      })),
+      topRated: Array.from({length: 6}, (_, i) => ({
+        title: `高分作品${i + 1}`.repeat(5),
+        score: 10,
+        note: '这是一段很长的短评内容\n含换行'.repeat(8),
+      })),
+    };
+    Card.renderCanvas(mockCanvas, overflowSummary);
+    assert.equal(mockCanvas.width, 1080);
+    assert.equal(mockCanvas.height, 1350);
+    assert.ok(!drawnTexts.some(d => d.text.includes('高分作品4')), 'Top 3 渲染不得超出 3 行覆盖底部水印');
+    assert.ok(!drawnTexts.some(d => d.text.includes('超长番剧名称测试第6部')), 'Top 5 渲染不得超出 5 行覆盖评分墙');
+    for (const d of drawnTexts) {
+      assert.ok(d.left >= 70 && d.right <= 1010, `文本越界: ${d.text} [${d.left}, ${d.right}]`);
+    }
+    assert.throws(() => Card.renderCanvas({ getContext: () => null }, overflowSummary), /Canvas 2D/);
 
     // 4. MAL XML 离线解析（含 CDATA、XML 实体、五态映射与 50 条截断）
     const malXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -215,7 +299,16 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
         pw.expect(shelf.locator("article", has_text="命运石之门")).to_contain_text("★ 10/10")
         pw.expect(shelf.locator("article", has_text="命运石之门")).to_contain_text("神回预定，世界线开始收束")
 
-        # 2. 按完成度排序，魔法少女小圆（10/12）应排在第一位
+        # 2. 筛选标签计数、空态清除筛选、排序切换
+        pw.expect(shelf.locator('#tabs [data-filter="all"]')).to_have_text("全部 2")
+        pw.expect(shelf.locator('#tabs [data-filter="watching"]')).to_have_text("在看 2")
+        shelf.fill("#search", "不存在的番名XYZ")
+        pw.expect(shelf.locator("#cards")).to_contain_text("没有符合条件的作品")
+        shelf.get_by_role("button", name="清除筛选").click()
+        pw.expect(shelf.locator("#search")).to_have_value("")
+        pw.expect(shelf.locator("#cards article")).to_have_count(2)
+
+        # 按完成度排序，魔法少女小圆（10/12）应排在第一位
         shelf.select_option("#sortBy", "progress")
         first_title = shelf.locator("#cards article h2").first.inner_text()
         assert "魔法少女小圆" in first_title
@@ -301,15 +394,29 @@ def test_watchlist_pro_e2e_notes_sort_batch_and_card_png(tmp_path):
         assert dl["download"] == "spoilerlock-watch-card.png"
         assert dl["href"].startswith("blob:") or dl["href"].startswith("data:image/png;base64,")
 
-        # 5. 自定义屏蔽词集中管理弹窗 + 日历 .ics 导出
+        # 5. 自定义屏蔽词集中管理弹窗（重复/超长校验反馈、Ctrl+Enter 提交） + 日历 .ics 导出
         shelf.goto(base + "/shelf.html")
         shelf.click("#manageKeywords")
         shelf.fill("#kwBatchInput", "最终Boss, 剧透禁区")
         shelf.click("#kwAddGlobal")
+        pw.expect(shelf.locator("#kwDialogStatus")).to_contain_text("已新增 2 条")
         pw.expect(shelf.locator("#kwGlobalList")).to_contain_text("最终Boss")
         pw.expect(shelf.locator("#kwGlobalList")).to_contain_text("剧透禁区")
+        # 重复与超长词应如实反馈且不清空输入
+        too_long = "超" * 45
+        shelf.fill("#kwBatchInput", f"剧透禁区, {too_long}")
+        shelf.click("#kwAddGlobal")
+        pw.expect(shelf.locator("#kwDialogStatus")).to_contain_text("跳过 1 条重复")
+        pw.expect(shelf.locator("#kwDialogStatus")).to_contain_text("忽略 1 条超 40 字")
+        assert shelf.locator("#kwBatchInput").input_value() == f"剧透禁区, {too_long}"
+        # Ctrl+Enter 快捷添加
+        shelf.fill("#kwBatchInput", "结局反转")
+        shelf.locator("#kwBatchInput").press("Control+Enter")
+        pw.expect(shelf.locator("#kwGlobalList")).to_contain_text("结局反转")
         shelf.locator('#kwGlobalList button[aria-label="删除屏蔽词 最终Boss"]').click()
         pw.expect(shelf.locator("#kwGlobalList")).not_to_contain_text("最终Boss")
+        shelf.locator('#kwGlobalList button[aria-label="删除屏蔽词 结局反转"]').click()
+        pw.expect(shelf.locator("#kwGlobalList")).not_to_contain_text("结局反转")
         stored_kws = worker.evaluate("async () => (await chrome.storage.local.get('customKeywords')).customKeywords")
         assert stored_kws["global"] == ["剧透禁区"]
         shelf.click("#closeKwDialog")

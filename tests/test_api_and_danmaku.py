@@ -537,6 +537,96 @@ def test_create_app_lifespan_avoids_duplicate_initial_ingest(tmp_path: Path, mon
     assert len(calls) == 1
 
 
+def test_security_hardening_schemas_app_and_cli(tmp_path: Path, monkeypatch) -> None:
+    """回归验证 RuntimeLLMConfig SSRF 防护、FastAPI 安全头/脱敏与 CLI 警告/ID 校验。"""
+    import json
+    import pytest
+    from pydantic import ValidationError
+    from typer.testing import CliRunner
+    from spoiler_lock import cli
+    from spoiler_lock.schemas import RuntimeLLMConfig
+
+    # 1. RuntimeLLMConfig 禁止凭据、元数据地址及默认私网/CGNAT IP，保留回环与公网域名
+    for bad_url in (
+        "https://user:pass@api.deepseek.com/v1",
+        "http://169.254.169.254/latest/meta-data",
+        "http://[::ffff:169.254.169.254]/v1",
+        "http://metadata.google.internal/v1",
+        "http://10.0.0.1:8000/v1",
+        "http://192.168.1.10:11434/v1",
+        "http://100.64.0.1:8000/v1",
+        "http://0.0.0.0:8000/v1",
+    ):
+        with pytest.raises(ValidationError):
+            RuntimeLLMConfig(api_base=bad_url)
+
+    for ok_url in (
+        "http://127.0.0.1:11434/v1",
+        "http://localhost:8000/v1",
+        "http://[::1]:11434/v1",
+        "https://api.example.invalid/v1",
+    ):
+        assert RuntimeLLMConfig(api_base=ok_url).api_base == ok_url
+
+    monkeypatch.setenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", "1")
+    assert RuntimeLLMConfig(api_base="http://10.0.0.1:8000/v1").api_base == "http://10.0.0.1:8000/v1"
+    with pytest.raises(ValidationError):
+        RuntimeLLMConfig(api_base="http://169.254.169.254/latest/meta-data")
+    monkeypatch.delenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL")
+
+    # 2. FastAPI 基础安全响应头、404 脱敏与未知异常不透传内部细节
+    cfg = Settings(
+        llm_mode="mock",
+        db_path=str(tmp_path / "sec_test.db"),
+        packs_dir=str(PROJECT_ROOT / "data" / "packs"),
+    )
+    app = create_app(cfg)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        ok_resp = client.get("/health")
+        assert ok_resp.status_code == 200
+        assert ok_resp.headers["x-content-type-options"] == "nosniff"
+        assert ok_resp.headers["referrer-policy"] == "no-referrer"
+        assert ok_resp.headers["x-frame-options"] == "DENY"
+
+        nf_resp = client.get("/api/packs/no_such_pack/graph?episode=1")
+        assert nf_resp.status_code == 404
+        assert nf_resp.headers["x-content-type-options"] == "nosniff"
+        assert "no_such_pack" not in nf_resp.json()["detail"]
+
+        def _boom(*_args, **_kwargs):
+            raise RuntimeError("secret-internal-trace")
+
+        monkeypatch.setattr(app.state.store, "list_packs", _boom)
+        err_resp = client.get("/api/packs")
+        assert err_resp.status_code == 500
+        assert "secret-internal-trace" not in err_resp.text
+        assert err_resp.json()["detail"] == "服务内部错误"
+
+    # 3. CLI serve 非回环监听输出安全警告
+    runner = CliRunner()
+    monkeypatch.setattr(cli.uvicorn, "run", lambda *a, **kw: None)
+    serve_res = runner.invoke(cli.app, ["serve", "--host", "0.0.0.0", "--port", "9000"])
+    assert serve_res.exit_code == 0, serve_res.output
+    assert "安全警告" in serve_res.output and "无鉴权" in serve_res.output
+
+    # 4. CLI doctor 校验 registry pack id，拒绝路径穿越
+    orig_read = Path.read_text
+    reg_path = PROJECT_ROOT / "extension" / "assets" / "registry.json"
+
+    def _patched_read_text(self: Path, *args, **kwargs):
+        if self.resolve() == reg_path.resolve():
+            data = json.loads(orig_read(self, *args, **kwargs))
+            data["packs"] = [{"id": "../escape", "builtin": False, "sha256": "0" * 64}]
+            return json.dumps(data)
+        return orig_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", _patched_read_text)
+    doc_res = runner.invoke(cli.app, ["doctor", "--json"])
+    assert doc_res.exit_code == 1
+    report = json.loads(doc_res.stdout)
+    assert any("非法知识包 ID" in msg for msg in report["sha256_mismatches"])
+
+
 
 
 

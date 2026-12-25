@@ -18,14 +18,16 @@
 #transferStatus {overflow-wrap:anywhere}
 #transferStatus[data-error=true] {color:#a62f42}
 #syncPreview {margin-top:14px}
+#syncPreview[inert] {opacity:.65}
 .syncTools {margin:14px 0;font-size:14px}
 .syncTools label {margin-right:auto;cursor:pointer}
 .transferLine {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
   padding:11px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere;cursor:pointer}
 .transferLine:has(:checked) {background:#eff9f2}
 .transferLine:has(:disabled) {cursor:default}
+.transferLine:focus-within {outline:2px solid var(--teal);outline-offset:-2px}
 .transferLine small {margin-top:2px;font-size:13px}
-.transferLine b {color:var(--teal);background:var(--mint);border-radius:8px;font-size:13px;padding:4px 8px}
+.transferLine b {color:var(--teal);background:var(--mint);border-radius:8px;font-size:13px;padding:4px 8px;white-space:nowrap}
 .transferLine[data-kind=conflict] b {color:#8c4b31;background:#ffeddf}
 .transferLine:is([data-kind=same],[data-kind=ambiguous]) b {color:var(--muted);background:var(--paper)}
 #collectionPager {margin-top:16px;font-size:14px}

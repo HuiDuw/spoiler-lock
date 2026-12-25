@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from typing import Callable, Iterable
@@ -65,14 +67,19 @@ _CONCEPT_TRIGGER_MAP = {k: tuple(v) for k, v in _raw_triggers.items()}
 
 
 def _build_concept_pattern(triggers: Iterable[str]) -> re.Pattern[str]:
-    """按长度降序编译概念簇触发词单次联合正则，对纯 ASCII 词条施加边界隔离。"""
+    """按长度降序编译概念簇触发词单次联合正则，对首尾 ASCII 字符施加独立边界隔离。"""
     parts: list[str] = []
-    for term in sorted(triggers, key=len, reverse=True):
+    for raw_term in sorted(triggers, key=len, reverse=True):
+        term = raw_term.lower()
+        if not term:
+            continue
         esc = re.escape(term)
-        if re.fullmatch(r"[a-z0-9_]+", term):
-            esc = rf"(?<![a-z0-9_]){esc}(?![a-z0-9_])"
+        if re.match(r"^[a-z0-9_]", term):
+            esc = r"(?<![a-z0-9_])" + esc
+        if re.search(r"[a-z0-9_]$", term):
+            esc = esc + r"(?![a-z0-9_])"
         parts.append(esc)
-    return re.compile("|".join(parts))
+    return re.compile("|".join(parts), re.IGNORECASE)
 
 
 _CONCEPT_TRIGGER_RE = _build_concept_pattern(_CONCEPT_TRIGGER_MAP)
@@ -83,6 +90,8 @@ class LocalSemanticEmbedder:
     """轻量零外部模型依赖的中文语义向量编码器（128 维确定性特征投影 + 概念锚点扩展）。"""
 
     def __init__(self, dim: int = 128) -> None:
+        if dim <= 0:
+            raise ValueError("嵌入维度必须为正整数")
         self.dim = dim
         self.model_key = f"local_hash_{dim}"
 
@@ -146,35 +155,74 @@ class OpenAICompatibleEmbedder:
         self.using_fallback = False
 
     def _post_embeddings(self, texts: list[str]) -> list[np.ndarray]:
-        hostname = (urlparse(self.api_base).hostname or "").lower()
-        if not self.api_base or (
-            not self.api_key.strip()
-            and hostname not in {"127.0.0.1", "localhost", "::1"}
+        try:
+            parsed = urlparse(self.api_base)
+        except ValueError as exc:
+            raise ValueError("Embedding API 地址格式无效") from exc
+        hostname = (parsed.hostname or "").lower()
+        host_clean = hostname.strip("[]")
+        is_forbidden_ip = False
+        if host_clean and host_clean not in {"localhost", "127.0.0.1", "::1"}:
+            try:
+                ip = ipaddress.ip_address(host_clean)
+                if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+                    ip = ip.ipv4_mapped
+                is_forbidden_ip = (not ip.is_loopback) and (
+                    ip.is_private
+                    or ip.is_link_local
+                    or ip.is_reserved
+                    or ip.is_multicast
+                    or ip.is_unspecified
+                )
+            except ValueError:
+                is_forbidden_ip = False
+        allow_private = os.getenv("SPOILER_LOCK_ALLOW_PRIVATE_LLM_URL", "").strip().lower() in {"1", "true", "yes"}
+        if (
+            not self.api_base
+            or parsed.scheme not in {"http", "https"}
+            or not hostname
+            or parsed.username
+            or parsed.password
+            or (is_forbidden_ip and not allow_private)
+            or (
+                not self.api_key.strip()
+                and hostname not in {"127.0.0.1", "localhost", "::1"}
+            )
         ):
             raise ValueError("Embedding API 未配置")
 
         url = f"{self.api_base}/embeddings"
         headers = {
-            "Authorization": f"Bearer {self.api_key or 'ollama'}",
+            "Authorization": f"Bearer {self.api_key.strip() or 'ollama'}",
             "Content-Type": "application/json",
         }
         payload = {"model": self.model, "input": texts}
         client = (
             self._client_factory()
             if self._client_factory is not None
-            else httpx.Client(timeout=self.timeout)
+            else httpx.Client(timeout=self.timeout, follow_redirects=False)
         )
         with client:
             resp = client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             body = resp.json()
 
-        items = sorted(body["data"], key=lambda x: x["index"])
-        if len(items) != len(texts):
-            raise ValueError("Embedding 返回数量不匹配")
+        raw_data = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(raw_data, list):
+            raise ValueError("Embedding 响应缺少 data 列表")
+        items = sorted(raw_data, key=lambda x: x["index"])
+        if len(items) != len(texts) or [item["index"] for item in items] != list(range(len(texts))):
+            raise ValueError("Embedding 返回数量或索引不匹配")
         vectors: list[np.ndarray] = []
+        expected_dim: int | None = None
         for item in items:
             vec = np.asarray(item["embedding"], dtype=np.float32)
+            if vec.ndim != 1 or vec.size == 0 or not np.all(np.isfinite(vec)):
+                raise ValueError("Embedding 向量格式非法或包含非有限值")
+            if expected_dim is None:
+                expected_dim = int(vec.shape[0])
+            elif vec.shape[0] != expected_dim:
+                raise ValueError("Embedding 批次向量维度不一致")
             norm = float(np.linalg.norm(vec))
             if norm > 1e-9:
                 vec = vec / norm
@@ -210,9 +258,15 @@ def reciprocal_rank_fusion(
     ranked_lists: Iterable[list[str]],
     k: int = 60,
 ) -> dict[str, float]:
-    """计算多路召回结果的 RRF（Reciprocal Rank Fusion）融合得分。"""
+    """计算多路召回结果的 RRF（Reciprocal Rank Fusion）融合得分，并对单路重复项去重。"""
+    if k < 0:
+        raise ValueError("RRF 平滑参数 k 不能为负数")
     scores: Counter[str] = Counter()
     for doc_ids in ranked_lists:
-        for rank, doc_id in enumerate(doc_ids, start=1):
-            scores[doc_id] += 1.0 / (k + rank)
+        seen: set[str] = set()
+        for doc_id in doc_ids:
+            if doc_id in seen:
+                continue
+            seen.add(doc_id)
+            scores[doc_id] += 1.0 / (k + len(seen))
     return dict(scores)
