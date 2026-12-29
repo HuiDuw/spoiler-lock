@@ -285,8 +285,9 @@ def test_benchmark_summary_performance_and_report(tmp_path: Path) -> None:
     assert summary["bundle_budget"]["textcnn_int8_bin_kb"] > 0
     assert summary["bundle_budget"]["anime_genres_kb"] > 0
     genres = summary["genre_coverage"]
-    assert genres["groups"] == 17
-    assert 1700 <= genres["tagged"] <= genres["subjects"]
+    assert genres["groups"] == 18
+    assert genres["wikidata"] + genres["supplemented"] == genres["tagged"]
+    assert 1841 <= genres["tagged"] <= genres["subjects"]
     assert genres["percent"] == round(100 * genres["tagged"] / genres["subjects"], 1)
 
     out_md = tmp_path / "BENCHMARKS.md"

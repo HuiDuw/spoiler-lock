@@ -1,6 +1,6 @@
 # SpoilerLock 隐私政策 (Privacy Policy)
 
-**生效日期**：2026-12-16  
+**生效日期**　2026-12-29
 **适用产品**：SpoilerLock 浏览器扩展（Chrome Web Store / Microsoft Edge Add-ons）  
 **开源仓库**：<https://github.com/HuiDuw/spoiler-lock>
 
@@ -12,16 +12,18 @@ SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析�
 
 ### 1. 本机存储的数据（`chrome.storage.local`）
 以下数据默认保存在当前浏览器。您可在「我的追番」「设置弹窗」或「逐条纠错管理」中查看和管理相应记录。导出文件和浏览器同步快照需单独清除。
-1. **追番列表、评分手账与自定义屏蔽词（`watchList`, `watchStatuses`, `watchNotes`, `customKeywords`, `watchPlans`, `watchActivity`, `watchUpdates`）**：您**主动**加入追番的作品识别键、自定显示名、当前集号、播放秒数、观看状态（在看/待看/已看完/搁置/弃番）、本机评分与 200 字内私密短评、自定义作品/全局防剧透屏蔽词、每周日历排期、正片核对记录以及可选开启的近 30 天本机播放时长统计。仅保留受支持的 B 站播放路径及分 P 参数，绝不存储 B 站账号信息、剧透简介、封面 URL 或分集标题。
+1. **追番列表、手账与屏蔽词**（`watchList`, `watchStatuses`, `watchNotes`, `customKeywords`, `watchPlans`, `watchActivity`, `watchUpdates`）包括您主动加入的作品、集号、播放位置、补记已看集号、观看状态、评分、200 字以内的短评、屏蔽词、排期和临时调整、正片核对以及可选的近 30 天播放时长。续看只保留受支持的 B 站播放路径和必要的分 P 参数。不会保存账号信息、剧情简介、封面 URL 或分集标题。
 2. **扩展偏好设置（`enabled`, `riskMode`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` 等）**：护盾界面与过滤策略选项。
 3. **可选安装的知识包（`hubPacks`, `customPacks`, `hubCatalog`）**：您从知识包中心或本地 JSON 文件安装的时间切片规则数据。
 4. **可选反馈与纠错记录（`feedback`, `corrections`, `trial`）** 由您主动点击「反馈误拦/漏拦」，或开启「通用模式 · 逐条纠错」并在预览确认后保存在本机。另行开启[七天试用记录](TRIAL.md)后，本机会保存开始日、开关、每日弹幕计数及您手动填写的固定选项评价。试用导出仅含日序号、计数和评价，不含起始日期、作品或原文。可在使用指南停止或删除试用记录。以上数据均不会自动上传。
+
+「关联待看并追番」在本机比对标题和离线索引，确认后才合并。保存进度时，若选集区有可核对的下一集地址，扩展可在 `watchUpdates` 保留一个快捷链接，包含当前与下一集路径、下一集号及识别时间。不保留链接参数、选集标题或封面。超过 30 天不展示，移出作品时删除。该链接不进入备份、同步和试用导出。仅在本页确认前集不会修改片单。
 
 「批量加番」在本机解析 TXT、MAL XML、CSV 和 TSV，使用随扩展提供的索引预览。确认添加后会保留选中的条目信息（`watchSources`）、评分、短评和外部状态及进度参考（`watchNotes.reference`）。原文件不会写入扩展存储。可在「管理」中清除参考或移出作品。「今日追番」和剧情档案直接读取本机记录，不会为生成列表或同步进度额外请求网络。
 
 「新番发现」在本机结合离线番表、题材、片单、评分、状态和手动排期排序。`seasonPreferences` 只保存您选择的星期、题材，以及标为感兴趣或不感兴趣的 Bangumi 编号和标记。不会保存搜索、筛选或点击历史，不会上传偏好或请求远程封面。您可以在「新番发现 → 推荐偏好」中单独移除标记或清空全部推荐偏好。这些偏好不进入片单备份、浏览器同步、精简文件、手账或试用导出。
 
-JSON 备份和 Markdown 手账可能包含您的观看历史、短评与导入参考。清除本机记录或卸载扩展不会删除已下载的文件。
+完整 JSON 备份可含手动补记与排期变更。备份和 Markdown 手账可能含观看历史、短评与导入参考。导出的 `.ics` 包含作品名、排期时间和已设提醒。外部日历按自身设置保存或同步。删除本机记录或卸载扩展不会删除已下载的文件或已导入的日历事件。
 
 ### 2. 网络请求与权限边界（最小权限与按需授权）
 * **B 站页面** 默认在浏览器内存中读取并过滤当前播放分段的 `seg.so` 弹幕、评论区及推荐标题。扩展不读取 B 站登录 Cookie，不查询 B 站个人追番或历史接口。连接本机 Python 引擎后的数据流见下文。
@@ -42,10 +44,11 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
 
 ## 二、Privacy Policy (English Summary for Store Review)
 
-**Effective Date**: December 16, 2026  
+**Effective date**　December 29, 2026
 **Extension**: SpoilerLock (`https://github.com/HuiDuw/spoiler-lock`)
 
 1. **Local storage**. SpoilerLock stores watchlists, episode positions, ratings, notes, keywords, schedules, optional 30-day viewing totals, preferences, and installed packs in `chrome.storage.local` by default. Optional transfers are described below. The extension collects no telemetry.
+   Confirming a pending match uses the local catalog. Explicitly marked earlier episodes and schedule changes are stored locally and included in full backups. An override in the player lasts only for the current episode page. When saving progress, the extension may retain one adjacent Bilibili shortcut per show in `watchUpdates`, including two episode paths, the next number and observation time. It drops query parameters, episode titles and covers. The shortcut is hidden after 30 days, deleted on removal of the show, and excluded from exports and sync. Calendar files contain series names, times and any configured reminders. Imported events follow the calendar provider’s own sync settings and remain after uninstall.
    TXT, MAL XML, CSV, and TSV imports are previewed on device using the bundled index. Only confirmed entries are saved, including selected catalog metadata (`watchSources`), ratings, notes and imported progress or status (`watchNotes.reference`). The original file is not stored. You can clear the reference or remove the entry. The daily queue and dossier use local records. Exported JSON and Markdown files may contain private notes and viewing history and remain on disk after removal.
    Seasonal discovery uses the bundled catalog and genres, watchlist, ratings, statuses and schedules on device. `seasonPreferences` stores only chosen weekdays and genres, plus the Bangumi IDs and interest choices you mark. The extension keeps no search, filter or click history for recommendations. You can remove individual marks or clear all recommendation preferences in Seasonal Discovery. These preferences are excluded from watchlist backups, browser sync, portable files, journals and trial exports.
    The optional seven-day trial stores a local start day, switch, daily comment counts and voluntary fixed-choice ratings of watch tasks and filtering. Manual exports omit calendar dates, titles, free text and identifiers. Users can stop or delete the trial from the guide. Nothing is submitted automatically.

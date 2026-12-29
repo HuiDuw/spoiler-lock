@@ -77,7 +77,11 @@ def test_bridge_registered_before_player_requests() -> None:
     manifest = json.loads((EXT_DIR / "manifest.json").read_text(encoding="utf-8"))
     scripts = {cs["world"]: cs for cs in manifest["content_scripts"]}
     assert scripts["MAIN"]["run_at"] == scripts["ISOLATED"]["run_at"] == "document_start"
-    assert scripts["ISOLATED"]["js"] == ["semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "shelf.js", "trial.js", "page_shield.js", "content.js"]
+    assert scripts["ISOLATED"]["js"] == [
+        "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js",
+        "shelf.js", "episode_nav.js", "trial.js", "page_shield.js", "content.js",
+    ]
+    assert "episode_nav.js" not in scripts["MAIN"]["js"]
 
 
 def test_standalone_qa_alias_and_recap_order_via_node() -> None:

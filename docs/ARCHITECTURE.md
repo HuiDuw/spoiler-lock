@@ -1,6 +1,6 @@
 # SpoilerLock 技术架构白皮书
 
-> **核心设计原则**：**本机优先（Local-First）**、**物理进度锁定（Hard Temporal Slicing）** 与 **双端同源量化（Zero-Parity INT8）**。普通观众安装扩展即可全离线 0 帧闪烁拦截 B 站剧透并维护本机追番手账与角色关系图谱；开发者可选接入本地 FastAPI AI 引擎解锁高阶防剧透伴看问答与知识包 Studio。
+> 扩展在本机记录追番进度，在浏览器内过滤可识别的弹幕分段和页面内容。可选的本地服务提供模型问答和知识包构建。页面结构、播放器加载时序和标注覆盖都会影响保护效果。
 
 ---
 
@@ -111,14 +111,16 @@ sequenceDiagram
 
 | 使用位置 | 数据依据 | 约束 |
 |---|---|---|
-| 弹窗、片单和 `shelf.html#queue` | `WatchUpdates.dashboard` 合并分集、核对记录和 `WatchPlanner.calendar` | 只从已保存的地址续看。已核对但没有地址的集进入待补。排期按作品合并，手动排期优先 |
-| 片单编辑、看完与撤销 | `watch_worker.js` 持有片单锁后调用 `WatchShelf.editPatch` | 对发生变化的字段重新核对旧值。进度、状态、评分、短评校验后一次写入。撤销还要核对播放地址和位置 |
+| 弹窗、片单和 `shelf.html#queue` | `WatchUpdates.dashboard` 区分未完分集、下一集快捷链接、待补和排期 | `episode_nav.js` 在隔离环境只提取同组选集里的唯一相邻正片路径。后台核对发送页和集号，超过 30 天不展示。不会据此确认上线或已看 |
+| 确认关联待看 | `watch_link.js` 按本机番表精确匹配唯一编号，`watch_worker.js` 复核选择 | 只允许播放页主动确认。原子迁移排期、核对记录、资料、笔记、屏蔽词和时长，不推算前集 |
+| 追番日历 | `planner.js` 按本地日历日期展开周播、单次和例外，`calendar_page.js` 预览 | 起止限制原排期，跨周改期独立生效。`null` 取消一次。通知按实际放送日分组，`.ics` 保留截止日、例外和移后或提前的单次事件 |
+| 片单编辑、看完与撤销 | `watch_worker.js` 持有片单锁后调用 `WatchShelf.editPatch` | 核对旧值后一次写入。`priorDone` 仅保存本人确认、早于最高实播集的缺集集号，不能与跳过或已记录集重合。重看时把已看状态转到真实记录 |
 | 批量导入 | `batch_page.js` 预览候选，后台按 Bangumi ID 再次去重 | 外部集数和状态存入 `watchNotes[key].reference`。不写入 `episodes`，不参与完成率或剧情解锁 |
 | 新番发现 | `seasons.js` 按开播日分季，根据显式偏好、相似番名、评分、题材和排期排序 | 按条目 ID 去重。周播时刻按设备时区显示。`anime_genres.json` 与 `anime_index.json` 的番表来源摘要不一致时跳过题材。标记不会改变片单、排期或进度 |
 | 追番助手 | `assistant.js` 从今日队列选出建议，使用 `WatchShelf.dossierCursor` 和 `dossier_core.js` 计算回顾范围 | AI 请求逐次确认，校验来源事实、审计结果和时间点。播放进度改变时丢弃旧回答，离线查找复用 `answerStandalone` |
 | 片单同步 | `transfers.js` 生成与复核差异，`transfer_worker.js` 在片单锁内核对预览 | `watchShelfTransfer` 单项快照，版本 1。最多 100 个 `[编号, 状态, 集号, 总数]` 数组。已有记录只写参考 |
 | 知识包中心、片单进入剧情档案 | `WatchShelf.dossierProgress` 根据包 ID 或唯一的精确匹配选取单条记录 | 从第 1 集连续核对，遇缺集或跳过即停。未看完和回看按 `at` 限制，不采用 `peak` 或最高集号。无法确认时从第 1 集 0 秒开始 |
-| 播放器进入剧情档案 | `OPEN_DOSSIER` 传入作品、集号和毫秒时间，或手动确认的集末 | 独立于片单。页面选集超出范围时需主动确认，搜索与导出只使用当前快照 |
+| 播放页进入剧情档案 | `WatchShelf.playbackGap` 计算已追作品首个不连续集，`OPEN_DOSSIER` 传入当前集和毫秒位置或已确认的集末 | 存在缺集、未完或跳过时，按前一集末限制新弹幕、问答和选集。0 集也能遮罩。只在本页确认可以放宽边界，切集重置。编辑连续进度时丢弃旧回答和在途结果 |
 
 ---
 
@@ -139,7 +141,7 @@ sequenceDiagram
 | 存储键名 | 数据用途 | 说明 |
 |---|---|---|
 | `enabled`, `riskMode`, `strict`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` | 护盾开关、过滤严格度与页面区域开关 | 默认 `standalone` 离线模式与 `protect` 风险策略 |
-| `watchList`, `watchStatuses`, `watchNotes`, `watchSources`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番记录、五种状态、评分短评、导入参考、关联资料、每周日历与 30 天观看统计 | 支持 `v3` JSON 备份，短评限 200 字内。新恢复的作品暂停记录，提醒和自动刷新保持关闭 |
+| `watchList`, `watchStatuses`, `watchNotes`, `watchSources`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番、补记、五种状态、评分短评、导入参考、资料、日历与 30 天统计 | 按需导出 `v1` 至 `v4` JSON，短评最多 200 字。下一集链接不导出。恢复时暂停记录，提醒和自动刷新关闭 |
 | `seasonPreferences` | 常看星期、题材、以 Bangumi 编号为键的 `like` 和 `avoid` 标记 | `watch_worker.js` 持有片单锁后核对旧值。清空时核对整份偏好。排除在同步和导出之外 |
 | `customKeywords` | `{ global: string[], works: Record<string, string[]> }` | 全局 + 作品专属自定义防剧透屏蔽词，同步作用于 `seg.so` 弹幕与页面评论/推荐 |
 | `hubPacks`, `customPacks`, `hubCatalog` | 用户安装的知识包中心数据与本地导入包 | 经 Schema 与零前向泄露规则严格校验后生效 |

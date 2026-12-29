@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
 ![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.51.0-brightgreen)
 
-在 B 站追番时，SpoilerLock 会记住你主动加入的作品每集看到哪里。打开**追番助手**，就能接着看、核对待补正片、查看今天的排期。隔了几周忘了前情？有知识包的作品可以按连续观看进度回顾，跳过的内容仍然保密。扩展默认离线运行，播放时可开启弹幕和页面防剧透保护。
+从第几集接着看、今晚哪部改档了、隔了几周还能想起上次的剧情吗？**SpoilerLock** 是 Chrome 和 Edge 上的 B 站追番助手。主动加入追番后，它会在本机记住每集的播放位置。可按本地日历安排追番，有知识包时还能按连续观看进度回顾剧情。弹幕与页面防剧透可以单独开关。
 
 ---
 
@@ -16,7 +16,7 @@
 | **📺 今日追番** | 按未看完的分集续看，切换分集、标记看完或撤销。已核对待补与预计排期分开显示，搁置、弃番自动静音 | 扩展弹窗 → 「今日追番」 |
 | **新番发现** | 不用先建片单，选常看星期和喜欢的题材就能查看推荐。支持标记兴趣、撤销和找回。按季度、名称和别名选番，一键加入待看 | 我的追番 → 「新番发现」→「推荐偏好」 |
 | **片单同步** | 手动浏览器快照、精简文件换设备、只读导入 Bangumi 公开动画收藏。先看差异，再确认写入，外部进度只作参考 | 我的追番 → 「片单同步」 |
-| **📒 我的追番** | 6,111 条离线索引，TXT / MAL XML / CSV / TSV 导入时可核对不同季。支持五态片单、评分短评、按需 Bangumi 补全、每周日历、桌面提醒、30 天观看统计、PNG 战报、Markdown 手账和本机备份 | 扩展弹窗 → 「我的追番」 |
+| **📒 我的追番** | 6,150 条离线索引，支持 TXT、MAL XML、CSV 和 TSV。正片页关联待看，按秒续看，补记已看过的前集。支持单次或每周排期、停播改期、桌面提醒、观看统计、手账与备份 | 扩展弹窗 → 「我的追番」 |
 | **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表、相关推荐标题与封面缩略图（显影联动、自动避开头像）** 及 **未解锁后续选集标题与封面** 遮罩；支持 **交互式热力时间轴（点击精准定位剧透时段 + 播放分钟游标）**、**作品专属 + 全局自定义屏蔽词（内置 3 套预设包导入与 JSON 导出）**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 INT8 TextCNN（`133.2 KB`） | 安装扩展后刷新 B 站播放页 |
 | **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊（跨集/回拖全维度防泄露竞态锁、**一键复制安全回答**与 **断服自动切换离线防剧透容灾**）、Web 工作台「📝 前情提要」与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
 | **📚 Knowledge Hub & Studio** | 本机匹配、批量安装与更新，展示各包收录剧情事实的集数。离线剧情档案按连续进度展示人物、关系、伏笔和事件，支持搜索与 Markdown / SVG / PNG 导出。Studio 用字幕构建带时间标注的知识包 | 播放页 / 知识包中心 / `/studio` |
@@ -47,12 +47,12 @@
 
 ### 方式 A：普通观众 1 分钟安装扩展（免 Python · 离线即用）
 
-1. 使用仓库 `main` 分支的 `extension/` 目录体验追番助手、新番发现和片单同步。已发布版本可在 [GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases) 下载 `spoiler-lock-extension.zip` 并解压。
+1. [下载 main 源码 ZIP](https://github.com/HuiDuw/spoiler-lock/archive/refs/heads/main.zip) 并解压，找到里面的 `extension/` 目录。本页介绍的是 `main` 预览版。[GitHub Releases](https://github.com/HuiDuw/spoiler-lock/releases) 中的独立安装包可能较早。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启**开发者模式**，点击「加载已解压的扩展程序」选择含 `manifest.json` 的目录。
-3. 从弹窗打开「逛逛新番」，选一部「＋ 待看」，点「查看待看」。打开 B 站正片播放页后，从护盾「加入追番」，再回到片单关联进度。也可以直接从播放页开始。
+3. 从弹窗「逛逛新番」选一部「＋ 待看」。打开该季 B 站正片，点护盾「关联待看并追番」，确认作品和集序。没有匹配项时可点「加入追番」，再回片单手动关联。也可直接从播放页开始。
 4. 想记录哪些步骤好用或费劲，可在「使用指南」开启[七天自评](docs/TRIAL.md)。每项均可跳过、修改或撤销，结果只保存在本机。
 
-> **续看示例**　如果第 2 集停在 8:49，第 3 集已经看完，弹窗会带你回到第 2 集 8:49。批量导入的 `8/12` 保留为参考，不生成播放记录。知识包中心打开的剧情档案只同步能确认的连续进度，遇到缺集即停。播放页问答和弹幕保护仍跟随播放器。详见[本机追番与续看指南](docs/WATCHLIST.md)。
+> **从第 5 集开始追也可以**　如果第 2 集只看到 8:49，护盾会从第 2 集起保护剧情，并在有独立播放地址时提供返回入口。在别处看过前四集，可从护盾进入片单补记。导入的 `4/12` 仍只作参考。详见[本机追番与续看](docs/WATCHLIST.md)。
 
 片单默认保存在本机。手动写入浏览器快照后，所选条目编号、状态和集数可由浏览器同步。Bangumi 联网查询与桌面通知按需授权。扩展不读取 B 站账号 Cookie，片单不保存剧情简介、封面图或分集标题。详见[隐私说明](docs/PRIVACY.md)。
 
@@ -164,7 +164,7 @@ spoiler-lock benchmark --fast             # 仅查看题库规模、历史结果
 | **防剧透 QA & 三层护栏** | 《命运石之门》EP01~EP24，16 条对抗题（Mock 模型对照） | 0 剧透率 **100%** · 违规阻断 **100% (14/14)** | [run_eval.py](eval/run_eval.py) |
 | **多番剧模拟对抗** | 156 题跨 24 作品，固定 `mock` 模型 | 未防护 123/156 题泄露，完整方案 0/156 题泄露。线上模型需单独验证 | [llm_adversarial_bench.py](eval/llm_adversarial_bench.py) |
 | **知识包剧情事实分布** | 36 部共 730 集，按作品和集号去重 | 451 集有至少一条事实（61.8%），16 部逐集都有记录。该指标只衡量资料分布 | [复核清单](docs/PACK_REVIEW.md) |
-| **离线题材覆盖** | 6,111 条番表记录，按 Bangumi 编号核对 | 1,804 部收录题材（29.5%），其中本地番表的 2026 年秋季为 82/82 部。缺少标签的作品仍参与推荐 | [来源与限制](docs/WATCHLIST.md#挑一部新番) |
+| **离线题材覆盖** | 6,150 部，按 Bangumi 编号核对 | 1,841 部有标签（29.9%）。当前番表中 2026 年秋季 88/88 部、2027 年冬季 63/63 部。缺少标签的作品仍参与推荐 | [来源与限制](docs/WATCHLIST.md#挑一部新番) |
 | **弹幕防剧透消融** | 60 条含黑话、难负样本与跨集翻转样例 | 完整方案 Precision **1.000** / Recall **1.000** / F1 **1.000** | [run_eval.py](eval/run_eval.py) |
 | **综合弹幕回放** | `protect` 模式 214 条，其中正常 117 条、风险 97 条 | 双端各误拦 **0/117**、漏拦 **0/97**，判定分歧 0 条 | [基准报告](docs/BENCHMARKS.md) |
 | **真实时间轴弹幕** | 3 部作品 325 条 AI 粗标难例，逐部留出，双端 `balanced` 判定一致 | 命中 **57/73**，误拦从 56 降至 **50/252**（19.8%），双端 F1 **0.6333** | [配对回放](eval/discourse_metrics.json) · [人工复核流程](training/CONTEXT.md) |
@@ -196,7 +196,7 @@ python scripts/build_extension_zip.py                        # 打包扩展至 d
 * **追番、技术架构与更多文档**：
   * [技术架构白皮书（含 Mermaid 时序图与 INT8 量化原理）](docs/ARCHITECTURE.md)
   * [性能与防剧透基准报告（P50/P95/P99 延迟与扩展体积预算）](docs/BENCHMARKS.md)
-  * 追番搜番、日历提醒与 `v3` 备份细则：[docs/WATCHLIST.md](docs/WATCHLIST.md)
+  * [播放页关联、按秒续看、补记前集、排期提醒与 v4 备份](docs/WATCHLIST.md)
   * 7 天本地试用统计说明：[docs/TRIAL.md](docs/TRIAL.md)
   * 逐条纠错与本地重训指南：[training/PRECISION.md](training/PRECISION.md) · [training/CONTEXT.md](training/CONTEXT.md) · [training/README.md](training/README.md)
   * 贡献知识包与审核标准：[CONTRIBUTING.md](CONTRIBUTING.md) · 完整版本历史：[CHANGELOG.md](CHANGELOG.md) · B 站发布策划：[docs/bilibili_launch_script.md](docs/bilibili_launch_script.md)
