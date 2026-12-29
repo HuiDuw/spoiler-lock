@@ -109,10 +109,11 @@ async function init() {
 function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates,watchStatuses = {}}) {
   const activeRows = rows.filter(r => !watchStatuses?.[r.key]);
   const now = new Date();
-  const {report,resume,missing,agenda} = WatchUpdates.dashboard(rows,watchSources,watchUpdates,plans,watchStatuses,now);
+  const {report,resume,following,missing,agenda} = WatchUpdates.dashboard(rows,watchSources,watchUpdates,plans,watchStatuses,now);
+  const ready = resume.length+following.length;
   const today = el("todayHint");
-  today.hidden = !resume.length && !missing && !agenda.length;
-  today.textContent = ["今日追番",resume.length && `续看 ${resume.length} 部`,missing && `待补 ${missing} 集`,
+  today.hidden = !ready && !missing && !agenda.length;
+  today.textContent = ["今日追番",ready && `续看 ${ready} 部`,missing && `待补 ${missing} 集`,
     agenda.length && `排期 ${agenda.length} 部`].filter(Boolean).join(" · ")+" ↗";
   const updates = el("updatesHint");
   updates.hidden = !rows.length;
@@ -133,13 +134,32 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
   const first = resume[0];
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
   el("pickFirst").hidden = !!rows.length;
-  el("shelfHint").hidden = !!first || !!missing;
-  el("shelfHint").textContent = report.pending ? "播放页加入追番后，回到待看卡片关联进度。" :
+  const fallback = !ready && !missing && WatchUpdates.lastPicker(report);
+  const select = el("selectNext");
+  select.hidden = !fallback;
+  if (fallback) {
+    select.href = fallback.href;
+    select.textContent = fallback.label+" · "+fallback.row.title+" ↗";
+    select.title = "暂无下一集直达链接，可在 B 站查看选集";
+  } else {
+    select.removeAttribute("href");
+    select.textContent = "";
+  }
+  el("shelfHint").hidden = !!ready || !!missing || !!fallback;
+  el("shelfHint").textContent = report.pending ? "打开 B 站正片，点击护盾中的「关联待看并追番」。" :
     rows.length ? "暂无可续看的集数，可在追番中心管理。" : "也可以在播放页护盾点击「加入追番」，下次从这里续看。";
   const link = el("lastShow");
-  link.hidden = !first;
+  link.hidden = !ready;
+  if (!first && following.length) {
+    const entry = following[0];
+    link.href = entry.href;
+    link.textContent = `接第 ${entry.number} 集 · ${entry.row.title} ↗`;
+    link.title = "来自上次播放页的选集链接，观看权限以 B 站为准";
+    return;
+  }
   if (!first) {
     link.textContent = "";
+    link.title = "";
     link.removeAttribute("href");
     return;
   }

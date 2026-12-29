@@ -168,17 +168,66 @@
       due:total("due"),pending:safeRows.filter(r => !(hasOwn(safeStatuses,r.key) && safeStatuses[r.key]) && WatchShelf.pending(r)).length};
   }
 
+  const biliEpisode = path => typeof path === "string" && /^\/bangumi\/play\/ep[1-9]\d{0,15}$/.test(path);
+  // Adjacent episode links are shortcuts, never release confirmations or viewing evidence.
+  function adjacent(row,state,now,observed) {
+    const ep = WatchShelf.episode(row);
+    const hint = observed || state?.nextLink;
+    if (!row?.active || !ep || !hint || !biliEpisode(ep.path) || !biliEpisode(hint.path) ||
+        ep.path === hint.path || hint.number !== ep.number+1 || hint.number > (row.total || WatchShelf.maxEpisode) ||
+        asArray(state?.skipped).some(n=>n===ep.number || n===hint.number) ||
+        row.episodes.some(r=>r.number > ep.number || r.path === hint.path)) return null;
+    if (!observed && (hint.from !== ep.path || !Number.isSafeInteger(hint.seen) ||
+        hint.seen > now || now-hint.seen > 30*86400000)) return null;
+    return {from:ep.path,number:hint.number,path:hint.path,seen:observed ? now : hint.seen};
+  }
+  function nextEpisode(row,state,now) {
+    if (!state?.nextLink) return null;
+    const latest = WatchShelf.episode(row);
+    if (!latest?.done) return null;
+    const skipped = new Set(asArray(state.skipped));
+    const recorded = new Set(row.episodes.map(ep=>ep.number));
+    if (row.episodes.some(e=>!e.done && !skipped.has(e.number)) ||
+        asArray(state.confirmed).some(n=>n < latest.number && !recorded.has(n) && !skipped.has(n))) return null;
+    const hint = adjacent(row,state,now);
+    if (!hint) return null;
+    return {row,number:hint.number,previous:latest.number,href:"https://www.bilibili.com"+hint.path};
+  }
+  // A picker is a manual fallback. It never contributes to release or resume counts.
+  function picker(row,source) {
+    const base = "https://www.bilibili.com/bangumi/";
+    if (/^ss:[1-9]\d{0,15}$/.test(row?.key))
+      return {label:"去 B 站选集",href:base+"play/ss"+row.key.slice(3)};
+    if (Number.isInteger(source?.media) && source.media > 0 && source.media < 1e9)
+      return {label:"去 B 站选集",href:base+"media/md"+source.media+"/"};
+    const last = WatchShelf.episode(row);
+    if (!biliEpisode(last?.path)) return null;
+    return {label:"回第 "+last.number+" 集选集",href:"https://www.bilibili.com"+last.path};
+  }
+  function lastPicker(report) {
+    for (const {row,source,state,paused} of report.items) {
+      const ep = WatchShelf.episode(row);
+      if (paused || !row.active || !ep?.done || ep.number >= (row.total || WatchShelf.maxEpisode) ||
+          asArray(state.skipped).includes(ep.number)) continue;
+      const target = picker(row,source);
+      if (target) return {row,...target};
+    }
+    return null;
+  }
   // A saved path may resume an episode. A confirmed number alone never becomes a guessed ep URL.
   function dashboard(rows,sources,states,plans,statuses,now = new Date()) {
     const nowDate = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
     const safePlans = asObj(plans);
     const safeStatuses = asObj(statuses);
     const report = summary(rows,sources,states,WatchPlanner.dateKey(nowDate),safeStatuses);
-    const resume = [], catchup = [];
+    const resume = [], catchup = [], following = [];
     let missing = 0;
     for (const item of report.items) {
       const {row,paused,unseen} = item;
-      if (paused || !unseen.length || WatchShelf.pending(row)) continue;
+      if (paused || WatchShelf.pending(row)) continue;
+      const next = nextEpisode(row,item.state,+nowDate);
+      if (next) following.push(next);
+      if (!unseen.length) continue;
       const remaining = new Set(unseen);
       // Tracking moves the last touched episode to the end. Backups also have an explicit latest.
       const episodes = asArray(row.episodes).filter(ep => ep && remaining.delete(ep.number)).reverse();
@@ -198,7 +247,7 @@
         movedFrom:event.changed ? event.originalDay : "",records:[]});
       if (record) agenda.get(row.key).records.push(record);
     }
-    return {report,resume,catchup,missing,agenda:[...agenda.values()]};
+    return {report,resume,following,catchup,missing,agenda:[...agenda.values()]};
   }
-  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,dashboard};
+  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,adjacent,nextEpisode,picker,lastPicker,dashboard};
 })(globalThis);

@@ -46,6 +46,7 @@
         "textcnn_runtime.js",
         "hub_core.js",
         "shelf.js",
+        "episode_nav.js",
         "trial.js",
         "page_shield.js",
         "content.js"

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const {episode, stats, clock, link} = WatchShelf;
 let rows = [], filter = "all", editing = null;
-let resumeByKey = new Map();
+let resumeByKey = new Map(), followingByKey = new Map();
 const policies = {protect:"保护优先", balanced:"平衡", off:"基础"};
 const statusNames = {hold:"搁置", dropped:"弃番"};
 const notify = text => { $("notice").textContent = text; };
@@ -69,23 +69,35 @@ function card(row) {
   const manage = node("button","管理");
   manage.onclick = () => openEditor(row,ep?.number);
   if (waiting) {
+    addSeasonLink(actions,row);
     actions.append(bind,manage,schedule);
   } else {
+    const following = followingByKey.get(row.key);
     const skipped = updates[row.key]?.skipped?.includes(ep.number);
     const resume = node("a",ep.done ? "重看本集" : skipped || statusTag ? "打开本集" : "继续观看");
     resume.href = link(ep,ep.done);
     resume.target = "_blank";
     resume.rel = "noreferrer";
+    if (following) {
+      const next = queueLink("接第 "+following.number+" 集 ↗",following.href);
+      next.title = "来自上次播放页的选集链接，观看权限以 B 站为准";
+      actions.append(next);
+    } else if (ep.done && row.active && !statusTag && !skipped && ep.number < (row.total || WatchShelf.maxEpisode)) {
+      addSeasonLink(actions,row);
+    }
     actions.append(resume,manage,bind,schedule);
   }
   article.append(num,info,meter,actions);
   return article;
 }
 function renderLibrary(board) {
-  const {resume,catchup,missing,agenda,report} = board;
+  const {resume,following,catchup,missing,agenda,report} = board;
   resumeByKey = new Map(resume.map(({row,episode}) => [row.key,episode]));
+  followingByKey = new Map(following.map(x => [x.row.key,x]));
   const pick = resume[0];
-  const first = pick?.row || catchup[0]?.item.row || rows.find(r => !WatchShelf.pending(r) && !statuses[r.key]);
+  const next = following[0], ready = resume.length+following.length;
+  const fallback = !ready && !missing && WatchUpdates.lastPicker(report);
+  const first = pick?.row || next?.row || catchup[0]?.item.row || fallback?.row || rows.find(r => !WatchShelf.pending(r) && !statuses[r.key]);
   const manageRow = first || (rows.length === 1 ? rows[0] : null);
   $("empty").hidden = !!rows.length;
   $("manage").hidden = !manageRow;
@@ -93,9 +105,9 @@ function renderLibrary(board) {
   $("manage").onclick = () => openEditor(manageRow,pick?.episode.number);
   $("export").disabled = !rows.length;
   if ($("exportMarkdown")) $("exportMarkdown").disabled = !rows.length;
-  $("queueHint").hidden = !resume.length && !missing && !agenda.length;
+  $("queueHint").hidden = !ready && !missing && !agenda.length;
   $("queueDigest").replaceChildren(...[
-    resume.length && `续看 ${resume.length} 部`, missing && `待补 ${missing} 集`,
+    ready && `续看 ${ready} 部`, missing && `待补 ${missing} 集`,
     agenda.length && `排期 ${agenda.length} 部`
   ].filter(Boolean).map(label => node("span",label)));
   const go = $("continue");
@@ -113,12 +125,26 @@ function renderLibrary(board) {
     go.href = link(ep);
     go.target = "_blank";
     go.textContent = "▶　继续观看";
+  } else if (next) {
+    $("kicker").textContent = "接着看　/　来自上次选集";
+    $("headline").textContent = first.title;
+    $("detail").textContent = `第 ${next.previous} 集已看完。下一集链接来自上次播放页，观看权限以 B 站为准。`;
+    go.href = next.href;
+    go.target = "_blank";
+    go.textContent = "▶　接第 "+next.number+" 集";
   } else if (missing) {
     $("kicker").textContent = "已核对待补";
     $("headline").textContent = first.title;
     $("detail").textContent = `待补 ${catchup[0].numbers.length} 集，最早为第 ${catchup[0].numbers[0]} 集。请在 B 站核对集号。`;
     go.href = "#queue/catchup";
     go.textContent = "查看待补集数 →";
+  } else if (fallback) {
+    $("kicker").textContent = "上次看到这里";
+    $("headline").textContent = first.title;
+    $("detail").textContent = "第 "+first.latest+" 集已看完。暂无下一集直达链接，可在 B 站查看选集。";
+    go.href = fallback.href;
+    go.target = "_blank";
+    go.textContent = fallback.label+" ↗";
   } else if (first) {
     $("kicker").textContent = stats(first).finished ? "已看完" : "暂无待补集数";
     $("headline").textContent = first.title;
@@ -129,7 +155,7 @@ function renderLibrary(board) {
     $("kicker").textContent = "本机追番";
     $("headline").textContent = report.pending ? "有 "+report.pending+" 部作品待看" :
       rows.length ? "暂时没有在追的作品" : "从喜欢的第一部开始";
-    $("detail").textContent = report.pending ? "在 B 站正片的护盾中点击「加入追番」，再回到待看卡片「关联进度」。" :
+    $("detail").textContent = report.pending ? "打开 B 站正片，点护盾里的「关联待看并追番」。未匹配时，可先加入追番，再回到片单关联进度。" :
       rows.length ? "可以在作品的「管理」中恢复追番。" : "先从本地番表挑一部加入待看，或在 B 站正片的护盾中点击「加入追番」。";
     go.href = report.pending ? "#library" : "#season";
     go.textContent = report.pending ? "查看待看 →" : "逛逛新番 →";

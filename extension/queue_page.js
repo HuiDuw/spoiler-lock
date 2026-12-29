@@ -26,12 +26,8 @@ function queueLink(label,href) {
   return a;
 }
 function addSeasonLink(actions,row) {
-  const media = sources[row.key]?.media;
-  if (/^ss:[1-9]\d{0,15}$/.test(row.key)) {
-    actions.append(queueLink("去 B 站选集 ↗","https://www.bilibili.com/bangumi/play/ss"+row.key.slice(3)));
-  } else if (Number.isInteger(media) && media > 0 && media < 1e9) {
-    actions.append(queueLink("去 B 站核对 ↗","https://www.bilibili.com/bangumi/media/md"+media+"/"));
-  }
+  const target = WatchUpdates.picker(row,sources[row.key]);
+  if (target) actions.append(queueLink(target.label+" ↗",target.href));
 }
 
 async function toggleCompletion(row,ep,button) {
@@ -89,12 +85,25 @@ function resumeLine({row,episode:recommended,episodes}) {
   show();
   return line;
 }
-function catchupLine({item,numbers}) {
+function followingLine({row,number,previous,href}) {
+  const {line,text,actions} = queueLine(row,"第 "+number+" 集");
+  text.append(node("small","第 "+previous+" 集已看完 · 链接来自上次选集，观看权限以 B 站为准"));
+  const go = queueLink("接下一集 ↗",href);
+  go.className = "queuePlay";
+  actions.append(actionButton("回顾",()=>openWatchAssistant(row.key)),actionButton("管理",()=>openEditor(row,previous)),go);
+  return line;
+}
+function catchupLine({item,numbers},direct) {
   const {row} = item;
   const {line,text,actions} = queueLine(row,`${numbers.length} 集`);
   text.append(node("small",`第 ${WatchUpdates.ranges(numbers)} 集`));
   actions.append(actionButton("核对正片",() => checkEpisodes(item)));
-  addSeasonLink(actions,row);
+  if (direct && numbers[0] === direct.number) {
+    const go = queueLink("接第 "+direct.number+" 集 ↗",direct.href);
+    go.className = "queuePlay";
+    go.title = "来自上次播放页的选集链接，观看权限以 B 站为准";
+    actions.append(go);
+  } else addSeasonLink(actions,row);
   return line;
 }
 function agendaLine({row,plan,time,movedFrom,records},now = new Date()) {
@@ -115,10 +124,12 @@ function drawQueue(board,now) {
       r.episodes.some(ep => ep.number === queueFeedback.number))))
     clearQueueFeedback();
   $("queueDate").textContent = `${md(now)}　${weekday(now)}`;
-  $("resumeCount").textContent = board.resume.length+" 部";
+  $("resumeCount").textContent = (board.resume.length+board.following.length)+" 部";
   $("catchupCount").textContent = board.missing+" 集";
   $("agendaCount").textContent = board.agenda.length+" 部";
-  const groups = {resume:resumeLine,catchup:catchupLine,agenda:entry => agendaLine(entry,now)};
+  const direct = new Map(board.following.map(entry=>[entry.row.key,entry]));
+  const groups = {resume:resumeLine,catchup:entry=>catchupLine(entry,direct.get(entry.item.row.key)),
+    agenda:entry => agendaLine(entry,now)};
   const route = location.hash.slice("#queue/".length);
   const mode = Object.hasOwn(groups,route) ? route : "";
   const hash = mode ? "#queue/"+mode : "#queue";
@@ -132,9 +143,10 @@ function drawQueue(board,now) {
   }
   let count = 0;
   for (const [id,makeLine] of Object.entries(groups)) {
-    const visible = (!mode || mode === id) && board[id].length > 0;
+    const visible = (!mode || mode === id) && (board[id].length > 0 || (id === "resume" && board.following.length > 0));
     $(id+"Group").hidden = !visible;
     $(id+"List").replaceChildren(...(visible ? board[id].map(makeLine) : []));
+    if (visible && id === "resume") $("resumeList").append(...board.following.map(followingLine));
     if (visible) count++;
   }
   const empty = $("queueEmpty");
@@ -147,6 +159,12 @@ function drawQueue(board,now) {
       : [mode ? "目前没有可续看的分集。" : "今天没有需要跟进的作品。","#library","查看片单"];
     const a = node("a",label+" →");
     a.href = target;
-    empty.replaceChildren(node("p",message),a);
+    const fallback = (!mode || mode === "resume") && WatchUpdates.lastPicker(board.report);
+    empty.replaceChildren(node("p",message));
+    if (fallback) {
+      empty.append(node("p","《"+fallback.row.title+"》暂无下一集直达链接。"),
+        queueLink(fallback.label+" ↗",fallback.href),document.createTextNode("　"));
+    }
+    empty.append(a);
   }
 }

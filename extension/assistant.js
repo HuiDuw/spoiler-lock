@@ -50,6 +50,9 @@
       const {row,episode} = resume[0];
       options.push({row,label:"接着看",detail:`第 ${episode.number} 集 · ${S.clock(episode.at)}`,
         action:"继续观看 ↗",href:S.link(episode)});
+    } else if (board.following?.length) {
+      const {row,number,href} = board.following[0];
+      options.push({row,label:"接着看",detail:"第 "+number+" 集 · 上次选集链接",action:"接下一集 ↗",href});
     }
     if (catchup.length) {
       const {item,numbers} = catchup[0];

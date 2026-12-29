@@ -112,6 +112,32 @@ async function writeWithKeywords(patch,from,key) {
     await chrome.storage.local.set(patch);
   });
 }
+
+async function rememberAdjacent(patch,sender,action,previous) {
+  const {key,path,number,nextLink} = action;
+  const row = patch.watchList.find(r=>r.key===key);
+  if (!row?.active || row.latest !== number ||
+      (!nextLink && (!previous || (previous.latest === number && WatchShelf.episode(previous)?.path === path)))) return;
+  let watchUpdates = patch.watchUpdates;
+  if (!watchUpdates) {
+    // A failed read of an optional shortcut must not prevent saving playback.
+    try { watchUpdates = asObj((await chrome.storage.local.get({watchUpdates:{}})).watchUpdates); }
+    catch { return; }
+  }
+  const state = {...asObj(watchUpdates[key])};
+  const trusted = sender.frameId !== undefined && sender.frameId === 0 &&
+    new URL(sender.url).pathname.replace(/\/$/,"") === path;
+  const now = Date.now();
+  const link = trusted && nextLink && WatchUpdates.adjacent(row,state,now,nextLink);
+  if (link && (link.path !== state.nextLink?.path || link.from !== state.nextLink?.from ||
+      link.number !== state.nextLink?.number || !Number.isFinite(state.nextLink?.seen) ||
+      Math.abs(now-state.nextLink.seen) >= 86400000)) {
+    state.nextLink = link;
+  } else if (state.nextLink && !WatchUpdates.adjacent(row,state,now)) {
+    delete state.nextLink;
+  } else return;
+  patch.watchUpdates = {...watchUpdates,[key]:state};
+}
 bindNotices();
 chrome.permissions.onAdded.addListener(bindNotices);
 chrome.permissions.onRemoved.addListener(change => {
@@ -154,6 +180,7 @@ async function saveWatchList(sender, action) {
         throw Error("待看记录已变化，请重新确认关联。");
       const extra = await chrome.storage.local.get({watchPlans:{},watchNotes:{},watchActivity:{}});
       const patch = WatchLink.promote({...state,...extra},action,candidate);
+      await rememberAdjacent(patch,sender,action);
       await writeWithKeywords(patch,candidate.from,key);
       await syncAfterWrite(true);
       return {ok:true,linked:true};
@@ -345,9 +372,12 @@ async function saveWatchList(sender, action) {
           details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays,statuses:addedStatuses,keywords:addedKeywords,notes:addedNotes}
         };
       }
+      const previous = watchList.find(r=>r?.key===key);
       const next = WatchShelf.update(watchList,action);
-      if (next !== watchList) {
-        await chrome.storage.local.set({watchList:next});
+      const patch = {watchList:next};
+      if (type !== "join" || !previous) await rememberAdjacent(patch,sender,action,previous);
+      if (next !== watchList || patch.watchUpdates) {
+        await chrome.storage.local.set(patch);
         if (action.ended) await syncAfterWrite(true);
       }
       return {ok:true,added:next.length-watchList.length};

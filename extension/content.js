@@ -359,7 +359,7 @@
     }
     button.hidden = !pendingLookup.candidate;
     button.disabled = linking;
-    if (!button.hidden) $("follow").textContent = "单独加入";
+    return !button.hidden;
   }
   function refresh(ctx = context()) {
     if (!$("fab")) return;
@@ -382,9 +382,9 @@
     const globalLabel = (policy ? "作品设置 · " : "跟随全局 · ") +
       ({protect:"保护优先", balanced:"平衡", off:"基础"})[policy || config.riskMode];
     $("follow").disabled = linking || !ctx.work || ctx.follow?.active === false;
-    $("follow").textContent = !ctx.work ? "未识别作品或集号" : !ctx.follow ? "＋ 加入追番" :
-      ctx.follow.active ? "记录到这里" : "记录已暂停";
-    showPendingLink(ctx);
+    const followLabel = showPendingLink(ctx) ? "单独加入" : !ctx.work ? "未识别作品或集号" :
+      !ctx.follow ? "＋ 加入追番" : ctx.follow.active ? "记录到这里" : "记录已暂停";
+    if ($("follow").textContent !== followLabel) $("follow").textContent = followLabel;
     const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
     $("resume").hidden = !saved?.at;
     if (saved?.at) $("resume").textContent = "跳到 " + WatchShelf.clock(saved.at);
@@ -425,7 +425,7 @@
       watchMeter = changes.watchMeter.newValue;
       viewing = null;
     }
-    if (changes.watchList || changes.watchSources || changes.watchStatuses) {
+    if (changes.watchList || changes.watchSources || changes.watchStatuses || changes.watchUpdates) {
       if (changes.watchList) watchList = changes.watchList.newValue || [];
       pendingLookup = null;
       if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;
@@ -689,11 +689,18 @@
     async function record(action, manual = false) {
       const page = lastPage;
       lastWrite = Date.now();
+      const nextLink = readAdjacent(action);
+      if (nextLink) action.nextLink = nextLink;
       const result = await send("WATCH_LIST", action);
       if (page !== lastPage) return;
       if (!result?.ok) note(result?.error || "记录失败，请检查扩展存储空间。");
       else if (manual) note(action.type === "join" ? "已加入追番，可在追番中心暂停记录。" :
         "已记录第 " + action.number + " 集 · " + WatchShelf.clock(action.at));
+    }
+    function readAdjacent(work) {
+      if (!work?.path?.startsWith("/bangumi/play/ep") || location.pathname.replace(/\/$/,"") !== work.path) return null;
+      // A partially rendered or redesigned episode list must never block ordinary bookmarking.
+      try { return EpisodeNav.nextLink(document,work); } catch { return null; }
     }
     $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
     $("link-pending").onclick = async event => {
@@ -705,7 +712,7 @@
         return note("播放页或片单已变化，请重新核对。");
       const alias = before.label === before.edition ? "" : "（"+before.edition+"）";
       if (!confirm("关联待看《"+before.label+"》"+alias+" · Bangumi #"+before.id+"？\n"+
-          "请确认是同一季、同一集序。将从第 "+request.number+" 集开始在本机自动记录播放位置和续看地址，保留排期和笔记。此前集数不会标为看完。")) return;
+          "请确认是同一季、同一集序。从第 "+request.number+" 集开始在本机记录播放位置、续看地址和可识别的下一集链接。保留排期和笔记，此前集数不会标为看完。")) return;
       const current = context(), pointNow = point(current,videoElement());
       if (!pointNow || pendingLookup !== matched || JSON.stringify(pendingRequest(current)) !== matched.signature)
         return note("播放器或片单已变化，请重试。");
@@ -713,7 +720,7 @@
       linking = true;
       refresh(current);
       try {
-        const result = await send("WATCH_LIST",{...request,type:"joinPending",at:pointNow.at,before});
+        const result = await send("WATCH_LIST",{...request,type:"joinPending",at:pointNow.at,before,nextLink:readAdjacent(request)});
         if (page === lastPage) note(result?.ok ? "已关联待看，从第 "+request.number+" 集开始记录。" :
           result?.error || "关联失败，请到追番中心核对。");
       } finally {
@@ -730,7 +737,7 @@
       if (!current) return note("请在正片播放器就绪后重试。");
       if (ctx.follow?.active === false) return note("请先在追番中心恢复记录。");
       if (!ctx.follow && !confirm("加入《" + current.title + "》第 " + current.number +
-        " 集？之后将自动在本机记录这部作品的集号、播放位置和续看地址。关闭护盾仍会记录，可在追番中心暂停或删除。")) return;
+        " 集？之后将在本机记录这部作品的集号、播放位置、续看地址和可识别的下一集链接。关闭护盾仍会记录，可在追番中心暂停或删除。")) return;
       await record({...current,type:ctx.follow ? "track" : "join"}, true);
     };
     $("resume").onclick = event => {
