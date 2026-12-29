@@ -222,15 +222,17 @@ globalThis.drawSeason = (() => {
     el.setAttribute("aria-label",`${label}，${n} 部`);
     return el;
   }
-  function renderCard({item,startDay,weekday,time,saved,reasons,genres,vote:current}) {
+  function renderCard({item,startDay,once,opening,weekday,time,saved,reasons,genres,vote:current}) {
     const el = node("article",null,"seasonCard");
     const dateText = startDay
       ? (startDay.slice(0,4) === item.start.slice(0,4) ? startDay.slice(5).replace("-"," / ") : startDay) + " 开播"
       : "开播日待定";
     const meta = node("div",null,"row");
-    meta.append(node("strong",dateText),node("span",time && weekday >= 0 && weekday <= 6 ? "每"+days[weekday]+" "+time : "周播时间待定"));
+    meta.append(node("strong",dateText),node("span",once ? "单次 "+time :
+      time && weekday >= 0 && weekday <= 6 ? "每"+days[weekday]+" "+time : "周播时间待定"));
     el.append(meta,node("h2",item.title));
     if (item.original && item.original !== item.title) el.append(node("small",item.original));
+    if (opening) el.append(node("small","首播 "+opening.time+" · "+opening.weeklyStart+" 起周播","seasonOpening"));
     if (genres.length) {
       const labels = node("small",genres.join(" · "),"seasonGenres");
       labels.title = "题材来源 · " + (supplemented.has(item.id) ? "作品资料补录" : "Wikidata");

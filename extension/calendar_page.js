@@ -64,7 +64,7 @@
     text.append(node("strong",row.title),node("small",description));
     if (changed) text.append(node("small","本次改期 · 原定 "+originalDay+" "+plan.time,"shifted"));
     const tools = node("div",null,"row slotTools");
-    tools.append(edit(record ? "设置排期" : "编辑每周",() => openPlan(row,record?.day)));
+    tools.append(edit(record ? "设置排期" : P.isOnce(plan) ? "编辑排期" : "编辑每周",() => openPlan(row,record?.day)));
     if (plan) tools.append(edit("调整本次",() => openOccurrence(row,plan,originalDay)));
     line.append(when,text,tools);
     return keyedLine(line,"slot",row.key,originalDay || record.day,record?.ep,record?.sort);
@@ -95,17 +95,18 @@
     const entries = rows.filter(row => plans[row.key]);
     const nextByKey = new Map(upcoming.map(e=>[e.row.key,e]));
     $("planList").hidden = !entries.length;
-    $("planSummary").textContent = "管理每周排期 · "+entries.length+" 部";
+    $("planSummary").textContent = "管理全部排期 · "+entries.length+" 部";
     $("planRows").replaceChildren(...entries.map(row => {
       const plan = plans[row.key], next = nextByKey.get(row.key);
       const line = node("div",null,"row planLine"), text = node("div");
       const days = Array.isArray(plan.days) ? plan.days.map(d=>"日一二三四五六"[d]).join("、") : "";
       const pause = pauseLabel(row);
       const state = pause ? pause+"，排期暂停" : next ? "下次 "+stamp(next.date) : "暂无后续排期";
-      text.append(node("strong",row.title),node("small","每周"+days+" "+plan.time+" · "+state));
+      const repeat = P.isOnce(plan) ? "单次 "+plan.start : "每周"+days;
+      text.append(node("strong",row.title),node("small",repeat+" "+plan.time+" · "+state));
       const tools = node("div",null,"row slotTools");
       if (next) tools.append(edit("查看当天",() => jump(dateKey(next.date))));
-      tools.append(edit("编辑每周",() => openPlan(row)));
+      tools.append(edit(P.isOnce(plan) ? "编辑排期" : "编辑每周",() => openPlan(row)));
       line.append(text,tools);
       return keyedLine(line,"weekly",row.key,!!next);
     }));
@@ -211,10 +212,34 @@
   }
   let draft;
   function readPlan() {
-    const days = [...$("weekdays").querySelectorAll('[aria-pressed="true"]')].map(b => Number(b.value));
+    const once = $("onceMode").checked, start = $("planStart").value, end = once ? start : $("planEnd").value;
+    if (once && !P.validDay(start)) throw Error("请选择本次更新日期。");
+    const days = once ? [atNoon(start).getDay()] :
+      [...$("weekdays").querySelectorAll('[aria-pressed="true"]')].map(b => Number(b.value));
+    const opening = draft.opening;
+    const eligible = !once && opening && (!start || start <= opening.day) && (!end || end >= opening.day) &&
+      days.includes(atNoon(opening.day).getDay());
+    $("firstSlotBox").hidden = !eligible;
     if (!days.length) throw Error("请至少选择一天。");
-    return P.plan({days,time:$("time").value,start:$("planStart").value,end:$("planEnd").value,
-      exceptions:draft.exceptions,notify:$("remind").checked,lead:Number($("lead").value)},Date.now(),draft.before);
+    const time = $("time").value;
+    if (once && !P.slot(start,time)) throw Error("请填写本机时区内有效的更新时间。");
+    const exceptions = {...draft.exceptions};
+    if (eligible && $("firstSlot").checked) exceptions[opening.day] = opening;
+    return P.plan({days,time,start,end,exceptions,notify:$("remind").checked,
+      lead:Number($("lead").value)},Date.now(),draft.before);
+  }
+  function modeChanged() {
+    const once = $("onceMode").checked;
+    $("weekdayBox").hidden = $("endLabel").hidden = $("planEnd").disabled = once;
+    $("planStart").required = once;
+    $("startLabel").textContent = once ? "更新日期" : "开始日期（选填）";
+    if (once) {
+      $("firstSlotBox").hidden = true;
+      if (!$("planStart").value) $("planStart").value = draft.singleDay;
+    }
+    if (draft.opening && $("firstSlot").checked && $("planStart").value === draft.opening.day &&
+        $("time").value === (once ? draft.regularTime : draft.opening.time))
+      $("time").value = once ? draft.opening.time : draft.regularTime;
   }
   function previewPlan() {
     $("leadBox").hidden = !$("remind").checked;
@@ -232,14 +257,18 @@
     const suggestion = hint && dateKey(hint.date);
     // A date-only source can suggest a weekday, never a notification time.
     const date = chosenDay ? atNoon(chosenDay) : hint?.date || (selected ? atNoon(selected) : now);
-    const initialDay = chosenDay || suggestion || selected;
-    draft = {row,before,exceptions:{...before?.exceptions}};
+    const initialDay = chosenDay || hint?.opening?.day || suggestion || selected;
+    const once = before ? P.isOnce(before) : Boolean(chosenDay || hint?.once || hint?.next || hint?.startOnly);
+    draft = {row,before,exceptions:{...before?.exceptions},singleDay:initialDay || today,
+      opening:chosenDay ? null : hint?.opening,regularTime:hint?.time};
     $("planHint").hidden = !hint && !chosenDay;
-    $("planHint").textContent = hint?.startOnly ? "开播参考 "+suggestion+"，请核对更新日并填写时间。" :
-      chosenDay || hint?.next ? "原始放送日 "+dateKey(date)+"，请核对周更安排并填写时间。" :
+    $("planHint").textContent = hint?.once ? "特别放送 · "+suggestion+" "+hint.time+"，只安排一次。" :
+      hint?.opening ? "首播和每周时间不同。"+suggestion+" 起每"+weekday(hint.date)+" "+hint.time+"。" :
+      hint?.startOnly ? "开播参考 "+suggestion+"，请核对更新日并填写时间。" :
+      chosenDay || hint?.next ? "原始放送日 "+dateKey(date)+"，请核对平台时间后填写。" :
       "参考 "+suggestion+" 的原始周播时段，请核对平台时间。";
     const p = before || {days:[date.getDay()],time:chosenDay ? "" : hint ? hint.time : "20:00",notify:false,lead:0,
-      start:chosenDay || (initialDay >= today ? initialDay : "")};
+      start:once || initialDay >= today ? initialDay : ""};
     $("weekdays").replaceChildren();
     for (const d of [1,2,3,4,5,6,0]) {
       const button = edit("日一二三四五六"[d],() => {
@@ -253,7 +282,13 @@
     }
     $("time").value = p.time || "";
     $("planStart").value = p.start || "";
-    $("planEnd").value = p.end || "";
+    $("planEnd").value = once ? "" : p.end || "";
+    $("onceMode").checked = once;
+    $("weeklyMode").checked = !once;
+    $("firstSlot").checked = Boolean(draft.opening);
+    $("firstSlotBox").querySelector("span").textContent = draft.opening ?
+      "首播单独设为 "+draft.opening.day+" "+draft.opening.time : "";
+    modeChanged();
     $("remind").checked = p.notify === true;
     $("lead").value = p.lead || 0;
     $("deletePlan").hidden = !before;
@@ -288,7 +323,10 @@
     $("schedule").showModal();
   }
   $("work").onchange = () => loadPlan();
-  $("planForm").oninput = event => { if (event.target !== $("work")) previewPlan(); };
+  $("planForm").oninput = event => {
+    if (event.target.name === "repeat") modeChanged();
+    if (event.target !== $("work")) previewPlan();
+  };
   $("addPlan").onclick = () => openPlan(rows.find(r => !plans[r.key] && !pauseLabel(r)) ||
     rows.find(r => !pauseLabel(r)) || rows[0]);
   $("cancelPlan").onclick = () => $("schedule").close();
@@ -310,7 +348,7 @@
   }
   $("planForm").onsubmit = event => { event.preventDefault(); submitPlan(false); };
   $("deletePlan").onclick = () => {
-    if (confirm("删除这部作品的每周排期及全部单次调整，并停止提醒？")) submitPlan(true);
+    if (confirm("删除这部作品的排期及全部单次调整，并停止提醒？")) submitPlan(true);
   };
 
   let occurrence;

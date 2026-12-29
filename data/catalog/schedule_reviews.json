@@ -1,0 +1,74 @@
+[
+  {
+    "id": 567936,
+    "title": "業物語 かれんオウガ",
+    "previous": [
+      "2026-12-31T12:00Z",
+      "2026-12-31T12:00Z"
+    ],
+    "premiere": "2026-12-31T12:00Z",
+    "weekly": "",
+    "source": "https://s.mxtv.jp/special26_27/monogatari-oms/",
+    "basis": "TOKYO MX 年末特别节目，12 月 31 日 21:00–22:00 JST。只保留本次放送。"
+  },
+  {
+    "id": 598013,
+    "title": "一式さんは恋を知りたい。",
+    "previous": [
+      "2026-01-07T13:30Z",
+      "2026-01-07T13:30Z"
+    ],
+    "premiere": "2027-01-07T13:30Z",
+    "weekly": "2027-01-07T13:30Z",
+    "source": "https://isshikisan-anime.com/onair/index.html",
+    "basis": "TOKYO MX 于 2027 年 1 月 7 日起每周四 22:30 JST 播出。"
+  },
+  {
+    "id": 607929,
+    "title": "俺が100日で王になる",
+    "previous": [
+      "2027-01-06T16:25Z",
+      "2027-01-06T16:25Z"
+    ],
+    "premiere": "2027-01-06T16:25Z",
+    "weekly": "2027-01-13T16:15Z",
+    "source": "https://www.fujitv.co.jp/fujitv/news/20261286.html",
+    "basis": "富士电视台首集为 1 月 6 日 25:25 JST，次周起回到周三 25:15。"
+  },
+  {
+    "id": 619074,
+    "title": "ヒストリエ",
+    "previous": [
+      "2026-01-07T16:23Z",
+      "2026-01-07T16:23Z"
+    ],
+    "premiere": "2027-01-08T16:23Z",
+    "weekly": "2027-01-08T16:23Z",
+    "source": "https://www.historie.info/",
+    "basis": "MBS/TBS 从 2027 年 1 月 8 日周五深夜 1:23 JST 开始，首日连播。"
+  },
+  {
+    "id": 705345,
+    "title": "ふつつかな悪女ではございますが～雛宮蝶鼠とりかえ伝～(第2クール)",
+    "previous": [
+      "2026-01-10T14:45Z",
+      "2026-01-10T14:45Z"
+    ],
+    "premiere": "2027-01-10T14:45Z",
+    "weekly": "2027-01-10T14:45Z",
+    "source": "https://futsutsuka.net/",
+    "basis": "第二部分从 2027 年 1 月 10 日周日 23:45 JST 在东京电视台系列台播出。"
+  },
+  {
+    "id": 718694,
+    "title": "スピリットサークル",
+    "previous": [
+      "2026-12-27T09:00Z",
+      "2026-12-27T09:00Z"
+    ],
+    "premiere": "2026-12-27T09:00Z",
+    "weekly": "2027-01-08T14:30Z",
+    "source": "https://www.spiritcircle.jp/",
+    "basis": "TOKYO MX 在 12 月 27 日特别放送，次年 1 月 8 日起每周五 23:30 JST 播出。"
+  }
+]

@@ -4,7 +4,7 @@
   const {norm,trackedSubjects} = root.AnimeCatalog;
   const labels = ["冬季","春季","夏季","秋季"];
   const genres = Object.freeze(["奇幻","科幻","冒险","动作","机甲","异世界","喜剧","恋爱","校园",
-    "日常","成长","音乐","运动","悬疑","惊悚","历史","剧情"]);
+    "日常","美食","成长","音乐","运动","悬疑","惊悚","历史","剧情"]);
   const days = [1,2,3,4,5,6,0];
   const votes = ["like","avoid"];
   const pageSize = 18;
@@ -116,9 +116,12 @@
       if (id === null) continue;
       const premiereDate = parseTimestamp(entry.premiere);
       const startDay = premiereDate ? localDay(premiereDate) : item.start;
-      const when = parseTimestamp(item.weekly);
+      const once = Boolean(entry.once && premiereDate && !item.weekly);
+      const when = once ? premiereDate : parseTimestamp(item.weekly);
+      const opening = !once && premiereDate && when && +premiereDate !== +when
+        ? {time:pad(premiereDate.getHours())+":"+pad(premiereDate.getMinutes()),weeklyStart:localDay(when)} : null;
       if (!seasons.has(id)) seasons.set(id,[]);
-      seasons.get(id).push({item,startDay,names:entry.names,genres:topics.get(item.id) || [],weekday:when ? when.getDay() : -1,
+      seasons.get(id).push({item,startDay,once,opening,names:entry.names,genres:topics.get(item.id) || [],weekday:when ? when.getDay() : -1,
         time:when ? pad(when.getHours())+":"+pad(when.getMinutes()) : ""});
     }
     return {seasons,names,items,topics,ids:[...seasons.keys()].sort((a,b) => b-a)};
@@ -149,7 +152,9 @@
       const weight = prefs.votes[id] === "like" ? 6 : score >= 8 ? 5 :
         Array.isArray(row.episodes) && row.episodes.length ? 4 : 3;
       add(row.title,id,weight);
-      for (const day of plans[row.key]?.days || []) {
+      const plan = plans[row.key];
+      if (!Array.isArray(plan?.days) || (plan.start && plan.start === plan.end)) continue;
+      for (const day of plan.days) {
         if (Number.isInteger(day) && day >= 0 && day <= 6) weekdays.add(day);
       }
     }

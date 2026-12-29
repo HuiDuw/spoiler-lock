@@ -10,6 +10,7 @@
   const validTime = s => typeof s === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
   const plain = v => v !== null && typeof v === "object" && !Array.isArray(v);
   const maxExceptions = 100;
+  const isOnce = p => Boolean(p?.start && p.start === p.end);
   const weeklyOn = (p,key) => (!p.start || key >= p.start) && (!p.end || key <= p.end) &&
     p.days.includes(new Date(key).getUTCDay());
 
@@ -313,7 +314,7 @@
           "DTSTART:" + formatIcsLocal(date,hour,minute),
           "DTEND:" + formatIcsLocal(day(date,Math.floor(end/1440)),Math.floor(end/60)%24,end%60)
         );
-        if (series) {
+        if (series && !isOnce(rule)) {
           const byDay = validDays.map(d => byDayNames[d]).join(",");
           const until = rule.end ? ";UNTIL="+rule.end.replaceAll("-","")+"T235959" : "";
           lines.push("RRULE:FREQ=WEEKLY;BYDAY="+byDay+until);
@@ -338,7 +339,7 @@
     return lines.map(foldIcsLine).join("\r\n") + "\r\n";
   }
 
-  const api = {weekday,dateKey,day,validDay,slot,schedule,plan,events,upcoming,calendar,reminders,recent,summary,exportIcs};
+  const api = {weekday,dateKey,day,validDay,slot,isOnce,schedule,plan,events,upcoming,calendar,reminders,recent,summary,exportIcs};
   root.WatchPlanner = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

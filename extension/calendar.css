@@ -43,6 +43,10 @@
 #schedule,#occurrence {width:min(500px,94vw);overflow-wrap:anywhere}
 #work {min-width:0;width:100%;text-overflow:ellipsis}
 #schedule fieldset,#occurrence fieldset {border:0;padding:0;margin:8px 0;min-width:0}
+#schedule .shiftKinds label {margin:4px 0;padding:7px 4px}
+#scheduleRange:has(#endLabel[hidden]) {grid-template-columns:minmax(0,1fr)}
+#firstSlotBox {color:var(--teal)}
+#firstSlot {flex:none}
 #schedule legend,#occurrence legend {padding:0;font-size:14px}
 #weekdays [aria-pressed=true] {background:var(--teal);color:white}
 .planRange {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -56,7 +60,7 @@
 #planChanges .planLine {font-size:13px}
 #planChanges .removed {text-decoration:line-through;color:var(--muted)}
 #schedule .check,#occurrence .check {align-items:center;cursor:pointer}
-#schedule input[type=checkbox],#occurrence input[type=radio] {margin:0;width:16px;height:16px}
+#schedule input[type=checkbox],.shiftKinds input[type=radio] {margin:0;width:16px;height:16px}
 .slotPreview {
   border-radius:10px;background:#e9f6ef;color:var(--teal);font-size:14px;line-height:1.65;
   padding:10px 12px;margin:14px 0;font-variant-numeric:tabular-nums

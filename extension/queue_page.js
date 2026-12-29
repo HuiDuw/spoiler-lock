@@ -99,7 +99,8 @@ function catchupLine({item,numbers}) {
 }
 function agendaLine({row,plan,time,movedFrom,records},now = new Date()) {
   const {line,text,actions} = queueLine(row,plan ? time : "全天");
-  const description = movedFrom ? `本次改期 · 原定 ${movedFrom} ${plan.time}` : plan ? `每${weekday(now)} · 手动排期` :
+  const description = movedFrom ? `本次改期 · 原定 ${movedFrom} ${plan.time}` : WatchPlanner.isOnce(plan) ? "单次 · 手动排期" :
+    plan ? `每${weekday(now)} · 手动排期` :
     "Bangumi 放送参考 · "+records.map(episodeText).join("、");
   text.append(node("small",description));
   actions.append(actionButton(plan ? "编辑排期" : "设置排期",() => openPlan(row)));

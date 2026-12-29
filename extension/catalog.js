@@ -29,12 +29,13 @@
         .sort((a,b) => a.day.localeCompare(b.day)).slice(0,100)};
   }
   function index(items) {
-    return items.map(([id,names,start,media,weekly,end,clock]) => {
+    return items.map(([id,names,start,media,weekly,end,clock,kind]) => {
       const item = source({id,title:names[0],original:names[1],start,media,weekly,end});
       // Keep precise premiere metadata in the offline index, out of saved sources and all-day dates.
       const premiere = item.start && typeof clock === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock)
         ? item.start+"T"+clock+"Z" : "";
-      return {item,names:names.map(norm),premiere};
+      const once = Boolean(kind === "once" && premiere && !weekly);
+      return {item,names:names.map(norm),premiere,once};
     });
   }
   function searchGroups(list,query) {
@@ -159,7 +160,8 @@
     if (dates.length > 100) dates.splice(0,Math.min(dates.length-100,future < 0 ? dates.length : future));
     return source({...result,dates,undated,checked:today});
   }
-  function suggestion(item,today,premiere = "") {
+  const wallClock = d => String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  function suggestion(item,today,premiere = "",once = false) {
     if (!item || !date(today) || (date(item.end) && item.end < today)) return null;
     const next = Array.isArray(item.dates) && item.dates.find(v => date(v?.day) >= today);
     if (next) return {date:new Date(next.day+"T12:00"),time:"",next};
@@ -168,6 +170,10 @@
     const localStart = !item.checked && utcMinute(premiere) && premiere.slice(0,10) === item.start
       ? WatchPlanner.dateKey(new Date(premiere)) : "";
     const start = localStart || date(item.start);
+    if (once && localStart && !item.weekly) {
+      const date = new Date(premiere);
+      return {date,time:wallClock(date),once:true};
+    }
     const startOnly = start >= today && (!item.end || start <= item.end)
       ? {date:new Date(start+"T12:00"),time:"",startOnly:true} : null;
     const weekly = utcMinute(item.weekly);
@@ -180,7 +186,14 @@
     const from = start > today && (localStart || start > weekly.slice(0,10)) ? new Date(start+"T00:00") : now;
     const d = new Date(+first+Math.max(0,Math.ceil((from-first)/604800000))*604800000);
     if (item.end && WatchPlanner.dateKey(d) > item.end) return startOnly;
-    return {date:d,time:String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+    const hint = {date:d,time:wallClock(d)};
+    // A later weekly run is not automatically the premiere. Only join a first showing
+    // exactly one local calendar week before the first regular slot on the same weekday.
+    if (localStart && localStart >= today && +d === +first &&
+        localStart === WatchPlanner.dateKey(WatchPlanner.day(first,-7))) {
+      hint.opening = {day:localStart,time:wallClock(new Date(premiere))};
+    }
+    return hint;
   }
   /**
    * 离线批量文本片单解析（支持《番名》、番名 12/24、番名 第12集 等常见行格式，最多 50 行）。

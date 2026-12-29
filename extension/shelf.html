@@ -389,15 +389,20 @@
 </dialog>
 <dialog id="schedule" aria-labelledby="planTitle">
   <form id="planForm">
-    <div class="row"><h2 id="planTitle">每周更新排期</h2><button type="button" id="cancelPlan" aria-label="关闭">×</button></div>
+    <div class="row"><h2 id="planTitle">设置更新排期</h2><button type="button" id="cancelPlan" aria-label="关闭">×</button></div>
     <label>作品<select id="work" required></select></label>
     <p class="suggestion" id="planHint" hidden></p>
-    <fieldset><legend>每周更新日（可多选）</legend><div id="weekdays"></div></fieldset>
+    <fieldset class="shiftKinds" aria-label="重复方式">
+      <label class="check"><input type="radio" name="repeat" id="weeklyMode" checked> 每周重复</label>
+      <label class="check"><input type="radio" name="repeat" id="onceMode"> 仅一次</label>
+    </fieldset>
+    <fieldset id="weekdayBox"><legend>每周更新日（可多选）</legend><div id="weekdays"></div></fieldset>
     <label>预计更新时间（本机时间）<input type="time" id="time" required></label>
-    <div class="planRange">
-      <label>开始日期（选填）<input id="planStart" type="date" min="1900-01-01" max="2099-12-31"></label>
-      <label>结束日期（选填）<input id="planEnd" type="date" min="1900-01-01" max="2099-12-31"></label>
+    <div class="planRange" id="scheduleRange">
+      <label><span id="startLabel">开始日期（选填）</span><input id="planStart" type="date" min="1900-01-01" max="2099-12-31"></label>
+      <label id="endLabel">结束日期（选填）<input id="planEnd" type="date" min="1900-01-01" max="2099-12-31"></label>
     </div>
+    <label class="check" id="firstSlotBox" hidden><input type="checkbox" id="firstSlot"><span></span></label>
     <details id="planExceptions" hidden><summary></summary><div id="planChanges"></div></details>
     <label class="check"><input type="checkbox" id="remind"> 开启桌面提醒</label>
     <label id="leadBox">提醒时间<select id="lead"><option value="0">准时</option><option value="10">提前 10 分钟</option><option value="30">提前 30 分钟</option></select></label>

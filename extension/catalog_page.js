@@ -10,7 +10,7 @@ const lookupIndex = id => index.find(entry => entry.item.id === id)?.item;
 function scheduleHint(item,today) {
   if (!item) return null;
   const entry = index.find(e => e.item.id === item.id);
-  return AnimeCatalog.suggestion(item,today,entry?.premiere);
+  return AnimeCatalog.suggestion(item,today,entry?.premiere,entry?.once);
 }
 const catalogReady = fetch("assets/anime_index.json").then(res => res.json()).then(data => {
   index = Array.isArray(data?.items) ? AnimeCatalog.index(data.items) : [];
@@ -106,6 +106,8 @@ function chooseSubject(item) {
   $("subjectInfo").textContent = subtitle(item)+(item.checked ? " · 更新于 "+item.checked : "");
   const hint = scheduleHint(item,dateKey(new Date()));
   $("suggested").textContent = hint?.next ? "原始放送 · "+hint.next.day+" · "+episodeText(hint.next)+"，日期仅供参考。" :
+    hint?.once ? "单次特别放送 · "+dateKey(hint.date)+" "+hint.time+"（本机时间）。" :
+    hint?.opening ? "首播 "+hint.opening.day+" "+hint.opening.time+"，次周起每"+weekday(hint.date)+" "+hint.time+"（本机时间）。" :
     hint?.startOnly ? "开播参考 · "+dateKey(hint.date)+"，请核对更新日和平台时间。" :
     hint ? "原始周播参考 · "+dateKey(hint.date)+" "+weekday(hint.date)+" "+hint.time+"（本机时间），可在排期中调整。" :
     "暂无可用的后续放送日期，可自行设置每周排期。";

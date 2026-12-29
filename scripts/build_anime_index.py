@@ -10,8 +10,11 @@ import tempfile
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
-DEST = Path(__file__).resolve().parents[1] / "extension" / "assets" / "anime_index.json"
+ROOT = Path(__file__).resolve().parents[1]
+DEST = ROOT / "extension" / "assets" / "anime_index.json"
+REVIEWS = ROOT / "data" / "catalog" / "schedule_reviews.json"
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -52,7 +55,47 @@ def _list_of_strings(mapping: dict, key: str) -> list[str]:
     return val if isinstance(val, list) else []
 
 
-def build(raw):
+def reviewed_schedules(rows, reviews):
+    """Apply corrections only to the exact edition and original pair of UTC timestamps."""
+    if not isinstance(reviews, list):
+        raise ValueError("放送核对清单必须是列表")
+    changes = {}
+    for review in reviews:
+        if not isinstance(review, dict) or set(review) != {
+            "id", "title", "previous", "premiere", "weekly", "basis", "source"
+        }:
+            raise ValueError("放送核对字段不完整或有额外字段")
+        sid, previous = review["id"], review["previous"]
+        if type(sid) is not int or sid in changes or sid not in rows or review["title"] not in rows[sid][1]:
+            raise ValueError(f"放送核对条目重复或版本不匹配：{sid}")
+        source, basis = review["source"], review["basis"]
+        url = urlsplit(source) if isinstance(source, str) else None
+        if (not isinstance(basis, str) or not basis.strip() or len(basis) > 120
+                or not url or url.scheme != "https" or not url.hostname
+                or url.username is not None or url.password is not None
+                or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in source)):
+            raise ValueError(f"放送核对缺少依据或来源无效：{sid}")
+        row = rows[sid]
+        original = row[2] + "T" + row[6] + "Z" if len(row) == 7 else row[2]
+        if previous != [original, row[4]]:
+            raise ValueError(f"放送来源已变化，请重新核对或移除旧修正：{sid}")
+        premiere, weekly = review["premiere"], review["weekly"]
+        for stamp in [premiere] if weekly == "" else [premiere, weekly]:
+            if (not isinstance(stamp, str) or not re.fullmatch(r"(19|20)\d\d-\d\d-\d\dT\d\d:\d\dZ", stamp)
+                    or moment(stamp) != stamp):
+                raise ValueError(f"放送核对需要精确的 UTC 时间：{sid}")
+        if (weekly and weekly < premiere) or (row[5] and (weekly or premiere)[:10] > row[5]):
+            raise ValueError(f"首播、周播与结束日期顺序异常：{sid}")
+        if previous == [premiere, weekly]:
+            raise ValueError(f"来源已一致，请移除冗余放送修正：{sid}")
+        corrected = [sid, row[1], premiere[:10], row[3], weekly, row[5], premiere[11:16]]
+        if not weekly:
+            corrected.append("once")  # A verified special, distinct from a missing broadcast time.
+        changes[sid] = corrected
+    return {**rows, **changes}
+
+
+def build(raw, reviews=None):
     if not isinstance(raw, (bytes, bytearray)):
         raise ValueError("bangumi-data 快照输入必须是 bytes")
     raw_bytes = bytes(raw)
@@ -118,6 +161,8 @@ def build(raw):
         # 可选的 UTC 首播钟点（用于第 3 列），番剧后续可能更改每周档期
         if "T" in start:
             rows[sid].append(start[11:16])
+    if reviews is not None:
+        rows = reviewed_schedules(rows, reviews)
     return {
         "source": "bangumi-data",
         "license": "CC BY 4.0",
@@ -129,10 +174,14 @@ def build(raw):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--reviews", type=Path, default=REVIEWS, help="Reviewed schedule corrections for this snapshot")
     parser.add_argument("--check", action="store_true", help="Compare the snapshot with the bundled index without writing")
     args = parser.parse_args()
     try:
-        data = build(args.snapshot.read_bytes())
+        reviews = json.loads(args.reviews.read_bytes())
+        if not isinstance(reviews, list):
+            raise ValueError("放送核对清单必须是列表")
+        data = build(args.snapshot.read_bytes(), reviews)
         if not data["items"]:
             raise ValueError("No usable series")
         text = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
