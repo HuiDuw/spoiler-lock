@@ -4,7 +4,8 @@
   const asObj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
   const asArray = v => Array.isArray(v) ? v : [];
   const hasOwn = (obj, key) => Object.hasOwn(obj, key);
-  const isoDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s));
+  const isoDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
   const sorted = values => [...new Set(values)].sort((a,b) => a-b);
   function ranges(numbers) {
     if (!Array.isArray(numbers) || !numbers.length) return "";
@@ -85,11 +86,12 @@
   }
 
   const identity = v => v.ep+"-"+v.sort;
+  const sameEpisode = (a,b) => Boolean(a && b) && (a.eid && b.eid ? a.eid === b.eid : identity(a) === identity(b));
   function schedule(item,state,today) {
     if (!item?.checked || !isoDay(today)) return {changes:[],batches:[],due:[],gap:false};
     const old = asArray(state?.baseline).filter(p => p && typeof p === "object" && isoDay(p.day));
     const changes = [], groups = new Map(), due = [];
-    const previous = v => old.find(p => v.eid && p.eid ? p.eid === v.eid : identity(p) === identity(v));
+    const previous = v => old.find(p => sameEpisode(p,v));
     const unique = new Map();
     for (const v of asArray(item.dates)) {
       if (!v || typeof v !== "object" || !isoDay(v.day)) continue;
@@ -125,6 +127,29 @@
       (!item.eps || !dates.some(v => (v.ep || v.sort) === item.eps && v.day<=today)) &&
       (future ? Date.parse(future) : Date.parse(today))-prior[2] >= 2*week;
     return {changes,batches,due,gap};
+  }
+  // Only propose a one-to-one schedule change. Never infer a cancellation from a gap,
+  // reassign a double episode, or replace a manual exception, even if both dates match.
+  function proposal(item,state,plan,change,today) {
+    if (!plan || !item?.id || !isoDay(item.checked) || !isoDay(today) ||
+        !isoDay(change?.from) || !isoDay(change.day) || change.day < today ||
+        change.from === change.day || (!change.ep && !change.sort) ||
+        hasOwn(plan.exceptions || {},change.from) || hasOwn(plan.exceptions || {},change.day)) return null;
+    const old = asArray(state?.baseline), dates = asArray(item.dates);
+    const unique = (list,day) => {
+      const match = list.filter(v => v?.day === day || sameEpisode(v,change));
+      return match.length === 1 && match[0].day === day && sameEpisode(match[0],change);
+    };
+    if (!unique(old,change.from) || !unique(dates,change.day) ||
+        dates.some(v => v?.day === change.from) || old.some(v => v?.day === change.day) ||
+        asArray(item.undated).some(v => sameEpisode(v,change))) return null;
+    try {
+      // Reuse exactly the same bounds, weekday and collision checks as a manual move.
+      const p = WatchPlanner.schedule(plan);
+      WatchPlanner.schedule({...p,exceptions:{...p.exceptions,[change.from]:{day:change.day,time:p.time}}});
+    } catch { return null; }
+    return {id:item.id,eid:change.eid || 0,ep:change.ep || 0,sort:change.sort || 0,
+      from:change.from,day:change.day};
   }
   function summary(rows,sources,states,today,statuses = {}) {
     const safeRows = asArray(rows).filter(Boolean);
@@ -169,10 +194,11 @@
     const agenda = new Map();
     for (const event of WatchPlanner.calendar(asArray(rows).filter(Boolean),safePlans,asObj(sources),nowDate,1,safeStatuses)) {
       const {row,plan,record} = event;
-      if (!agenda.has(row.key)) agenda.set(row.key,{row,plan,records:[]});
+      if (!agenda.has(row.key)) agenda.set(row.key,{row,plan,time:event.time,
+        movedFrom:event.changed ? event.originalDay : "",records:[]});
       if (record) agenda.get(row.key).records.push(record);
     }
     return {report,resume,catchup,missing,agenda:[...agenda.values()]};
   }
-  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,summary,dashboard};
+  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,dashboard};
 })(globalThis);

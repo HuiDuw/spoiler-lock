@@ -14,14 +14,14 @@
     const d = new Date(s);
     return Number.isFinite(+d) && d.toISOString().slice(0,10) === s ? s : "";
   }
+  const utcMinute = s => typeof s === "string" && /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\dZ$/.test(s) &&
+    date(s.slice(0,10)) ? s : "";
   function source(data) {
     if (!data || typeof data !== "object") throw Error("条目缺少名称或有效编号");
     const {id,title,original,start,media,eps,weekly,end,dates,checked} = data;
     if (!idOK(id) || !clean(title)) throw Error("条目缺少名称或有效编号");
-    const air = typeof weekly === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(weekly) &&
-      date(weekly.slice(0,10)) && Number.isFinite(Date.parse(weekly)) ? weekly : "";
     return {id,title:clean(title),original:clean(original),start:date(start),media:idOK(media) ? media : 0,
-      eps:count(eps),weekly:air,end:date(end),checked:date(checked),
+      eps:count(eps),weekly:utcMinute(weekly),end:date(end),checked:date(checked),
       undated:(Array.isArray(data.undated) ? data.undated : []).filter(v => count(v?.ep) || count(v?.sort))
         .slice(0,100).map(v => ({ep:count(v.ep),sort:count(v.sort),eid:idOK(v.eid) ? v.eid : 0})),
       dates:(Array.isArray(dates) ? dates : []).filter(v => date(v?.day) && (count(v.ep) || count(v.sort)))
@@ -159,16 +159,27 @@
     if (dates.length > 100) dates.splice(0,Math.min(dates.length-100,future < 0 ? dates.length : future));
     return source({...result,dates,undated,checked:today});
   }
-  function suggestion(item,today) {
-    if (!item || (item.end && item.end < today)) return null;
-    const next = item.dates.find(v => v.day >= today);
+  function suggestion(item,today,premiere = "") {
+    if (!item || !date(today) || (date(item.end) && item.end < today)) return null;
+    const next = Array.isArray(item.dates) && item.dates.find(v => date(v?.day) >= today);
     if (next) return {date:new Date(next.day+"T12:00"),time:"",next};
-    // Don't project a historical weekly pattern indefinitely.
-    const first = new Date(item.weekly);
+    // Only convert a precise offline premiere for the exact same source date. A checked
+    // Bangumi date is a civil date, even if the offline index happens to use that day too.
+    const localStart = !item.checked && utcMinute(premiere) && premiere.slice(0,10) === item.start
+      ? WatchPlanner.dateKey(new Date(premiere)) : "";
+    const start = localStart || date(item.start);
+    const startOnly = start >= today && (!item.end || start <= item.end)
+      ? {date:new Date(start+"T12:00"),time:"",startOnly:true} : null;
+    const weekly = utcMinute(item.weekly);
+    if (!weekly || item.checked) return startOnly;
+    // Don't project a historical weekly pattern indefinitely. Keep a known local premiere
+    // as the lower bound without treating a weekly slot's UTC date as its local date.
+    const first = new Date(weekly);
     const now = new Date(today+"T00:00");
-    if (!Number.isFinite(+first) || +now-+first > 366*86400000 || item.checked) return null;
-    const d = new Date(+first+Math.max(0,Math.ceil((now-first)/604800000))*604800000);
-    if (item.end && WatchPlanner.dateKey(d) > item.end) return null;
+    if (+now-+first > 366*86400000) return startOnly;
+    const from = start > today && (localStart || start > weekly.slice(0,10)) ? new Date(start+"T00:00") : now;
+    const d = new Date(+first+Math.max(0,Math.ceil((from-first)/604800000))*604800000);
+    if (item.end && WatchPlanner.dateKey(d) > item.end) return startOnly;
     return {date:d,time:String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
   }
   /**

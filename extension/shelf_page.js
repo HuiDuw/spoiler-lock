@@ -6,9 +6,18 @@ let resumeByKey = new Map();
 const policies = {protect:"保护优先", balanced:"平衡", off:"基础"};
 const statusNames = {hold:"搁置", dropped:"弃番"};
 const notify = text => { $("notice").textContent = text; };
-function offerPending(title) {
-  notify(`已把《${title}》加入待看。`);
-  $("notice").append(actionButton("查看待看",showPending));
+function offerPending(item) {
+  notify("");
+  const buttons = node("div",null,"row pendingTools");
+  const plan = actionButton("设置排期",() => {
+    const row = rows.find(r => r.key === pendingKey(item));
+    if (!row) return notify("待看记录已变化，请在片单中核对。");
+    openPlan(row);
+  });
+  const close = actionButton("×",() => notify(""));
+  close.setAttribute("aria-label","关闭待看提示");
+  buttons.append(actionButton("查看待看",showPending),plan,close);
+  $("notice").append(node("span",`已把《${item.title}》加入待看。`),buttons);
 }
 function showPending() {
   $("search").value = "";

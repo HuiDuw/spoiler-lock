@@ -83,13 +83,30 @@ def test_worker_reminders_without_system_notifications():
       assert.match(posted[0].payload.message,/one.*two/);
       assert.equal(alarm.scheduledTime,+new Date(2026,11,28));
       chrome.notifications.onClicked.run(posted[0].id);
-      assert.deepEqual(tabs,['shelf.html#calendar']);
+      assert.match(posted[0].payload.message,/12-28 00:10/);
+      assert.deepEqual(tabs,['shelf.html#calendar/2026-12-28']);
+      chrome.notifications.onClicked.run('watch-update-123');
+      assert.equal(tabs[1],'shelf.html#calendar');
       alarm = null;
       await boot();
       assert.ok(alarm);
       chrome.alarms.onAlarm.run(alarm);
       await queue;
       assert.equal(posted.length,1);
+      // A delayed notice and an advance notice can refer to different weeks.
+      state.watchList.push(...['late','early'].map(title=>({title,key:'title:'+title,episodes:[]})));
+      state.watchPlans['title:late'] = {days:[0],time:'23:35',notify:true,lead:0,sent:0,since:now-600000};
+      state.watchPlans['title:early'] = {days:[2],time:'20:20',notify:true,lead:30,sent:0,since:now-600000,
+        exceptions:{'2026-12-29':{day:'2026-12-28',time:'00:10'}}};
+      chrome.alarms.onAlarm.run(alarm);
+      await queue;
+      assert.equal(posted.length,3);
+      assert.match(posted[1].payload.message,/23:35.*late/);
+      assert.match(posted[2].payload.message,/改期 12-28 00:10.*early/);
+      for (const entry of posted.slice(1)) chrome.notifications.onClicked.run(entry.id);
+      assert.deepEqual(tabs.slice(-2),['shelf.html#calendar/2026-12-27','shelf.html#calendar/2026-12-28']);
+      await boot();
+      assert.equal(posted.length,3);
       permitted = false;
       chrome.permissions.onRemoved.run({permissions:['notifications']});
       await queue;

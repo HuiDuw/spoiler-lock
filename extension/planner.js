@@ -5,29 +5,132 @@
   const weekday = date => "周" + "日一二三四五六"[date.getDay()];
   const dateKey = date => [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join("-");
   const day = (date, offset = 0) => new Date(date.getFullYear(), date.getMonth(), date.getDate()+offset);
-  function plan(input, now, previous) {
-    const {days,time,notify,lead} = input;
+  const validDay = s => typeof s === "string" && /^(?:19|20)\d\d-\d\d-\d\d$/.test(s) &&
+    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
+  const validTime = s => typeof s === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
+  const plain = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  const maxExceptions = 100;
+  const weeklyOn = (p,key) => (!p.start || key >= p.start) && (!p.end || key <= p.end) &&
+    p.days.includes(new Date(key).getUTCDay());
+
+  // Dates bound the original weekly series. A moved finale can fall after the regular end.
+  // Each key is the original date. null cancels it, {day,time} replaces it once.
+  function schedule(input) {
+    const {days,time,start,end,exceptions} = input || {};
     if (!Array.isArray(days) || !days.length || days.length > 7 || new Set(days).size !== days.length ||
-        !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6) ||
-        typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-        typeof notify !== "boolean" || ![0,10,30].includes(lead)) throw Error("请检查星期、时间和提醒设置");
-    return {days,time,notify,lead,since:now,sent:previous?.time === time ? previous.sent || 0 : 0};
+        !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6) || !validTime(time))
+      throw Error("请选择每周更新日并填写有效时间。");
+    const p = {days:[...days],time};
+    for (const [field,value] of [["start",start],["end",end]]) {
+      if (value === undefined || value === "") continue;
+      if (!validDay(value)) throw Error("请填写有效的排期日期。");
+      p[field] = value;
+    }
+    if (start && end) {
+      if (start > end) throw Error("结束日期不能早于开始日期。");
+      const first = new Date(start).getUTCDay();
+      const span = (Date.parse(end)-Date.parse(start))/86400000;
+      if (!days.some(d => (d-first+7)%7 <= span)) throw Error("日期范围内没有选中的更新日。");
+    }
+    if (exceptions === undefined) return p;
+    if (!plain(exceptions)) throw Error("单次调整格式无效。");
+    const dates = Object.keys(exceptions);
+    if (dates.length > maxExceptions) throw Error("每部作品最多保留 "+maxExceptions+" 次调整，请清理旧记录。");
+    const changes = {}, occupied = new Set();
+    for (const key of dates.sort()) {
+      if (!validDay(key) || !weeklyOn(p,key)) throw Error("单次调整与每周排期不符，请先移除不适用的调整。");
+      const shift = exceptions[key];
+      if (shift === null) {
+        changes[key] = null;
+        continue;
+      }
+      if (!plain(shift) || Object.keys(shift).length !== 2 || !Object.hasOwn(shift,"day") ||
+          !Object.hasOwn(shift,"time") || !validDay(shift.day) || !validTime(shift.time))
+        throw Error("请检查改期后的日期和时间。");
+      if (shift.day === key && shift.time === time) continue;
+      if (occupied.has(shift.day)) throw Error("这部作品在 "+shift.day+" 已有改期。");
+      occupied.add(shift.day);
+      changes[key] = {day:shift.day,time:shift.time};
+    }
+    for (const key of occupied) {
+      if (weeklyOn(p,key) && !Object.hasOwn(changes,key))
+        throw Error("这部作品在 "+key+" 已有排期，请换一天或先调整当天的排期。");
+    }
+    if (Object.keys(changes).length) p.exceptions = changes;
+    return p;
   }
 
-  function events(rows, plans, start, count) {
+  function plan(input, now, previous) {
+    const p = schedule(input);
+    const {notify,lead} = input;
+    if (typeof notify !== "boolean" || ![0,10,30].includes(lead)) throw Error("请检查提醒设置。");
+    const sent = previous?.time === p.time && Number.isFinite(previous.sent) ? previous.sent : 0;
+    return {...p,notify,lead,since:now,sent};
+  }
+  function readable(input) {
+    if (!input) return null;
+    try { return schedule(input); }
+    catch { return null; } // Never expand a damaged bounded plan into an unbounded one.
+  }
+  function slot(key,time,originalDay = key) {
+    if (!validDay(key) || !validTime(time)) return null;
+    const date = new Date(key+"T"+time);
+    // Skip a nonexistent local clock during a DST jump instead of silently changing its time.
+    if (dateKey(date) !== key || pad(date.getHours())+":"+pad(date.getMinutes()) !== time) return null;
+    return {date,at:+date,time,originalDay};
+  }
+  // With no upper bound only the first remaining slot for each weekday is needed.
+  // Jump directly to the first eligible week, including for distant future premieres.
+  function regularSlots(p,from,before = Infinity) {
+    const first = p.start && dateKey(new Date(from)) < p.start ? new Date(p.start+"T12:00") : new Date(from);
     const list = [];
-    for (const row of rows) {
-      const p = plans[row.key];
-      if (!p || WatchShelf.stats(row).finished) continue;
-      const [hour,minute] = p.time.split(":").map(Number);
-      for (let i = 0; i < count; i++) {
-        const date = day(start,i);
-        if (!p.days.includes(date.getDay())) continue;
-        const at = date.setHours(hour,minute);
-        list.push({row,plan:p,date,at,due:at-p.lead*60000});
+    for (const d of p.days) {
+      for (let date = day(first,(d-first.getDay()+7)%7); +date < before; date = day(date,7)) {
+        const key = dateKey(date);
+        if (key > (p.end || "2099-12-31")) break;
+        if (Object.hasOwn(p.exceptions || {},key)) continue;
+        const event = slot(key,p.time);
+        if (!event || event.at < from || event.at >= before) continue;
+        list.push(event);
+        if (before === Infinity) break;
       }
     }
-    return list.sort((a,b) => a.at-b.at || a.row.title.localeCompare(b.row.title,"zh"));
+    return list;
+  }
+  function movedSlots(p,from,before = Infinity) {
+    const list = [];
+    for (const [key,shift] of Object.entries(p.exceptions || {})) {
+      if (!shift) continue;
+      const event = slot(shift.day,shift.time,key);
+      if (event && event.at >= from && event.at < before) list.push({...event,changed:true});
+    }
+    return list;
+  }
+  const chronological = (a,b) => a.at-b.at || String(a.row.title || "").localeCompare(b.row.title || "","zh");
+  function instances(row,plan,p,from,before) {
+    const lead = [0,10,30].includes(plan.lead) ? plan.lead : 0;
+    return [...regularSlots(p,from,before),...movedSlots(p,from,before)]
+      .map(e => ({...e,row,plan,due:e.at-lead*60000})).sort(chronological);
+  }
+  function events(rows, plans, start, count) {
+    if (!Number.isInteger(count) || count <= 0) return [];
+    const from = +day(start), before = +day(start,count);
+    const list = [];
+    for (const row of rows) {
+      const plan = plans?.[row?.key], p = readable(plan);
+      if (p && !WatchShelf.stats(row).finished) list.push(...instances(row,plan,p,from,before));
+    }
+    return list.sort(chronological);
+  }
+  function upcoming(rows,plans,now = new Date(),statuses = {}) {
+    const list = [];
+    for (const row of rows) {
+      const plan = plans?.[row?.key], p = readable(plan);
+      if (!p || statuses?.[row.key] || WatchShelf.stats(row).finished) continue;
+      const first = instances(row,plan,p,+now)[0];
+      if (first) list.push(first);
+    }
+    return list.sort(chronological);
   }
 
   // Date-only references are display data. Keep them out of reminders and confirmed releases.
@@ -36,10 +139,12 @@
     const first = day(start), end = day(start,count);
     const list = events(active,plans,first,count);
     for (const row of active) {
-      if (plans[row.key] || WatchShelf.stats(row).finished) continue;
+      if (plans?.[row.key] || WatchShelf.stats(row).finished) continue;
       const seen = new Set();
-      for (const record of sources?.[row.key]?.dates || []) {
-        if (!record?.day) continue;
+      const dates = sources?.[row.key]?.dates;
+      if (!Array.isArray(dates)) continue;
+      for (const record of dates) {
+        if (!validDay(record?.day)) continue;
         const date = new Date(record.day+"T12:00");
         const id = `${record.day}/${record.ep}/${record.sort}`;
         if (date >= first && date < end && !seen.has(id)) {
@@ -54,14 +159,23 @@
   function reminders(rows, plans, now) {
     const due = [];
     let next = Infinity;
-    // Yesterday covers a late wake-up, day +8 covers a lead crossing midnight.
-    for (const event of events(rows,plans,day(new Date(now),-1),10)) {
-      const p = event.plan;
-      if (!p.notify || event.at <= p.sent || event.due < p.since) continue;
-      if (event.due > now) next = Math.min(next,event.due);
-      else if (now-event.due <= 3600000) due.push(event);
+    for (const row of rows) {
+      const plan = plans?.[row?.key];
+      if (plan?.notify !== true || ![0,10,30].includes(plan.lead) || !Number.isFinite(plan.since) ||
+          !Number.isFinite(plan.sent) || WatchShelf.stats(row).finished) continue;
+      const p = readable(plan);
+      if (!p) continue;
+      // At most one hour of catch-up. Look past cancellations even when they span many weeks.
+      let from = Math.max(Math.max(now-3600000,plan.since)+plan.lead*60000,plan.sent+1);
+      for (;;) {
+        const event = instances(row,plan,p,from)[0];
+        if (!event) break;
+        if (event.due > now) { next = Math.min(next,event.due); break; }
+        due.push(event);
+        from = event.at+1;
+      }
     }
-    return {due,next};
+    return {due:due.sort(chronological),next};
   }
 
   function recent(activity, today, removed) {
@@ -144,16 +258,6 @@
       pad(date.getUTCHours()) + pad(date.getUTCMinutes()) + pad(date.getUTCSeconds()) + "Z";
   }
 
-  function localTimeZone() {
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (typeof tz === "string" && /^[A-Za-z0-9_+\-/]{1,64}$/.test(tz)) return tz;
-    } catch {
-      // 忽略受限运行环境的 Intl 异常
-    }
-    return "";
-  }
-
   function stableHash(text) {
     const bytes = typeof TextEncoder !== "undefined"
       ? new TextEncoder().encode(String(text || ""))
@@ -178,7 +282,8 @@
       return Number.isFinite(parsed.getTime()) ? parsed : new Date();
     })();
     const stamp = formatIcsUtc(nowDate);
-    const tz = localTimeZone();
+    // DTSTART, UNTIL and EXDATE all use floating wall time. A calendar-wide
+    // X-WR-TIMEZONE can make importers convert DTSTART but leave UNTIL unconverted.
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
@@ -186,64 +291,54 @@
       "CALSCALE:GREGORIAN",
       "X-WR-CALNAME:SpoilerLock 追番日历",
     ];
-    if (tz) lines.push("X-WR-TIMEZONE:" + tz);
     for (const row of Array.isArray(rows) ? rows : []) {
       if (!row || typeof row !== "object") continue;
       const p = plans?.[row.key];
       if (!p || !Array.isArray(p.days) || !p.days.length || typeof p.time !== "string") continue;
       if (statuses?.[row.key]) continue;
       if (shelf?.stats && shelf.stats(row).finished) continue;
-      const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(p.time);
-      if (!timeMatch) continue;
-      const hour = Number(timeMatch[1]);
-      const minute = Number(timeMatch[2]);
       const validDays = [...new Set(p.days)].filter(d => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
-      if (!validDays.length) continue;
-      const validDaySet = new Set(validDays);
-      let startDay = day(nowDate, 0);
-      for (let i = 0; i < 7; i++) {
-        const candidate = day(nowDate, i);
-        if (validDaySet.has(candidate.getDay())) {
-          startDay = candidate;
-          break;
-        }
-      }
-      // 使用民用日期与分钟数直接推算结束时刻，避免夏令时切换日出现负时长或偏差
-      const totalEndMinutes = hour * 60 + minute + 30;
-      const endDay = day(startDay, Math.floor(totalEndMinutes / 1440));
-      const endMinOfDay = totalEndMinutes % 1440;
-      const endHour = Math.floor(endMinOfDay / 60);
-      const endMinute = endMinOfDay % 60;
-      const byDay = validDays.map(d => byDayNames[d]).join(",");
+      const rule = readable({...p,days:validDays});
+      if (!rule) continue;
       const rawKey = String(row.key || "item");
       const safePrefix = rawKey.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24) || "item";
-      const uid = "spoilerlock-" + safePrefix + "-" + stableHash(rawKey) + "@local";
-      lines.push(
-        "BEGIN:VEVENT",
-        "UID:" + uid,
-        "DTSTAMP:" + stamp,
-        "DTSTART:" + formatIcsLocal(startDay, hour, minute),
-        "DTEND:" + formatIcsLocal(endDay, endHour, endMinute),
-        "RRULE:FREQ=WEEKLY;BYDAY=" + byDay,
-        "SUMMARY:追番更新：《" + icsEscape(row.title || "") + "》",
-        "DESCRIPTION:SpoilerLock 本机追番排期（不含账号或剧情信息）"
-      );
-      if (p.notify && Number.isInteger(p.lead) && p.lead > 0) {
+      const uid = "spoilerlock-" + safePrefix + "-" + stableHash(rawKey);
+      function writeEvent(event,series) {
+        const date = event.date, hour = date.getHours(), minute = date.getMinutes();
+        const end = hour*60+minute+30;
         lines.push(
-          "BEGIN:VALARM",
-          "ACTION:DISPLAY",
-          "TRIGGER:-PT" + p.lead + "M",
-          "DESCRIPTION:即将更新",
-          "END:VALARM"
+          "BEGIN:VEVENT",
+          "UID:" + uid + (series ? "" : "-"+event.originalDay) + "@local",
+          "DTSTAMP:" + stamp,
+          "DTSTART:" + formatIcsLocal(date,hour,minute),
+          "DTEND:" + formatIcsLocal(day(date,Math.floor(end/1440)),Math.floor(end/60)%24,end%60)
         );
+        if (series) {
+          const byDay = validDays.map(d => byDayNames[d]).join(",");
+          const until = rule.end ? ";UNTIL="+rule.end.replaceAll("-","")+"T235959" : "";
+          lines.push("RRULE:FREQ=WEEKLY;BYDAY="+byDay+until);
+          for (const key of Object.keys(rule.exceptions || {})) {
+            if (key >= dateKey(date)) lines.push("EXDATE:"+key.replaceAll("-","")+"T"+rule.time.replace(":","")+"00");
+          }
+        }
+        lines.push("SUMMARY:追番更新：《"+icsEscape(row.title || "")+"》",
+          "DESCRIPTION:SpoilerLock 本机追番排期（不含账号或剧情信息）");
+        if (p.notify === true && [0,10,30].includes(p.lead)) {
+          lines.push("BEGIN:VALARM","ACTION:DISPLAY",p.lead ? "TRIGGER:-PT"+p.lead+"M" : "TRIGGER:PT0S",
+            "DESCRIPTION:即将更新","END:VALARM");
+        }
+        lines.push("END:VEVENT");
       }
-      lines.push("END:VEVENT");
+      const first = regularSlots(rule,+nowDate).sort((a,b) => a.at-b.at)[0];
+      if (first) writeEvent(first,true);
+      // Independent events also cover shifts from a past week or beyond the series end.
+      for (const event of movedSlots(rule,+nowDate)) writeEvent(event,false);
     }
     lines.push("END:VCALENDAR");
     return lines.map(foldIcsLine).join("\r\n") + "\r\n";
   }
 
-  const api = {weekday,dateKey,day,plan,events,calendar,reminders,recent,summary,exportIcs};
+  const api = {weekday,dateKey,day,validDay,slot,schedule,plan,events,upcoming,calendar,reminders,recent,summary,exportIcs};
   root.WatchPlanner = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

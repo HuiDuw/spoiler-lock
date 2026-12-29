@@ -97,12 +97,13 @@ function catchupLine({item,numbers}) {
   addSeasonLink(actions,row);
   return line;
 }
-function agendaLine({row,plan,records},now = new Date()) {
-  const {line,text,actions} = queueLine(row,plan ? plan.time : "全天");
-  const description = plan ? `每${weekday(now)} · 手动排期` :
+function agendaLine({row,plan,time,movedFrom,records},now = new Date()) {
+  const {line,text,actions} = queueLine(row,plan ? time : "全天");
+  const description = movedFrom ? `本次改期 · 原定 ${movedFrom} ${plan.time}` : plan ? `每${weekday(now)} · 手动排期` :
     "Bangumi 放送参考 · "+records.map(episodeText).join("、");
   text.append(node("small",description));
   actions.append(actionButton(plan ? "编辑排期" : "设置排期",() => openPlan(row)));
+  if (plan) actions.append(actionButton("调整本次",() => openOccurrence(row,plan,movedFrom || dateKey(now))));
   addSeasonLink(actions,row);
   return line;
 }

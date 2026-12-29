@@ -57,8 +57,8 @@
         action:"去选集",href:"#queue/catchup"});
     }
     if (agenda.length) {
-      const {row,plan} = agenda[0];
-      options.push({row,label:"今日排期",detail:plan ? `预计 ${plan.time} · 手动排期` : "全天 · 原始放送参考",
+      const {row,plan,time,movedFrom} = agenda[0];
+      options.push({row,label:"今日排期",detail:plan ? `预计 ${time || plan.time} · ${movedFrom ? "本次改期" : "手动排期"}` : "全天 · 原始放送参考",
         action:"查排期",href:"#queue/agenda"});
     }
     return options;

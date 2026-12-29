@@ -4,6 +4,7 @@
   const format = "spoilerlock-watchlist-v1";
   const extendedFormat = "spoilerlock-watchlist-v2";
   const bundleFormat = "spoilerlock-watchlist-v3";
+  const calendarFormat = "spoilerlock-watchlist-v4";
   const maxEpisode = 9999;
   const maxBytes = 2_000_000;
   const maxBundleBytes = 4_000_000;
@@ -209,6 +210,7 @@
   const referenceKeys = new Set(["status","episode","total"]);
   const referenceLabels = {watching:"在看",pending:"待看",done:"已看完",hold:"搁置",dropped:"弃番"};
   const planAllowedKeys = new Set(["days", "time", "notify", "lead", "since", "sent"]);
+  const calendarPlanKeys = new Set([...planAllowedKeys,"start","end","exceptions"]);
   const updateAllowedKeys = new Set(["confirmed", "skipped", "added", "baseline"]);
   const baselineAllowedKeys = new Set(["day", "ep", "sort", "eid"]);
   const validDayKey = s => {
@@ -347,15 +349,20 @@
     const rowMap = new Map(rows.map(r => [r.key, r]));
     const keys = new Set(rowMap.keys());
     const catalog = catalogHelper();
+    const planner = plannerHelper();
     const cleanPlans = {};
+    let hasCalendar = false;
     if (plainObject(state?.plans)) {
       for (const [k, p] of Object.entries(state.plans)) {
         if (!keys.has(k) || !plainObject(p)) continue;
-        if (!Array.isArray(p.days) || !p.days.length || p.days.length > 7 ||
-            new Set(p.days).size !== p.days.length || !p.days.every(d => integer(d, 0, 6)) ||
-            typeof p.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ||
-            ![0, 10, 30].includes(p.lead)) continue;
-        cleanPlans[k] = {days: [...p.days], time: p.time, notify: false, lead: p.lead};
+        if (![0, 10, 30].includes(p.lead)) continue;
+        try {
+          const rule = planner.schedule(p);
+          if (rule.start || rule.end || rule.exceptions) hasCalendar = true;
+          cleanPlans[k] = {...rule,notify:false,lead:p.lead};
+        } catch {
+          // Skip damaged schedules as a whole. Never lose just their bounds or cancellations.
+        }
       }
     }
     const cleanSources = {};
@@ -422,7 +429,7 @@
       return backup(rows);
     }
     const out = {
-      format: bundleFormat,
+      format: hasCalendar ? calendarFormat : bundleFormat,
       rows,
       plans: cleanPlans,
       sources: cleanSources,
@@ -452,7 +459,7 @@
         notes: {},
       };
     }
-    check(data.format === bundleFormat, "请选择追番中心导出的 JSON");
+    check([bundleFormat,calendarFormat].includes(data.format), "请选择追番中心导出的 JSON");
     allowedKeys(data, bundleKeys, "请选择追番中心导出的 JSON");
     const rows = validate(data.rows).map(row => ({...row, active: false}));
     const rowMap = new Map(rows.map(r => [r.key, r]));
@@ -464,12 +471,12 @@
       check(plainObject(data.plans));
       for (const [k, p] of Object.entries(data.plans)) {
         check(rowMap.has(k));
-        allowedKeys(p, planAllowedKeys);
+        allowedKeys(p, data.format === calendarFormat ? calendarPlanKeys : planAllowedKeys);
         check(typeof p.notify === "boolean");
         if (planner?.plan) {
           cleanPlans[k] = planner.plan({...p, notify: false}, safeNow);
         } else {
-          check(Array.isArray(p.days) && p.days.length && p.days.length <= 7 &&
+          check(data.format !== calendarFormat && Array.isArray(p.days) && p.days.length && p.days.length <= 7 &&
             new Set(p.days).size === p.days.length && p.days.every(d => integer(d, 0, 6)) &&
             typeof p.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) &&
             [0, 10, 30].includes(p.lead));
@@ -548,7 +555,7 @@
     const parsedNotes = cleanNotes(data.notes, new Set(rowMap.keys()));
 
     return {
-      format: bundleFormat,
+      format: data.format,
       rows,
       plans: cleanPlans,
       sources: cleanSources,
@@ -668,7 +675,7 @@
     return Math.round(Math.min(wall, played));
   }
   const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,dossierCursor,dossierProgress,clock,link,update,editPatch,
-    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,validate,format,bundleFormat,
+    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

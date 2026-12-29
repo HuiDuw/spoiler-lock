@@ -1,0 +1,94 @@
+#notice:has(.pendingTools,.calendarTools) {
+  position:sticky;top:8px;z-index:3;display:flex;justify-content:space-between;align-items:center;
+  gap:6px 12px;flex-wrap:wrap;padding:10px 14px;border:1px solid #b7d7c9;border-radius:12px;
+  background:#eefaf2;box-shadow:0 6px 20px #1737320d;font-size:14px
+}
+#notice :is(.pendingTools,.calendarTools) {flex-shrink:0;gap:6px;margin-left:auto}
+#notice :is(.pendingTools,.calendarTools) button {margin:0}
+.pendingTools button:nth-child(2) {background:var(--teal);border-color:var(--teal);color:white}
+:is(.pendingTools,.calendarTools) button:last-child {padding-inline:6px;background:transparent;border-color:transparent}
+.scheduleChange {margin:8px 0;flex-wrap:wrap;gap:4px 12px;font-size:14px}
+.scheduleChange button,.scheduleChange a {font-size:13px;color:var(--teal)}
+.scheduleChange button {padding:5px 10px;background:#edf8f2;border-color:#b2d3c7}
+#nextSlot {
+  display:flex;align-items:center;margin-top:18px;width:100%;gap:8px 16px;padding:14px 18px;
+  color:var(--teal);background:#e1f3e9;border-color:#cde3da;font-size:14px;flex-wrap:wrap;text-align:left;border-radius:13px
+}
+#nextSlot:hover {border-color:var(--teal)}
+#nextSlot strong {font-size:16px;color:var(--ink);flex:1 1 160px;overflow-wrap:anywhere}
+#nextSlotTime {font-variant-numeric:tabular-nums;font-weight:600}
+#nextSlot .jump {margin-left:auto}
+.weekHeader {flex-wrap:wrap}
+.weekHeader .controls {flex-wrap:wrap}
+#jumpDate {
+  font-size:13px;color:white;color-scheme:dark;min-width:0;padding:6px;
+  border:1px solid #ffffff45;background:transparent;border-radius:8px;cursor:pointer
+}
+#days button:hover {border-color:#b1d8c9}
+#agenda .shifted,#weekChanges .shifted {color:#935120}
+#agenda section a {margin-left:8px}
+.slotTools {gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.slotTools button {color:var(--teal)}
+.slotTools button+button {border-color:#b2d3c7;background:#edf8f2}
+.slotTools button:hover {border-color:var(--teal)}
+#weekChanges,#planList {margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:14px 20px;background:white}
+#weekChanges {background:#fcf5ed;border-color:#f0dfcf}
+#weekChanges h3 {margin:0 0 6px;color:#71401c;font-size:15px}
+#planList summary,#planExceptions summary {cursor:pointer;font-weight:600;color:var(--teal)}
+.planLine {padding:9px 0;font-size:14px;overflow-wrap:anywhere}
+.planLine+.planLine {border-top:1px solid var(--line)}
+.planLine:last-child {padding-bottom:0}
+.planLine button {padding:5px 10px;font-size:13px;flex-shrink:0}
+.planLine small {font-size:13px}
+#schedule,#occurrence {width:min(500px,94vw);overflow-wrap:anywhere}
+#work {min-width:0;width:100%;text-overflow:ellipsis}
+#schedule fieldset,#occurrence fieldset {border:0;padding:0;margin:8px 0;min-width:0}
+#schedule legend,#occurrence legend {padding:0;font-size:14px}
+#weekdays [aria-pressed=true] {background:var(--teal);color:white}
+.planRange {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.planRange label {margin:0 0 6px}
+.planRange input,#schedule #time {
+  min-width:0;width:100%;border:1px solid #c8d9d1;border-radius:9px;background:white;color:var(--ink);
+  padding:7px 9px;font-variant-numeric:tabular-nums
+}
+#planExceptions {padding:9px 12px;margin:8px 0;font-size:13px}
+#planChanges {max-height:145px;overflow:auto}
+#planChanges .planLine {font-size:13px}
+#planChanges .removed {text-decoration:line-through;color:var(--muted)}
+#schedule .check,#occurrence .check {align-items:center;cursor:pointer}
+#schedule input[type=checkbox],#occurrence input[type=radio] {margin:0;width:16px;height:16px}
+.slotPreview {
+  border-radius:10px;background:#e9f6ef;color:var(--teal);font-size:14px;line-height:1.65;
+  padding:10px 12px;margin:14px 0;font-variant-numeric:tabular-nums
+}
+.slotPreview small {font-size:13px;color:var(--teal)}
+#planError,#occurrenceError {color:#a62f42;font-size:14px;margin:12px 0}
+#occurrenceWork {font-size:17px;margin:14px 0 2px}
+#occurrenceOrigin {font-size:14px;margin-bottom:20px;color:var(--muted)}
+.shiftKinds {display:flex;flex-wrap:wrap;gap:12px}
+.shiftKinds label {flex:1;justify-content:center;border:1px solid var(--line);border-radius:9px;padding:9px 4px}
+.shiftKinds label:has(:checked) {background:var(--mint);border-color:var(--teal);color:var(--teal);font-weight:600}
+#saveOccurrence {margin-left:auto}
+@media(max-width:660px) {
+  .weekHeader .controls {width:100%}
+  #jumpDate {flex:1}
+  #nextSlot {padding:12px 14px;font-size:13px;gap:4px 12px}
+  #nextSlot strong {flex-basis:65%;font-size:15px}
+  #nextSlotTime {font-size:13px}
+  .slot {grid-template-columns:74px minmax(0,1fr);gap:8px 12px}
+  .slotTools {grid-column:1/-1;justify-self:end}
+  .planLine {flex-wrap:wrap}
+  .planLine .slotTools {margin-left:auto}
+  #weekChanges,#planList {padding:12px 14px}
+}
+@media(max-width:390px) {
+  .planRange {grid-template-columns:1fr;gap:4px}
+  .planRange label {grid-template-columns:minmax(0,1fr) 140px;align-items:center;font-size:12px}
+  .planRange input {font-size:14px;padding:5px 6px}
+  #nextSlot strong {flex-basis:100%}
+  #nextSlot .jump {font-size:12px}
+  .shiftKinds {gap:6px}
+  #schedule button,#occurrence button {font-size:13px;padding-inline:8px}
+  #weekdays button {padding-inline:0}
+  #jumpDate {padding-inline:3px;font-size:12px}
+}

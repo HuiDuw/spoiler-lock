@@ -57,18 +57,28 @@ async function reconcileWatch(revoked = false) {
     console.warn("追番日历闹钟同步失败",err);
   }
   if (due.length) {
-    const first = due[0];
-    const message = due.slice(0,3).map(e => e.plan.time + " 《" + e.row.title + "》").join(" · ");
-    try {
-      await chrome.notifications.create(noticePrefix + first.due, {
-        type:"basic",iconUrl:chrome.runtime.getURL("mark.png"),
-        title:"追番日历 · " + due.length + " 部作品预计更新",
-        message:message + (due.length > 3 ? " 等" : "") + "，点击查看排期。"
-      });
-      if (watchNoticeFailed) patch.watchNoticeFailed = false;
-    } catch {
-      patch.watchNoticeFailed = true;
+    // A late wakeup and an advance reminder can straddle midnight (or Sunday/Monday).
+    // Keep one destination per group so every title in the notice is on the linked date.
+    const byDate = new Map();
+    for (const event of due) {
+      const key = WatchPlanner.dateKey(event.date);
+      if (!byDate.has(key)) byDate.set(key,[]);
+      byDate.get(key).push(event);
     }
+    let failed = false;
+    for (const [date,group] of byDate) {
+      const message = group.slice(0,3).map(e => (e.changed ? "改期 " : "") +
+        (date === WatchPlanner.dateKey(today) ? "" : date.slice(5)+" ") +
+        e.time + " 《" + e.row.title + "》").join(" · ");
+      try {
+        await chrome.notifications.create(noticePrefix + group[0].due + "/" + date, {
+          type:"basic",iconUrl:chrome.runtime.getURL("mark.png"),
+          title:"追番日历 · " + group.length + " 部作品预计更新",
+          message:message + (group.length > 3 ? " 等" : "") + "，点击查看排期。"
+        });
+      } catch { failed = true; }
+    }
+    if (failed !== watchNoticeFailed) patch.watchNoticeFailed = failed;
     // Consume failed attempts too, so a blocked system notification never becomes a retry storm.
     for (const e of due) e.plan.sent = Math.max(e.plan.sent || 0, e.at);
     patch.watchPlans = watchPlans;
@@ -78,7 +88,11 @@ async function reconcileWatch(revoked = false) {
 
 function openCalendar(id) {
   if (typeof id !== "string") return;
-  if (id.startsWith(noticePrefix)) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#calendar")});
+  if (id.startsWith(noticePrefix)) {
+    const date = id.split("/")[1];
+    const suffix = WatchPlanner.validDay(date) ? "/"+date : "";
+    chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#calendar"+suffix)});
+  }
   if (id.startsWith("watch-changes-")) chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#updates")});
 }
 function bindNotices() {
@@ -414,8 +428,17 @@ async function saveWatchList(sender, action) {
       if (type === "clearTime") patch.watchActivity = {};
     } else if (type === "plan") {
       if (!row) throw Error("作品已移除，请重新选择");
-      if (JSON.stringify(action.before ?? null) !== JSON.stringify(watchPlans[key] ?? null))
+      if (!ShelfTransfer.equal(action.before ?? null,watchPlans[key] ?? null))
         throw Error("排期已变化，请重新打开后核对");
+      if (action.proposal != null) {
+        // Refresh, acknowledgement or rebinding in another tab can invalidate an open dialog.
+        const extra = await chrome.storage.local.get({watchSources:{},watchUpdates:{},watchStatuses:{}});
+        const today = WatchPlanner.dateKey(now);
+        const [item] = WatchUpdates.summary([row],extra.watchSources,extra.watchUpdates,today,extra.watchStatuses).items;
+        if (!item.changes.some(change => ShelfTransfer.equal(action.proposal,
+          WatchUpdates.proposal(item.source,item.state,watchPlans[key],change,today))))
+          throw Error("放送资料或追番状态已变化，请关闭后重新核对。");
+      }
       if (action.plan === null) delete watchPlans[key];
       else {
         const p = WatchPlanner.plan(action.plan,now.getTime(),watchPlans[key]);

@@ -7,6 +7,11 @@ const pendingKey = item => "bgm:"+item.id;
 const subtitle = item => [item.original !== item.title && item.original,item.start?.slice(0,4),
   item.eps && item.eps+" 集","Bangumi #"+item.id].filter(Boolean).join(" · ");
 const lookupIndex = id => index.find(entry => entry.item.id === id)?.item;
+function scheduleHint(item,today) {
+  if (!item) return null;
+  const entry = index.find(e => e.item.id === item.id);
+  return AnimeCatalog.suggestion(item,today,entry?.premiere);
+}
 const catalogReady = fetch("assets/anime_index.json").then(res => res.json()).then(data => {
   index = Array.isArray(data?.items) ? AnimeCatalog.index(data.items) : [];
   return data.sha256;
@@ -99,9 +104,10 @@ function chooseSubject(item) {
   $("selectedItem").hidden = false;
   $("subjectTitle").textContent = item.title;
   $("subjectInfo").textContent = subtitle(item)+(item.checked ? " · 更新于 "+item.checked : "");
-  const hint = AnimeCatalog.suggestion(item,dateKey(new Date()));
+  const hint = scheduleHint(item,dateKey(new Date()));
   $("suggested").textContent = hint?.next ? "原始放送 · "+hint.next.day+" · "+episodeText(hint.next)+"，日期仅供参考。" :
-    hint ? "原始周播参考 · "+weekday(hint.date)+" "+hint.time+"（本机时间），可在排期中调整。" :
+    hint?.startOnly ? "开播参考 · "+dateKey(hint.date)+"，请核对更新日和平台时间。" :
+    hint ? "原始周播参考 · "+dateKey(hint.date)+" "+weekday(hint.date)+" "+hint.time+"（本机时间），可在排期中调整。" :
     "暂无可用的后续放送日期，可自行设置每周排期。";
   const hasMedia = Number.isInteger(item.media) && item.media > 0 && item.media < 1e9;
   $("media").hidden = !hasMedia;
@@ -202,7 +208,7 @@ $("applySubject").onclick = async () => {
     catalog.close();
     $("search").value = "";
     $("tabs").firstElementChild.click();
-    if (key === pendingKey(source) && !hadTarget) offerPending(source.title);
+    if (key === pendingKey(source) && !hadTarget) offerPending(source);
     else if (key !== pendingKey(source)) {
       notify("已关联《"+source.title+"》的本机播放记录。");
       if (!statuses[key] && $("assistantView").hidden)

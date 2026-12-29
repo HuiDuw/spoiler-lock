@@ -256,7 +256,7 @@ globalThis.drawSeason = (() => {
       add.disabled = true;
       try {
         const result = await commit({type:"batchAdd",items:[{source:item}]});
-        if (result.added) offerPending(item.title);
+        if (result.added) offerPending(item);
         else notify("片单已满或这部作品已加入，请核对片单。");
       } catch (err) { notify(err.message); }
       finally { busy = false; add.disabled = saved; }

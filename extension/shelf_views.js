@@ -2,7 +2,7 @@
 
 const {day,weekday,dateKey} = WatchPlanner;
 const md = date => (date.getMonth()+1) + "/" + date.getDate();
-let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, notes = {}, hubPacks = {}, customPacks = {}, localRegistryPacks = [], offset = 0, selected = null, period = 7, original;
+let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywords = {global:[],works:{}}, notes = {}, hubPacks = {}, customPacks = {}, localRegistryPacks = [], period = 7;
 let currentDay = dateKey(new Date());
 let seasonPreferences = WatchSeasons.preferences();
 
@@ -36,123 +36,6 @@ function episodeText(record) {
   if (record.ep && record.sort && record.ep !== record.sort) return "季内第 "+record.ep+" 集 / 累计第 "+record.sort+" 集";
   return "第 "+(record.ep || record.sort)+" 集";
 }
-function drawWeek() {
-  const now = new Date();
-  const start = day(now,7*offset - (now.getDay()+6)%7);
-  const activeRows = rows.filter(r => !statuses[r.key]);
-  const events = WatchPlanner.calendar(activeRows,plans,sources,start,7);
-  $("addPlan").disabled = !rows.length;
-  if ($("exportIcs")) {
-    const hasScheduled = activeRows.some(r => Array.isArray(plans[r.key]?.days) && plans[r.key].days.length > 0 && !stats(r).finished);
-    $("exportIcs").disabled = !hasScheduled;
-  }
-  $("dates").textContent = start.getFullYear()+" 年　"+md(start)+" – "+md(day(start,6));
-  $("days").replaceChildren();
-  for (let i = 0; i < 7; i++) {
-    const date = day(start,i), key = dateKey(date);
-    const n = new Set(events.filter(e => dateKey(e.date) === key).map(e => e.row.key)).size;
-    const cell = node("button");
-    const today = key === dateKey(now);
-    if (today) cell.className = "today";
-    cell.setAttribute("aria-pressed",String(selected === key));
-    cell.append(node("span",today ? "今天" : weekday(date)),node("b",String(date.getDate())),
-      node("small",n ? n+" 部" : "—",n ? "scheduled" : ""));
-    cell.onclick = () => { selected = selected === key ? null : key; drawWeek(); };
-    $("days").append(cell);
-  }
-  const visible = events.filter(e => !selected || selected === dateKey(e.date));
-  $("allDays").hidden = !selected;
-  $("agendaTitle").textContent = (selected ? "当日" : "全周")+"排期 · "+visible.length+" 次";
-  $("agenda").replaceChildren();
-  for (const {date,at,row,plan,record} of visible) {
-    const line = node("div","","slot");
-    const stamp = node("div");
-    stamp.append(node("small",weekday(date)+" · "+md(date)),node("b",record ? "全天" : plan.time));
-    const text = node("div");
-    const status = at <= now ? "已到排期" : "预计更新";
-    const description = record ? "Bangumi 放送参考 · "+episodeText(record)+" · 不提醒" :
-      status+" · "+(!plan.notify ? "仅日历" : plan.lead ? "提前 "+plan.lead+" 分钟提醒" : "准时提醒");
-    text.append(node("strong",row.title),node("small",description));
-    const edit = node("button",record ? "排期" : "编辑");
-    edit.onclick = () => openPlan(row);
-    line.append(stamp,text,edit);
-    $("agenda").append(line);
-  }
-  if (!visible.length) $("agenda").append(node("section",!rows.length ? "先在播放页加入追番，再来安排更新时间。" :
-    selected ? "这天没有排期，可以选择其他日期。" : "暂无排期。点击「设置排期」为在看的作品选择每周更新日。"));
-}
-for (const [id,n] of [["prev",-1],["today",0],["next",1],["allDays",null]]) {
-  $(id).onclick = () => { if (n !== null) offset = n ? offset+n : 0; selected = null; drawWeek(); };
-}
-
-function loadPlan() {
-  original = plans[$("work").value] || null;
-  const date = selected ? new Date(selected+"T12:00") : new Date();
-  const hint = AnimeCatalog.suggestion(sources[$("work").value],dateKey(new Date()));
-  $("planHint").hidden = !!original || !hint;
-  $("planHint").textContent = hint?.next ? "下一次原始放送 "+hint.next.day+"，已选星期。请自行确认每周时间。" :
-    "已按原始放送周期预填本机时间，请核对平台时间。";
-  const p = original || {days:[(hint?.date || date).getDay()],time:hint ? hint.time : "20:00",notify:false,lead:0};
-  $("weekdays").replaceChildren();
-  for (const d of [1,2,3,4,5,6,0]) {
-    const button = node("button","日一二三四五六"[d]);
-    button.type = "button";
-    button.value = d;
-    button.setAttribute("aria-pressed",String(p.days.includes(d)));
-    button.onclick = () => button.setAttribute("aria-pressed",String(button.getAttribute("aria-pressed") !== "true"));
-    $("weekdays").append(button);
-  }
-  $("time").value = p.time;
-  $("remind").checked = p.notify;
-  $("lead").value = p.lead;
-  $("leadBox").hidden = !p.notify;
-  $("deletePlan").hidden = !original;
-  $("planError").textContent = "";
-}
-function openPlan(row) {
-  const statusNote = r => statuses[r.key] === "hold"
-    ? "（已搁置，排期暂停）"
-    : statuses[r.key] === "dropped"
-      ? "（已弃番，排期暂停）"
-      : stats(r).finished
-        ? "（已看完，排期暂停）"
-        : "";
-  $("work").replaceChildren(...rows.map(r => new Option(r.title + statusNote(r), r.key)));
-  $("work").value = row.key;
-  loadPlan();
-  $("schedule").showModal();
-}
-$("work").onchange = loadPlan;
-$("remind").onchange = () => { $("leadBox").hidden = !$("remind").checked; };
-$("addPlan").onclick = () => {
-  if (!rows.length) return;
-  openPlan(rows.find(r => !plans[r.key] && !stats(r).finished && !statuses[r.key]) || rows.find(r => !statuses[r.key]) || rows[0]);
-};
-$("cancelPlan").onclick = () => $("schedule").close();
-async function submitPlan(remove) {
-  const key = $("work").value, before = original;
-  const days = [...$("weekdays").querySelectorAll('[aria-pressed="true"]')].map(b => Number(b.value));
-  const plan = remove ? null : {days,time:$("time").value,notify:$("remind").checked,lead:Number($("lead").value)};
-  if (plan && !days.length) return $("planError").textContent = "请至少选择一天。";
-  $("savePlan").disabled = $("deletePlan").disabled = $("work").disabled = true;
-  try {
-    let denied = false;
-    if (plan?.notify) {
-      const granted = await chrome.permissions.request({permissions:["notifications"]}).catch(() => false);
-      if (!granted) { plan.notify = false; denied = true; }
-    }
-    await commit({type:"plan",key,before,plan});
-    $("schedule").close();
-    selected = null;
-    display();
-    notify(denied ? "未取得通知权限，已保存排期，仅在日历显示。" :
-      remove ? "已删除排期并停止提醒。" : "排期已保存到本机。");
-  } catch (err) { $("planError").textContent = err.message; }
-  finally { $("savePlan").disabled = $("deletePlan").disabled = $("work").disabled = false; }
-}
-$("planForm").onsubmit = event => { event.preventDefault(); submitPlan(false); };
-$("deletePlan").onclick = () => { if (confirm("删除这部作品的每周排期并停止提醒？")) submitPlan(true); };
-
 function duration(ms) {
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "0 分钟";
   const minutes = Math.floor(ms/60000);
@@ -232,28 +115,6 @@ $("clearTime").onclick = async () => {
   try { await commit({type:"clearTime"}); notify("已清空观看时长。"); }
   catch (err) { notify(err.message); }
 };
-if ($("exportIcs")) {
-  $("exportIcs").onclick = () => {
-    try {
-      const ics = WatchPlanner.exportIcs(rows, plans, statuses, new Date());
-      if (!/BEGIN:VEVENT/.test(ics)) {
-        notify("当前没有可导出的有效追番排期。");
-        return;
-      }
-      const blob = new Blob([ics], {type:"text/calendar;charset=utf-8"});
-      const a = node("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "spoilerlock-calendar.ics";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      notify("已导出标准 .ics 追番日历，可导入苹果/Google/Outlook 日历。");
-    } catch (err) {
-      notify("导出追番日历失败：" + (err?.message || "未知错误"));
-    }
-  };
-}
 if ($("exportCard")) {
   let cardExporting = false;
   $("exportCard").onclick = () => {
@@ -315,7 +176,7 @@ function load(data) {
     if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
     if ("watchUpdates" in data) updates = data.watchUpdates;
     if ("watchSources" in data) sources = data.watchSources;
-    if ("watchPlans" in data) plans = data.watchPlans;
+    if ("watchPlans" in data) plans = data.watchPlans || {};
     if ("watchActivity" in data) activity = data.watchActivity;
     if ("watchStatuses" in data) statuses = data.watchStatuses;
     if ("customKeywords" in data) keywords = data.customKeywords || {global:[],works:{}};
@@ -345,7 +206,7 @@ chrome.storage.onChanged.addListener((changes,area) => {
 chrome.storage.local.get(initial).then(load);
 function refreshDate() {
   const today = dateKey(new Date());
-  if (today !== currentDay) { currentDay = today; selected = null; display(); }
+  if (today !== currentDay) { currentDay = today; display(); }
   else if (!$("calendarView").hidden) drawWeek();
 }
 window.addEventListener("focus",refreshDate);

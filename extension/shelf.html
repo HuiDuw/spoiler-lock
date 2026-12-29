@@ -6,6 +6,7 @@
 <title>我的追番 · SpoilerLock</title>
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="shelf.css">
+<link rel="stylesheet" href="calendar.css">
 <link rel="stylesheet" href="seasons.css">
 <link rel="stylesheet" href="transfer.css">
 <link rel="stylesheet" href="assistant.css">
@@ -23,6 +24,7 @@
 <script defer src="shelf_page.js"></script>
 <script defer src="updates_page.js"></script>
 <script defer src="queue_page.js"></script>
+<script defer src="calendar_page.js"></script>
 <script defer src="shelf_views.js"></script>
 <script defer src="catalog_page.js"></script>
 <script defer src="seasons_page.js"></script>
@@ -301,17 +303,29 @@
       <button id="exportIcs" disabled>导出日历 .ics</button>
       <button class="cta" id="addPlan">＋ 设置排期</button>
     </div></div>
-    <p class="fine">手动排期按本机时间每周重复，优先于 Bangumi 全天参考日期。实际上线时间以播放平台为准。</p>
+    <button type="button" id="nextSlot" hidden>
+      <span>下次手动排期</span><strong id="nextSlotTitle"></strong>
+      <span id="nextSlotTime"></span><span class="jump">查看当天 →</span>
+    </button>
     <section class="week">
-      <div class="row"><h2 id="dates"></h2><div class="row controls">
+      <div class="row weekHeader"><h2 id="dates"></h2><div class="row controls">
+        <input type="date" id="jumpDate" aria-label="跳转到日期" min="1900-01-01" max="2099-12-31">
         <button id="prev" aria-label="上一周">‹</button><button id="today">本周</button><button id="next" aria-label="下一周">›</button>
       </div></div>
       <div id="days"></div>
     </section>
     <p id="delivery" role="status" aria-live="polite" hidden>上次桌面提醒发送失败，请检查浏览器与系统通知设置。</p>
-    <div class="row list-head"><h2 id="agendaTitle"></h2><button id="allDays">显示整周</button></div>
+    <div class="row list-head"><h2 id="agendaTitle" tabindex="-1" aria-live="polite"></h2><button id="allDays">显示整周</button></div>
     <div id="agenda"></div>
-    <p class="fine">点击日期筛选排期。可在「我的追番」中调整或删除每部作品的排期，暂停进度记录不影响提醒。</p>
+    <div id="weekChanges" hidden>
+      <h3>原排期调整</h3>
+      <div id="changedSlots"></div>
+    </div>
+    <details id="planList" hidden>
+      <summary id="planSummary"></summary>
+      <div id="planRows"></div>
+    </details>
+    <p class="fine">手动排期按本机时间显示，优先于 Bangumi 全天参考。可单独调整某一次，也可修改每周排期。实际上线时间以播放平台为准。</p>
   </div>
   <div id="statsView" hidden>
     <div class="row page-title"><h1>观看统计</h1><div class="row controls">
@@ -380,11 +394,36 @@
     <p class="suggestion" id="planHint" hidden></p>
     <fieldset><legend>每周更新日（可多选）</legend><div id="weekdays"></div></fieldset>
     <label>预计更新时间（本机时间）<input type="time" id="time" required></label>
+    <div class="planRange">
+      <label>开始日期（选填）<input id="planStart" type="date" min="1900-01-01" max="2099-12-31"></label>
+      <label>结束日期（选填）<input id="planEnd" type="date" min="1900-01-01" max="2099-12-31"></label>
+    </div>
+    <details id="planExceptions" hidden><summary></summary><div id="planChanges"></div></details>
     <label class="check"><input type="checkbox" id="remind"> 开启桌面提醒</label>
     <label id="leadBox">提醒时间<select id="lead"><option value="0">准时</option><option value="10">提前 10 分钟</option><option value="30">提前 30 分钟</option></select></label>
-    <small>开启后会申请通知权限，提醒会显示作品名。浏览器未运行或设备休眠可能导致延迟。</small>
+    <small>仅开启提醒才会申请通知权限。通知含作品名，设备休眠时可能延迟。</small>
+    <div id="planPreview" class="slotPreview" role="status"></div>
     <p id="planError" role="alert"></p>
     <div class="row"><button type="button" id="deletePlan">删除排期</button><button class="cta" id="savePlan">保存排期</button></div>
+  </form>
+</dialog>
+<dialog id="occurrence" aria-labelledby="occurrenceTitle">
+  <form id="occurrenceForm">
+    <div class="row"><h2 id="occurrenceTitle">调整本次排期</h2><button type="button" id="closeOccurrence" aria-label="关闭">×</button></div>
+    <h3 id="occurrenceWork"></h3>
+    <p id="occurrenceOrigin"></p>
+    <fieldset class="shiftKinds"><legend>仅调整这一次</legend>
+      <label class="check"><input type="radio" name="kind" id="moveOnce" value="move" checked> 临时改期</label>
+      <label class="check"><input type="radio" name="kind" id="skipOnce" value="skip"> 本次停播</label>
+    </fieldset>
+    <div id="moveFields" class="planRange">
+      <label>改到哪天<input id="moveDate" type="date" min="1900-01-01" max="2099-12-31" required></label>
+      <label>本机时间<input id="moveTime" type="time" required></label>
+    </div>
+    <div id="occurrencePreview" class="slotPreview" role="status"></div>
+    <small>其余排期照常。播放进度、已看集数和剧情解锁范围保持不变。</small>
+    <p id="occurrenceError" role="alert"></p>
+    <div class="row"><button type="button" id="restoreOccurrence">恢复原排期</button><button class="cta" id="saveOccurrence">保存改期</button></div>
   </form>
 </dialog>
 <dialog id="editor" aria-labelledby="editHeading">

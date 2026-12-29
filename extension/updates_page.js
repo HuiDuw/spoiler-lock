@@ -104,13 +104,27 @@ function updateCard(item) {
       const details = node("details");
       details.open = changes.length <= 3;
       details.append(node("summary","排期变动 "+changes.length+" 条"));
-      for (const change of changes) details.append(node("p",change.kind+" · "+episodeText(change)+" · "+
-        [change.from,change.day].filter(Boolean).join(" → ")));
+      const plan = plans[row.key], today = dateKey(new Date());
+      for (const change of changes) {
+        const line = node("div",null,"row scheduleChange");
+        line.append(node("span",change.kind+" · "+episodeText(change)+" · "+
+          [change.from,change.day].filter(Boolean).join(" → ")));
+        const proposal = WatchUpdates.proposal(source,state,plan,change,today);
+        if (proposal) line.append(actionButton("核对改期",() =>
+          openOccurrence(row,plan,proposal.from,proposal),refreshing.has(row.key)));
+        else if (plan) {
+          const a = node("a","查看日历");
+          a.href = "#calendar/"+(change.day || change.from);
+          line.append(a);
+        }
+        details.append(line);
+      }
       box.append(details);
     }
     for (const [date,count] of batches.slice(0,3)) box.append(node("p",date+" 预计连更 "+count+" 集"));
     if (gap) box.append(node("p","近期周播间隔超过一周，可能停更或资料不全，请核对。","syncError"));
-    if (plans[row.key] && (changes.length || gap)) box.append(node("small","已保留手动排期和提醒，请在日历中核对。"));
+    if (plans[row.key] && (changes.length || gap))
+      box.append(node("small","放送资料不会自动修改手动排期。标为已读只会清除变动提示。"));
   }
   const actions = node("div","","row updateActions");
   const busy = refreshing.has(row.key);

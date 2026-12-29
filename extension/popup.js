@@ -120,11 +120,16 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
     report.added && "新增 "+report.added+" 集", report.unseen && "未看完 "+report.unseen+" 集",
     report.pending && "待看 "+report.pending+" 部", report.changes && "排期变动 "+report.changes
   ].filter(Boolean).join(" · ") || "查看追番更新 ↗";
-  const next = WatchPlanner.events(activeRows,plans,now,8).find(e => e.at >= now.getTime());
+  const [next] = WatchPlanner.upcoming(activeRows,plans,now);
   const hint = el("nextPlan");
   hint.hidden = !rows.length;
-  hint.textContent = next ? "预计 " + WatchPlanner.weekday(next.date) + " " + next.plan.time + " · " + next.row.title :
+  const when = next && WatchPlanner.dateKey(next.date);
+  hint.href = "shelf.html#calendar" + (when ? "/"+when : "");
+  hint.textContent = next ? (next.changed ? "改期 " : "预计 ") +
+    (when === WatchPlanner.dateKey(now) ? "今天" : when.slice(5).replace("-","/")+" "+WatchPlanner.weekday(next.date)) +
+    " " + next.time + " · " + next.row.title :
     "设置追番日历和更新提醒 ↗";
+  hint.title = hint.textContent;
   const first = resume[0];
   el("shelfCount").textContent = rows.length ? rows.length + " 部 · 本机" : "仅在本机";
   el("pickFirst").hidden = !!rows.length;
