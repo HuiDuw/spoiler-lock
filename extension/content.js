@@ -11,6 +11,10 @@
   let total = 0, incomplete = 0;
   let trial = null;
   let watchList = [];
+  let watchUpdates = {};
+  let gapMemo = null;
+  let trustedGap = 0;
+  let lastBoundary = "";
   let watchMeter = false;
   let viewing = null;
   const session = crypto.randomUUID();
@@ -164,7 +168,7 @@
   }
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
-    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchMeter","customKeywords"]),
+    chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchUpdates","watchMeter","customKeywords"]),
     fetch(chrome.runtime.getURL("assets/registry.json")).then(r => r.json()),
     fetch(chrome.runtime.getURL("assets/packs_bundle.json"))
       .then(r => r.json()).catch(() => ({})),
@@ -172,6 +176,7 @@
     bundled = builtIn;
     trial = stored.trial;
     watchList = stored.watchList || [];
+    watchUpdates = stored.watchUpdates || {};
     watchMeter = stored.watchMeter;
     customKeywords = stored.customKeywords || { global: [], works: {} };
     storage = {...stored,...storage};
@@ -183,6 +188,14 @@
 
   function send(type, payload) {
     return chrome.runtime.sendMessage({ type, payload }).catch(() => ({ ok: false }));
+  }
+
+  function priorGap(follow,playing) {
+    if (!follow || playing < 2) return null;
+    const skipped = watchUpdates[follow.key]?.skipped;
+    if (gapMemo?.follow !== follow || gapMemo.playing !== playing || gapMemo.skipped !== skipped)
+      gapMemo = {follow,playing,skipped,value:WatchShelf.playbackGap(follow,playing,skipped)};
+    return gapMemo.value;
   }
 
   function context() {
@@ -212,6 +225,9 @@
     const page = [route, pack?.pack_id, playing, info.conflict, work?.key, work?.number, !!staleEvidence].join("|");
     if (lastPage !== page) {
       lastPage = page;
+      lastBoundary = "";
+      trustedGap = 0;
+      gapMemo = null;
       forgetRecent();
       manualEpisode = null;
       selectedPack = "";
@@ -229,14 +245,33 @@
       pageShield?.clearMasks();
     }
     if (selectedPack) pack = packs[selectedPack] || null;
+    const prior = manualEpisode === null ? priorGap(follow,playing) : null;
+    if (trustedGap !== prior?.number) trustedGap = 0;
+    const gap = trustedGap ? null : prior;
     let progressNote = "";
     if (manualEpisode === null) {
       if (staleEvidence) progressNote = "切集后仍显示旧标题，按未看完任何一集保护。请确认作品和集号。";
       else if (info.conflict) progressNote = "检测到多个集号，已暂停按集号解锁。请核对已看完的集数。";
       else if (outOfRange && !selectedPack) progressNote = "当前集数超出知识包范围，已使用通用保护。";
       else if (pack && playing > pack.total_episodes) progressNote = "当前集数超出知识包范围，请手动确认进度。";
+      else if (gap) {
+        const status = {missing:"没有观看记录",unfinished:"还没看完",skipped:"已跳过"}[gap.reason];
+        const limit = gap.number > 1 ? "剧情只解锁到第 "+(gap.number-1)+" 集。" : "剧情保持锁定。";
+        progressNote = "第 "+gap.number+" 集"+status+"。"+(pack ? limit : "按较早进度保护选集和后续弹幕。");
+      } else if (trustedGap) progressNote = "仅本页确认已看过前 "+(playing-1)+" 集，片单进度未改变。";
     }
-    const timed = manualEpisode === null && pack && playing && playing <= pack.total_episodes;
+    const timed = manualEpisode === null && !gap && pack && playing && playing <= pack.total_episodes;
+    const episode = manualEpisode ?? (pack && playing > pack.total_episodes ? 0 :
+      Math.max(0,(gap?.number ?? playing)-1));
+    // A completion/undo in another tab can change the safe prefix mid-page. Ordinary
+    // position writes must not cancel answers, player tracking or in-flight filtering.
+    const boundary = [pack?.pack_id,episode,manualEpisode,gap?.number,trustedGap].join("|");
+    if (lastBoundary && boundary !== lastBoundary) {
+      forgetRecent();
+      clearAnswer();
+      pageShield?.resetCache(true);
+    }
+    lastBoundary = boundary;
     const video = videoElement();
     if (lastVideo && video !== lastVideo) {
       clearAnswer(false);
@@ -250,7 +285,7 @@
     return {
       suggestion: !selectedPack && playing <= suggestion?.episodes ? suggestion : null,
       work, follow, pack, pack_id: pack?.pack_id || "generic", playing, position_ms, progressNote,
-      episode: manualEpisode ?? (pack && playing > pack.total_episodes ? 0 : Math.max(0, playing - 1)),
+      episode, gap, prior,
     };
   }
 
@@ -366,7 +401,7 @@
     const root = $("overlay-root");
     root.dataset.dock = config.dock === "left" ? "left" : "right";
     root.dataset.enabled = String(config.enabled);
-    const label = !config.enabled ? "护盾已关闭" : (ctx.pack ? "进度保护" : "通用保护") + " · 已隐藏 " + count;
+    const label = !config.enabled ? "护盾已关闭" : (ctx.gap ? "跳集保护" : ctx.pack ? "进度保护" : "通用保护") + " · 已隐藏 " + count;
     $("fab-label").textContent = label;
     $("fab-label").hidden = config.compact;
     $("fab").setAttribute("aria-label", label);
@@ -405,7 +440,7 @@
     $("progress").hidden = !ctx.pack;
     if (document.activeElement !== $("episode")) $("episode").value = ctx.episode;
     $("episode").max = ctx.pack?.total_episodes || 999;
-    $("auto").disabled = manualEpisode === null;
+    $("auto").disabled = manualEpisode === null && !trustedGap;
     const hasTimeline = ctx.position_ms != null && (ctx.pack?.facts || []).some(f =>
       f.revealed_at_ep === ctx.playing && f.revealed_at_ms != null);
     $("clock").textContent = hasTimeline ? "本集按播放进度解锁 · " + Math.floor(ctx.position_ms / 1000) + " 秒" : "";
@@ -413,7 +448,8 @@
     $("qa").hidden = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
     if ($("dossier")) $("dossier").disabled = !config.enabled || !ctx.pack || (!ctx.episode && !hasTimeline);
     $("progress-note").hidden = !ctx.progressNote || !config.enabled;
-    $("progress-note").textContent = ctx.progressNote;
+    if ($("progress-note").textContent !== ctx.progressNote) $("progress-note").textContent = ctx.progressNote;
+    showGapActions(ctx);
     $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
       ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "弹幕统计不保存原文。");
   }
@@ -427,6 +463,8 @@
     }
     if (changes.watchList || changes.watchSources || changes.watchStatuses || changes.watchUpdates) {
       if (changes.watchList) watchList = changes.watchList.newValue || [];
+      if (changes.watchUpdates) watchUpdates = changes.watchUpdates.newValue || {};
+      gapMemo = null;
       pendingLookup = null;
       if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;
       refresh();
@@ -516,7 +554,7 @@
     const { pack_id } = ctx;
     // The first pass sees the original segment. Never rebuild a window from worker chunks.
     const riskMode = ctx.pack ? config.riskMode : pageRisk || ctx.follow?.policy || config.riskMode;
-    const genericTimed = !ctx.pack && manualEpisode === null && ctx.playing && config.useContext && riskMode !== "off";
+    const genericTimed = !ctx.pack && !ctx.gap && manualEpisode === null && ctx.playing && config.useContext && riskMode !== "off";
     const position_ms = genericTimed ? 0 : ctx.position_ms;
     const episode = position_ms == null ? ctx.episode : ctx.playing;
     const current = generation;
@@ -678,6 +716,19 @@
     }
   });
 
+  function showGapActions(ctx) {
+    const actions = $("gap-actions");
+    actions.hidden = !config.enabled || !ctx.prior;
+    if (actions.hidden) return;
+    const back = WatchShelf.returnToGap(ctx.follow,ctx.gap,ctx.work);
+    const button = $("gap-back");
+    button.hidden = !back;
+    const label = back ? "回第 "+back.number+" 集 · "+WatchShelf.clock(back.at) : "";
+    if (button.textContent !== label) button.textContent = label;
+    const confirm = trustedGap ? "恢复跳集保护" : "我已看过前 "+(ctx.playing-1)+" 集";
+    if ($("gap-confirm").textContent !== confirm) $("gap-confirm").textContent = confirm;
+  }
+
   function bindWatchList() {
     const note = text => { $("watch-note").textContent = text; };
     let lastWrite = 0;
@@ -703,6 +754,26 @@
       try { return EpisodeNav.nextLink(document,work); } catch { return null; }
     }
     $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
+    $("gap-back").onclick = event => {
+      if (!event.isTrusted || !config.enabled) return;
+      const page = lastPage, ctx = context();
+      const target = WatchShelf.returnToGap(ctx.follow,ctx.gap,ctx.work);
+      if (page !== lastPage || !target) return refresh(ctx);
+      location.assign(target.href);
+    };
+    $("gap-confirm").onclick = event => {
+      if (!event.isTrusted || !config.enabled) return;
+      const page = lastPage, ctx = context();
+      if (page !== lastPage || !ctx.prior) return refresh(ctx);
+      if (trustedGap) trustedGap = 0;
+      else {
+        if (!confirm("确认已看完前 "+(ctx.playing-1)+" 集？\n仅在本页按当前集保护，可能看到之前的剧情。切集或刷新后恢复，不会补写观看记录。")) return;
+        const current = context();
+        if (page !== lastPage || current.gap?.number !== ctx.prior.number) return refresh(current);
+        trustedGap = ctx.prior.number;
+      }
+      refresh();
+    };
     $("link-pending").onclick = async event => {
       if (!event.isTrusted || linking) return;
       await ready;
@@ -825,6 +896,10 @@
         <div id="sl-watch-note" role="status"></div>
         <strong id="sl-mode"></strong>
         <div id="sl-progress-note" role="status" hidden></div>
+        <div id="sl-gap-actions" hidden>
+          <button type="button" id="sl-gap-back" hidden></button>
+          <button type="button" id="sl-gap-confirm"></button>
+        </div>
         <div id="sl-stats">
           <div><b id="sl-checked">0</b>本页处理</div>
           <div><b id="sl-hidden">0</b>已隐藏</div>
@@ -1011,11 +1086,13 @@
       selectedPack = e.target.value;
       forgetRecent();
       manualEpisode = null;
+      trustedGap = 0;
       pageShield?.resetCache();
       clearAnswer();
       refresh();
     };
     $("episode").onchange = e => {
+      if (!e.isTrusted) return refresh();
       const n = e.target.valueAsNumber;
       if (Number.isInteger(n) && n >= 0 && n <= Number(e.target.max)) manualEpisode = n;
       e.target.blur();
@@ -1023,7 +1100,13 @@
       clearAnswer();
       refresh();
     };
-    $("auto").onclick = () => { manualEpisode = null; pageShield?.resetCache(); clearAnswer(); refresh(); };
+    $("auto").onclick = () => {
+      manualEpisode = null;
+      trustedGap = 0;
+      pageShield?.resetCache();
+      clearAnswer();
+      refresh();
+    };
     if ($("dossier")) {
       $("dossier").onclick = event => {
         if (!event.isTrusted) return;
@@ -1036,7 +1119,7 @@
           pack_id: ctx.pack.pack_id,
           ep,
           ms: ctx.position_ms ?? undefined,
-          fullEpisode: manualEpisode !== null && ctx.position_ms == null,
+          fullEpisode: (manualEpisode !== null || !!ctx.gap) && ctx.position_ms == null,
         }).catch(() => {});
       };
     }

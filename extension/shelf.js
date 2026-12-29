@@ -96,6 +96,30 @@
     }
     return {highest, completed, finished:row?.total > 0 && row.total === completed};
   }
+  // The current player's clock cannot unlock a different, unfinished episode.
+  // Use only explicit completions in this edition, even when recording is paused.
+  function playbackGap(row,playing,skipped = []) {
+    if (!row || pending(row) || !integer(playing,2,maxEpisode)) return null;
+    const completed = new Map();
+    const skip = new Set(Array.isArray(skipped) ? skipped : []);
+    if (Array.isArray(row.episodes)) for (const ep of row.episodes) {
+      if (integer(ep?.number,1,playing-1))
+        completed.set(ep.number,ep.done === true && !completed.has(ep.number));
+    }
+    for (let number = 1; number < playing; number++) {
+      if (skip.has(number)) return {number,reason:"skipped"};
+      if (!completed.get(number)) return {number,reason:completed.has(number) ? "unfinished" : "missing"};
+    }
+    return null;
+  }
+  function returnToGap(row,gap,work) {
+    if (gap?.reason !== "unfinished" || !work || row?.key !== work.key) return null;
+    const ep = episode(row,gap.number);
+    if (!ep || ep.done || ep.number >= work.number || !validPath(ep.path) ||
+        ep.path === work.path || ep.path.startsWith("/bangumi/play/ss") ||
+        !integer(ep.at,0,604800) || row.episodes.some(e=>e !== ep && e.path === ep.path)) return null;
+    return {number:ep.number,at:ep.at,href:link(ep)};
+  }
   // The recording switch is independent of the five viewing states.
   function statusOf(row, statuses = {}, progress = stats(row)) {
     const status = statuses && typeof statuses === "object" && Object.hasOwn(statuses, row.key) ? statuses[row.key] : undefined;
@@ -691,7 +715,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,dossierCursor,dossierProgress,clock,link,update,editPatch,
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;

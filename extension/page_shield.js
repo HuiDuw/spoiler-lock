@@ -166,10 +166,18 @@
   }
 
   function shouldAutoPause(ctx) {
-    if (!ctx || ctx.manualEpisode !== null && ctx.manualEpisode !== undefined) return false;
+    if (!ctx || ctx.gap || ctx.manualEpisode !== null && ctx.manualEpisode !== undefined) return false;
     const shelf = root.WatchShelf || (typeof require === "function" ? require("./shelf") : null);
     if (!ctx.follow || !shelf?.stats) return false;
     return shelf.stats(ctx.follow).finished === true;
+  }
+
+  // Zero is a confirmed locked boundary. Only an unknown episode falls back
+  // to text classification instead of comparing the episode numbers.
+  function episodeTitleBoundary(ctx) {
+    if (ctx.manualEpisode != null) return ctx.manualEpisode;
+    if (ctx.gap) return ctx.episode;
+    return ctx.playing || null;
   }
 
   /**
@@ -729,9 +737,7 @@
         const riskMode = ctx.pack ? cfg.riskMode : ctx.pageRisk || ctx.follow?.policy || cfg.riskMode;
         const activeKeywords = normalizeKeywordList(ctx.customKeywords || []);
         const compiledKeywords = compileKeywordMatchers(activeKeywords);
-        const currentEp = ctx.manualEpisode !== null && ctx.manualEpisode !== undefined
-          ? ctx.manualEpisode
-          : (ctx.playing || 0);
+        const currentEp = episodeTitleBoundary(ctx);
         const pageSig = [ctx.pack_id, ctx.episode, currentEp, riskMode, activeKeywords.join("\u001f")].join("|");
 
         const pendingTargets = [];
@@ -739,7 +745,7 @@
 
         for (const item of targets) {
           const cacheKey = pageSig + "|" + item.kind + "|" + (item.epNum ?? "") + "|" + item.text;
-          if (item.kind === "episode_title" && item.epNum != null && currentEp > 0) {
+          if (item.kind === "episode_title" && item.epNum != null && currentEp !== null) {
             if (item.epNum > currentEp) {
               decisionCache.set(cacheKey, true);
               ensureMask(item.el, item.kind, item.epNum);
@@ -815,9 +821,7 @@
           }
           const latestCtx = getContext();
           const latestRisk = latestCtx.pack ? (latestCtx.config?.riskMode) : latestCtx.pageRisk || latestCtx.follow?.policy || latestCtx.config?.riskMode;
-          const latestEp = latestCtx.manualEpisode !== null && latestCtx.manualEpisode !== undefined
-            ? latestCtx.manualEpisode
-            : (latestCtx.playing || 0);
+          const latestEp = episodeTitleBoundary(latestCtx);
           const latestKws = normalizeKeywordList(latestCtx.customKeywords || []);
           const latestSig = [latestCtx.pack_id, latestCtx.episode, latestEp, latestRisk, latestKws.join("\u001f")].join("|");
           if (latestSig === pageSig && latestCtx.config?.enabled && !shouldAutoPause(latestCtx)) {
@@ -863,8 +867,13 @@
       }, delay);
     }
 
-    function resetCache() {
+    function resetCache(relock = false) {
       decisionCache.clear();
+      if (relock) for (const el of maskedElements) {
+        if (!el.isConnected || el.getAttribute("data-sl-shield") !== "revealed") continue;
+        const pill = queryMaskPill(el.getRootNode(),el.getAttribute("data-sl-mask-id"));
+        if (pill) setRevealed(el,pill,false);
+      }
     }
 
     function getDiagnostics() {
@@ -896,6 +905,7 @@
     collectActiveKeywords,
     matchCustomKeyword,
     shouldAutoPause,
+    episodeTitleBoundary,
     createLruCache,
     createController,
   };
