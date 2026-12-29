@@ -70,13 +70,15 @@
     const added = safeState.confirmed ? sorted([...asArray(safeState.added).filter(n => current.has(n)),
       ...confirmed.filter(n => !before.has(n))]) : [];
     const known = new Set([...confirmed,...episodes.filter(e => e && Number.isInteger(e.number)).map(e => e.number)]);
+    const prior = new Set(asArray(row.priorDone));
+    if (skipped.some(n=>prior.has(n))) throw Error("该集已补记看完，请先在管理进度中取消补记");
     if (skipped.some(n => !known.has(n))) throw Error("跳过的集号须在已核对或播放过的集数中");
     return {...safeState,confirmed,skipped,added};
   }
   function queue(row,state = {}) {
     const safeState = asObj(state);
     const episodes = asArray(row?.episodes);
-    const seen = new Set(asArray(safeState.skipped));
+    const seen = new Set([...asArray(safeState.skipped),...asArray(row?.priorDone)]);
     for (const e of episodes) if (e?.done) seen.add(e.number);
     const known = sorted([...asArray(safeState.confirmed),...episodes.filter(e => e && Number.isInteger(e.number)).map(e => e.number)]);
     return {
@@ -186,7 +188,7 @@
     const latest = WatchShelf.episode(row);
     if (!latest?.done) return null;
     const skipped = new Set(asArray(state.skipped));
-    const recorded = new Set(row.episodes.map(ep=>ep.number));
+    const recorded = new Set([...row.episodes.map(ep=>ep.number),...asArray(row.priorDone)]);
     if (row.episodes.some(e=>!e.done && !skipped.has(e.number)) ||
         asArray(state.confirmed).some(n=>n < latest.number && !recorded.has(n) && !skipped.has(n))) return null;
     const hint = adjacent(row,state,now);

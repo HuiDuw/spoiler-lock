@@ -88,7 +88,7 @@
     return row.episodes.find(e => e.number === number);
   }
   function stats(row) {
-    let highest = 0, completed = 0;
+    let highest = 0, completed = Array.isArray(row?.priorDone) ? row.priorDone.length : 0;
     const eps = Array.isArray(row?.episodes) ? row.episodes : [];
     for (const e of eps) {
       if (e?.number > highest) highest = e.number;
@@ -96,11 +96,24 @@
     }
     return {highest, completed, finished:row?.total > 0 && row.total === completed};
   }
+  // Only missing episodes before an actual playback are eligible. No source,
+  // release list or imported reference can provide these confirmations.
+  function priorChoices(row,skipped = []) {
+    const taken = new Set(Array.isArray(skipped) ? skipped : []);
+    const numbers = row.episodes.map(e=>e.number).sort((a,b)=>a-b);
+    for (const n of numbers) taken.add(n);
+    const limit = (numbers.at(-1) || 1)-1;
+    const available = [];
+    for (let n=1; n<=limit; n++) if (!taken.has(n)) available.push(n);
+    const selected = row.priorDone || [];
+    const signature = JSON.stringify([row.key,row.title,row.total,numbers,available,selected]);
+    return {available,selected,limit,signature};
+  }
   // The current player's clock cannot unlock a different, unfinished episode.
   // Use only explicit completions in this edition, even when recording is paused.
   function playbackGap(row,playing,skipped = []) {
     if (!row || pending(row) || !integer(playing,2,maxEpisode)) return null;
-    const completed = new Map();
+    const completed = new Map(Array.isArray(row.priorDone) ? row.priorDone.map(n=>[n,true]) : []);
     const skip = new Set(Array.isArray(skipped) ? skipped : []);
     if (Array.isArray(row.episodes)) for (const ep of row.episodes) {
       if (integer(ep?.number,1,playing-1))
@@ -159,11 +172,17 @@
     if (!Array.isArray(skipped)) return null;
     const skip = new Set(skipped);
     const byNumber = new Map(row.episodes.map(ep => [ep.number,ep]));
+    const prior = new Set(row.priorDone);
     const {highest} = stats(row);
     let completed = 0;
     for (let n = 1; n <= row.total; n++) {
       const ep = byNumber.get(n);
-      if (!ep || skip.has(n)) break;
+      if (skip.has(n)) break;
+      if (!ep) {
+        if (!prior.has(n)) break;
+        completed = n;
+        continue;
+      }
       // Completion is sticky across rewatches. Respect a move back to an earlier point.
       if (!ep.done || (n === row.latest && (n < highest || ep.at < ep.peak)))
         return {key:row.key,point:{episode:n,ms:ep.at * 1000}};
@@ -189,7 +208,7 @@
     check(new TextEncoder().encode(JSON.stringify(rows)).length <= maxBytes, "记录过大，请先导出并整理");
     const keys = new Set();
     for (const row of rows) {
-      check(plainObject(row) && Object.keys(row).length === 7 && validName(row.title) &&
+      check(plainObject(row) && Object.keys(row).length === (Object.hasOwn(row,"priorDone") ? 8 : 7) && validName(row.title) &&
         typeof row.key === "string" && /^(?:bgm:[1-9]\d{0,8}|ss:[1-9]\d{0,15}|pack:[a-zA-Z0-9_-]{1,64}|title:[^\s\p{Cc}\p{Cf}]{1,120})$/u.test(row.key) &&
         !keys.has(row.key) && integer(row.total,0,maxEpisode) && modes.includes(row.policy) &&
         typeof row.active === "boolean" && Array.isArray(row.episodes) &&
@@ -205,10 +224,17 @@
         numbers.add(ep.number);
       }
       if (!pending(row)) check(numbers.has(row.latest));
+      if (Object.hasOwn(row,"priorDone")) {
+        const {highest} = stats(row);
+        check(!pending(row) && Array.isArray(row.priorDone) && row.priorDone.length > 0 &&
+          row.priorDone.length < highest && Array.from(row.priorDone).every((n,i,arr)=>
+            integer(n,1,highest-1) && (!i || n>arr[i-1]) && !numbers.has(n)), "补记集号与已记录集数不符");
+      }
     }
     return rows;
   }
   function backup(rows) {
+    if (rows.some(row=>row.priorDone)) return {format:calendarFormat,rows};
     const extended = rows.some(row => pending(row) || row.key.startsWith("ss:") || row.total > 999 || stats(row).highest > 999);
     return {format:extended ? extendedFormat : format,rows};
   }
@@ -221,9 +247,11 @@
     }
   }
   function parseRowsData(data) {
-    check(plainObject(data) && [format,extendedFormat].includes(data.format) && Object.keys(data).length === 2,
+    check(plainObject(data) && [format,extendedFormat,calendarFormat].includes(data.format) && Object.keys(data).length === 2,
       "请选择追番中心导出的 JSON");
-    return validate(data.rows).map(row => ({...row, active:false}));
+    const rows = validate(data.rows);
+    check(data.format === calendarFormat || !rows.some(row=>row.priorDone));
+    return rows.map(row => ({...row, active:false}));
   }
   function parse(text) {
     check(typeof text === "string" && new TextEncoder().encode(text).length <= maxBytes, "文件过大");
@@ -392,14 +420,14 @@
     const catalog = catalogHelper();
     const planner = plannerHelper();
     const cleanPlans = {};
-    let hasCalendar = false;
+    let needsV4 = rows.some(row=>row.priorDone);
     if (plainObject(state?.plans)) {
       for (const [k, p] of Object.entries(state.plans)) {
         if (!keys.has(k) || !plainObject(p)) continue;
         if (![0, 10, 30].includes(p.lead)) continue;
         try {
           const rule = planner.schedule(p);
-          if (rule.start || rule.end || rule.exceptions) hasCalendar = true;
+          if (rule.start || rule.end || rule.exceptions) needsV4 = true;
           cleanPlans[k] = {...rule,notify:false,lead:p.lead};
         } catch {
           // Skip damaged schedules as a whole. Never lose just their bounds or cancellations.
@@ -430,7 +458,8 @@
         if (!pending(row)) {
           const confirmed = sanitizeNumbers(u.confirmed, maxEp);
           const known = new Set([...confirmed, ...row.episodes.map(e => e.number)]);
-          const skipped = sanitizeNumbers(u.skipped, maxEp).filter(n => known.has(n));
+          const prior = new Set(row.priorDone);
+          const skipped = sanitizeNumbers(u.skipped, maxEp).filter(n => known.has(n) && !prior.has(n));
           const confSet = new Set(confirmed);
           const added = sanitizeNumbers(u.added, maxEp).filter(n => confSet.has(n));
           if (confirmed.length) entry.confirmed = confirmed;
@@ -470,7 +499,7 @@
       return backup(rows);
     }
     const out = {
-      format: hasCalendar ? calendarFormat : bundleFormat,
+      format: needsV4 ? calendarFormat : bundleFormat,
       rows,
       plans: cleanPlans,
       sources: cleanSources,
@@ -503,6 +532,7 @@
     check([bundleFormat,calendarFormat].includes(data.format), "请选择追番中心导出的 JSON");
     allowedKeys(data, bundleKeys, "请选择追番中心导出的 JSON");
     const rows = validate(data.rows).map(row => ({...row, active: false}));
+    check(data.format === calendarFormat || !rows.some(row=>row.priorDone));
     const rowMap = new Map(rows.map(r => [r.key, r]));
     const planner = plannerHelper();
     const catalog = catalogHelper();
@@ -553,7 +583,8 @@
         const added = cleanNumbers(u.added, maxEp);
         if (pending(row)) check(!confirmed.length && !skipped.length && !added.length);
         const known = new Set([...confirmed, ...row.episodes.map(e => e.number)]);
-        check(skipped.every(n => known.has(n)));
+        const prior = new Set(row.priorDone);
+        check(skipped.every(n => known.has(n) && !prior.has(n)), "跳过集号与正片记录不符");
         const confSet = new Set(confirmed);
         check(added.every(n => confSet.has(n)));
         const baseline = cleanBaseline(u.baseline);
@@ -628,9 +659,15 @@
     if (action.type === "track") {
       if (!row.active) return rows;
       const old = episode(row, number);
-      const next = {number, path, at, peak:Math.max(at,old?.peak || 0), done:old?.done || action.ended === true};
+      const rewatch = row.priorDone?.includes(number);
+      const next = {number, path, at, peak:Math.max(at,old?.peak || 0), done:old?.done || !!rewatch || action.ended === true};
       if (old && row.latest === number && old.at === at && old.done === next.done && old.path === path) return rows;
-      return validate([{...row,latest:number,episodes:[...row.episodes.filter(e => e !== old),next]}, ...rest]);
+      const tracked = {...row,latest:number,episodes:[...row.episodes.filter(e => e !== old),next]};
+      if (rewatch) {
+        tracked.priorDone = row.priorDone.filter(n=>n!==number);
+        if (!tracked.priorDone.length) delete tracked.priorDone;
+      }
+      return validate([tracked, ...rest]);
     }
     // Editing progress is conditional on that episode, never on another episode's position.
     if (action.type === "edit") {
@@ -674,6 +711,18 @@
     const {key,before} = action;
     const next = update(watchList,action);
     const row = next.find(r => r.key === key);
+    if (action.priorDone !== undefined) {
+      const previous = watchList.find(r=>r.key === key);
+      const choices = priorChoices(previous,watchUpdates[key]?.skipped);
+      check(!pending(row) && action.priorBefore === choices.signature,
+        "可补记的集号已变化，请重新打开后核对");
+      const allowed = new Set(choices.available);
+      check(Array.isArray(action.priorDone) && action.priorDone.length <= allowed.size &&
+        action.priorDone.every(n=>allowed.has(n)), "请只补记缺少记录且未跳过的前集");
+      if (action.priorDone.length) row.priorDone = [...action.priorDone];
+      else delete row.priorDone;
+      validate(next);
+    }
     const confirmed = Object.hasOwn(watchUpdates, key) && Array.isArray(watchUpdates[key]?.confirmed)
       ? watchUpdates[key].confirmed : [];
     check(!row.total || !confirmed.some(n => n > row.total),
@@ -715,7 +764,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;

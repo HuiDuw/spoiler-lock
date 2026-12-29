@@ -263,7 +263,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
     if (message.type === "OPEN_SHELF" && sender.tab && isTrustedSender(sender)) {
-      await chrome.tabs.create({url:chrome.runtime.getURL("shelf.html")});
+      const prior = message.payload?.prior;
+      const route = typeof prior === "string" && prior.length <= 256 ? "#library/prior/"+encodeURIComponent(prior) : "";
+      await chrome.tabs.create({url:chrome.runtime.getURL("shelf.html")+route});
       sendResponse({ok:true});
       return;
     }

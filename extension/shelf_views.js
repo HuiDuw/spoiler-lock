@@ -203,7 +203,7 @@ chrome.storage.onChanged.addListener((changes,area) => {
   for (const key in initial) if (changes[key]) data[key] = changes[key].newValue ?? initial[key];
   if (Object.keys(data).length) load(data);
 });
-chrome.storage.local.get(initial).then(load);
+chrome.storage.local.get(initial).then(data => { load(data); openPriorRoute(); });
 function refreshDate() {
   const today = dateKey(new Date());
   if (today !== currentDay) { currentDay = today; display(); }

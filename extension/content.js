@@ -723,6 +723,7 @@
     const back = WatchShelf.returnToGap(ctx.follow,ctx.gap,ctx.work);
     const button = $("gap-back");
     button.hidden = !back;
+    $("gap-edit").hidden = ctx.gap?.reason !== "missing" || ctx.gap.number >= WatchShelf.stats(ctx.follow).highest;
     const label = back ? "回第 "+back.number+" 集 · "+WatchShelf.clock(back.at) : "";
     if (button.textContent !== label) button.textContent = label;
     const confirm = trustedGap ? "恢复跳集保护" : "我已看过前 "+(ctx.playing-1)+" 集";
@@ -754,6 +755,12 @@
       try { return EpisodeNav.nextLink(document,work); } catch { return null; }
     }
     $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
+    $("gap-edit").onclick = event => {
+      if (!event.isTrusted || !config.enabled) return;
+      const page = lastPage, ctx = context();
+      if (page !== lastPage || ctx.gap?.reason !== "missing") return refresh(ctx);
+      send("OPEN_SHELF",{prior:ctx.follow.key});
+    };
     $("gap-back").onclick = event => {
       if (!event.isTrusted || !config.enabled) return;
       const page = lastPage, ctx = context();
@@ -898,6 +905,7 @@
         <div id="sl-progress-note" role="status" hidden></div>
         <div id="sl-gap-actions" hidden>
           <button type="button" id="sl-gap-back" hidden></button>
+          <button type="button" id="sl-gap-edit" hidden>在片单补记 ↗</button>
           <button type="button" id="sl-gap-confirm"></button>
         </div>
         <div id="sl-stats">

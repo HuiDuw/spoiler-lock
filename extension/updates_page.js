@@ -9,7 +9,8 @@ function checkEpisodes({row,state,source}) {
   $("confirmed").value = WatchUpdates.ranges(state.confirmed || []);
   $("skipped").value = WatchUpdates.ranges(state.skipped || []);
   $("checkName").textContent = row.title;
-  $("playedList").textContent = "本机已记录 "+WatchUpdates.ranges(row.episodes.map(e => e.number))+" 集，无需重复填写。";
+  $("playedList").textContent = "本机已记录 "+WatchUpdates.ranges(row.episodes.map(e => e.number))+" 集，无需重复填写。"+
+    (row.priorDone ? "另已手动补记第 "+WatchUpdates.ranges(row.priorDone)+" 集看完。" : "");
   $("checkError").textContent = "";
   $("saveCheck").disabled = false;
   $("releaseImport").hidden = !row.key.startsWith("ss:");

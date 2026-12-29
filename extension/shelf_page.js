@@ -49,6 +49,7 @@ function card(row) {
   ].join(" · ")));
   if (source) info.append(node("small","Bangumi · "+source.id+" · "+source.title,"bound"));
   if (noteObj?.reference) info.append(node("small",WatchShelf.referenceText(noteObj.reference),"reference"));
+  if (row.priorDone) info.append(node("small","含手动补记 "+row.priorDone.length+" 集","bound"));
   if (noteObj?.note) info.append(node("div","“" + noteObj.note + "”","note-line"));
   const meter = node("div", "", "meter");
   if (row.total) {
@@ -103,6 +104,9 @@ function renderLibrary(board) {
   $("manage").hidden = !manageRow;
   $("manage").textContent = first ? "管理进度" : "管理作品";
   $("manage").onclick = () => openEditor(manageRow,pick?.episode.number);
+  const priorGap = first && WatchShelf.playbackGap(first,stats(first).highest,updates[first.key]?.skipped);
+  $("priorShortcut").hidden = priorGap?.reason !== "missing";
+  $("priorShortcut").onclick = () => openPriorEditor(first);
   $("export").disabled = !rows.length;
   if ($("exportMarkdown")) $("exportMarkdown").disabled = !rows.length;
   $("queueHint").hidden = !ready && !missing && !agenda.length;
@@ -239,6 +243,7 @@ function selectEpisode() {
   $("replay").href = link(ep,true);
   $("resume").href = link(ep);
   $("error").textContent = "";
+  if (editing.prior.available.length) previewPrior();
 }
 function showRecordingState() {
   const paused = Boolean($("workStatus").value);
@@ -247,9 +252,66 @@ function showRecordingState() {
   if (paused) $("active").checked = false;
 }
 $("workStatus").onchange = showRecordingState;
+function priorDraft() {
+  const prior = editing.prior;
+  const selected = WatchUpdates.parseRanges($("priorEpisodes").value,prior.limit);
+  const allowed = new Set(prior.available);
+  const invalid = selected.find(n=>!allowed.has(n));
+  if (invalid) throw Error("第 "+invalid+" 集已有播放记录或已跳过，请核对可补记范围。");
+  const saved = new Set(prior.selected), next = new Set(selected);
+  const added = selected.filter(n=>!saved.has(n)), removed = prior.selected.filter(n=>!next.has(n));
+  return {added,removed,selected};
+}
+function previewPrior() {
+  const feedback = $("priorPreview");
+  try {
+    const {added,removed,selected} = priorDraft();
+    const {row,prior,skipped} = editing;
+    const number = Number($("ep").value);
+    const episodes = row.episodes.map(e=>e.number === number ? {...e,done:$("done").checked} : e);
+    const gap = WatchShelf.playbackGap({...row,episodes,priorDone:selected},prior.limit+1,skipped);
+    const through = gap ? gap.number-1 : prior.limit;
+    feedback.dataset.error = "false";
+    feedback.textContent = "补记 "+selected.length+" 集"+(added.length || removed.length ?
+      "（新增 "+added.length+"，撤销 "+removed.length+"）" : "")+
+      (through ? " · 已连续看完至第 "+through+" 集" : " · 第 1 集尚未看完");
+  } catch (error) {
+    feedback.dataset.error = "true";
+    feedback.textContent = error.message;
+  }
+}
+$("priorEpisodes").oninput = previewPrior;
+$("done").onchange = previewPrior;
+$("priorAll").onclick = () => {
+  $("priorEpisodes").value = WatchUpdates.ranges(editing.prior.available);
+  previewPrior();
+};
+$("priorReset").onclick = () => { $("priorEpisodes").value = ""; previewPrior(); };
+function openPriorEditor(row) {
+  if (!row || WatchShelf.pending(row)) return notify("未找到对应播放记录，请在片单中核对。");
+  openEditor(row);
+  if (!$("priorBox").hidden) {
+    $("priorBox").open = true;
+    $("priorEpisodes").focus();
+    $("priorBox").scrollIntoView({block:"center"});
+  }
+}
+function openPriorRoute() {
+  const match = /^#library\/prior\/([^/]+)$/.exec(location.hash);
+  if (!match) return;
+  history.replaceState(null,"","#library");
+  const row = rows.find(r=>encodeURIComponent(r.key) === match[1]);
+  openPriorEditor(row);
+}
 function openEditor(row, number = row.latest) {
   const waiting = WatchShelf.pending(row);
-  editing = {row,annotations:WatchShelf.annotations(row.key,statuses,notes)};
+  const skipped = updates[row.key]?.skipped || [];
+  const prior = WatchShelf.priorChoices(row,skipped);
+  editing = {row,annotations:WatchShelf.annotations(row.key,statuses,notes),skipped,prior};
+  $("priorBox").open = false;
+  $("priorBox").hidden = !prior.available.length;
+  $("priorAvailable").textContent = "可补记第 "+WatchUpdates.ranges(prior.available)+" 集。已有播放记录和已跳过的集不会被改动。";
+  $("priorEpisodes").value = WatchUpdates.ranges(prior.selected);
   $("editHeading").textContent = waiting ? "管理待看作品" : "管理进度";
   $("error").textContent = "";
   $("episodeFields").hidden = $("playerFields").hidden = waiting;
@@ -299,13 +361,29 @@ $("editForm").onsubmit = async event => {
       policy:$("policy").value,active:!workStatus && $("active").checked,
       at:seconds("at"),peak:seconds("peak"),done:$("done").checked
     };
+    if (context.prior.available.length) {
+      const {added,removed,selected} = priorDraft();
+      if (added.length || removed.length) {
+        const detail = [added.length && "补记看完第 "+WatchUpdates.ranges(added)+" 集",
+          removed.length && "取消补记第 "+WatchUpdates.ranges(removed)+" 集"].filter(Boolean).join("，");
+        if (!confirm("《"+row.title+"》"+detail+"？\n这会改变剧情解锁、待补和看完统计。请核对作品、季数和集号。")) return;
+        playback.priorDone = selected;
+        playback.priorBefore = context.prior.signature;
+      }
+    }
     await commit({type:"edit",key:row.key,number,before,title:$("title").value.trim(),
       total:$("total").valueAsNumber,status:workStatus,score:Number($("workScore").value || 0),
       note:$("workNote").value.trim(),clearReference:$("clearReference").checked,...playback});
     if (editing !== context) return;
     $("editor").close();
     notify("修改已保存到本机。");
-  } catch (err) { if (editing === context) $("error").textContent = err.message; }
+  } catch (err) {
+    if (editing === context) {
+      $("error").textContent = err.message;
+      if ($("priorPreview").dataset.error === "true" && !$("priorBox").hidden) $("priorBox").open = true;
+      $("error").scrollIntoView({block:"nearest"});
+    }
+  }
   finally { if (editing === context) $("save").disabled = $("remove").disabled = false; }
 };
 $("remove").onclick = async () => {
@@ -385,7 +463,9 @@ $("file").onchange = async () => {
     const extraHint = hasExtras
       ? "新作品会恢复排期、关联资料、正片核对、观看时长、状态、笔记和导入参考。全局屏蔽词会合并去重。桌面提醒、自动刷新与自动记录默认关闭。"
       : "新导入的作品默认暂停记录。";
-    if (!confirm(`读取到 ${bundle.rows.length} 部作品。将跳过已有作品，${extraHint}继续？`)) return;
+    const manual = bundle.rows.reduce((sum,row)=>sum+(row.priorDone?.length || 0),0);
+    const priorHint = manual ? "含 "+manual+" 集手动补记，会参与剧情解锁。" : "";
+    if (!confirm(`读取到 ${bundle.rows.length} 部作品。将跳过已有作品，${extraHint}${priorHint}继续？`)) return;
     const {added} = await commit({type:"restore",text});
     notify(`已导入 ${added} 部作品，跳过 ${bundle.rows.length-added} 部。可在管理进度中开启自动记录。`);
   } catch (err) { notify("导入失败，请检查备份文件。" + (err instanceof SyntaxError ? "" : err.message)); }

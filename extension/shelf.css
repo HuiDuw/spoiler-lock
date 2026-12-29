@@ -19,7 +19,15 @@ h2 {font-size:20px}
 #detail small {color:#c4ded6;margin-top:5px}
 .hero-links {margin-top:24px;justify-content:flex-start}
 #continue {padding:10px 20px;background:#ff956d;color:#212f2b;border-radius:10px;font-weight:700}
-#manage {background:transparent;color:white;border-color:#6c9286}
+#manage,#priorShortcut {background:#123c36db;color:white;border-color:#6c9286}
+#priorBox {margin:12px 0;padding:12px 14px;background:#eef7f2;border-radius:12px;overflow-wrap:anywhere}
+#priorBox summary {font-weight:650;color:var(--teal);cursor:pointer;font-size:14px}
+#priorBox small,#priorPreview {display:block;margin-top:7px;line-height:1.6;font-size:13px}
+#priorBox button {padding:6px 10px;font-size:13px}
+#priorBox .row {justify-content:start;flex-wrap:wrap}
+#priorAvailable {max-height:88px;overflow:auto}
+#priorPreview {font-weight:600;color:var(--teal)}
+#priorPreview[data-error=true] {color:#893512}
 #findAnime {color:#dbf9ea;font-size:14px}
 #notice {overflow-wrap:anywhere}
 #notice button {margin-left:8px;padding:4px 10px;font-size:13px}
@@ -69,6 +77,8 @@ dialog a,dialog button {font-size:14px}
 #close {font-size:22px;padding:0 9px}
 #remove,#error {color:#a62f42}
 #error {margin:12px 0}
+#editor {scroll-padding:16px 0 78px}
+#editForm > .row:last-child {position:sticky;bottom:-24px;background:white;border-top:1px solid var(--line);padding:10px 0 16px;margin-bottom:-16px}
 @media(max-width:800px) {
   .hero-copy {background:linear-gradient(90deg,#123c36 10%,#123c36d9 45%,transparent 90%)}
   article {grid-template-columns:52px 1fr auto;gap:12px;padding:14px}
@@ -97,6 +107,7 @@ dialog a,dialog button {font-size:14px}
   article .buttons {grid-column:1 / -1;grid-row:auto;justify-content:flex-end;flex-wrap:wrap}
   .tools button,article button {padding:6px 9px;font-size:13px}
   dialog {padding:16px}
+  #editForm > .row:last-child {bottom:-16px}
   dialog .row {flex-wrap:wrap}
   dialog .positions {flex-wrap:nowrap}
 }
