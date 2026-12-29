@@ -333,6 +333,34 @@
       listEl.appendChild(tag);
     }
   }
+  // Only look for a pending edition while the viewer has opened the controls.
+  // Keep the match in the isolated world and confirm its name outside the page DOM.
+  let pendingLookup = null, linking = false;
+  function pendingRequest(ctx) {
+    if (!ctx.work || ctx.follow || !ctx.work.path.startsWith("/bangumi/play/") ||
+        !watchList.some(WatchShelf.pending)) return null;
+    const raw = WatchShelf.identify(document.title,null,ctx.work.number,location.href,watchList);
+    if (!raw || raw.path !== ctx.work.path) return null;
+    return {...ctx.work,detected:raw.title};
+  }
+  function showPendingLink(ctx) {
+    const button = $("link-pending");
+    if (!button) return;
+    const request = !$("drawer").hidden && pendingRequest(ctx);
+    if (!request) { pendingLookup = null; button.hidden = true; return; }
+    const signature = JSON.stringify(request);
+    if (pendingLookup?.signature !== signature) {
+      const lookup = pendingLookup = {signature};
+      send("WATCH_LIST",{...request,type:"pendingMatch"}).then(result => {
+        if (pendingLookup !== lookup) return;
+        lookup.candidate = result?.ok ? result.candidate : null;
+        refresh();
+      });
+    }
+    button.hidden = !pendingLookup.candidate;
+    button.disabled = linking;
+    if (!button.hidden) $("follow").textContent = "单独加入";
+  }
   function refresh(ctx = context()) {
     if (!$("fab")) return;
     const root = $("overlay-root");
@@ -353,9 +381,10 @@
     const policy = ctx.follow?.policy;
     const globalLabel = (policy ? "作品设置 · " : "跟随全局 · ") +
       ({protect:"保护优先", balanced:"平衡", off:"基础"})[policy || config.riskMode];
-    $("follow").disabled = !ctx.work || ctx.follow?.active === false;
+    $("follow").disabled = linking || !ctx.work || ctx.follow?.active === false;
     $("follow").textContent = !ctx.work ? "未识别作品或集号" : !ctx.follow ? "＋ 加入追番" :
       ctx.follow.active ? "记录到这里" : "记录已暂停";
+    showPendingLink(ctx);
     const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
     $("resume").hidden = !saved?.at;
     if (saved?.at) $("resume").textContent = "跳到 " + WatchShelf.clock(saved.at);
@@ -396,8 +425,9 @@
       watchMeter = changes.watchMeter.newValue;
       viewing = null;
     }
-    if (changes.watchList) {
-      watchList = changes.watchList.newValue || [];
+    if (changes.watchList || changes.watchSources || changes.watchStatuses) {
+      if (changes.watchList) watchList = changes.watchList.newValue || [];
+      pendingLookup = null;
       if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;
       refresh();
     }
@@ -666,8 +696,34 @@
         "已记录第 " + action.number + " 集 · " + WatchShelf.clock(action.at));
     }
     $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
+    $("link-pending").onclick = async event => {
+      if (!event.isTrusted || linking) return;
+      await ready;
+      const matched = pendingLookup, before = matched?.candidate;
+      const ctx = context(), request = pendingRequest(ctx);
+      if (!before || !request || matched.signature !== JSON.stringify(request))
+        return note("播放页或片单已变化，请重新核对。");
+      const alias = before.label === before.edition ? "" : "（"+before.edition+"）";
+      if (!confirm("关联待看《"+before.label+"》"+alias+" · Bangumi #"+before.id+"？\n"+
+          "请确认是同一季、同一集序。将从第 "+request.number+" 集开始在本机自动记录播放位置和续看地址，保留排期和笔记。此前集数不会标为看完。")) return;
+      const current = context(), pointNow = point(current,videoElement());
+      if (!pointNow || pendingLookup !== matched || JSON.stringify(pendingRequest(current)) !== matched.signature)
+        return note("播放器或片单已变化，请重试。");
+      const page = lastPage;
+      linking = true;
+      refresh(current);
+      try {
+        const result = await send("WATCH_LIST",{...request,type:"joinPending",at:pointNow.at,before});
+        if (page === lastPage) note(result?.ok ? "已关联待看，从第 "+request.number+" 集开始记录。" :
+          result?.error || "关联失败，请到追番中心核对。");
+      } finally {
+        linking = false;
+        pendingLookup = null;
+        refresh();
+      }
+    };
     $("follow").onclick = async event => {
-      if (!event.isTrusted) return;
+      if (!event.isTrusted || linking) return;
       await ready;
       const ctx = context();
       const current = point(ctx,videoElement());
@@ -757,7 +813,7 @@
     root.innerHTML = `
       <section id="sl-drawer" role="region" aria-label="防剧透设置" hidden>
         <div class="sl-line"><b>SpoilerLock</b><button id="sl-close" aria-label="收起护盾">×</button></div>
-        <div id="sl-watch"><button id="sl-follow" disabled>＋ 加入追番</button>
+        <div id="sl-watch"><button id="sl-link-pending" hidden>关联待看并追番</button><button id="sl-follow" disabled>＋ 加入追番</button>
           <button id="sl-resume" hidden></button><button id="sl-shelf">追番中心 ↗</button></div>
         <div id="sl-watch-note" role="status"></div>
         <strong id="sl-mode"></strong>
@@ -891,6 +947,7 @@
       $("drawer").hidden = !open;
       $("fab").setAttribute("aria-expanded", String(open));
       if (open) refresh();
+      else pendingLookup = null;
       (open ? $("close") : $("fab")).focus({preventScroll:true});
     }
     $("fab").onclick = () => expand($("drawer").hidden);

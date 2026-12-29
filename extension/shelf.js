@@ -318,6 +318,23 @@
     }
     return {global, works};
   }
+  function moveKeywords(raw,from,key) {
+    if (!from || key === from || !Object.hasOwn(raw?.works || {},from)) return null;
+    const works = {...raw.works};
+    if (key) {
+      const selected = cleanKeywords({works:{[key]:works[key],[from]:works[from]}}).works;
+      const seen = new Set(), merged = [];
+      for (const word of [...(selected[key] || []),...(selected[from] || [])]) {
+        const normalized = word.toLowerCase();
+        if (!seen.has(normalized)) merged.push(word);
+        seen.add(normalized);
+      }
+      if (merged.length > 80) throw Error("关联后的作品屏蔽词超过 80 条，请先在追番中心整理。");
+      if (merged.length) works[key] = merged;
+    }
+    delete works[from];
+    return {global:Array.isArray(raw.global) ? raw.global : [],works};
+  }
   function sanitizeNumbers(raw, max) {
     if (!Array.isArray(raw)) return [];
     const seen = new Set();
@@ -675,7 +692,7 @@
     return Math.round(Math.min(wall, played));
   }
   const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,dossierCursor,dossierProgress,clock,link,update,editPatch,
-    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,validate,format,bundleFormat,calendarFormat,
+    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

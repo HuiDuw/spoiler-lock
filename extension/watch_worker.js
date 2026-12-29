@@ -102,6 +102,16 @@ function bindNotices() {
 function repairWatch(revoked = false) {
   return watchLock(() => reconcileWatch(revoked)).catch(err => console.warn("追番日历同步失败",err));
 }
+
+// Work-specific filters and shelf metadata must change keys atomically on both binding paths.
+async function writeWithKeywords(patch,from,key) {
+  await navigator.locks.request("spoilerlock-keywords",async () => {
+    const {customKeywords} = await chrome.storage.local.get("customKeywords");
+    const moved = WatchShelf.moveKeywords(customKeywords,from,key);
+    if (moved) patch.customKeywords = moved;
+    await chrome.storage.local.set(patch);
+  });
+}
 bindNotices();
 chrome.permissions.onAdded.addListener(bindNotices);
 chrome.permissions.onRemoved.addListener(change => {
@@ -117,7 +127,11 @@ async function saveWatchList(sender, action) {
   if (!isPlainObj(sender) || !isPlainObj(action) || typeof action.type !== "string") return {ok:false};
   const fromCenter = sender.url?.split("#")[0] === chrome.runtime.getURL("shelf.html");
   const player = sender.tab && sender.url?.startsWith("https://www.bilibili.com/");
-  if (["join","track","view"].includes(action.type) ? !player : !fromCenter) return {ok:false};
+  if (["join","track","view","pendingMatch","joinPending"].includes(action.type) ? !player : !fromCenter)
+    return {ok:false};
+  if (["pendingMatch","joinPending"].includes(action.type) &&
+      (sender.frameId > 0 || new URL(sender.url).pathname.replace(/\/$/,"") !== action.path))
+    return {ok:false,error:"播放页已变化，请重新核对。"};
   if (fromCenter && ["refresh","auto","alerts","checkIn","acknowledge"].includes(action.type))
     return WatchSync.action(action);
   return watchLock(async () => {
@@ -131,6 +145,19 @@ async function saveWatchList(sender, action) {
     }
     const storedList = await chrome.storage.local.get({watchList:[]});
     const watchList = asArray(storedList?.watchList);
+    if (type === "pendingMatch" || type === "joinPending") {
+      const state = {watchList,...await chrome.storage.local.get({watchSources:{},watchUpdates:{},watchStatuses:{}})};
+      const candidate = watchList.some(WatchShelf.pending) ?
+        WatchLink.match(await WatchLink.catalog(),action,state) : null;
+      if (type === "pendingMatch") return {ok:true,candidate};
+      if (!candidate || !ShelfTransfer.equal(candidate,action.before))
+        throw Error("待看记录已变化，请重新确认关联。");
+      const extra = await chrome.storage.local.get({watchPlans:{},watchNotes:{},watchActivity:{}});
+      const patch = WatchLink.promote({...state,...extra},action,candidate);
+      await writeWithKeywords(patch,candidate.from,key);
+      await syncAfterWrite(true);
+      return {ok:true,linked:true};
+    }
     if (type === "transfer" && fromCenter) return transferShelf(action,watchList);
     if (type === "batchAdd") {
       if (!fromCenter) return {ok:false};
@@ -334,6 +361,7 @@ async function saveWatchList(sender, action) {
     const watchMeter = rawMeta?.watchMeter || false;
     const patch = {};
     const now = new Date();
+    let mergedFrom = "";
     if (type === "view") {
       const {ms,date,token} = action;
       if (!watchMeter || token !== watchMeter || !row?.active ||
@@ -366,6 +394,7 @@ async function saveWatchList(sender, action) {
         const next = row ? {...row} : {key,title:item.title,total:0,active:false,latest:0,episodes:[],policy:""};
         if (pending && pending !== row) {
           if (!action.merge) throw Error("片单已有待看条目，请重新核对");
+          mergedFrom = pendingKey;
           if (watchPlans[pendingKey] && !watchPlans[key]) watchPlans[key] = watchPlans[pendingKey];
           if (hasOwn(watchStatuses,pendingKey) && watchStatuses[pendingKey]) {
             if (!watchStatuses[key]) watchStatuses[key] = watchStatuses[pendingKey];
@@ -448,21 +477,9 @@ async function saveWatchList(sender, action) {
       patch.watchPlans = watchPlans;
       patch.watchNoticeFailed = false;
     } else throw Error("未知的追番操作");
-    if (type === "remove") {
-      await navigator.locks.request("spoilerlock-keywords", async () => {
-        const rawKw = await chrome.storage.local.get({customKeywords:{global:[],works:{}}});
-        const customKeywords = asObj(rawKw?.customKeywords);
-        const works = asObj(customKeywords.works);
-        if (hasOwn(works,key)) {
-          delete works[key];
-          patch.customKeywords = {
-            global: asArray(customKeywords.global),
-            works,
-          };
-        }
-        await chrome.storage.local.set(patch);
-      });
-    } else await chrome.storage.local.set(patch);
+    if (type === "remove") await writeWithKeywords(patch,key);
+    else if (mergedFrom) await writeWithKeywords(patch,mergedFrom,key);
+    else await chrome.storage.local.set(patch);
     await syncAfterWrite(Boolean(patch.watchSources));
     return {ok:true};
   });
