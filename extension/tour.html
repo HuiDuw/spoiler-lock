@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>用一分钟试试追番 · SpoilerLock</title>
+  <link rel="stylesheet" href="tour.css">
+  <script defer src="semantic_data.js"></script>
+  <script defer src="semantic.js"></script>
+  <script defer src="context.js"></script>
+  <script defer src="textcnn_runtime.js"></script>
+  <script defer src="shelf.js"></script>
+  <script defer src="planner.js"></script>
+  <script defer src="updates.js"></script>
+  <script defer src="dossier_core.js"></script>
+  <script defer src="tour.js"></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <a href="shelf.html" id="brand"><img src="mark.svg" alt="" width="32" height="32">SpoilerLock</a>
+    <span class="badge">离线体验</span>
+    <a href="shelf.html#season" id="realShelf">去挑一部新番 →</a>
+  </div></header>
+  <main class="wrap">
+    <h1>隔了两周，还能放心接着看。</h1>
+    <p class="intro">用原创短篇《潮汐来信》试试续看、回顾和改期。这里的操作只在当前页面生效。</p>
+    <noscript>请用开启 JavaScript 的现代浏览器打开此文件。</noscript>
+    <div id="loading" role="status">正在准备本机演示…</div>
+    <div id="demo" hidden>
+      <div class="layout">
+        <section class="stage" aria-label="模拟播放器">
+          <div class="scene">
+            <img class="backdrop" src="tide.svg" alt="">
+            <div class="broadcast"><b>潮汐来信</b><span id="nowPlaying"></span><span class="tag">模拟画面</span></div>
+            <ul id="comments" aria-label="四条演示弹幕"></ul>
+            <div class="lockState" role="status" aria-atomic="true"><span id="protection"></span><span id="summary"></span></div>
+          </div>
+          <div class="controls">
+            <div class="seek"><output id="elapsed" for="time">0:24</output>
+              <input type="range" min="0" max="90" step="1" value="24" id="time" aria-label="模拟播放时间">
+              <span>1:30</span></div>
+            <div class="actions">
+              <button id="advance" class="primary" type="button">接着看 →</button>
+              <button id="jump" type="button">试试跳到第 2 集</button>
+              <button type="button" id="return" hidden>回到上次位置</button>
+              <button id="reset" type="button">重来</button>
+            </div>
+          </div>
+        </section>
+        <section class="context" aria-labelledby="recapTitle">
+          <div class="eyebrow"><span class="dot"></span>01　/　按进度回顾</div>
+          <h2 id="recapTitle">上次看到哪里？</h2>
+          <p id="bookmark"></p>
+          <div class="facts" id="recap"></div>
+          <p id="tip" class="tip" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+      <section class="schedule" aria-labelledby="scheduleTitle">
+        <div>
+          <div class="eyebrow"><span class="dot orange"></span>02　/　只改这一次</div>
+          <h2 id="scheduleTitle">这周临时变更，下周照常。</h2>
+          <p>假设《雨港电台》每周五 20:00 更新。</p>
+          <div class="options" role="group" aria-label="模拟本周排期">
+            <button type="button" id="regular" aria-pressed="true">照常</button>
+            <button type="button" id="move" aria-pressed="false">改到周六</button>
+            <button type="button" id="skip" aria-pressed="false">停播一周</button>
+          </div>
+        </div>
+        <div class="weeks" aria-live="polite">
+          <div id="weekOne"><span>本周</span><strong id="thisWeek"></strong><small id="change"></small></div>
+          <div><span>下周</span><strong id="nextWeek"></strong><small>原定时间</small></div>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <div><b>想追自己的番了？</b><p id="instructions">打开新番发现加入待看，再到 B 站正片页点击护盾关联进度。</p></div>
+      <a id="start" href="shelf.html#season">逛逛新番 →</a>
+    </footer>
+    <p class="fine">示例只使用随附故事和四条固定弹幕。真实效果受知识包、时间标注、策略和页面结构影响。无需登录，不读取你的片单。</p>
+  </main>
+</body>
+</html>

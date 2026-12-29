@@ -64,6 +64,8 @@ spoiler-lock build-pack \
 
 ## 三、复核评测
 
+修改体验页、随附示例、离线模型或共用的追番、排期、弹幕和回顾脚本后，执行 `python scripts/build_tour.py` 重新生成 `docs/spoiler-lock-demo.html`。用 `python scripts/build_tour.py --check` 校验生成结果。`tests/test_tour.py` 在断网浏览器里对照单文件和扩展内的操作结果。
+
 生成完整报告前先运行 `python scripts/build_extension_zip.py`，再运行 `spoiler-lock benchmark --write-doc docs/BENCHMARKS.md`。`--fast` 仅查看已有数据，跳过评测和测速。模拟问答、固定题库回放、历史真实样本应分开解释。`python eval/spoilerbench.py run --strict` 校验双端一致性，另请查看 `totals` 中的误拦和漏拦，并用 `python_error_stages` 定位问题。不要把私有纠错原文加入公共仓库。
 
 ## 四、版本管理与发版节奏

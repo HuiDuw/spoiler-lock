@@ -4,33 +4,31 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
 ![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.51.0-brightgreen)
 
-从第几集接着看、今晚哪部改档了、隔了几周还能想起上次的剧情吗？**SpoilerLock** 是 Chrome 和 Edge 上的 B 站追番助手。主动加入追番后，它会在本机记住每集的播放位置。可按本地日历安排追番，有知识包时还能按连续观看进度回顾剧情。弹幕与页面防剧透可以单独开关。
+**隔了两周，点一下就能接着看。** SpoilerLock 是 Chrome 和 Edge 上的 B 站追番助手。它记住你主动加入的番剧和每一集的播放位置。遇到临时改档，只改这一周。想不起来上次发生了什么，有对应知识包就能按已看进度回顾。
 
----
+**[安装扩展](#install)　·　[下载前先试一分钟](https://github.com/HuiDuw/spoiler-lock/blob/main/docs/spoiler-lock-demo.html)　·　[追番指南](docs/WATCHLIST.md)　·　[隐私说明](docs/PRIVACY.md)**
 
-## 核心能力一览
+[![用原创短篇体验续看、逐秒回顾和改期](docs/assets/tour.png)](https://github.com/HuiDuw/spoiler-lock/blob/main/docs/spoiler-lock-demo.html)
 
-| 模块 | 核心特性 | 使用方式 |
-|---|---|---|
-| **追番助手** | 今日建议、上次位置、按已看范围整理剧情时间线与未解疑问。离线查人物和线索，可选本机 Python 服务进行 AI 问答和回顾 | 扩展弹窗 → 「追番助手」或今日追番 → 「回顾」 |
-| **📺 今日追番** | 按未看完的分集续看，切换分集、标记看完或撤销。已核对待补与预计排期分开显示，搁置、弃番自动静音 | 扩展弹窗 → 「今日追番」 |
-| **新番发现** | 不用先建片单，选常看星期和喜欢的题材就能查看推荐。支持标记兴趣、撤销和找回。按季度、名称和别名选番，一键加入待看 | 我的追番 → 「新番发现」→「推荐偏好」 |
-| **片单同步** | 手动浏览器快照、精简文件换设备、只读导入 Bangumi 公开动画收藏。先看差异，再确认写入，外部进度只作参考 | 我的追番 → 「片单同步」 |
-| **📒 我的追番** | 6,150 条离线索引，支持 TXT、MAL XML、CSV 和 TSV。正片页关联待看，按秒续看，补记已看过的前集。支持单次或每周排期、停播改期、桌面提醒、观看统计、手账与备份 | 扩展弹窗 → 「我的追番」 |
-| **🛡 全页防剧透护盾** | 拦截 B 站 `seg.so` 弹幕，覆盖 **评论区、楼中楼（含新版 Shadow DOM）、右侧弹幕列表、相关推荐标题与封面缩略图（显影联动、自动避开头像）** 及 **未解锁后续选集标题与封面** 遮罩；支持 **交互式热力时间轴（点击精准定位剧透时段 + 播放分钟游标）**、**作品专属 + 全局自定义屏蔽词（内置 3 套预设包导入与 JSON 导出）**与 `Alt+Shift+S / M` 快捷键；已看完作品自动解除页面防护；端侧 INT8 TextCNN（`133.2 KB`） | 安装扩展后刷新 B 站播放页 |
-| **🤖 三层防剧透 AI 伴看** | **时间切片 Hybrid RRF 检索**（支持可选 `/embeddings` 稠密向量 + SQLite `fact_embeddings` 持久缓存）→ **实体匿名化盲化**（`[CHAR_06]`）→ **生成后剧透审计护栏**；支持 **无剧透前情提要（Recap）**、播放页快捷提问胶囊（跨集/回拖全维度防泄露竞态锁、**一键复制安全回答**与 **断服自动切换离线防剧透容灾**）、Web 工作台「📝 前情提要」与 `DeepSeek / 硅基流动 / OpenAI / Ollama` 流式问答 | 播放页一键「前情提要」 / `POST /api/recap` / Web 工作台 |
-| **📚 Knowledge Hub & Studio** | 本机匹配、批量安装与更新，展示各包收录剧情事实的集数。离线剧情档案按连续进度展示人物、关系、伏笔和事件，支持搜索与 Markdown / SVG / PNG 导出。Studio 用字幕构建带时间标注的知识包 | 播放页 / 知识包中心 / `/studio` |
+在文件页点右上角的 **Download raw file**，保存 `spoiler-lock-demo.html`，用桌面浏览器打开。试着跳到第 2 集，再回第 1 集看到 0:35，往回拖一秒。演示自带原创故事、四条弹幕和本机模型，断网也能用，不会改动你的片单。
 
-<p align="center">
-  <img src="docs/assets/assistant.png" width="48%" alt="追番助手和原创示例的前情回顾">
-  <img src="docs/assets/season.png" width="48%" alt="离线季度番表">
-</p>
+## 今天想看什么
+
+| 你遇到的事 | 打开这里 |
+|---|---|
+| 临时有空，上次看到哪了？ | 点击弹窗顶部「续看」。在「今日追番」可换集、标记看完和撤销。有可靠的下一集链接时可直接接上。 |
+| 想追本季新番，没时间翻长列表 | 在「新番发现」选常看的星期和题材，按名字或别名搜索，点「＋ 待看」。你标记的兴趣只存在本机。 |
+| 这周停播，下周还要追 | 在「追番日历」调整这一次，或把排期导出为日历文件。排期与已核对上线的正片分开显示。 |
+| 隔太久忘了剧情，又怕查到结局 | 在「追番助手」按连续进度看回顾。已有资料的作品还可查人物与线索。弹幕、评论、推荐和后续选集可分别设置防护。 |
+| 换设备或已有很长的收藏 | 在「片单同步」预览差异再导入，也可用完整本机备份。支持 TXT、MAL XML、CSV、TSV 和只读导入 Bangumi 公开动画收藏。 |
 
 <details>
-<summary>查看更多截图（追番战报卡、Knowledge Hub、SpoilerPack Studio 与对比演示）</summary>
+<summary>看真实扩展界面，截图使用示例片单</summary>
 
-![追番中心](docs/assets/watchlist.png)
+![我的追番](docs/assets/watchlist.png)
 ![今日追番](docs/assets/watch-queue.png)
+![追番助手和原创示例的前情回顾](docs/assets/assistant.png)
+![离线季度番表](docs/assets/season.png)
 ![在本机设置推荐偏好和管理作品标记](docs/assets/season-preferences.png)
 ![手动同步片单](docs/assets/transfer.png)
 ![离线无剧透剧情档案与角色图谱](docs/assets/dossier_graph.png)
@@ -42,6 +40,8 @@
 </details>
 
 ---
+
+<a id="install"></a>
 
 ## 快速开始
 

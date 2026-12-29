@@ -6,6 +6,26 @@ let updates = {}, sources = {}, plans = {}, activity = {}, statuses = {}, keywor
 let currentDay = dateKey(new Date());
 let seasonPreferences = WatchSeasons.preferences();
 
+// A playback tab can save progress while the user is navigating the shelf by
+// keyboard. Restore the same action on the same work, never its old list index.
+function preserveWorkFocus() {
+  const active = document.activeElement;
+  const line = active?.closest?.("#cards [data-work],.queueList [data-work]");
+  if (!line || !active.matches("a,button,select")) return null;
+  const list = line.parentElement, key = line.dataset.work;
+  const label = active.tagName === "SELECT" ? active.getAttribute("aria-label") : active.textContent;
+  return () => {
+    if (active.isConnected || document.activeElement !== document.body) return;
+    const updated = Array.from(list.children).find(child=>child.dataset.work === key);
+    if (!updated) return;
+    const replacement = Array.from(updated.querySelectorAll(active.tagName)).find(el=>
+      active.tagName === "SELECT" ? el.getAttribute("aria-label") === label : el.textContent === label);
+    if (!replacement || replacement.disabled) return;
+    replacement.focus({preventScroll:true});
+    const rect = replacement.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > innerHeight) replacement.scrollIntoView({block:"nearest"});
+  };
+}
 function display() {
   const route = location.hash.split("/")[0];
   const view = ["#calendar","#stats","#updates","#queue","#season","#sync","#assistant"].includes(route) ? route : "#library";
@@ -20,12 +40,14 @@ function display() {
     ? WatchUpdates.dashboard(rows,sources,updates,plans,statuses,now) : null;
   const report = board?.report || WatchUpdates.summary(rows,sources,updates,dateKey(now),statuses);
   $("updateDot").hidden = !report.changes && !report.added;
+  const restore = preserveWorkFocus();
   if (view === "#updates") drawUpdates(report);
   else if (view === "#season") globalThis.drawSeason?.();
   else if (view === "#queue") drawQueue(board,now);
   else if (view === "#calendar") drawWeek();
   else if (view === "#stats") drawStats();
-  else if (view === "#library") renderLibrary(board);
+  else if (view === "#library") renderLibrary(board,now);
+  restore?.();
 }
 window.addEventListener("hashchange",() => {
   if (location.hash.split("/")[0] !== "#queue") clearQueueFeedback();
@@ -187,7 +209,16 @@ function load(data) {
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
     if ("watchList" in data) globalThis.refreshAttach?.();
-    display();
+    const changed = Object.keys(data);
+    if (changed.some(key=>["watchList","watchUpdates","watchSources","watchPlans","watchStatuses"].includes(key))) {
+      display();
+    } else if (changed.includes("watchNotes") && !$("libraryView").hidden) {
+      display();
+    } else if ((changed.includes("seasonPreferences") || changed.includes("watchNotes")) && !$("seasonView").hidden) {
+      globalThis.drawSeason?.();
+    } else if (!$("statsView").hidden && changed.some(key=>["watchActivity","watchNotes","hubPacks","customPacks"].includes(key))) {
+      drawStats();
+    }
   } catch { notify("无法读取追番记录，请检查本地数据。"); }
 }
 fetch(chrome.runtime.getURL("assets/registry.json"))
@@ -208,6 +239,7 @@ function refreshDate() {
   const today = dateKey(new Date());
   if (today !== currentDay) { currentDay = today; display(); }
   else if (!$("calendarView").hidden) drawWeek();
+  else if (!$("libraryView").hidden) showNextPlan();
 }
 window.addEventListener("focus",refreshDate);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDate(); });

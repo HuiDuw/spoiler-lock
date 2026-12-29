@@ -133,6 +133,15 @@
     }
     return list.sort(chronological);
   }
+  function nextPlan(rows,plans,now = new Date(),statuses = {}) {
+    const event = upcoming(rows,plans,now,statuses)[0];
+    if (!event) return null;
+    const date = dateKey(event.date), today = dateKey(now);
+    const when = date === today ? "今天" : (date.slice(0,4) === today.slice(0,4) ?
+      date.slice(5).replace("-","/") : date)+" "+weekday(event.date);
+    return {key:event.row.key,title:event.row.title,href:"#calendar/"+date,
+      changed:!!event.changed,when:when+" "+event.time,at:event.at};
+  }
 
   // Date-only references are display data. Keep them out of reminders and confirmed releases.
   function calendar(rows, plans, sources, start, count, statuses = {}) {
@@ -339,7 +348,7 @@
     return lines.map(foldIcsLine).join("\r\n") + "\r\n";
   }
 
-  const api = {weekday,dateKey,day,validDay,slot,isOnce,schedule,plan,events,upcoming,calendar,reminders,recent,summary,exportIcs};
+  const api = {weekday,dateKey,day,validDay,slot,isOnce,schedule,plan,events,upcoming,nextPlan,calendar,reminders,recent,summary,exportIcs};
   root.WatchPlanner = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

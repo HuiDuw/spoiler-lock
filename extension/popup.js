@@ -98,16 +98,21 @@ function renderPreferences(status, keys = []) {
       keys.some(key => ["runMode","apiBase","offlineFallback"].includes(key))) ping();
 }
 
+const watchDefaults = {watchList:[],watchPlans:{},watchUpdates:{},watchSources:{},watchStatuses:{}};
+let watchRead = 0;
+async function refreshWatchList() {
+  const request = ++watchRead;
+  const state = await chrome.storage.local.get(watchDefaults);
+  if (request === watchRead) renderWatchList(state);
+}
 async function init() {
   await prefs.load();
-  const cfg = await chrome.storage.local.get({customPacks:{}, guideSeen:false, watchList:[], watchPlans:{},watchUpdates:{},watchSources:{},watchStatuses:{}});
-  renderWatchList(cfg);
+  const [cfg] = await Promise.all([chrome.storage.local.get({customPacks:{},guideSeen:false}),refreshWatchList()]);
   el("firstRun").hidden = cfg.guideSeen;
   renderCustomPacks(cfg.customPacks);
 }
 
 function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpdates,watchStatuses = {}}) {
-  const activeRows = rows.filter(r => !watchStatuses?.[r.key]);
   const now = new Date();
   const {report,resume,following,missing,agenda} = WatchUpdates.dashboard(rows,watchSources,watchUpdates,plans,watchStatuses,now);
   const ready = resume.length+following.length;
@@ -121,14 +126,11 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
     report.added && "新增 "+report.added+" 集", report.unseen && "未看完 "+report.unseen+" 集",
     report.pending && "待看 "+report.pending+" 部", report.changes && "排期变动 "+report.changes
   ].filter(Boolean).join(" · ") || "查看追番更新 ↗";
-  const [next] = WatchPlanner.upcoming(activeRows,plans,now);
+  const next = WatchPlanner.nextPlan(rows,plans,now,watchStatuses);
   const hint = el("nextPlan");
   hint.hidden = !rows.length;
-  const when = next && WatchPlanner.dateKey(next.date);
-  hint.href = "shelf.html#calendar" + (when ? "/"+when : "");
-  hint.textContent = next ? (next.changed ? "改期 " : "预计 ") +
-    (when === WatchPlanner.dateKey(now) ? "今天" : when.slice(5).replace("-","/")+" "+WatchPlanner.weekday(next.date)) +
-    " " + next.time + " · " + next.row.title :
+  hint.href = "shelf.html"+(next?.href || "#calendar");
+  hint.textContent = next ? (next.changed ? "改期 " : "预计 ")+next.when+" · "+next.title :
     "设置追番日历和更新提醒 ↗";
   hint.title = hint.textContent;
   const first = resume[0];
@@ -172,7 +174,7 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.watchList || changes.watchPlans || changes.watchUpdates || changes.watchSources || changes.watchStatuses)
-    chrome.storage.local.get({watchList:[],watchPlans:{},watchUpdates:{},watchSources:{},watchStatuses:{}}).then(renderWatchList);
+    refreshWatchList();
   if (changes.guideSeen) el("firstRun").hidden = !!changes.guideSeen.newValue;
   if (changes.customPacks) {
     renderCustomPacks(changes.customPacks.newValue || {});
@@ -180,6 +182,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (changes.feedback) renderFeedback();
 });
+setInterval(() => { if (!document.hidden) refreshWatchList(); },60000);
+document.addEventListener("visibilitychange",() => { if (!document.hidden) refreshWatchList(); });
 
 let probe = 0;
 function ping() {

@@ -42,7 +42,11 @@ flowchart TB
 
 ---
 
-## 二、B 站 `seg.so` 零丢包网络层拦截机制
+### 可下载的离线体验
+
+扩展的 `tour.html` 只加载包内资源。`scripts/build_tour.py` 把同一组生产脚本、INT8 权重、原创示例和插图封装进一个 HTML，脚本与样式通过内容摘要匹配，禁止网络连接。页面只在内存中模拟暂停、跳集、回拖和排期调整，不连接运行中的扩展、账号或服务。重建检查与断网交互测试分别防止文件过期和行为分歧。
+
+## 二、B 站 `seg.so` 弹幕拦截机制
 
 若等待播放器将弹幕渲染进 DOM 或 Canvas 后再隐藏，观众的视觉暂留仍会在 1 帧闪烁间扫到关键剧透词。因此 SpoilerLock 选择在 **`document_start` + `MAIN` world** 提前注入，直接拦截并改写 B 站弹幕分片接口 `/x/v2/dm/web/seg.so` 与 `/x/v2/dm/wbi/web/seg.so` 的 Protobuf 二进制流：
 

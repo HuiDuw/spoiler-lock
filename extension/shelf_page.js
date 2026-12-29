@@ -37,6 +37,7 @@ function card(row) {
   const waiting = WatchShelf.pending(row), source = sources[row.key];
   const ep = resumeByKey.get(row.key) || episode(row), {completed, highest} = stats(row);
   const article = node("article");
+  article.dataset.work = row.key;
   const num = node("div",waiting ? "待看" : "EP","num");
   num.append(node("b",waiting ? "＋" : String(ep.number).padStart(2,"0")));
   const info = node("div");
@@ -91,7 +92,28 @@ function card(row) {
   article.append(num,info,meter,actions);
   return article;
 }
-function renderLibrary(board) {
+function showNextPlan(now = new Date()) {
+  const next = WatchPlanner.nextPlan(rows,plans,now,statuses);
+  const target = $("libraryNext");
+  target.hidden = !next;
+  $("libraryToday").hidden = !next && $("queueHint").hidden;
+  if (!next) {
+    target.href = "#calendar";
+    target.title = $("nextName").textContent = $("nextClock").textContent = "";
+    return;
+  }
+  target.href = next.href;
+  target.title = "手动排期 · "+next.title+" · "+next.when+"，实际上线以平台为准";
+  target.classList.toggle("changed",next.changed);
+  $("nextLabel").textContent = next.changed ? "本次改期" : "下次排期";
+  $("nextName").textContent = next.title;
+  $("nextClock").textContent = next.when;
+}
+$("openLibraryTools").onclick = () => {
+  $("libraryTools").focus({preventScroll:true});
+  $("libraryTools").scrollIntoView({block:"center"});
+};
+function renderLibrary(board,now) {
   const {resume,following,catchup,missing,agenda,report} = board;
   resumeByKey = new Map(resume.map(({row,episode}) => [row.key,episode]));
   followingByKey = new Map(following.map(x => [x.row.key,x]));
@@ -107,6 +129,9 @@ function renderLibrary(board) {
   const priorGap = first && WatchShelf.playbackGap(first,stats(first).highest,updates[first.key]?.skipped);
   $("priorShortcut").hidden = priorGap?.reason !== "missing";
   $("priorShortcut").onclick = () => openPriorEditor(first);
+  $("recapShortcut").hidden = !first;
+  $("recapShortcut").textContent = first?.key.startsWith("pack:") && !priorGap ? "前情回顾" : "追番助手";
+  $("recapShortcut").onclick = () => openWatchAssistant(first.key);
   $("export").disabled = !rows.length;
   if ($("exportMarkdown")) $("exportMarkdown").disabled = !rows.length;
   $("queueHint").hidden = !ready && !missing && !agenda.length;
@@ -114,6 +139,7 @@ function renderLibrary(board) {
     ready && `续看 ${ready} 部`, missing && `待补 ${missing} 集`,
     agenda.length && `排期 ${agenda.length} 部`
   ].filter(Boolean).map(label => node("span",label)));
+  showNextPlan(now);
   const go = $("continue");
   go.target = "_self";
   go.onclick = null;

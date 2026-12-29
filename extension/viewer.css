@@ -48,7 +48,18 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .popup #todayHint {font-size:13px;color:#e0f6ed}
 .popup #updatesHint {display:block;font-size:13px;color:#ffe2a9;margin:3px 0}
 .popup #nextPlan {display:block;color:#ffd4b9;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.popup #lastShow {color:#b0f6dd;font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.popup .shelf-link {grid-template-columns:minmax(0,1fr)}
+.popup .shelf-link :is(#lastShow,#selectNext,#pickFirst) {
+  color:var(--ink);background:#ffad85;border-radius:9px;font-size:14px;line-height:1.5;display:block;
+  font-weight:700;min-width:0;padding:9px 12px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.popup .shelf-link #selectNext {background:#def2e8}
+.popup #lastShow::before {content:"▶";font-size:12px;margin-right:6px}
+.popup .shelf-link :is(#lastShow,#selectNext,#pickFirst):focus-visible {outline-color:#fff}
+.popup .shelf-link .row {flex-wrap:wrap;gap:6px}
+.popup #updatesHint,.popup #nextPlan,.popup #todayHint {margin:0;font-size:13px;line-height:1.6}
+.popup #updatesHint {color:#ccdfd8;font-weight:500}
+.popup #nextPlan {color:#ffd0b6}
+.popup #shelfHint {line-height:1.65}
 .popup .intro {background:#ffebdd;color:#61341d;border-color:#f6d5be}
 .popup .intro b {font-size:14px}
 .popup summary {cursor:pointer;font-weight:650}

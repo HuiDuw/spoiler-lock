@@ -11,6 +11,7 @@ function clearQueueFeedback() {
 }
 function queueLine(row,stamp) {
   const line = node("div","","queueLine");
+  line.dataset.work = row.key;
   const label = node("div",stamp,"queueStamp");
   const text = node("div","","queueText");
   text.append(node("h3",row.title));

@@ -44,12 +44,9 @@
   <div role="status" aria-live="polite" id="notice"></div>
   <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
-    <button id="discover">＋ 搜番追番</button>
+    <button class="cta" id="discover">＋ 搜番追番</button>
     <button id="batchImport">批量加番</button>
-    <button id="manageKeywords">屏蔽词管理</button>
-    <button id="import">导入记录</button><input type="file" id="file" accept=".json" aria-label="选择追番备份 JSON 文件" hidden>
-    <button id="exportMarkdown" disabled>导出手账 MD</button>
-    <button id="export" disabled>导出备份</button>
+    <button id="openLibraryTools" aria-controls="libraryTools">片单工具 ↓</button>
   </div></div>
   <section id="hero">
     <div class="hero-copy">
@@ -59,12 +56,20 @@
       <div class="row hero-links">
         <a id="continue" href="#season" rel="noreferrer">逛逛新番 →</a>
         <a id="findAnime" href="https://www.bilibili.com/anime/" target="_blank" rel="noreferrer">去 B 站找番 ↗</a>
+        <button id="recapShortcut" hidden>前情回顾</button>
         <button id="priorShortcut" hidden>补记前集</button>
         <button id="manage" hidden>管理进度</button>
       </div>
     </div>
   </section>
-  <a id="queueHint" class="row" href="#queue" hidden><strong>今日追番</strong><span id="queueDigest"></span><span aria-hidden="true">→</span></a>
+  <div id="libraryToday" hidden>
+    <a id="queueHint" href="#queue" hidden>
+      <strong>今日追番</strong><span id="queueDigest"></span><span aria-hidden="true">→</span>
+    </a>
+    <a id="libraryNext" href="#calendar" hidden>
+      <strong id="nextLabel">下次排期</strong><span id="nextName"></span><span id="nextClock"></span><span aria-hidden="true">→</span>
+    </a>
+  </div>
   <div class="row filters">
     <div id="tabs" class="row" role="group" aria-label="按进度筛选">
       <button data-filter="all" aria-pressed="true">全部</button>
@@ -86,14 +91,23 @@
   </div>
   <div id="cards"></div>
   <section id="empty">
-    <h2>每一部，按自己的节奏看</h2>
+    <div class="row firstSteps"><h2>每一部，按自己的节奏看</h2><a href="tour.html">用一分钟试追，不写入片单 →</a></div>
     <div class="steps">
       <div><b>01　挑一部待看</b><p>知道番名就点「搜番追番」，也可以按季度挑选。加入待看后就能设置每周排期。</p></div>
       <div><b>02　记下播放位置</b><p>在 B 站正片的护盾中点击「关联待看并追番」。未匹配时，可先加入追番，再回到片单关联进度。</p></div>
       <div><b>03　下次接着看</b><p>从「今日追番」续看。有对应知识包时，点「回顾」查看连续进度内的剧情。</p></div>
     </div>
   </section>
-  <p class="fine">记录默认保存在当前浏览器。可手动<a href="#sync">同步片单</a>。续看时若 B 站没有自动定位，可在护盾中点击「跳到」。播放器问答按当前播放进度解锁，剧情档案可同步连续观看记录。</p>
+  <section class="libraryTools" id="libraryTools" aria-label="片单工具" tabindex="-1">
+    <div><strong>片单工具</strong><small>保存在本机，可手动<a href="#sync">同步片单</a></small></div>
+    <div class="tools row">
+      <button id="manageKeywords">屏蔽词管理</button>
+      <button id="import">导入记录</button><input type="file" id="file" accept=".json" aria-label="选择追番备份 JSON 文件" hidden>
+      <button id="exportMarkdown" disabled>导出手账 MD</button>
+      <button id="export" disabled>导出备份</button>
+    </div>
+  </section>
+  <p class="fine">若 B 站没有自动定位，可在播放页护盾中点「跳到」。回顾按连续观看进度解锁，缺集时可以补记已看过的前集。</p>
   </div>
   <div id="assistantView" hidden>
     <div class="row page-title"><h1>追番助手</h1><a href="#queue">查看今日追番 →</a></div>

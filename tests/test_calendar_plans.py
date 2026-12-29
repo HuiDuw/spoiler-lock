@@ -314,7 +314,7 @@ def test_set_move_skip_restore_across_calendar_queue_popup_assistant_and_backup(
     expect(page.locator("#agenda .slot b")).to_have_text("22:30")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     popup = fixed_page(open_page, "popup.html")
-    expect(popup.locator("#nextPlan")).to_contain_text("改期 01/13 周三 22:30")
+    expect(popup.locator("#nextPlan")).to_contain_text("改期 2027-01-13 周三 22:30")
     assert popup.locator("#nextPlan").get_attribute("href").endswith("#calendar/2027-01-13")
     today = fixed_page(open_page, "shelf.html#queue/agenda", "2027-01-13T05:00:00Z")
     expect(today.locator("#agendaList")).to_contain_text("22:30")

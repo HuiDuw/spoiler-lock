@@ -10,6 +10,8 @@
 
 SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析埋点，不出售个人数据。您可以按需启用下列外部服务。
 
+「用一分钟试追」只使用随附的虚构故事和排期。演示页不读取或写入您的片单，不请求网络，刷新即重置。下载版中的项目和安装链接仅在点击时打开 GitHub。
+
 ### 1. 本机存储的数据（`chrome.storage.local`）
 以下数据默认保存在当前浏览器。您可在「我的追番」「设置弹窗」或「逐条纠错管理」中查看和管理相应记录。导出文件和浏览器同步快照需单独清除。
 1. **追番列表、手账与屏蔽词**（`watchList`, `watchStatuses`, `watchNotes`, `customKeywords`, `watchPlans`, `watchActivity`, `watchUpdates`）包括您主动加入的作品、集号、播放位置、补记已看集号、观看状态、评分、200 字以内的短评、屏蔽词、排期和临时调整、正片核对以及可选的近 30 天播放时长。续看只保留受支持的 B 站播放路径和必要的分 P 参数。不会保存账号信息、剧情简介、封面 URL 或分集标题。
@@ -51,6 +53,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
    Confirming a pending match uses the local catalog. Explicitly marked earlier episodes and schedule changes are stored locally and included in full backups. An override in the player lasts only for the current episode page. When saving progress, the extension may retain one adjacent Bilibili shortcut per show in `watchUpdates`, including two episode paths, the next number and observation time. It drops query parameters, episode titles and covers. The shortcut is hidden after 30 days, deleted on removal of the show, and excluded from exports and sync. Calendar files contain series names, times and any configured reminders. Imported events follow the calendar provider’s own sync settings and remain after uninstall.
    TXT, MAL XML, CSV, and TSV imports are previewed on device using the bundled index. Only confirmed entries are saved, including selected catalog metadata (`watchSources`), ratings, notes and imported progress or status (`watchNotes.reference`). The original file is not stored. You can clear the reference or remove the entry. The daily queue and dossier use local records. Exported JSON and Markdown files may contain private notes and viewing history and remain on disk after removal.
    Seasonal discovery uses the bundled catalog and genres, watchlist, ratings, statuses and schedules on device. `seasonPreferences` stores only chosen weekdays and genres, plus the Bangumi IDs and interest choices you mark. The extension keeps no search, filter or click history for recommendations. You can remove individual marks or clear all recommendation preferences in Seasonal Discovery. These preferences are excluded from watchlist backups, browser sync, portable files, journals and trial exports.
+   The interactive tour uses a bundled fictional story and schedules. It does not read or write your watchlist or make network requests. Reloading resets it. Links in the standalone HTML open GitHub only when clicked.
    The optional seven-day trial stores a local start day, switch, daily comment counts and voluntary fixed-choice ratings of watch tasks and filtering. Manual exports omit calendar dates, titles, free text and identifiers. Users can stop or delete the trial from the guide. Nothing is submitted automatically.
 2. **Bilibili page processing**. By default, content scripts process danmaku, comments and recommendation titles in the browser using bundled rules and the INT8 TextCNN model. The extension does not access Bilibili cookies or personal history APIs.
 3. **Optional Network Permissions (Opt-In Only)**:
