@@ -266,6 +266,19 @@ async function saveWatchList(sender, action) {
       }
       return {ok: true, added, skipped};
     }
+    if (type === "moment" && fromCenter) {
+      const row = watchList.find(r=>r.key === key);
+      if (!row) throw Error("作品已移除，请重新选择。");
+      const {watchUpdates,watchStatuses,watchMoments} = await chrome.storage.local.get({
+        watchUpdates:{},watchStatuses:{},watchMoments:{}});
+      if (!isPlainObj(watchMoments) || !isPlainObj(watchUpdates) || !isPlainObj(watchStatuses))
+        throw Error("无法核对便签，请检查本机记录。");
+      const next = WatchShelf.editMoment(row,watchUpdates[key],watchStatuses[key],watchMoments[key],action);
+      if (next.length) watchMoments[key] = next;
+      else delete watchMoments[key];
+      await chrome.storage.local.set({watchMoments});
+      return {ok:true};
+    }
     if (type === "edit" || type === "completion") {
       const rawDetails = await chrome.storage.local.get({watchUpdates:{},watchStatuses:{},watchNotes:{}});
       const details = {
@@ -291,7 +304,7 @@ async function saveWatchList(sender, action) {
     if (["join","track","restore"].includes(type)) {
       if (type === "restore") {
         const rawRestore = await chrome.storage.local.get({
-          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},watchNotes:{}
+          watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},watchNotes:{},watchMoments:{}
         });
         const watchPlans = asObj(rawRestore?.watchPlans);
         const watchSources = asObj(rawRestore?.watchSources);
@@ -334,6 +347,12 @@ async function saveWatchList(sender, action) {
           if (bundle.notes && hasOwn(bundle.notes,k)) {
             nextNotes[k] = bundle.notes[k];
             addedNotes++;
+          }
+          if (hasOwn(bundle.moments || {},k)) {
+            if (!isPlainObj(rawRestore.watchMoments) || hasOwn(rawRestore.watchMoments,k))
+              throw Error("本机已有此作品的便签，请先核对。");
+            patch.watchMoments ||= {...rawRestore.watchMoments};
+            patch.watchMoments[k] = bundle.moments[k];
           }
         }
         for (const [dateKey,values] of Object.entries(bundle.activity)) {
@@ -489,6 +508,11 @@ async function saveWatchList(sender, action) {
         delete watchSources[key];
         if (type === "remove") {
           patch.watchList = WatchShelf.update(watchList,action);
+          const {watchMoments} = await chrome.storage.local.get({watchMoments:{}});
+          if (isPlainObj(watchMoments) && hasOwn(watchMoments,key)) {
+            delete watchMoments[key];
+            patch.watchMoments = watchMoments;
+          }
           delete watchPlans[key];
           if (hasOwn(watchStatuses,key)) {
             delete watchStatuses[key];

@@ -1,10 +1,11 @@
 "use strict";
 (() => {
   const A = WatchAssistant;
-  const keys = {watchList:[],watchStatuses:{},watchSources:{},watchUpdates:{},watchPlans:{},
+  const keys = {watchList:[],watchStatuses:{},watchSources:{},watchUpdates:{},watchPlans:{},watchMoments:{},
     watchActivity:{},hubPacks:{},customPacks:{},hubCatalog:null,runMode:"standalone",apiBase:"http://127.0.0.1:8000"};
   const work = $("assistantWork"), question = $("assistantQuery"), span = $("recapSpan");
   const active = () => location.hash.split("/")[0] === "#assistant";
+  let playerTarget;
   const stamp = (ep,ms) => `第 ${ep} 集`+(ms === null ? " · 已看完" : ` · ${clock(ms/1000)}`);
   const isMac = /mac/i.test(navigator.platform || navigator.userAgent || "");
   const getAsset = file => fetch(chrome.runtime.getURL("assets/"+file+".json")).then(r => {
@@ -182,6 +183,7 @@
       span.value = "0";
     }
     selectedKey = row.key;
+    PersonalMoments.render(row,state);
     $("lastPosition").textContent = latest ? `第 ${latest.number} 集 · ${clock(latest.at)}`+(latest.done ? " · 已看完" : "") : "还没有本机播放记录";
     $("lastActivity").textContent = gap === null ? "近 30 天没有可用的观看时长记录" :
       "最近一次时长记录 · "+(gap ? `${gap} 天前` : "今天");
@@ -266,6 +268,7 @@
       options = A.choices(saved,packs,SpoilerHub.latest(registry,saved.hubCatalog).packs,now);
       if (!options.length) {
         clearRecap();
+        PersonalMoments.clear();
         $("assistantBody").hidden = true;
         work.replaceChildren();
         optionSignature = "";
@@ -284,7 +287,7 @@
         options.find(x => x.point) || options.find(x => x.latest) || options[0];
       if (nextSignature !== optionSignature) {
         optionSignature = nextSignature;
-        work.replaceChildren(...options.map(x => new Option(x.row.title+(x.point ? "" : " · 暂无回顾"),x.row.key)));
+        work.replaceChildren(...options.map(x => new Option(x.row.title+(x.point ? "" : " · 暂无剧情包回顾"),x.row.key)));
       }
       work.value = pick.row.key;
       if (assetFailed) {
@@ -292,8 +295,15 @@
       }
       renderChoice(live);
       $("assistantBody").hidden = false;
+      if (playerTarget) {
+        const target = playerTarget;
+        playerTarget = null;
+        if (!PersonalMoments.fromPlayer(target))
+          statusEl.textContent = "播放位置已变化，请重新选择便签位置。";
+      }
     } catch {
       clearRecap();
+      PersonalMoments.clear();
       $("assistantBody").hidden = true;
       $("assistantPicks").replaceChildren();
       optionSignature = "";
@@ -303,6 +313,7 @@
   async function refresh() {
     const current = ++version;
     clearRecap();
+    PersonalMoments.clear(true);
     state = null;
     optionSignature = "";
     $("assistantBody").hidden = true;
@@ -311,6 +322,7 @@
     options = [];
     if (!active()) {
       selectedKey = null;
+      playerTarget = null;
       span.value = "0";
       question.value = "";
       composing = false;
@@ -504,10 +516,13 @@
   window.addEventListener("pagehide",() => {
     composing = false;
     clearRecap();
+    PersonalMoments.clear();
   });
   window.addEventListener("pageshow",e => { if (e.persisted) refresh(); });
   chrome.storage.onChanged.addListener((changes,area) => {
-    if (area !== "local" || !active() || !Object.keys(changes).some(k => Object.hasOwn(keys,k))) return;
+    if (area !== "local") return;
+    PersonalMoments.prune(changes);
+    if (!active() || !Object.keys(changes).some(k => Object.hasOwn(keys,k))) return;
     if (!state) return refresh();
     // Keep focus and typed questions during ordinary player ticks. Invalidate answers
     // synchronously on an actual cursor change, pack replacement or service reconfiguration.
@@ -518,5 +533,18 @@
   setInterval(() => {
     if (active() && today !== dateKey(new Date())) refresh();
   },60000);
-  refresh();
+  async function start() {
+    const token = /^#assistant\/write\/([a-f0-9-]{36})$/.exec(location.hash)?.[1];
+    if (token) {
+      history.replaceState(null,"","#assistant");
+      const result = await chrome.runtime.sendMessage({type:"TAKE_MOMENT",token}).catch(()=>null);
+      if (!active()) return;
+      if (result?.ok) {
+        playerTarget = result.target;
+        selectedKey = playerTarget.key;
+      } else playerTarget = {};
+    }
+    await refresh();
+  }
+  start();
 })();

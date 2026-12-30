@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'sha256-NHhePznWPCaZ7uk9oq4XkcqN/ECtrvI0caCtyVjmKRw='; script-src 'sha256-wpK9FCf4Fj3Hv3Se2JFdlb6eDz0/QRDQGjXpNv9W0Ys='">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'sha256-NHhePznWPCaZ7uk9oq4XkcqN/ECtrvI0caCtyVjmKRw='; script-src 'sha256-tE8RODNFLHevtF0/4ddRhaPHf5ttSvgIW1flhtUV+Oc='">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>用一分钟试试追番 · SpoilerLock</title>
@@ -1324,6 +1324,8 @@ else root.SpoilerSemanticData = data;
   const extendedFormat = "spoilerlock-watchlist-v2";
   const bundleFormat = "spoilerlock-watchlist-v3";
   const calendarFormat = "spoilerlock-watchlist-v4";
+  const momentFormat = "spoilerlock-watchlist-v5";
+  const momentLimit = 24;
   const maxEpisode = 9999;
   const maxBytes = 2_000_000;
   const maxBundleBytes = 4_000_000;
@@ -1497,12 +1499,18 @@ else root.SpoilerSemanticData = data;
     try { validate([row]); } catch { return null; }
     const skipped = watchUpdates && Object.hasOwn(watchUpdates, row.key) ? (watchUpdates[row.key]?.skipped ?? []) : [];
     if (!Array.isArray(skipped)) return null;
+    return {key:row.key,point:continuousPoint(row,skipped)};
+  }
+  // A personal note and a pack fact obey the same contiguous, rewatch-aware
+  // boundary. A viewer can leave a note without installing a pack.
+  function continuousPoint(row,skipped=[]) {
+    if (!row || pending(row) || !Array.isArray(skipped)) return null;
     const skip = new Set(skipped);
     const byNumber = new Map(row.episodes.map(ep => [ep.number,ep]));
     const prior = new Set(row.priorDone);
     const {highest} = stats(row);
     let completed = 0;
-    for (let n = 1; n <= row.total; n++) {
+    for (let n = 1; n <= highest; n++) {
       const ep = byNumber.get(n);
       if (skip.has(n)) break;
       if (!ep) {
@@ -1512,10 +1520,47 @@ else root.SpoilerSemanticData = data;
       }
       // Completion is sticky across rewatches. Respect a move back to an earlier point.
       if (!ep.done || (n === row.latest && (n < highest || ep.at < ep.peak)))
-        return {key:row.key,point:{episode:n,ms:ep.at * 1000}};
+        return {episode:n,ms:ep.at * 1000};
       completed = n;
     }
-    return {key:row.key,point:completed ? {episode:completed,ms:null} : null};
+    return completed ? {episode:completed,ms:null} : null;
+  }
+  function visibleAt(point,entry) {
+    return !!point && (entry.number < point.episode || (entry.number === point.episode &&
+      (point.ms === null || entry.at*1000 <= point.ms)));
+  }
+  function cleanMoments(row,list) {
+    if (list === undefined) return [];
+    const error = "前情便签的作品、集号、位置或正文无效。";
+    check(row && !pending(row) && Array.isArray(list) && list.length <= momentLimit,error);
+    const taken = new Set();
+    return list.map(note=>{
+      check(plainObject(note) && Object.keys(note).length === 3 && integer(note.number,1,maxEpisode) &&
+        episode(row,note.number) && integer(note.at,0,604800) && validName(note.text),error);
+      const id = note.number+"@"+note.at;
+      check(!taken.has(id),"同一位置只能有一条前情便签。");
+      taken.add(id);
+      return {number:note.number,at:note.at,text:note.text};
+    }).sort((a,b)=>b.number-a.number || b.at-a.at);
+  }
+  function editMoment(row,updates,status,list,action) {
+    const {number,at,path,before,text} = action;
+    const ep = episode(row,number);
+    const point = continuousPoint(row,updates?.skipped);
+    check(!status && ep && ep.path === path && visibleAt(point,{number,at}),
+      "观看范围已变化，请重新核对便签位置。");
+    const notes = cleanMoments(row,list);
+    const old = notes.find(item=>item.number === number && item.at === at);
+    check(before === (old?.text ?? null),"这条便签已在其他页面修改，请重新打开。");
+    const next = notes.filter(item=>item !== old);
+    if (text === null) {
+      check(old,"便签已移除。");
+    } else {
+      check(old || at <= ep.peak,"只能在已有播放位置写便签。");
+      check(next.length < momentLimit,"每部最多保留 "+momentLimit+" 条便签，请先整理。");
+      next.push({number,at,text});
+    }
+    return cleanMoments(row,next);
   }
   function dossierProgress(pack, state, entries = []) {
     return dossierCursor(pack,state,entries)?.point ?? null;
@@ -1584,7 +1629,7 @@ else root.SpoilerSemanticData = data;
     check(typeof text === "string" && new TextEncoder().encode(text).length <= maxBytes, "文件过大");
     return parseRowsData(parseJsonSafe(text));
   }
-  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords", "notes"]);
+  const bundleKeys = new Set(["format", "rows", "plans", "sources", "updates", "activity", "statuses", "keywords", "notes","moments"]);
   const noteAllowedKeys = new Set(["score", "note", "updatedAt", "reference"]);
   const referenceKeys = new Set(["status","episode","total"]);
   const referenceLabels = {watching:"在看",pending:"待看",done:"已看完",hold:"搁置",dropped:"弃番"};
@@ -1818,15 +1863,21 @@ else root.SpoilerSemanticData = data;
     // 保留严格校验语义（非法备注/参考直接报错），同时自动过滤孤儿键。
     const exportedKeywords = cleanKeywords(state?.keywords, keys);
     const exportedNotes = cleanNotes(state?.notes, keys);
+    const moments = {};
+    for (const row of rows) {
+      const list = cleanMoments(row,state?.moments?.[row.key]);
+      if (list.length) moments[row.key] = list;
+    }
+    const hasMoments = Object.keys(moments).length > 0;
     const hasNotes = Object.keys(exportedNotes).length > 0;
     const hasKeywords = exportedKeywords.global.length || Object.keys(exportedKeywords.works).length;
     if (!Object.keys(cleanPlans).length && !Object.keys(cleanSources).length &&
         !Object.keys(cleanUpdates).length && !Object.keys(cleanActivity).length &&
-        !Object.keys(cleanStatuses).length && !hasKeywords && !hasNotes) {
+        !Object.keys(cleanStatuses).length && !hasKeywords && !hasNotes && !hasMoments) {
       return backup(rows);
     }
     const out = {
-      format: needsV4 ? calendarFormat : bundleFormat,
+      format: hasMoments ? momentFormat : needsV4 ? calendarFormat : bundleFormat,
       rows,
       plans: cleanPlans,
       sources: cleanSources,
@@ -1836,6 +1887,7 @@ else root.SpoilerSemanticData = data;
     };
     if (hasKeywords) out.keywords = exportedKeywords;
     if (hasNotes) out.notes = exportedNotes;
+    if (hasMoments) out.moments = moments;
     return out;
   }
   function parseBundle(text, now = Date.now()) {
@@ -1856,11 +1908,21 @@ else root.SpoilerSemanticData = data;
         notes: {},
       };
     }
-    check([bundleFormat,calendarFormat].includes(data.format), "请选择追番中心导出的 JSON");
+    check([bundleFormat,calendarFormat,momentFormat].includes(data.format), "请选择追番中心导出的 JSON");
     allowedKeys(data, bundleKeys, "请选择追番中心导出的 JSON");
     const rows = validate(data.rows).map(row => ({...row, active: false}));
-    check(data.format === calendarFormat || !rows.some(row=>row.priorDone));
+    const modern = data.format === calendarFormat || data.format === momentFormat;
+    check(modern || !rows.some(row=>row.priorDone));
     const rowMap = new Map(rows.map(r => [r.key, r]));
+    const moments = {};
+    if (data.moments !== undefined || data.format === momentFormat) {
+      check(data.format === momentFormat && plainObject(data.moments) && Object.keys(data.moments).length);
+      for (const [key,notes] of Object.entries(data.moments)) {
+        const list = cleanMoments(rowMap.get(key),notes);
+        check(list.length);
+        moments[key] = list;
+      }
+    }
     const planner = plannerHelper();
     const catalog = catalogHelper();
 
@@ -1869,12 +1931,12 @@ else root.SpoilerSemanticData = data;
       check(plainObject(data.plans));
       for (const [k, p] of Object.entries(data.plans)) {
         check(rowMap.has(k));
-        allowedKeys(p, data.format === calendarFormat ? calendarPlanKeys : planAllowedKeys);
+        allowedKeys(p, modern ? calendarPlanKeys : planAllowedKeys);
         check(typeof p.notify === "boolean");
         if (planner?.plan) {
           cleanPlans[k] = planner.plan({...p, notify: false}, safeNow);
         } else {
-          check(data.format !== calendarFormat && Array.isArray(p.days) && p.days.length && p.days.length <= 7 &&
+          check(!modern && Array.isArray(p.days) && p.days.length && p.days.length <= 7 &&
             new Set(p.days).size === p.days.length && p.days.every(d => integer(d, 0, 6)) &&
             typeof p.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) &&
             [0, 10, 30].includes(p.lead));
@@ -1963,6 +2025,7 @@ else root.SpoilerSemanticData = data;
       statuses: cleanStatuses,
       keywords: parsedKeywords,
       notes: parsedNotes,
+      ...(data.format === momentFormat ? {moments} : {}),
     };
   }
   function update(rows, action) {
@@ -2093,7 +2156,7 @@ else root.SpoilerSemanticData = data;
   }
   const api = {pending,backup,backupBundle,maxEpisode,elapsed,pathFor,identify,episode,bookmark,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanKeywords,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
-    maxBytes,maxBundleBytes,validStatuses};
+    continuousPoint,visibleAt,cleanMoments,editMoment,momentFormat,momentLimit,maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

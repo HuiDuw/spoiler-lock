@@ -31,6 +31,7 @@
 <script defer src="catalog_page.js"></script>
 <script defer src="seasons_page.js"></script>
 <script defer src="transfer_page.js"></script>
+<script defer src="moments_page.js"></script>
 <script defer src="assistant_page.js"></script>
 <script defer src="batch_page.js"></script>
 </head>
@@ -52,7 +53,7 @@
       <button id="saveSelected">仅导出所选备份</button>
     </div>
     <h2>恢复本机片单</h2>
-    <p>先保存原始副本，再选回同一个文件核对。副本含私人进度、播放路径、评分笔记和屏蔽词，请勿公开。普通导入请使用上方的所选备份。</p>
+    <p>先保存原始副本，再选回同一个文件核对。副本含私人进度、播放路径、评分笔记、已隐藏的便签和屏蔽词，请勿公开。普通导入请使用上方的所选备份。</p>
     <p>确认后仅保留选中的作品和校验通过的资料。其余记录留在副本中。自动记录、自动刷新和桌面提醒需要重新开启。</p>
     <div class="row rescueActions">
       <button class="cta" id="saveOriginal">1　保存原始副本</button>
@@ -153,6 +154,28 @@
           <div class="row" id="assistantActions"></div>
         </div>
         <p id="assistantReason" hidden></p>
+      </section>
+      <section id="momentCard" aria-labelledby="momentTitle" hidden>
+        <div class="row momentHead">
+          <div><h2 id="momentTitle">给下次看的自己</h2><small id="momentSummary"></small></div>
+          <div class="row">
+            <a id="momentReplay" rel="noreferrer" target="_blank" hidden>回看上一段 ↗</a>
+            <button id="momentAdd" type="button">＋ 写便签</button>
+            <button id="momentGap" type="button" hidden>核对前集</button>
+          </div>
+        </div>
+        <form id="momentForm" autocomplete="off" hidden>
+          <label for="momentText" id="momentAnchor"></label>
+          <textarea id="momentText" rows="2" maxlength="120" required aria-describedby="momentPrivacy"
+            placeholder="例如，那封信还没拆开。留一句你下次想起的事。"></textarea>
+          <div class="row">
+            <small id="momentPrivacy">最多 120 字。仅存本机，私人备份含正文。不会发给 AI。按 Ctrl / ⌘ + Enter 保存。</small>
+            <div class="row"><button type="button" id="cancelMoment">取消</button><button class="cta" id="saveMoment">保存便签</button></div>
+          </div>
+        </form>
+        <div id="momentMessage" role="status"></div>
+        <div id="momentFeed"></div>
+        <button type="button" id="moreMoments" hidden aria-expanded="false" aria-controls="momentFeed">查看全部便签</button>
       </section>
       <div id="recapView" hidden>
         <div class="row recapHeading">

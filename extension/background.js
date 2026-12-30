@@ -252,6 +252,33 @@ async function readJsonSafe(resp) {
   }
 }
 
+// A player can request an editor for one existing position. Neither the note
+// nor the show's identifying information belongs in a page URL or the player.
+const momentTargets = new Map();
+async function openMoment(sender,input) {
+  if (!sender.tab || sender.frameId !== 0 || !input || WatchShelf.pathFor(sender.url) !== input.path)
+    return {ok:false};
+  const {watchList,watchUpdates,watchStatuses} = await chrome.storage.local.get({
+    watchList:[],watchUpdates:{},watchStatuses:{}});
+  const row = WatchShelf.validate(watchList).find(r=>r.key === input.key);
+  const ep = WatchShelf.episode(row,input.number);
+  if (!row?.active || !ep || ep.path !== input.path || ep.at !== input.at || watchStatuses?.[row.key] ||
+      ep.path.startsWith("/bangumi/play/ss") || row.episodes.some(other=>other !== ep && other.path === ep.path) ||
+      !WatchShelf.visibleAt(WatchShelf.continuousPoint(row,watchUpdates?.[row.key]?.skipped),ep))
+    return {ok:false};
+  const now = Date.now();
+  for (const [key,target] of momentTargets) if (target.until <= now) momentTargets.delete(key);
+  if (momentTargets.size >= 16) return {ok:false};
+  const token = crypto.randomUUID();
+  momentTargets.set(token,{key:row.key,number:ep.number,at:ep.at,path:ep.path,until:now+60000});
+  try {
+    await chrome.tabs.create({url:chrome.runtime.getURL("shelf.html#assistant/write/"+token)});
+    return {ok:true};
+  } catch {
+    momentTargets.delete(token);
+    return {ok:false};
+  }
+}
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     if (!message || typeof message !== "object") {
@@ -260,6 +287,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === "WATCH_LIST") {
       sendResponse(await saveWatchList(sender, message.payload));
+      return;
+    }
+    if (message.type === "OPEN_MOMENT") {
+      sendResponse(await openMoment(sender,message.payload));
+      return;
+    }
+    if (message.type === "TAKE_MOMENT" && sender.url?.split("#")[0] === chrome.runtime.getURL("shelf.html")) {
+      const target = momentTargets.get(message.token);
+      momentTargets.delete(message.token);
+      sendResponse(target && target.until > Date.now() ? {ok:true,target} : {ok:false});
       return;
     }
     if (message.type === "OPEN_SHELF" && sender.tab && isTrustedSender(sender)) {

@@ -21,6 +21,27 @@
 #lastActivity {font-size:13px}
 #assistantActions {justify-content:flex-start}
 #assistantReason {color:#8c4b31;background:#ffeddf;padding:8px 12px;margin-top:10px;border-radius:8px;font-size:14px}
+#momentCard {margin-top:12px;padding:16px 22px;background:#fffcf4;border:1px solid #e7ddc2}
+#momentTitle {font-size:17px}
+#momentSummary,#momentPrivacy {font-size:13px;line-height:1.65}
+#momentCard .row {gap:8px 14px}
+#momentForm {margin-top:14px}
+#momentText {width:100%;display:block;font:inherit;color:inherit;resize:vertical;min-height:65px;max-height:240px;
+  border:1px solid #bdcebf;border-radius:10px;background:white;margin:5px 0 10px;padding:10px 12px}
+#momentAnchor,#momentFeed b {font-size:13px;color:var(--teal);font-weight:650;font-variant-numeric:tabular-nums}
+#momentMessage:not(:empty) {font-size:14px;color:var(--teal);padding-top:8px}
+#momentMessage[data-error=true] {color:#963912}
+#momentFeed>div {border-top:1px solid #eadfc6;padding-top:10px;margin-top:12px;align-items:start}
+#momentFeed p {line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
+#momentFeed .momentBody {min-width:min(100%,180px);flex:1 1 200px}
+#momentFeed :is(button,a),#moreMoments {font-size:13px}
+#momentFeed button,#moreMoments {padding:4px 9px;background:transparent}
+#moreMoments {margin-top:10px}
+@media(max-width:530px) {
+  #momentCard {padding:14px}
+  #momentCard .momentHead>.row {width:100%}
+  #momentFeed>div>.row {width:100%;justify-content:flex-start}
+}
 .recapColumns {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 .recapColumns h3 {font-size:17px;margin:0}
 #recapLimit {color:var(--teal);font-size:17px}

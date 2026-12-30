@@ -50,13 +50,10 @@ def test_duration_hints_are_bounded_ambiguous_safe_and_not_backed_up():
     """], cwd=PROJECT_ROOT, check=True)
 
 
-def test_real_player_metadata_and_budget_filters_do_not_change_progress(center):
-    expect, worker, open_page = center
-    home, queue, popup = open_page(), open_page("shelf.html#queue"), open_page("popup.html")
-    player = open_player(home.context)
+def load_local_media(player, at=840):
     # Use real local media metadata. Mocking a JS getter in the page would not
-    # change the isolated extension's view of the player. No playback or network.
-    length = player.evaluate("""async () => {
+    # change the isolated extension's view of the player. No external network.
+    return player.evaluate("""async at => {
       const v=document.querySelector('video'), rate=8000, samples=rate*1440+800;
       const bytes=new Uint8Array(44+samples), header=new DataView(bytes.buffer);
       const tag=(i,s)=>bytes.set(new TextEncoder().encode(s),i);
@@ -69,10 +66,17 @@ def test_real_player_metadata_and_budget_filters_do_not_change_progress(center):
       v.src=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
       await ready;
       const seeked=new Promise(resolve=>v.onseeked=resolve);
-      v.currentTime=840;
+      v.currentTime=at;
       await seeked;
       return v.duration;
-    }""")
+    }""", at)
+
+
+def test_real_player_metadata_and_budget_filters_do_not_change_progress(center):
+    expect, worker, open_page = center
+    home, queue, popup = open_page(), open_page("shelf.html#queue"), open_page("popup.html")
+    player = open_player(home.context)
+    length = load_local_media(player)
     assert 1440 < length < 1441
     player.once("dialog", lambda d: d.accept())
     player.click("#sl-follow")

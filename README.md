@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)
 ![Extension](https://img.shields.io/badge/Chrome%20Extension-v0.51.0-brightgreen)
 
-**隔了两周，点一下就能接着看。** SpoilerLock 是 Chrome 和 Edge 上的 B 站追番助手。它记住你主动加入的番剧和每一集的播放位置。遇到临时改档，只改这一周。想不起来上次发生了什么，有对应知识包就能按已看进度回顾。
+**隔了两周，点一下就能接着看。** SpoilerLock 是 Chrome 和 Edge 上的 B 站追番助手。它记住你主动加入的番剧和每一集的播放位置。忘了剧情，可以回看上次位置前的 30 秒，翻翻当时留下的便签。有对应知识包的作品还能按进度查人物和线索。
 
 **[安装扩展](#install)　·　[下载前先试一分钟](https://github.com/HuiDuw/spoiler-lock/blob/main/docs/spoiler-lock-demo.html)　·　[追番指南](docs/WATCHLIST.md)　·　[隐私说明](docs/PRIVACY.md)**
 
@@ -20,7 +20,8 @@
 | 临时有空，上次看到哪了？ | 点击弹窗顶部「续看」。播放器没自动定位时可以「跳回」上次位置。有可靠的下一集链接时可直接接上。 |
 | 想追本季新番，没时间翻长列表 | 在「新番发现」选常看的星期和题材，按名字或别名搜索，点「＋ 待看」。你标记的兴趣只存在本机。 |
 | 这周停播，下周还要追 | 在「追番日历」调整这一次，或把排期导出为日历文件。排期与已核对上线的正片分开显示。 |
-| 隔太久忘了剧情，又怕查到结局 | 在「追番助手」按连续进度看回顾。已有资料的作品还可查人物与线索。弹幕、评论、推荐和后续选集可分别设置防护。 |
+| 没有剧情资料，想记下刚才的疑点 | 在护盾点「暂停并写便签」。下次从「追番助手」点「回到此处」，直接回看那一幕。有独立分集地址时可用。 |
+| 隔太久忘了剧情，又怕查到结局 | 在「追番助手」按连续进度看回顾。回拖或跳集会收起超出进度的便签和剧情。弹幕、评论、推荐和后续选集可分别设置防护。 |
 | 换设备或已有很长的收藏 | 在「片单同步」预览差异再导入，也可用完整本机备份。支持 TXT、MAL XML、CSV、TSV 和只读导入 Bangumi 公开动画收藏。 |
 
 <details>
@@ -197,7 +198,7 @@ python scripts/build_extension_zip.py                        # 打包扩展至 d
 * **追番、技术架构与更多文档**：
   * [技术架构白皮书（含 Mermaid 时序图与 INT8 量化原理）](docs/ARCHITECTURE.md)
   * [性能与防剧透基准报告（P50/P95/P99 延迟与扩展体积预算）](docs/BENCHMARKS.md)
-  * [播放页关联、按秒续看、补记前集、排期提醒与 v4 备份](docs/WATCHLIST.md)
+  * [播放页关联、按秒续看、前情便签、补记前集、排期提醒与备份](docs/WATCHLIST.md)
   * 7 天本地试用统计说明：[docs/TRIAL.md](docs/TRIAL.md)
   * 逐条纠错与本地重训指南：[training/PRECISION.md](training/PRECISION.md) · [training/CONTEXT.md](training/CONTEXT.md) · [training/README.md](training/README.md)
   * 贡献知识包与审核标准：[CONTRIBUTING.md](CONTRIBUTING.md) · 完整版本历史：[CHANGELOG.md](CHANGELOG.md) · B 站发布策划：[docs/bilibili_launch_script.md](docs/bilibili_launch_script.md)

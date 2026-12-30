@@ -444,6 +444,17 @@
     const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
     $("resume").hidden = !saved?.at;
     if (saved?.at) $("resume").textContent = "跳到 " + WatchShelf.clock(saved.at);
+    const momentButton = $("write-moment");
+    const media = videoElement();
+    momentButton.hidden = !saved || !ctx.follow.active || !!ctx.prior || !media ||
+      !Number.isFinite(media.currentTime) || media.currentTime < saved.at ||
+      saved.path !== ctx.work.path || saved.path.startsWith("/bangumi/play/ss") ||
+      ctx.follow.episodes.some(ep=>ep !== saved && ep.path === saved.path) ||
+      !WatchShelf.visibleAt(WatchShelf.continuousPoint(ctx.follow,skippedByWork.get(ctx.follow.key)),saved);
+    if (!momentButton.hidden) {
+      const label = media.paused ? "写便签 · "+WatchShelf.clock(saved.at)+" ↗" : "暂停并写便签 ↗";
+      if (momentButton.textContent !== label) momentButton.textContent = label;
+    }
     renderKeywords(ctx);
     if ($("risk").options[0].text !== globalLabel) $("risk").options[0].text = globalLabel;
     if ($("risk").value !== pageRisk) $("risk").value = pageRisk;
@@ -826,6 +837,7 @@
       if (!result?.ok) note(result?.error || "记录失败，请检查扩展存储空间。");
       else if (manual) note(action.type === "join" ? "已加入追番，可在追番中心暂停记录。" :
         "已记录第 " + action.number + " 集 · " + WatchShelf.clock(action.at));
+      return !!result?.ok;
     }
     function readAdjacent(work) {
       if (!work?.path?.startsWith("/bangumi/play/ep") || location.pathname.replace(/\/$/,"") !== work.path) return null;
@@ -833,6 +845,29 @@
       try { return EpisodeNav.nextLink(document,work); } catch { return null; }
     }
     $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
+    $("write-moment").onclick = async event => {
+      if (!event.isTrusted) return;
+      const page = lastPage, ctx = context(), video = videoElement();
+      const ep = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
+      if (!ep || !ctx.follow.active || !video || video.currentTime < ep.at || ctx.prior || page !== lastPage ||
+          ep.path !== ctx.work.path || $("write-moment").hidden) return refresh(ctx);
+      let at = ep.at;
+      if (!video.paused) {
+        // Keep the scene from running on after changing tabs. Flush through
+        // the existing player cursor, so an older tab can't win this race.
+        if (!active(ctx,video) || !cursor.live || cursor.stale || video.seeking)
+          return note("请等播放位置稳定后再试，或先核对上次进度。");
+        try { video.pause(); } catch { return note("请先暂停播放，再写便签。"); }
+        const current = point(ctx,video);
+        if (!video.paused || !current || current.at < at) return note("请先确认播放位置。");
+        cursor.live = false;
+        dismiss();
+        if (!await record({...current,type:"track"},false,cursor)) return;
+        at = current.at;
+      }
+      const result = await send("OPEN_MOMENT",{key:ctx.follow.key,number:ep.number,path:ep.path,at});
+      if (page === lastPage && !result?.ok) note("进度已变化，请核对记录后再试。");
+    };
     $("gap-edit").onclick = event => {
       if (!event.isTrusted || !config.enabled) return;
       const page = lastPage, ctx = context();
@@ -1025,7 +1060,8 @@
       <section id="sl-drawer" role="region" aria-label="防剧透设置" hidden>
         <div class="sl-line"><b>SpoilerLock</b><button id="sl-close" aria-label="收起护盾">×</button></div>
         <div id="sl-watch"><button id="sl-link-pending" hidden>关联待看并追番</button><button id="sl-follow" disabled>＋ 加入追番</button>
-          <button id="sl-resume" hidden></button><button id="sl-shelf">追番中心 ↗</button></div>
+          <button id="sl-resume" hidden></button><button id="sl-write-moment" hidden>写便签 ↗</button>
+          <button id="sl-shelf">追番中心 ↗</button></div>
         <div id="sl-bookmark-note" role="status" hidden>已保留上次进度。可跳回原位置，或点「记录到这里」从当前时间重新记。</div>
         <div id="sl-watch-note" role="status"></div>
         <strong id="sl-mode"></strong>

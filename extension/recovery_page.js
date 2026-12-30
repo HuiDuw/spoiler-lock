@@ -98,8 +98,8 @@ const ShelfRecovery = (() => {
   $("retryList").onclick = () => location.reload();
   $("saveSelected").onclick = () => check(data=>{
     const {text,skipped} = R.extract(data,chosen());
-    const warning = skipped ? skipped+" 组评分笔记或屏蔽词无效，将跳过。" : "";
-    if (!confirm("备份含所选作品的私人观看记录和屏蔽词。"+warning+"仅供本人使用，继续导出？")) return;
+    const warning = skipped ? skipped+" 组评分笔记、便签或屏蔽词无效，将跳过。" : "";
+    if (!confirm("备份含所选作品的私人观看记录、前情便签（包括已隐藏的内容）和屏蔽词。"+warning+"仅供本人使用，继续导出？")) return;
     download(text,"selected");
     message("已请求下载所选备份。本机记录未改变。");
   });
@@ -121,7 +121,7 @@ const ShelfRecovery = (() => {
       const before = await R.fingerprint(expected);
       const kept = patch.watchList.length;
       const what = kept ? "保留所选 "+kept+" 部作品" : "创建空片单";
-      const warning = skipped ? skipped+" 组评分笔记或屏蔽词无效，将跳过。" : "";
+      const warning = skipped ? skipped+" 组评分笔记、便签或屏蔽词无效，将跳过。" : "";
       if (panel.hidden || !confirm("副本核对一致。确认"+what+"？"+warning+"未选记录将从本机片单移除，原件仅保留在你的文件里。自动记录、刷新和提醒默认关闭。")) return;
       await commit({type:"recover",indices,before});
       notify("已恢复 "+kept+" 部作品。请检查进度并按需开启自动记录和提醒。");

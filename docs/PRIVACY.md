@@ -1,6 +1,6 @@
 # SpoilerLock 隐私政策 (Privacy Policy)
 
-**生效日期**　2026-12-29
+**生效日期**　2026-12-30
 **适用产品**：SpoilerLock 浏览器扩展（Chrome Web Store / Microsoft Edge Add-ons）  
 **开源仓库**：<https://github.com/HuiDuw/spoiler-lock>
 
@@ -24,6 +24,8 @@ SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析�
 「关联待看并追番」在本机比对标题和离线索引，确认后才合并。保存进度时，若选集区有可核对的下一集地址，扩展可在 `watchUpdates` 保留一个快捷链接，包含当前与下一集路径、下一集号及识别时间。不保留链接参数、选集标题或封面。超过 30 天不展示，移出作品时删除。该链接不进入备份、同步和试用导出。仅在本页确认前集不会修改片单。
 
 为估算单集剩余时间，保存进度时可在本机保留每部最多 12 集的播放器片长、集号和对应播放路径。片长与实际观看时长统计彼此独立。片长不会进入备份、恢复副本、同步和试用导出，移出作品时删除。可用时间筛选不会写入存储。
+
+**前情便签**（`watchMoments`）每部最多 24 条，每条含集号、秒数和最多 120 字的正文。播放页可通过短时一次性标识打开扩展内的编辑器，便签正文不会放进播放页或链接。草稿只在标签页内存中暂存。保存后的正文会进入私人 JSON 备份和恢复副本，包括当前进度下已隐藏的便签。它不会随浏览器同步、精简导出、手账、试用记录或 AI 请求传出。您可逐条删除或移出整部作品。已下载的文件需另行清除。
 
 「批量加番」在本机解析 TXT、MAL XML、CSV 和 TSV，使用随扩展提供的索引预览。确认添加后会保留选中的条目信息（`watchSources`）、评分、短评和外部状态及进度参考（`watchNotes.reference`）。原文件不会写入扩展存储。可在「管理」中清除参考或移出作品。「今日追番」和剧情档案直接读取本机记录，不会为生成列表或同步进度额外请求网络。
 
@@ -50,7 +52,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
 
 ## 二、Privacy Policy (English Summary for Store Review)
 
-**Effective date**　December 29, 2026
+**Effective date**　December 30, 2026
 **Extension**: SpoilerLock (`https://github.com/HuiDuw/spoiler-lock`)
 
 1. **Local storage**. SpoilerLock stores watchlists, episode positions, ratings, notes, keywords, schedules, optional 30-day viewing totals, preferences, and installed packs in `chrome.storage.local` by default. Optional transfers are described below. The extension collects no telemetry.
@@ -59,6 +61,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
    Seasonal discovery uses the bundled catalog and genres, watchlist, ratings, statuses and schedules on device. `seasonPreferences` stores only chosen weekdays and genres, plus the Bangumi IDs and interest choices you mark. The extension keeps no search, filter or click history for recommendations. You can remove individual marks or clear all recommendation preferences in Seasonal Discovery. These preferences are excluded from watchlist backups, browser sync, portable files, journals and trial exports.
    The interactive tour uses a bundled fictional story and schedules. It does not read or write your watchlist or make network requests. Reloading resets it. Links in the standalone HTML open GitHub only when clicked.
    To display remaining time, saving a position may cache the player's duration, episode number and associated path for up to 12 episodes per show. These on-device hints are separate from viewing activity, excluded from sync, recovery copies and exports, and removed with the show. Time filters are not saved.
+   Personal scene notes (`watchMoments`) store the episode, second and up to 120 characters per note, limited to 24 notes per show. A short-lived single-use token can open the editor. The note text stays out of the player and URL. Drafts stay in tab memory. Private JSON backups and recovery copies include saved text even when hidden by playback progress. Browser sync, lightweight exports, journals, trial exports and AI requests omit scene notes. You can delete individual notes or remove the show. Downloaded copies must be removed separately.
    If a watchlist is unreadable, you can download a private recovery copy with watch records, plans, sources, release checks, activity, statuses, notes and keywords, including damaged records. The copy omits adjacent episode shortcuts and is checked locally. Recovery only uses records already on the device. Manage the downloaded files separately.
    The optional seven-day trial stores a local start day, switch, daily comment counts and voluntary fixed-choice ratings of watch tasks and filtering. Manual exports omit calendar dates, titles, free text and identifiers. Users can stop or delete the trial from the guide. Nothing is submitted automatically.
 2. **Bilibili page processing**. By default, content scripts process danmaku, comments and recommendation titles in the browser using bundled rules and the INT8 TextCNN model. The extension does not access Bilibili cookies or personal history APIs.

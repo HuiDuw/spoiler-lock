@@ -417,7 +417,7 @@ $("editForm").onsubmit = async event => {
 $("remove").onclick = async () => {
   const context = editing;
   if (!context) return;
-  if (!confirm("移出《" + context.row.title + "》并删除本机分集记录、评分短评、作品屏蔽词、偏好、正片核对、自动刷新、排期和观看时长？")) return;
+  if (!confirm("移出《" + context.row.title + "》并删除本机分集记录、前情便签、评分短评、作品屏蔽词、偏好、正片核对、自动刷新、排期和观看时长？")) return;
   $("save").disabled = $("remove").disabled = true;
   try {
     await commit({type:"remove",key:context.row.key});
@@ -457,11 +457,17 @@ if ($("exportMarkdown")) {
     }
   };
 }
-$("export").onclick = () => {
-  if (!confirm("备份含作品名、分集进度、追番状态、评分笔记、导入参考、自定义屏蔽词、防护偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长。不含新番推荐偏好、通知与自动刷新权限或时长开关。仅供个人使用，继续导出？")) return;
+$("export").onclick = async () => {
+  if (!confirm("备份含作品名、分集进度、全部前情便签（包括未解锁内容）、追番状态、评分笔记、导入参考、自定义屏蔽词、防护偏好、续看路径，以及已保存的排期、关联资料、正片核对和近 30 天观看时长。仅供个人使用，继续导出？")) return;
   let text;
   try {
-    text = JSON.stringify(WatchShelf.backupBundle({rows,plans,sources,updates,activity,statuses,keywords,notes}));
+    // Read one snapshot after confirmation. Never mix one tab's cached rows
+    // with another tab's newly saved personal notes.
+    const saved = await chrome.storage.local.get(WatchRecovery.names);
+    if (!WatchShelf.validate(saved.watchList).length) throw Error("片单已变化，请刷新后重试。");
+    text = JSON.stringify(WatchShelf.backupBundle({rows:saved.watchList,plans:saved.watchPlans,
+      sources:saved.watchSources,updates:saved.watchUpdates,activity:saved.watchActivity,
+      statuses:saved.watchStatuses,keywords:saved.customKeywords,notes:saved.watchNotes,moments:saved.watchMoments}));
     WatchShelf.parseBundle(text);
   } catch (err) {
     notify("无法生成可还原的备份，请检查片单数据。" + err.message);
@@ -492,7 +498,9 @@ $("file").onchange = async () => {
       ? "新作品会恢复排期、关联资料、正片核对、观看时长、状态、笔记和导入参考。全局屏蔽词会合并去重。桌面提醒、自动刷新与自动记录默认关闭。"
       : "新导入的作品默认暂停记录。";
     const manual = bundle.rows.reduce((sum,row)=>sum+(row.priorDone?.length || 0),0);
-    const priorHint = manual ? "含 "+manual+" 集手动补记，会参与剧情解锁。" : "";
+    const n = Object.values(bundle.moments || {}).reduce((sum,list)=>sum+list.length,0);
+    const priorHint = (manual ? "含 "+manual+" 集手动补记，会参与剧情解锁。" : "")+
+      (n ? "含 "+n+" 条个人前情便签，可能涉及剧情。" : "");
     if (!confirm(`读取到 ${bundle.rows.length} 部作品。将跳过已有作品，${extraHint}${priorHint}继续？`)) return;
     const {added} = await commit({type:"restore",text});
     notify(`已导入 ${added} 部作品，跳过 ${bundle.rows.length-added} 部。可在管理进度中开启自动记录。`);

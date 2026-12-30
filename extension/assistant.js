@@ -35,7 +35,7 @@
       let reason = "";
       if (!latest) reason = "待看还没有本机播放记录。开始观看并关联进度后即可回顾。";
       else if (!pack && id && !safeHas(safePacks,id)) reason = "此作品的知识包尚未启用，可到知识包中心核对版本。";
-      else if (!pack && !id) reason = "暂无匹配的知识包。仍可续看和管理进度。";
+      else if (!pack && !id) reason = "暂无匹配的知识包。你仍可回看上次的片段，或给自己留一条便签。";
       else if (!pack) reason = "无法唯一确认作品和集序，请核对作品名称、总集数与知识包版本。";
       else if (!point) reason = skipped.includes(1) ? "第 1 集已跳过，回顾保持锁定。" : "缺少第 1 集的播放记录，回顾保持锁定。";
       else if (missing) reason = `第 ${missing} 集${skipped.includes(missing) ? "已跳过" :

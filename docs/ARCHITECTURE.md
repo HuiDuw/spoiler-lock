@@ -145,7 +145,8 @@ sequenceDiagram
 | 存储键名 | 数据用途 | 说明 |
 |---|---|---|
 | `enabled`, `riskMode`, `strict`, `shieldComments`, `shieldRecommendations`, `shieldEpisodeTitles` | 护盾开关、过滤严格度与页面区域开关 | 默认 `standalone` 离线模式与 `protect` 风险策略 |
-| `watchList`, `watchStatuses`, `watchNotes`, `watchSources`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番、补记、五种状态、评分短评、导入参考、资料、日历与 30 天统计 | 按需导出 `v1` 至 `v4` JSON，短评最多 200 字。下一集链接不导出。恢复时暂停记录，提醒和自动刷新关闭 |
+| `watchList`, `watchStatuses`, `watchNotes`, `watchSources`, `watchPlans`, `watchActivity`, `watchUpdates` | 本机追番、补记、五种状态、评分短评、导入参考、资料、日历与 30 天统计 | 按需导出 `v1` 至 `v5` JSON，短评最多 200 字。下一集链接和片长不导出。恢复时暂停记录，提醒和自动刷新关闭 |
+| `watchMoments` | 每部最多 24 条前情便签，由集号、秒数和最多 120 字的正文组成 | 通过 `WatchShelf.continuousPoint` 判断显示范围。写入时在片单锁中校验播放位置与旧正文。扩展编辑器用限时一次性标识接收播放页定位。仅私人备份和恢复副本包含正文 |
 | `seasonPreferences` | 常看星期、题材、以 Bangumi 编号为键的 `like` 和 `avoid` 标记 | `watch_worker.js` 持有片单锁后核对旧值。清空时核对整份偏好。排除在同步和导出之外 |
 | `customKeywords` | `{ global: string[], works: Record<string, string[]> }` | 全局 + 作品专属自定义防剧透屏蔽词，同步作用于 `seg.so` 弹幕与页面评论/推荐 |
 | `hubPacks`, `customPacks`, `hubCatalog` | 用户安装的知识包中心数据与本地导入包 | 经 Schema 与零前向泄露规则严格校验后生效 |
