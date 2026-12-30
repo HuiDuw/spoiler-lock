@@ -79,6 +79,7 @@
 .seasonVotes [aria-pressed=true]::before {content:"✓ "}
 .seasonActions {margin-top:auto;padding-top:12px;flex-wrap:wrap}
 .seasonActions button {padding:7px 11px;font-size:13px}
+.seasonActions button[aria-disabled=true] {opacity:.7;cursor:progress}
 .seasonActions button:first-child {color:var(--muted);border:0;padding-inline:2px;border-radius:6px}
 #seasonMore {display:block;margin:18px auto}
 @media(max-width:900px) {#seasonList {grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -423,10 +423,43 @@ def test_season_undo_focus_zero_count_and_narrow_viewport(center):
     # 隐藏已追开启时，键盘加入待看移除卡片后焦点不应掉落到 body。
     second = page.locator(".seasonCard").first
     second_id = second.get_attribute("data-subject")
+    page.evaluate("""() => {
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = msg => msg.payload?.type === "batchAdd"
+        ? new Promise(resolve => { window.releaseAdd = () => resolve(send(msg)); })
+        : send(msg);
+    }""")
     second.locator(".cta").focus()
     page.keyboard.press("Enter")
+    expect(second.locator(".cta")).to_have_attribute("aria-disabled", "true")
+    expect(second.locator(".cta")).to_be_focused()
+    page.evaluate("window.releaseAdd()")
     expect(page.locator(f'.seasonCard[data-subject="{second_id}"]')).to_have_count(0)
-    assert page.evaluate("() => document.activeElement !== document.body && Boolean(document.getElementById('seasonView').contains(document.activeElement))")
+    expect(page.locator(".seasonCard .cta").first).to_be_focused()
+
+    # 不隐藏已追时，已加入按钮不可用，焦点落在同张卡片的资料按钮。
+    page.uncheck("#seasonHide")
+    add = page.locator(".seasonCard .cta:enabled").first
+    kept_id = add.evaluate("b => b.closest('.seasonCard').dataset.subject")
+    kept = page.locator(f'.seasonCard[data-subject="{kept_id}"]')
+    add.press("Enter")
+    expect(kept.locator(".cta")).to_have_attribute("aria-disabled", "true")
+    page.evaluate("window.releaseAdd()")
+    expect(kept.locator(".cta")).to_have_text("已在片单")
+    expect(kept.locator(".seasonActions button").first).to_be_focused()
+    page.evaluate("drawSeason()")
+    expect(kept.locator(".seasonActions button").first).to_be_focused()
+    page.locator("#seasonDays button").nth(2).focus()
+    page.evaluate("drawSeason()")
+    expect(page.locator("#seasonDays button").nth(2)).to_be_focused()
+
+    # 用户在保存期间主动移走焦点时，后台更新不应抢回。
+    add.press("Enter")
+    expect(add).to_have_attribute("aria-disabled", "true")
+    page.locator("#seasonQuery").focus()
+    page.evaluate("window.releaseAdd()")
+    expect(page.locator(".seasonCard .cta:disabled")).to_have_count(3)
+    expect(page.locator("#seasonQuery")).to_be_focused()
 
     # 切到最早收录季度导致 #prevSeason 禁用时，焦点应移到 #seasonSelect 而非掉落到 body。
     oldest = page.locator("#seasonSelect option").last.get_attribute("value")

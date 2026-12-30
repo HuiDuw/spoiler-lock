@@ -62,8 +62,8 @@ globalThis.drawSeason = (() => {
     if (undo && (seasonPreferences.votes[undo.id] || null) === undo.value) {
       lastVote = undo;
       const revert = button("撤销",async () => {
-        revert.disabled = true;
         const fromFeedback = feedback.contains(document.activeElement);
+        revert.disabled = true;
         if (fromFeedback) pendingFocus = {subject:String(undo.id),vote:undo.before || undo.value || null,expected:undo.before || null};
         await vote(undo.id,undo.value,undo.before,true);
         if (pendingFocus) applyPendingFocus(false);
@@ -255,13 +255,20 @@ globalThis.drawSeason = (() => {
     const add = button(saved ? "已在片单" : "＋ 待看",async () => {
       if (busy || saved) return;
       busy = true;
-      add.disabled = true;
+      // Native disabled can blur the button before storage.onChanged redraws
+      // the grid. Keep the focus anchor until the result or another user action.
+      add.setAttribute("aria-disabled","true");
+      add.textContent = "加入中…";
       try {
         const result = await commit({type:"batchAdd",items:[{source:item}]});
         if (result.added) offerPending(item);
         else notify("片单已满或这部作品已加入，请核对片单。");
       } catch (err) { notify(err.message); }
-      finally { busy = false; add.disabled = saved; }
+      finally {
+        busy = false;
+        add.removeAttribute("aria-disabled");
+        add.textContent = "＋ 待看";
+      }
     });
     add.disabled = saved;
     add.setAttribute("aria-label", (saved ? "已在片单 " : "加入待看 ")+item.title);
@@ -325,8 +332,11 @@ globalThis.drawSeason = (() => {
       chip.setAttribute("aria-label",`${genre}，本季 ${genreCounts[genre]} 部`);
     }
     renderPreferences();
-    $("seasonDays").replaceChildren(renderDay(null,"全部",available),
+    const dayButtons = $("seasonDays");
+    const dayIndex = [...dayButtons.children].indexOf(document.activeElement);
+    dayButtons.replaceChildren(renderDay(null,"全部",available),
       ...[1,2,3,4,5,6,0].map(i => renderDay(i,days[i],counts[i])),renderDay(-1,"待定",unknown));
+    if (dayIndex >= 0) dayButtons.children[dayIndex]?.focus({preventScroll:true});
     $("seasonCount").textContent = `${results.length} 部` + (sort !== "match" || !results.length ? "" :
       interests ? ` · ${interests} 部符合偏好、片单或排期` : " · 按开播日距今天的远近排列") +
       (dismissed ? ` · 已隐藏 ${dismissed} 部不感兴趣的作品` : "");
@@ -345,12 +355,11 @@ globalThis.drawSeason = (() => {
       ? applyPendingFocus((seasonPreferences.votes[Number(pendingFocus.subject)] || null) === pendingFocus.expected)
       : false;
     if (!pendingHandled) {
-      if (focusId && (focusVote || focusCta)) {
+      if (focusId) {
         const target = grid.querySelector(`[data-subject="${focusId}"]`) || grid.children[Math.min(focusIndex,grid.children.length-1)];
-        const control = focusVote
-          ? target?.querySelector(`[data-vote="${focusVote}"]`)
-          : target?.querySelector(".cta");
-        (control || $("openSeasonPrefs")).focus({preventScroll:true});
+        const action = focusVote ? `[data-vote="${focusVote}"]` : focusCta ? ".cta:enabled" : null;
+        const control = (action && target?.querySelector(action)) || target?.querySelector("button:enabled");
+        (control || $("seasonQuery")).focus({preventScroll:true});
       } else if (fromMore && results.length <= limit) {
         (grid.children[prevCount]?.querySelector("button") || $("openSeasonPrefs")).focus({preventScroll:true});
       }
