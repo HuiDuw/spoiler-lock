@@ -1,7 +1,8 @@
 # SpoilerLock 隐私政策 (Privacy Policy)
 
 **生效日期**　2026-12-30
-**适用产品**：SpoilerLock 浏览器扩展（Chrome Web Store / Microsoft Edge Add-ons）  
+**适用产品**　SpoilerLock 浏览器扩展（Chrome / Microsoft Edge）
+
 **开源仓库**：<https://github.com/HuiDuw/spoiler-lock>
 
 ---
@@ -38,8 +39,9 @@ SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析�
 * **浏览器同步存储** `chrome.storage.sync` 仅在您主动确认写入快照后保存快照时间、所选 Bangumi 编号、状态、上次集号及总集数。这些数据可反映个人观看偏好。浏览器同步服务可能将其传送到同一账号和扩展 ID 的其他设备，取决于浏览器设置，包括日后开启同步。移除本机作品不会清除已有快照。请在「片单同步」中单独清除。精简文件包含相同字段，文件传递不使用浏览器同步服务。
 * **Bangumi 番组计划** `https://api.bgm.tv/*` 为可选权限。联网检索、补全和刷新发送搜索词或条目 ID 与分页参数。按作品开启自动刷新后约每 6 小时检查一次。手动预览公开收藏时会向 Bangumi 发送所填用户名或数字 UID、筛选和分页参数。扩展不保存用户名、收藏评论、评分或标签，只保存您确认的条目资料和状态、集数参考。请求使用 `credentials: "omit"` 和 `redirect: "error"`，不提交登录凭据或本机片单。
 * **桌面通知（`notifications` — 可选权限，默认关闭）**：仅在您主动开启某部作品的开播提醒或排期变动通知并授权后触发本机提醒弹窗。
-* **Knowledge Hub 知识包更新（`https://raw.githubusercontent.com/HuiDuw/spoiler-lock/*`）**：内置 4 部知识包与种子包均离线打包；仅当您手动在「知识包中心」点击「检查更新」或「安装在线包」时，才从固定仓库 `HuiDuw/spoiler-lock` 的 `main` 分支拉取公开知识包 JSON 并校验 SHA-256 哈希，请求不含您的浏览历史、搜索词或观看进度。
-* **本机 Python 引擎** 默认关闭。在扩展设置中连接本机服务后，播放页可交由该服务处理弹幕和问答。「追番助手」中的观看建议、时间线和离线查找仍在浏览器中运行。单独确认「问 AI」或「AI 回顾」后，才向配置的 `127.0.0.1` 或 `localhost` 服务发送知识包编号、集号、播放毫秒位置及当前问题或回顾范围。助手不发送整份片单、评分、笔记、观看时长或播放地址。服务可根据您的配置调用外部模型或向量服务，可能传递问题、已解锁事实等上下文并产生费用。取消请求无法撤回已经发出的内容。
+* **知识包中心** 收到手动检查、更新或安装操作后，扩展从固定仓库 `https://raw.githubusercontent.com/HuiDuw/spoiler-lock/main/` 获取公开 JSON，无须授予 GitHub 站点权限。包文件会核对大小、摘要和结构。请求不带登录凭据、搜索词、片单或播放进度。下载服务可看到网络地址和所请求的文件名。
+* **本机 Python 引擎** 默认关闭。保存连接设置时只申请所选 HTTP 或 HTTPS 回环地址（`127.0.0.1`、`localhost`、`[::1]`）的站点访问权限。浏览器授权范围包括相同协议和主机的多个端口，扩展只连接您指定的地址。服务会收到浏览器发送的扩展来源 ID。连接检查只发送空对象，拒绝重定向，不带登录凭据。在引擎设置中可断开并撤销本机授权。旧版本升级后浏览器可能保留先前的回环授权。
+* **连接后的处理** 播放页可向本机服务发送弹幕文本和时间、知识包编号、策略、集号、播放位置以及您提出的问题或回顾范围。「追番助手」中的观看建议、时间线和离线查找仍在浏览器中运行。单独确认「问 AI」或「AI 回顾」后，才向配置的回环服务发送知识包编号、集号、播放毫秒位置及当前问题或回顾范围。助手不发送整份片单、评分、笔记、观看时长或播放地址。服务可根据您的配置调用外部模型或向量服务，可能传递问题、已解锁事实等上下文并产生费用。取消请求无法撤回已经发出的内容。
 
 ### 3. 无远程执行代码承诺
 SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly；全部弹幕神经网络推理（`textcnn_int8.bin`）、规则引擎与界面脚本均随扩展安装包完整分发。从 Knowledge Hub 下载的知识包仅作为经严格 Schema 校验的纯 JSON 词表数据。
@@ -69,6 +71,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
    * Browser sync is optional. Confirming a snapshot stores its timestamp and selected Bangumi IDs, statuses, episode numbers and totals in `chrome.storage.sync`. The browser may transfer this viewing information to other devices when sync is enabled, even later. Remove the snapshot separately in the sync view. A portable file with the same fields is available without browser sync.
    * `https://api.bgm.tv/*` is optional. Search and per-title refresh send queries, IDs and pagination parameters. Public collection previews send the entered username or UID, filters and pagination parameters on request. Requests omit credentials. The extension keeps only confirmed metadata and status or progress references. Usernames, collection comments, ratings and tags are discarded.
    * `notifications` (`optional_permissions`): Requested only when enabling local anime calendar or schedule-change reminders.
-   * `https://raw.githubusercontent.com/HuiDuw/spoiler-lock/*`: Accessed only on explicit user action in Knowledge Hub ("Check updates" / "Install") to fetch SHA-256-verified, static JSON spoiler-pack data (never executable code).
-   * The optional local Python backend can process player comments and questions. In the watch assistant, only explicit confirmation sends the selected pack ID, episode, playback position and question or recap range to the configured loopback service. Depending on your server configuration, context and questions may reach external model or embedding providers and incur charges. Cancellation cannot recall data already sent.
+   * Knowledge Hub retrieves public JSON from the fixed repository at `https://raw.githubusercontent.com/HuiDuw/spoiler-lock/main/` on explicit action without a GitHub host grant or login credentials. The download host can see the requester's network address and the requested filenames. Packs are validated against the catalog digest and schema.
+   * Connecting the optional Python backend requests access to one HTTP or HTTPS loopback host (127.0.0.1, localhost or [::1]). Browser grants may cover multiple ports on that host. Only the configured address is used. The service sees the extension origin ID. Connection probes send an empty object. Requests omit credentials and reject redirects. Revoke loopback grants in engine settings, including grants retained after an upgrade.
+   * The connected backend can process player comment text and timestamps, filtering settings, pack IDs, episode numbers, positions, questions and recap ranges. In the watch assistant, only explicit confirmation sends the selected pack ID, episode, playback position and question or recap range to the configured loopback service. Depending on your server configuration, context and questions may reach external model or embedding providers and incur charges. Cancellation cannot recall data already sent.
 4. **Contact**: Open an issue at <https://github.com/HuiDuw/spoiler-lock/issues>.

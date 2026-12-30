@@ -45,6 +45,13 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .popup .shelf-link {background:#143e38;color:white;min-width:0}
 .popup .shelf-link a {color:#fff;font-size:15px}
 .popup .shelf-link small {color:#c9e6da}
+.popup .connectGuide {background:#f1f7f4;border-radius:9px;padding:10px;line-height:1.6;margin:6px 0 10px}
+.popup .connectGuide small {display:block;margin:4px 0}
+.popup #launchCommand {font:12px/1.6 monospace;margin-bottom:6px}
+.popup #connectStatus:not(:empty) {margin-top:6px;color:#855023;overflow-wrap:anywhere}
+.popup #disconnectLocal {margin:4px 0 6px}
+.popup .engine #statusText {min-width:0;overflow-wrap:anywhere}
+.popup #btnPing {flex:none}
 .popup #todayHint {font-size:13px;color:#e0f6ed}
 .popup #updatesHint {display:block;font-size:13px;color:#ffe2a9;margin:3px 0}
 .popup #nextPlan {display:block;color:#ffd4b9;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

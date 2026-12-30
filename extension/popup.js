@@ -1,6 +1,12 @@
 function syncVisibility(mode) {
   const wrap = document.getElementById("apiBaseWrap");
   wrap.hidden = mode !== "local_backend";
+  if (wrap.hidden) return;
+  const base = SpoilerLoopback.endpoint(el("inpApiBase").value.trim() || PREFERENCE_DEFAULTS.apiBase);
+  const command = SpoilerLoopback.command(base,chrome.runtime.id);
+  el("launchCommand").value = command;
+  el("copyCommand").disabled = !command;
+  el("customProxyHint").hidden = !base || (base.startsWith("http://") && new URL(base).pathname === "/");
 }
 
 function mutateCustomPacks(updater) {
@@ -84,6 +90,8 @@ function renderPreferences(status, keys = []) {
   el("shieldRecommendations").disabled = prefs.busy || !prefs.value("enabled");
   el("shieldEpisodeTitles").disabled = prefs.busy || !prefs.value("enabled");
   syncVisibility(prefs.value("runMode"));
+  if (status === "edit") el("connectStatus").textContent = "";
+  el("saveStatus").style.color = "";
   renderActions();
   const messages = {
     load:"保存后刷新播放页可重新过滤。",
@@ -213,49 +221,94 @@ function ping() {
       if (res.data?.mode === "standalone") {
         statusEl.textContent = `离线就绪 · ${(res.data.packs || []).length} 部作品 · INT8 模型`;
       } else {
-        statusEl.textContent = `本地后端正常 (${res.data?.llm_mode || "ok"})`;
+        statusEl.textContent = res.data?.llm_mode === "mock" ? "本机服务已连接 · 模拟模式" : "本机服务已连接 · 已配置模型";
       }
     } else if (res?.offlineFallback) {
-      statusEl.textContent = "本地服务不可用。通用弹幕将尝试离线检测，问答和前情提要可使用本机已有的知识包。";
+      statusEl.textContent = (res.error || "本地服务不可用。")+"通用弹幕将尝试离线检测，问答和前情提要可使用本机已有的知识包。";
     } else {
       statusEl.style.color = "#ac2434";
-      statusEl.textContent = "引擎不可用。离线模式请重新加载扩展，本地模式请先启动服务。";
+      statusEl.textContent = res?.reason ? res.error : "引擎不可用。离线模式请重新加载扩展，本地模式请先启动服务。";
     }
   });
 }
 
-/**
- * 校验并规范化本地后端地址，仅允许回环地址（localhost / 127.0.0.1 / ::1）且禁止凭据、查询参数与锚点。
- */
-function safeLoopbackUrl(raw) {
-  try {
-    const parsed = new URL(String(raw || "").trim());
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-    if (!["localhost", "127.0.0.1", "[::1]", "::1"].includes(parsed.hostname.toLowerCase())) return "";
-    if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
-    return parsed.href.replace(/\/+$/u, "");
-  } catch {
-    return "";
-  }
+function connectionError(detail) {
+  el("saveStatus").style.color = "#ac2434";
+  el("saveStatus").textContent = detail+" 设置未保存。";
+  el("connectStatus").textContent = detail;
 }
+el("copyCommand").onclick = async () => {
+  const field = el("launchCommand");
+  if (!field.value) return;
+  try {
+    await navigator.clipboard.writeText(field.value);
+    el("connectStatus").textContent = "已复制。请在本项目的 Python 环境中运行，再保存配置。";
+  } catch {
+    field.select();
+    el("connectStatus").textContent = "启动命令已选中，请按 Ctrl / ⌘ + C 复制。";
+  }
+};
+async function grantedLocal() {
+  const {origins=[]} = await chrome.permissions.getAll();
+  return origins.filter(origin=>SpoilerLoopback.origins.includes(origin));
+}
+let grantVersion = 0;
+async function showDisconnect() {
+  const version = ++grantVersion;
+  const granted = await grantedLocal().catch(()=>[]);
+  if (version === grantVersion) el("disconnectLocal").hidden = !granted.length;
+}
+el("disconnectLocal").onclick = async () => {
+  if (prefs.busy || !confirm("撤销本扩展的全部本机服务访问权限并切回离线模式？不会停止 Python 服务或删除片单。")) return;
+  try {
+    const origins = await grantedLocal();
+    if (origins.length && !await chrome.permissions.remove({origins})) throw Error();
+    if (prefs.pending.has("runMode")) prefs.edit("runMode","standalone");
+    el("saveStatus").textContent = "本机访问权限已撤销。";
+  } catch { el("saveStatus").textContent = "撤销未完成，请在浏览器扩展管理中核对本机权限。"; }
+  showDisconnect();
+};
+chrome.permissions.onAdded.addListener(showDisconnect);
+chrome.permissions.onRemoved.addListener(showDisconnect);
+showDisconnect();
 
-el("btnSave").onclick = () => {
+el("btnSave").onclick = async () => {
+  if (prefs.busy || prefs.conflicts.length) return;
   if (prefs.pending.has("apiBase")) {
     const raw = String(prefs.value("apiBase") || "").trim() || PREFERENCE_DEFAULTS.apiBase;
-    const normalized = safeLoopbackUrl(raw);
+    const normalized = SpoilerLoopback.endpoint(raw);
     if (!normalized) {
-      el("saveStatus").style.color = "#ac2434";
-      el("saveStatus").textContent = "本地服务地址须为 http:// 或 https:// 开头，且仅限 localhost、127.0.0.1 或 [::1]（不含凭据/参数/锚点）";
+      connectionError("本地服务地址须为 http:// 或 https:// 开头，且仅限 localhost、127.0.0.1 或 [::1]（不含凭据/参数/锚点）。");
       return;
     }
     prefs.edit("apiBase", normalized);
   }
-  prefs.save();
+  if (prefs.value("runMode") === "local_backend" &&
+      (!prefs.pending.size || prefs.pending.has("apiBase") || prefs.pending.has("runMode"))) {
+    const base = prefs.value("apiBase");
+    let allowed = false;
+    prefs.busy = true;
+    renderPreferences("saving");
+    try {
+      // Invoke directly in the button's user gesture. Never request on load or ping.
+      allowed = await chrome.permissions.request(SpoilerLoopback.permission(base));
+    } catch { /* The browser can also reject unsupported host patterns. */ }
+    finally {
+      prefs.busy = false;
+      renderPreferences("edit");
+      showDisconnect();
+    }
+    if (!allowed) return connectionError("未获本机访问权限，可重试或选择浏览器离线模式。");
+    if (prefs.value("apiBase") !== base || prefs.value("runMode") !== "local_backend" || prefs.conflicts.length)
+      return connectionError("设置已更改，请先核对。");
+  }
+  const reason = await prefs.save();
+  if (reason) connectionError(reason);
 };
 document.getElementById("btnPing").addEventListener("click", ping);
 document.getElementById("btnOpenDashboard").addEventListener("click", async () => {
   const cfg = await chrome.storage.local.get(PREFERENCE_DEFAULTS);
-  const targetUrl = safeLoopbackUrl(cfg.apiBase) || PREFERENCE_DEFAULTS.apiBase;
+  const targetUrl = SpoilerLoopback.endpoint(cfg.apiBase) || PREFERENCE_DEFAULTS.apiBase;
   chrome.tabs.create({ url: targetUrl });
 });
 

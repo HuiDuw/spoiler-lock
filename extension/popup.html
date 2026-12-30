@@ -10,6 +10,7 @@
 <script defer src="planner.js"></script>
 <script defer src="updates.js"></script>
 <script defer src="preferences.js"></script>
+<script defer src="loopback.js"></script>
 <script defer src="popup.js"></script>
 </head>
 <body class="popup">
@@ -62,9 +63,19 @@
     </select></label>
     <div id="apiBaseWrap" hidden>
       <label>本地服务地址<input type="text" id="inpApiBase" value="http://127.0.0.1:8000" inputmode="url" spellcheck="false"></label>
+      <div class="connectGuide">
+        <b>连接本机服务</b>
+        <small>1　安装本项目的 Python 包后，在终端运行下方命令。它只允许当前扩展连接。</small>
+        <input id="launchCommand" type="text" aria-label="本机服务启动命令" readonly spellcheck="false">
+        <button id="copyCommand" type="button">复制启动命令</button>
+        <small id="customProxyHint" hidden>命令仅启动回环服务。HTTPS 或自定义路径需已配置本机反向代理。</small>
+        <small>2　点击「保存配置」并允许访问该本机地址。连接后会把播放页弹幕和提问发送给它，服务可能使用收费模型。</small>
+        <div id="connectStatus" role="status"></div>
+      </div>
       <label class="row">服务异常时改用离线模型<input type="checkbox" id="offlineFallback"></label>
-      <small>通用弹幕最多等待 450 毫秒，下一段会重试。本地服务断连或返回 5xx 时，问答和前情提要可使用本机已有的知识包。知识包弹幕仍需本地服务。</small>
+      <small>通用弹幕最多等待 450 毫秒，下一段会重试。服务断连或回答未通过进度核对时，问答和回顾可使用本机已有的知识包。内置知识包弹幕仍需本地服务。</small>
     </div>
+    <button id="disconnectLocal" hidden type="button">断开本机服务并撤销授权</button>
     <label>作品识别<select id="protection">
       <option value="auto">自动匹配，未收录时使用通用模式</option>
       <option value="generic">始终使用通用模式</option>

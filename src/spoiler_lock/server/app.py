@@ -35,7 +35,28 @@ from spoiler_lock.store.temporal_store import TemporalStore
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+_EXTENSION_PROBE = "/api/extension/check"
+_EXTENSION_POSTS = {_EXTENSION_PROBE, "/api/danmaku/filter", "/api/qa", "/api/recap"}
 _logger = logging.getLogger(__name__)
+
+
+def _paired_extension(request: Request, extension_id: str) -> bool:
+    """Only the selected browser origin may call the three player APIs locally."""
+    if not extension_id or request.method != "POST" or request.url.path not in _EXTENSION_POSTS:
+        return False
+    if request.headers.getlist("origin") != [f"chrome-extension://{extension_id}"]:
+        return False
+    if not request.client or request.client.host not in _LOOPBACK_HOSTS:
+        return False
+    try:
+        host = request.url.hostname
+    except ValueError:
+        return False
+    return (
+        host in _LOOPBACK_HOSTS
+        and request.headers.get("sec-fetch-site", "").lower() in {"", "none"}
+        and request.headers.get("content-type", "").split(";")[0].strip().lower() == "application/json"
+    )
 
 
 def _apply_security_headers(response) -> None:
@@ -90,7 +111,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def add_security_headers(request: Request, call_next):
         if request.url.path.startswith("/api/") and request.method in _WRITE_METHODS:
             reject_detail: str | None = None
-            if (request.headers.get("sec-fetch-site") or "").strip().lower() == "cross-site":
+            if _paired_extension(request, cfg.extension_id):
+                pass
+            elif request.url.path == _EXTENSION_PROBE:
+                reject_detail = "未允许此扩展，请从扩展设置复制启动命令。"
+            elif (request.headers.get("sec-fetch-site") or "").strip().lower() == "cross-site":
                 reject_detail = "已拒绝跨站请求"
             else:
                 origin = (request.headers.get("origin") or "").strip()
@@ -125,6 +150,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "llm_mode": cfg.llm_mode}
+
+    @app.post(_EXTENSION_PROBE)
+    async def check_extension() -> dict[str, str | int]:
+        """Exercise the same origin policy as real requests, without running a model."""
+        return {"status": "ok", "llm_mode": cfg.llm_mode, "extension_api": 1}
 
     @app.get("/api/stats/summary")
     async def stats_summary() -> dict:

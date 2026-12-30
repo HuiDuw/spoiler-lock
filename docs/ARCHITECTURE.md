@@ -138,7 +138,10 @@ sequenceDiagram
 | 可选扩展权限 | `notifications`（默认关闭） | 仅用户显式开启桌面开播/更新提醒并授权后弹窗。 |
 | 可选宿主权限 | `https://api.bgm.tv/*`（默认关闭） | 按需检索、补全、按作品刷新，或手动按用户名读取公开动画收藏。省略凭据，不保存用户名、简介、封面图或分集标题 |
 | 静态内容脚本域 | `https://www.bilibili.com/bangumi/play/*`, `https://www.bilibili.com/video/*` | 仅在用户主动播放的 B 站视频/番剧页内存内拦截 `seg.so` 与页面 DOM，**绝不读取 Cookie 或个人账号接口**。 |
-| 知识包更新与本地引擎域 | `https://raw.githubusercontent.com/*`, `http://127.0.0.1/*`, `http://localhost/*` | Hub 仅在用户点击「检查更新/安装」时拉取公开静态 JSON 并校验 `SHA-256`；本地端口仅在切换为「连接本地 Python 引擎」后访问。 |
+| 可选回环地址 | HTTP 或 HTTPS 的 `127.0.0.1`、`localhost`、`[::1]` | 保存 Python 模式时按协议和主机申请一个地址。访问限已选端口，撤销当前地址后切回离线 |
+| 公开 JSON | `host_permissions` 为空 | Knowledge Hub 按需用普通跨域请求读取固定 GitHub 仓库，拒绝重定向和凭据，核对安装包大小、摘要和结构 |
+
+本机连接使用 `POST /api/extension/check` 发送空对象。服务只在回环连接上接受配置的 `chrome-extension://<id>`，仅开放该检查、弹幕过滤、问答和回顾四个 JSON POST。工作台的 Studio、对照测试和流式接口保持原有来源限制。健康检查成功在当前执行上下文最多复用 30 秒。每个实际请求仍核对回环权限、模式和地址。服务器在每次请求时独立核对来源。扩展 ID 不是密钥，服务不应暴露到公网。
 
 ### 2. `chrome.storage.local` 核心存储键
 

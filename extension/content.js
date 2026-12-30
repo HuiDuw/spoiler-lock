@@ -1327,6 +1327,14 @@
         }, 1800);
       };
     }
+    function companionError(result) {
+      if (result?.ok) return "";
+      if (result?.error === "无效的本地服务地址")
+        return "本地服务地址配置无效，请在扩展弹窗检查设置。";
+      if (["内容未通过进度核对，已隐藏","服务或知识包已变化，请重试","请在扩展弹窗重新连接本机服务",
+          "无法核对本机知识包与集序"].includes(result?.error)) return result.error+"。";
+      return "暂时无法获取回答，请检查引擎连接。";
+    }
     $("ask").onclick = async () => {
       const ctx = context();
       const { pack, position_ms } = ctx;
@@ -1341,13 +1349,10 @@
         return;
       }
       if (version !== question) return;
-      if (!result?.ok && result?.error?.includes("无效")) {
-        setAnswerDisplay("本地服务地址配置无效，请在扩展弹窗检查设置。", false);
-        return;
-      }
+      if (!result?.ok) return setAnswerDisplay(companionError(result),false);
       const text = result?.data?.answer;
       const rendered = text && result?.fallback
-        ? "[本地服务未连接，已自动切至离线防剧透引擎]\n" + text
+        ? "[未采用服务结果，已切至离线防剧透引擎]\n" + text
         : text;
       setAnswerDisplay(rendered || "暂时无法查询，请检查引擎连接。", Boolean(text));
     };
@@ -1364,13 +1369,10 @@
         return;
       }
       if (version !== question) return;
-      if (!result?.ok && result?.error?.includes("无效")) {
-        setAnswerDisplay("本地服务地址配置无效，请在扩展弹窗检查设置。", false);
-        return;
-      }
+      if (!result?.ok) return setAnswerDisplay(companionError(result),false);
       const summary = result?.data?.summary;
       const rendered = summary && result?.fallback
-        ? "[本地服务未连接，已自动切至离线防剧透引擎]\n" + summary
+        ? "[未采用服务结果，已切至离线防剧透引擎]\n" + summary
         : summary;
       setAnswerDisplay(rendered || "暂时无法生成前情提要。", Boolean(summary));
     };

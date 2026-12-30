@@ -103,6 +103,7 @@ class PreferenceDraft {
       const result = await chrome.runtime.sendMessage({
         type:"SAVE_PREFERENCES", edits:Object.fromEntries(this.pending)
       });
+      if (result?.connection) return result.connection;
       if (!result?.ok) throw new Error();
       const current = await chrome.storage.local.get(this.defaults);
       for (const key of Object.keys(this.defaults)) this.accept(key, current?.[key] ?? this.defaults[key]);

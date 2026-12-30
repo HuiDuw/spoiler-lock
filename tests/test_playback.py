@@ -45,9 +45,9 @@ def test_progress_evidence_and_edition_matching():
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
 
-def test_stale_episode_conflict_and_delayed_requests(tmp_path):
+def test_stale_episode_conflict_and_delayed_requests(tmp_path, loopback_extension):
     pw = pytest.importorskip("playwright.sync_api")
-    extension = PROJECT_ROOT / "extension"
+    extension = loopback_extension
     with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
         str(tmp_path / "profile"), headless=True, channel="chromium",
         args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
@@ -99,10 +99,14 @@ def test_stale_episode_conflict_and_delayed_requests(tmp_path):
           const orig = self.fetch;
           self.waiting = {};
           self.fetch = (url, options) => {
+            if (String(url).endsWith('/api/extension/check'))
+              return Promise.resolve(Response.json({extension_api:1,status:'ok',llm_mode:'mock'}));
             if (String(url).endsWith('/api/qa')) {
-              const {query} = JSON.parse(options.body);
+              const {pack_id,episode,position_ms,query} = JSON.parse(options.body);
               return new Promise(resolve => {
-                self.waiting[query] = () => resolve(Response.json({answer:query + "的回答"}));
+                self.waiting[query] = () => resolve(Response.json({pack_id,episode,position_ms,query,answer:query + "的回答",
+                  guardrail_report:{passed:true,risk_level:"safe",action_taken:"pass",violations:[]},
+                  retrieved_facts:[packsBundle[pack_id].facts[0]]}));
               });
             }
             if (String(url).endsWith('/api/danmaku/filter')) {

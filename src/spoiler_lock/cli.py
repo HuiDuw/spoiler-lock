@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from pathlib import Path
 
 import typer
@@ -206,23 +207,36 @@ def serve(
     host: str = typer.Option("127.0.0.1", "--host", help="监听地址"),
     port: int = typer.Option(8000, "--port", help="监听端口"),
     include_hub: bool = typer.Option(False, "--include-hub", help="同时加载 hub/packs 下的全部可选知识包"),
+    extension_id: str = typer.Option("", "--extension-id", help="仅允许这个浏览器扩展 ID 使用本机弹幕、问答和回顾"),
 ) -> None:
     """启动 FastAPI 服务与世界线防剧透交互工作台。"""
+    if extension_id and not re.fullmatch(r"[a-p]{32}", extension_id):
+        raise typer.BadParameter("请从扩展的引擎设置复制 32 位扩展 ID。", param_hint="--extension-id")
+    settings = get_settings()
+    if extension_id:
+        settings.extension_id = extension_id
     if host.strip().lower() not in {"127.0.0.1", "localhost", "::1", "[::1]"}:
+        if settings.extension_id:
+            raise typer.BadParameter("启用扩展连接时，请仅监听本机回环地址。", param_hint="--host")
         console.print(
             f"[bold yellow]安全警告：服务监听在非回环地址 {host}:{port}，且接口默认无鉴权。"
             "请勿直接暴露至公网，或置于受控反向代理/防火墙后使用。[/bold yellow]"
         )
-    if include_hub:
+    host = "::1" if host == "[::1]" else host
+    display = "[::1]" if host == "::1" else host
+    application = "spoiler_lock.server.app:app"
+    if include_hub or settings.extension_id:
         from spoiler_lock.server.app import create_app
 
-        settings = get_settings()
-        settings.hub_packs_dir = str(PROJECT_ROOT / "hub" / "packs")
-        console.print(f"[green]启动 SpoilerLock 全量知识包工作台: http://{host}:{port}[/green]")
-        uvicorn.run(create_app(settings), host=host, port=port, reload=False)
-        return
-    console.print(f"[green]启动 SpoilerLock 工作台: http://{host}:{port}[/green]")
-    uvicorn.run("spoiler_lock.server.app:app", host=host, port=port, reload=False)
+        if include_hub:
+            settings.hub_packs_dir = str(PROJECT_ROOT / "hub" / "packs")
+        application = create_app(settings)
+    console.print(f"启动 SpoilerLock 工作台 http://{display}:{port}", markup=False)
+    if settings.extension_id:
+        console.print(f"已允许本机扩展 {settings.extension_id} 连接", markup=False)
+    else:
+        console.print("如需连接浏览器扩展，请从弹窗的引擎设置复制带有 --extension-id 的启动命令。")
+    uvicorn.run(application, host=host, port=port, reload=False)
 
 
 @app.command("build-pack")

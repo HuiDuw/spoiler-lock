@@ -246,7 +246,7 @@
     const modeEl = $("assistantMode");
     if (invalidEndpoint) {
       modeEl.dataset.warn = "true";
-      modeEl.textContent = "本机服务地址无效（仅支持 http/https 的 localhost 或 127.0.0.1，不含账号密码、查询参数或锚点），已保持离线模式。";
+      modeEl.textContent = "本机服务地址无效（仅支持 http/https 的 localhost、127.0.0.1 或 [::1]，不含账号密码、查询参数或锚点），已保持离线模式。";
     } else {
       delete modeEl.dataset.warn;
       modeEl.textContent = enabled ? "默认离线。调用本地服务前会确认发送范围。" :
@@ -389,35 +389,6 @@
     return true;
   };
   const MAX_SERVICE_BYTES = 512 * 1024;
-  async function readJsonWithLimit(response,limit = MAX_SERVICE_BYTES) {
-    const rawLen = response.headers?.get?.("Content-Length");
-    if (rawLen != null && rawLen.trim() !== "") {
-      const len = Number(rawLen);
-      if (!Number.isFinite(len) || len < 0 || len > limit) throw Error("response_too_large");
-    }
-    if (!response.body?.getReader) {
-      const text = await response.text();
-      if (new TextEncoder().encode(text).length > limit) throw Error("response_too_large");
-      return JSON.parse(text);
-    }
-    const reader = response.body.getReader();
-    const chunks = [];
-    let total = 0;
-    for (;;) {
-      const {value,done} = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > limit) {
-        await reader.cancel().catch(() => {});
-        throw Error("response_too_large");
-      }
-      chunks.push(value);
-    }
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) { merged.set(chunk,offset); offset += chunk.byteLength; }
-    return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(merged));
-  }
   async function service(ask) {
     if (!state || !view || pending) return;
     const base = A.endpoint(state), query = ask ? question.value.trim() : "";
@@ -443,22 +414,20 @@
     },20000);
     try {
       if (!await unchanged(task,currentView,currentKey)) return;
-      const response = await fetch(base+(ask ? "/api/qa" : "/api/recap"),{
-        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
-        credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:task.signal
-      });
+      const response = await SpoilerLoopback.post(base,ask ? "/api/qa" : "/api/recap",payload,task.signal);
       if (!response.ok) {
         httpFailed = true;
         throw Error("http_error");
       }
-      const data = await readJsonWithLimit(response);
+      const data = await SpoilerLoopback.read(response,MAX_SERVICE_BYTES);
       if (!await unchanged(task,currentView,currentKey)) return;
       const answer = A.checkedAnswer(currentView,query,data);
       if (!answer || task.signal.aborted || view !== currentView) throw Error("invalid_answer");
       reply(ask ? "本地服务 · 剧情问答" : "本地服务 · 前情回顾",answer);
-    } catch {
+    } catch (err) {
       if (task !== pending || !active() || !await unchanged(task,currentView,currentKey)) return;
       const label = timedOut ? "本地服务响应超时 · 已切回离线" :
+        (err.message === "pairing" || err.message?.includes("授权")) ? "请在扩展弹窗重新连接本机服务 · 已切回离线" :
         httpFailed ? "本地服务暂不可用 · 已切回离线" : "服务未返回可核对的内容 · 已切回离线";
       reply(label,ask ? A.askLocal(currentView,query) : "请查看本机生成的前情回顾。",false,"warn");
     } finally {
@@ -521,6 +490,7 @@
   window.addEventListener("pageshow",e => { if (e.persisted) refresh(); });
   chrome.storage.onChanged.addListener((changes,area) => {
     if (area !== "local") return;
+    if (changes.runMode || changes.apiBase) SpoilerLoopback.forget();
     PersonalMoments.prune(changes);
     if (!active() || !Object.keys(changes).some(k => Object.hasOwn(keys,k))) return;
     if (!state) return refresh();
@@ -529,6 +499,11 @@
     for (const k of Object.keys(keys)) if (changes[k]) state[k] = changes[k].newValue ?? keys[k];
     const reset = ["hubPacks","customPacks","hubCatalog","runMode","apiBase"].some(k => changes[k]);
     renderState(!reset);
+  });
+  chrome.permissions.onRemoved.addListener(change=>{
+    if (!change.origins?.some(value=>SpoilerLoopback.origins.includes(value))) return;
+    SpoilerLoopback.forget();
+    if (active() && pending) cancel();
   });
   setInterval(() => {
     if (active() && today !== dateKey(new Date())) refresh();

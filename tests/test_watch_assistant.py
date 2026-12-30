@@ -141,7 +141,7 @@ def test_assistant_real_extension_timeline_switch_and_rollback(center):
     expect(page.locator("#assistantPicks")).to_contain_text("逛逛新番")
 
 
-def test_assistant_uses_real_offline_api_after_consent_and_rejects_late_data(center, tmp_path):
+def test_assistant_uses_real_offline_api_after_consent_and_rejects_late_data(center, tmp_path, loopback_extension):
     expect, worker, open_page = center
     worker.evaluate(SEED)
     worker.evaluate("chrome.storage.local.set({runMode:'local_backend',apiBase:'http://127.0.0.1:8000'})")
@@ -157,6 +157,9 @@ def test_assistant_uses_real_offline_api_after_consent_and_rejects_late_data(cen
             req = route.request
             assert req.method == "POST"
             body = req.post_data_json
+            if req.url.endswith("/api/extension/check"):
+                assert body == {}
+                return route.fulfill(json={"status": "ok", "llm_mode": "mock", "extension_api": 1})
             calls.append(body)
             res = client.post("/api/" + req.url.split("/")[-1], json=body)
             route.fulfill(status=res.status_code, json=res.json())
@@ -178,6 +181,8 @@ def test_assistant_uses_real_offline_api_after_consent_and_rejects_late_data(cen
     page.evaluate("""() => {
       const original = window.fetch;
       window.fetch = async (url,opts) => {
+        if (String(url).endsWith('/api/extension/check'))
+          return Response.json({extension_api:1,status:'ok',llm_mode:'mock'});
         if (!String(url).startsWith("http://127.0.0.1:")) return original(url,opts);
         if (window.waitForReply) return new Promise(resolve => {
           window.finishReply = () => resolve(Response.json({answer:"绝不能显示的迟到回答"}));
@@ -401,7 +406,7 @@ def test_assistant_ime_shortcuts_copy_and_guidance(center):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def test_assistant_unrelated_tick_oversized_response_and_confirm_race(center, tmp_path):
+def test_assistant_unrelated_tick_oversized_response_and_confirm_race(center, tmp_path, loopback_extension):
     expect, worker, open_page = center
     worker.evaluate(SEED)
     worker.evaluate("""async () => {
@@ -421,6 +426,8 @@ def test_assistant_unrelated_tick_oversized_response_and_confirm_race(center, tm
       window.originalFetch = window.fetch;
       window.serviceCalls = 0;
       window.fetch = async (url, opts) => {
+        if (String(url).endsWith('/api/extension/check'))
+          return Response.json({extension_api:1,status:'ok',llm_mode:'mock'});
         if (!String(url).startsWith("http://127.0.0.1:")) return window.originalFetch(url, opts);
         window.serviceCalls++;
         if (window.mode === 'oversize') {

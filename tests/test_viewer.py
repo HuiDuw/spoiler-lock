@@ -42,9 +42,9 @@ def test_trial_calendar_and_export():
     subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
 
 
-def test_guide_and_tab_preferences(tmp_path: Path):
+def test_guide_and_tab_preferences(tmp_path: Path, loopback_extension):
     pw = pytest.importorskip("playwright.sync_api")
-    extension = PROJECT_ROOT / "extension"
+    extension = loopback_extension
     with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
         str(tmp_path / "profile"), channel="chromium", headless=True,
         args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
@@ -135,6 +135,8 @@ def test_guide_and_tab_preferences(tmp_path: Path):
         worker.evaluate("""async () => {
           const orig = self.fetch;
           self.fetch = (url, options) => {
+            if (String(url).endsWith('/api/extension/check'))
+              return Promise.resolve(Response.json({extension_api:1,status:'ok',llm_mode:'mock'}));
             if (!String(url).endsWith('/api/danmaku/filter')) return orig(url, options);
             const batch = JSON.parse(options.body);
             self.lastRiskMode = batch.risk_mode;
@@ -350,9 +352,9 @@ def test_player_fullscreen_and_shortcuts(tmp_path: Path):
         assert not errors
 
 
-def test_optional_offline_fallback(tmp_path: Path):
+def test_optional_offline_fallback(tmp_path: Path, loopback_extension):
     pw = pytest.importorskip("playwright.sync_api")
-    extension = PROJECT_ROOT / "extension"
+    extension = loopback_extension
     with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
         str(tmp_path / "profile"), channel="chromium", headless=True,
         args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
@@ -364,7 +366,8 @@ def test_optional_offline_fallback(tmp_path: Path):
           self.calls = [];
           self.behavior = "partial";
           self.fetch = async (url, options) => {
-            if (String(url).endsWith("/health")) return new Response("", {status:503});
+            if (String(url).endsWith("/api/extension/check")) return self.unavailable ?
+                new Response("", {status:503}) : Response.json({extension_api:1,status:"ok",llm_mode:"mock"});
             if (!String(url).endsWith("/api/danmaku/filter")) return realFetch(url, options);
             const {items, risk_mode, pack_id} = JSON.parse(options.body);
             self.calls.push([items.length, risk_mode, pack_id]);
@@ -415,6 +418,7 @@ def test_optional_offline_fallback(tmp_path: Path):
         assert segment(texts) == []
         pw.expect(notice).to_contain_text("隐藏 2 条")
         backup.check()
+        worker.evaluate("self.unavailable = true")
         popup.check("#collectCorrections")
         popup.click("#btnSave")
         pw.expect(page.locator("#sl-correct")).to_be_visible()
@@ -422,6 +426,7 @@ def test_optional_offline_fallback(tmp_path: Path):
         popup.click("#advanced summary")
         pw.expect(backup).to_be_checked()
         pw.expect(popup.locator("#statusText")).to_contain_text("通用弹幕将尝试离线检测")
+        worker.evaluate("self.unavailable = false")
         assert segment(texts) == texts[1:3]
         pw.expect(notice).to_contain_text("2 条弹幕改用离线模型")
         page.evaluate("document.querySelector('video').currentTime=6")
@@ -608,6 +613,7 @@ def test_core_security_hardening_via_node() -> None:
     };
     bgCtx.self = bgCtx;
     bgCtx.globalThis = bgCtx;
+    vm.runInNewContext(fs.readFileSync('extension/loopback.js', 'utf8'), bgCtx);
     vm.runInNewContext(fs.readFileSync('extension/background.js', 'utf8'), bgCtx);
 
     for (const badUrl of [
@@ -618,11 +624,11 @@ def test_core_security_hardening_via_node() -> None:
       'http://localhost.evil.example:8000',
       'javascript:alert(1)',
     ]) {
-      assert.equal(bgCtx.safeApiBase(badUrl), '', 'background safeApiBase should reject: ' + badUrl);
+      assert.equal(bgCtx.SpoilerLoopback.endpoint(badUrl), '', 'background must reject: ' + badUrl);
     }
-    assert.equal(bgCtx.safeApiBase('http://127.0.0.1:8000/'), 'http://127.0.0.1:8000');
-    assert.equal(bgCtx.safeApiBase('http://localhost:8000'), 'http://localhost:8000');
-    assert.equal(bgCtx.safeApiBase('http://[::1]:8000/'), 'http://[::1]:8000');
+    assert.equal(bgCtx.SpoilerLoopback.endpoint('http://127.0.0.1:8000/'), 'http://127.0.0.1:8000');
+    assert.equal(bgCtx.SpoilerLoopback.endpoint('http://localhost:8000'), 'http://localhost:8000');
+    assert.equal(bgCtx.SpoilerLoopback.endpoint('http://[::1]:8000/'), 'http://[::1]:8000');
 
     assert.equal(bgCtx.isTrustedSender({ url: 'https://evil.example/page', tab: { id: 1 } }), false);
     assert.equal(bgCtx.isTrustedSender({ url: 'chrome-extension://other/popup.html' }), false);
@@ -641,16 +647,15 @@ def test_core_security_hardening_via_node() -> None:
     assert.equal(bgCtx.sanitizeFilterPayload({ items: [{ id: 123, text: 'bad id type' }] }), null);
     assert.ok(bgCtx.sanitizeFilterPayload({ pack_id: 'generic', episode: 1, items: [{ id: '1', text: 'ok', video_time_sec: 12.5 }] }));
 
-    // 3. popup.js 回环校验函数（提取函数体独立验证）
+    // 3. Popup and worker must share the same endpoint validation.
     const popupCode = fs.readFileSync('extension/popup.js', 'utf8');
-    const matchFn = popupCode.match(/function safeLoopbackUrl\(raw\) \{[\s\S]*?\n\}/);
-    assert.ok(matchFn, 'safeLoopbackUrl not found in popup.js');
+    assert.match(popupCode,/SpoilerLoopback\.endpoint\(raw\)/);
     const popupCtx = { URL, String };
-    vm.runInNewContext(matchFn[0] + '\nthis.safeLoopbackUrl = safeLoopbackUrl;', popupCtx);
-    assert.equal(popupCtx.safeLoopbackUrl('https://evil.example'), '');
-    assert.equal(popupCtx.safeLoopbackUrl('http://user:pw@localhost:8000'), '');
-    assert.equal(popupCtx.safeLoopbackUrl('http://127.0.0.1:8000/?k=v'), '');
-    assert.equal(popupCtx.safeLoopbackUrl('http://[::1]:8000/'), 'http://[::1]:8000');
+    vm.runInNewContext(fs.readFileSync('extension/loopback.js', 'utf8'), popupCtx);
+    assert.equal(popupCtx.SpoilerLoopback.endpoint('https://evil.example'), '');
+    assert.equal(popupCtx.SpoilerLoopback.endpoint('http://user:pw@localhost:8000'), '');
+    assert.equal(popupCtx.SpoilerLoopback.endpoint('http://127.0.0.1:8000/?k=v'), '');
+    assert.equal(popupCtx.SpoilerLoopback.endpoint('http://[::1]:8000/'), 'http://[::1]:8000');
 
     // 4. loadStorage 首次失败后重试成功，且未信任来源请求被拒绝
     (async () => {

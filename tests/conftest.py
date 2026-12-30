@@ -1,14 +1,37 @@
 """Shared isolated Chromium watch-center fixture."""
 
+import json
+import shutil
+
 import pytest
 
 from spoiler_lock.config import PROJECT_ROOT
 
 
 @pytest.fixture
-def center(tmp_path):
+def loopback_extension(tmp_path):
+    """Model one approved origin in a disposable profile.
+
+    Headless Chromium cannot accept a native optional-host dialog. Use the real
+    permissions API against a test-only copy with just this grant. Production
+    manifest, refusal and revocation tests use the unmodified extension.
+    """
+    root = tmp_path / "approved-extension"
+    shutil.copytree(PROJECT_ROOT / "extension", root, ignore=shutil.ignore_patterns("_metadata"))
+    path = root / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    host = "http://127.0.0.1/*"
+    manifest["optional_host_permissions"].remove(host)
+    assert manifest["host_permissions"] == []
+    manifest["host_permissions"].append(host)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def center(tmp_path, request):
     pw = pytest.importorskip("playwright.sync_api")
-    extension = PROJECT_ROOT / "extension"
+    extension = request.getfixturevalue("loopback_extension") if "loopback_extension" in request.fixturenames else PROJECT_ROOT / "extension"
     with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
         str(tmp_path / "profile"), channel="chromium", headless=True,
         timezone_id="Asia/Shanghai", locale="zh-CN",

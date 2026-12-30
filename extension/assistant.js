@@ -106,13 +106,9 @@
     return engine.answerStandalone(pack.pack_id,episode,query,{[pack.pack_id]:pack},ms).answer;
   }
   function endpoint(settings) {
-    if (!settings || settings.runMode !== "local_backend" || typeof settings.apiBase !== "string") return "";
-    try {
-      const url = new URL(settings.apiBase);
-      if (!["http:","https:"].includes(url.protocol) || !["localhost","127.0.0.1"].includes(url.hostname) ||
-          url.username || url.password || url.search || url.hash) return "";
-      return url.href.replace(/\/+$/u,"");
-    } catch { return ""; }
+    if (!settings || settings.runMode !== "local_backend") return "";
+    const loopback = root.SpoilerLoopback || (typeof require === "function" && require("./loopback"));
+    return loopback ? loopback.endpoint(settings.apiBase) : "";
   }
   function payload(view,question) {
     const base = {pack_id:view.pack.pack_id,position_ms:view.ms};

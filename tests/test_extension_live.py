@@ -10,9 +10,9 @@ import pytest
 from spoiler_lock.config import PROJECT_ROOT
 
 
-def test_mv3_player(tmp_path: Path) -> None:
+def test_mv3_player(tmp_path: Path, loopback_extension) -> None:
     playwright = pytest.importorskip("playwright.sync_api")
-    extension = PROJECT_ROOT / "extension"
+    extension = loopback_extension
     with playwright.sync_playwright() as pw:
         with pw.chromium.launch_persistent_context(
             str(tmp_path / "profile"),
@@ -225,7 +225,9 @@ def test_mv3_player(tmp_path: Path) -> None:
             # Simulate an unresponsive inference worker after the synchronous policy pass.
             worker.evaluate("""() => {
               const realFetch = self.fetch;
-              self.fetch = (url, ...args) => String(url).endsWith('/api/danmaku/filter')
+              self.fetch = (url, ...args) => String(url).endsWith('/api/extension/check')
+                ? Promise.resolve(Response.json({extension_api:1,status:'ok',llm_mode:'mock'}))
+                : String(url).endsWith('/api/danmaku/filter')
                 ? new Promise(resolve => setTimeout(() => resolve(Response.json({decisions:[]})), 1600))
                 : realFetch(url, ...args);
             }""")
@@ -278,10 +280,10 @@ def test_dashboard_without_packs(tmp_path: Path) -> None:
             assert not errors
 
 
-def test_player_drawer_qa_recap_episode_rollback_guard_and_copy(tmp_path: Path) -> None:
+def test_player_drawer_qa_recap_episode_rollback_guard_and_copy(tmp_path: Path, loopback_extension) -> None:
     """验证播放页抽屉一键复制无剧透前情提要，以及在途 QA 请求跨集回退丢弃防剧透守卫。"""
     playwright = pytest.importorskip("playwright.sync_api")
-    extension = PROJECT_ROOT / "extension"
+    extension = loopback_extension
     with playwright.sync_playwright() as pw, pw.chromium.launch_persistent_context(
         str(tmp_path / "qa_copy_profile"),
         channel="chromium",
@@ -316,7 +318,9 @@ def test_player_drawer_qa_recap_episode_rollback_guard_and_copy(tmp_path: Path) 
         worker = context.service_workers[0] if context.service_workers else context.wait_for_event("serviceworker")
         worker.evaluate("""() => {
           const realFetch = self.fetch;
-          self.fetch = (url, ...args) => String(url).endsWith('/api/qa')
+          self.fetch = (url, ...args) => String(url).endsWith('/api/extension/check')
+            ? Promise.resolve(Response.json({extension_api:1,status:'ok',llm_mode:'mock'}))
+            : String(url).endsWith('/api/qa')
             ? new Promise(resolve => setTimeout(() => resolve(Response.json({ answer: 'STALE_EP5_SECRET_SHOULD_DROP' })), 450))
             : realFetch(url, ...args);
         }""")

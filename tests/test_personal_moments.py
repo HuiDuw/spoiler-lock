@@ -203,7 +203,7 @@ def test_draft_survives_tab_navigation_but_cannot_resurface_after_rollback(cente
     assert not worker.evaluate("chrome.storage.local.get('watchMoments')")
 
 
-def test_from_player_writes_only_in_extension_and_hides_future_text_from_service(center):
+def test_from_player_writes_only_in_extension_and_hides_future_text_from_service(center, loopback_extension):
     expect, worker, open_page = center
     seed(worker)
     worker.evaluate("""async () => {
@@ -216,7 +216,8 @@ def test_from_player_writes_only_in_extension_and_hides_future_text_from_service
     requests = []
     home.context.route("http://127.0.0.1:8000/**", lambda route: (
         requests.append((route.request.url, route.request.post_data or "")),
-        route.fulfill(status=503, body="unavailable"),
+        route.fulfill(json={"status": "ok", "llm_mode": "mock", "extension_api": 1})
+        if route.request.url.endswith("/api/extension/check") else route.fulfill(status=503, body="unavailable"),
     ))
     player = open_player(home.context, title="潮汐来信 第1集")
     expect(player.locator("#sl-write-moment")).to_have_text("写便签 · 0:35 ↗")
@@ -235,8 +236,9 @@ def test_from_player_writes_only_in_extension_and_hides_future_text_from_service
     assistant.once("dialog", lambda d: d.accept())
     assistant.click("#recapService")
     expect(assistant.locator("#replyMode")).to_contain_text("离线")
-    assert len(requests) == 1 and requests[0][0].endswith("/api/recap")
-    assert private not in json.dumps(json.loads(requests[0][1]), ensure_ascii=False)
+    assert len(requests) == 2 and requests[0][0].endswith("/api/extension/check") and requests[0][1] == "{}"
+    assert requests[1][0].endswith("/api/recap")
+    assert private not in json.dumps(json.loads(requests[1][1]), ensure_ascii=False)
     assert not worker.evaluate("chrome.storage.sync.get(null)")
     worker.evaluate("""async () => {
       const {watchList}=await chrome.storage.local.get('watchList');

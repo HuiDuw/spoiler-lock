@@ -1,4 +1,4 @@
-importScripts("shelf.js", "planner.js", "catalog.js", "seasons.js", "updates.js", "transfers.js", "transfer_worker.js", "watch_link.js", "recovery.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js");
+importScripts("loopback.js", "shelf.js", "planner.js", "catalog.js", "seasons.js", "updates.js", "transfers.js", "transfer_worker.js", "watch_link.js", "recovery.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "dossier_core.js", "assistant.js");
 
 // Finish submitted saves in the worker even if the extension popup closes.
 // An edit is conditional on the value the user originally saw.
@@ -15,6 +15,14 @@ async function savePreferences(sender, edits) {
       if (current[key] === value) continue;
       if (current[key] !== base) return {ok:true, conflict:true};
       patch[key] = value;
+    }
+    if (!guide && (patch.runMode || patch.apiBase !== undefined)) {
+      const next = {...current,...patch};
+      if (!["local_backend","standalone"].includes(next.runMode)) return {ok:false};
+      if (next.runMode === "local_backend") {
+        const connection = await SpoilerLoopback.check(next.apiBase);
+        if (!connection.ok) return {ok:false,connection:connection.error};
+      }
     }
     if (Object.keys(patch).length) await chrome.storage.local.set(patch);
     return {ok:true};
@@ -55,6 +63,7 @@ function loadStorage() {
 }
 loadStorage();
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.runMode || changes.apiBase)) SpoilerLoopback.forget();
   if (area !== "local" || !(changes.customPacks || changes.hubPacks)) return;
   for (const key of ["customPacks","hubPacks"]) if (changes[key]) storage[key] = changes[key].newValue || {};
   if (packsBundle) packsBundle = SpoilerHub.merge(bundled,storage,localRegistry);
@@ -91,14 +100,41 @@ async function getConfig() {
   return chrome.storage.local.get(PREFERENCE_DEFAULTS);
 }
 
-/**
- * 在开启离线兜底时，为本地服务不可用/5xx 的 QA/Recap 请求尝试切换内置离线知识包引擎。
- */
-async function tryOfflineCompanionFallback(cfg, packId, runOffline) {
-  if (cfg.offlineFallback !== true) return null;
+// Answer with the same progress, evidence and guardrail checks as the assistant.
+// Provider errors, audit traces and blocked previews never enter the player DOM.
+async function companion(cfg,input,ask) {
+  const {packId,position_ms:ms,query} = input;
+  const episode = ask ? input.episode : input.to_ep;
+  const from = ask ? 1 : input.from_ep;
+  const offline = () => ask ? standaloneEngine.answerStandalone(packId,episode,query,packsBundle,ms) :
+    standaloneEngine.recapStandalone(packId,from,episode,packsBundle,ms);
   await ensureStandaloneLoaded();
-  if (!packsBundle || !Object.hasOwn(packsBundle, packId)) return null;
-  return { ok: true, data: runOffline(), fallback: true };
+  if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) ||
+      Object.hasOwn(storage.customPacks || {},packId)) return {ok:true,data:offline()};
+  const base = SpoilerLoopback.endpoint(cfg.apiBase);
+  if (!base) return {ok:false,error:"无效的本地服务地址"};
+  const pack = Object.hasOwn(packsBundle || {},packId) && packsBundle[packId];
+  if (!pack || episode > pack.total_episodes) return {ok:false,error:"无法核对本机知识包与集序"};
+  const snap = DossierCore.buildDossierSnapshot(pack,episode,ms);
+  const view = {pack,episode,ms,from,snap,facts:snap.facts.filter(f=>f.revealed_at_ep>=from)};
+  const failure = error => cfg.offlineFallback === true ?
+    {ok:true,fallback:true,data:offline()} : {ok:false,error};
+  try {
+    const response = await SpoilerLoopback.post(base,ask ? "/api/qa" : "/api/recap",
+      WatchAssistant.payload(view,query),AbortSignal.timeout(15000));
+    if (!response.ok) return failure("本地服务暂不可用");
+    const data = await SpoilerLoopback.read(response,512*1024);
+    const current = await getConfig();
+    if (current.runMode !== "local_backend" || SpoilerLoopback.endpoint(current.apiBase) !== base ||
+        packsBundle[packId] !== pack || !await SpoilerLoopback.allowed(base))
+      return {ok:false,error:"服务或知识包已变化，请重试"};
+    const text = WatchAssistant.checkedAnswer(view,query,data);
+    if (!text) return failure("内容未通过进度核对，已隐藏");
+    return {ok:true,data:ask ? {answer:text} : {summary:text}};
+  } catch (err) {
+    return failure(err.message === "pairing" || err.message?.includes("授权") ?
+      "请在扩展弹窗重新连接本机服务" : "本地服务暂不可用");
+  }
 }
 
 const EXT_BASE_URL = chrome.runtime.getURL("");
@@ -225,32 +261,17 @@ function sanitizeRecapPayload(payload) {
   return { packId, from_ep: fromEp, to_ep: toEp, position_ms: positionMs };
 }
 
-/**
- * 校验并规范化本地后端 API 基址，仅允许回环地址并拒绝凭据、查询参数与锚点。
- */
-function safeApiBase(raw) {
-  try {
-    const parsed = new URL(String(raw || "").trim());
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-    if (!["localhost", "127.0.0.1", "[::1]", "::1"].includes(parsed.hostname.toLowerCase())) return "";
-    if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
-    return parsed.href.replace(/\/+$/u, "");
-  } catch {
-    return "";
-  }
-}
-
-/**
- * 安全读取 JSON 响应，避免非 JSON 错误页面直接抛出解析异常。
- */
-async function readJsonSafe(resp) {
-  const text = await resp.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { detail: text.slice(0, 200) || `HTTP ${resp.status}` };
-  }
-}
+// Revoking the saved loopback origin stops new requests. Only change the engine
+// if the active service was affected. Never reset unrelated preferences.
+chrome.permissions?.onRemoved?.addListener(change => {
+  if (!change.origins?.some(origin=>SpoilerLoopback.origins.includes(origin))) return;
+  SpoilerLoopback.forget();
+  navigator.locks.request("spoilerlock-preferences",async()=>{
+    const saved = await getConfig();
+    if (saved.runMode === "local_backend" && !await SpoilerLoopback.allowed(saved.apiBase))
+      await chrome.storage.local.set({runMode:"standalone"});
+  }).catch(()=>{});
+});
 
 // A player can request an editor for one existing position. Neither the note
 // nor the show's identifying information belongs in a page URL or the player.
@@ -395,18 +416,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         return;
       }
-      const apiBase = safeApiBase(cfg.apiBase);
-      if (!apiBase) {
-        sendResponse({ ok: false, error: "无效的本地服务地址", offlineFallback: cfg.offlineFallback });
-        return;
-      }
-      try {
-        const r = await fetch(`${apiBase}/health`, {signal: AbortSignal.timeout(3500)});
-        const data = await readJsonSafe(r);
-        sendResponse({ ok: r.ok, data, offlineFallback: cfg.offlineFallback });
-      } catch (err) {
-        sendResponse({ ok: false, error: String(err), offlineFallback: cfg.offlineFallback });
-      }
+      const result = await SpoilerLoopback.check(cfg.apiBase);
+      sendResponse({...result,offlineFallback:cfg.offlineFallback});
       return;
     }
 
@@ -445,19 +456,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const confirmed = new Map();
       if (timeout > 0 && !(backup && offlineOnly)) {
         try {
-          const apiBase = safeApiBase(cfg.apiBase);
+          const apiBase = SpoilerLoopback.endpoint(cfg.apiBase);
           if (!apiBase) throw new Error("无效的本地服务地址");
-          const r = await fetch(`${apiBase}/api/danmaku/filter`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(timeout),
-            body: JSON.stringify({
-              pack_id: packId, episode, position_ms, items, risk_mode: riskMode,
-              use_context: false,  // already evaluated on the full segment in content.js
-            }),
-          });
+          const r = await SpoilerLoopback.post(apiBase,"/api/danmaku/filter",{
+            pack_id:packId, episode, position_ms, items, risk_mode:riskMode,
+            use_context:false, // already evaluated on the full segment in content.js
+          },AbortSignal.timeout(timeout));
           if (!r.ok) throw new Error("HTTP " + r.status);
-          const {decisions} = await readJsonSafe(r);
+          const {decisions} = await SpoilerLoopback.read(r);
           if (!Array.isArray(decisions)) throw new Error("Invalid backend response");
           // Never infer "safe" from a missing flag or an ambiguous duplicate.
           for (const row of decisions) {
@@ -488,170 +494,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
-    if (message.type === "ASK_QA") {
-      const checked = sanitizeQaPayload(message.payload);
-      if (!checked) {
-        sendResponse({ ok: false, error: "invalid payload" });
-        return;
-      }
-      const { packId, episode, position_ms, query } = checked;
-      await loadStorage();
-
-      if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
-        try {
-          await ensureStandaloneLoaded();
-          const data = standaloneEngine.answerStandalone(
-            packId,
-            episode,
-            query,
-            packsBundle,
-            position_ms
-          );
-          sendResponse({ ok: true, data });
-        } catch (err) {
-          sendResponse({ ok: false, error: String(err) });
-        }
-        return;
-      }
-
-      const apiBase = safeApiBase(cfg.apiBase);
-      if (!apiBase) {
-        sendResponse({ ok: false, error: "无效的本地服务地址" });
-        return;
-      }
-      try {
-        const r = await fetch(`${apiBase}/api/qa`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(15000),
-          body: JSON.stringify({
-            pack_id: packId,
-            episode,
-            position_ms,
-            query,
-            enable_masking: true,
-          }),
-        });
-        if (r.status >= 500) {
-          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
-            standaloneEngine.answerStandalone(
-              packId,
-              episode,
-              query,
-              packsBundle,
-              position_ms,
-            )
-          );
-          if (fb) {
-            sendResponse(fb);
-            return;
-          }
-        }
-        const data = await readJsonSafe(r);
-        sendResponse({ ok: r.ok, data });
-      } catch (err) {
-        try {
-          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
-            standaloneEngine.answerStandalone(
-              packId,
-              episode,
-              query,
-              packsBundle,
-              position_ms,
-            )
-          );
-          if (fb) {
-            sendResponse(fb);
-            return;
-          }
-        } catch {
-          // 离线兜底失败时保留原始网络异常
-        }
-        sendResponse({ ok: false, error: String(err) });
-      }
+    if (message.type === "ASK_QA" || message.type === "GET_RECAP") {
+      const ask = message.type === "ASK_QA";
+      const payload = ask ? sanitizeQaPayload(message.payload) : sanitizeRecapPayload(message.payload);
+      sendResponse(payload ? await companion(cfg,payload,ask) : {ok:false,error:"invalid payload"});
       return;
-    }
-
-    if (message.type === "GET_RECAP") {
-      const checked = sanitizeRecapPayload(message.payload);
-      if (!checked) {
-        sendResponse({ ok: false, error: "invalid payload" });
-        return;
-      }
-      const { packId, from_ep, to_ep, position_ms } = checked;
-      await loadStorage();
-
-      if (cfg.runMode === "standalone" || Object.hasOwn(storage.hubPacks || {},packId) || Object.hasOwn(storage.customPacks || {},packId)) {
-        try {
-          await ensureStandaloneLoaded();
-          const data = standaloneEngine.recapStandalone(
-            packId,
-            from_ep,
-            to_ep,
-            packsBundle,
-            position_ms
-          );
-          sendResponse({ ok: true, data });
-        } catch (err) {
-          sendResponse({ ok: false, error: String(err) });
-        }
-        return;
-      }
-
-      const apiBase = safeApiBase(cfg.apiBase);
-      if (!apiBase) {
-        sendResponse({ ok: false, error: "无效的本地服务地址" });
-        return;
-      }
-      try {
-        const r = await fetch(`${apiBase}/api/recap`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(15000),
-          body: JSON.stringify({
-            pack_id: packId,
-            from_ep,
-            to_ep,
-            position_ms,
-          }),
-        });
-        if (r.status >= 500) {
-          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
-            standaloneEngine.recapStandalone(
-              packId,
-              from_ep,
-              to_ep,
-              packsBundle,
-              position_ms,
-            )
-          );
-          if (fb) {
-            sendResponse(fb);
-            return;
-          }
-        }
-        const data = await readJsonSafe(r);
-        sendResponse({ ok: r.ok, data });
-      } catch (err) {
-        try {
-          const fb = await tryOfflineCompanionFallback(cfg, packId, () =>
-            standaloneEngine.recapStandalone(
-              packId,
-              from_ep,
-              to_ep,
-              packsBundle,
-              position_ms,
-            )
-          );
-          if (fb) {
-            sendResponse(fb);
-            return;
-          }
-        } catch {
-          // 离线兜底失败时保留原始网络异常
-        }
-        sendResponse({ ok: false, error: String(err) });
-      }
     }
   })().catch(err => sendResponse({ ok: false, error: String(err) }));
   return true;

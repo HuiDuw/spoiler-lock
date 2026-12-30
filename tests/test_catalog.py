@@ -72,8 +72,8 @@ def test_shelf_lookup_and_binding(tmp_path):
     pw = pytest.importorskip("playwright.sync_api")
     folder = PROJECT_ROOT / "extension"
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["optional_host_permissions"] == ["https://api.bgm.tv/*"]
-    assert all("bgm.tv" not in url for url in manifest["host_permissions"])
+    assert [url for url in manifest["optional_host_permissions"] if "bgm.tv" in url] == ["https://api.bgm.tv/*"]
+    assert manifest["host_permissions"] == []
     with pw.sync_playwright() as driver, driver.chromium.launch_persistent_context(
         str(tmp_path / "profile"), channel="chromium", headless=True,
         args=[f"--disable-extensions-except={folder}", f"--load-extension={folder}"],

@@ -71,10 +71,14 @@ pip install onnxruntime numpy
 python -m playwright install chromium --no-shell
 
 spoiler-lock init-db --include-hub        # 可选：同时导入 Hub 全部 36 部知识包
-spoiler-lock serve --port 8000 --include-hub
+spoiler-lock serve --port 8000 --include-hub # 单独使用网页工作台
 ```
 
-打开 `http://127.0.0.1:8000` 体验「世界线防剧透探测仪」与 SSE 流式伴看问答，打开 `http://127.0.0.1:8000/studio` 使用 **SpoilerPack Studio** 从字幕构建毫秒级知识包。命令行构建支持断点续跑与严格引用校验：
+打开 `http://127.0.0.1:8000` 体验工作台和流式问答，或打开 `http://127.0.0.1:8000/studio` 从字幕构建知识包。
+
+**把扩展连到本机服务**　打开扩展弹窗 →「引擎、作品识别与超时」→「连接本地 Python 引擎」，点击「复制启动命令」。如果工作台已经运行，先停止它，再在激活的 Python 环境中运行复制的命令。回到弹窗，点击「保存配置」，允许访问所选本机地址。默认使用模拟模型。旧版用户也需要重新运行带 `--extension-id` 的命令。详见[配对和排障](docs/WATCHLIST.md#connect-local)。
+
+命令行构建支持断点续跑与引用校验。
 
 ```bash
 spoiler-lock build-pack --input ./subs --pack-id my_anime --title "番剧名" --llm --checkpoint .pytest_cache/pack-cache

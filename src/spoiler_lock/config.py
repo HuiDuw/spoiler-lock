@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +36,8 @@ class Settings(BaseSettings):
     db_path: str = str(PROJECT_ROOT / "data" / "spoiler_lock.db")
     packs_dir: str = str(PROJECT_ROOT / "data" / "packs")
     hub_packs_dir: str = ""
+    # The ID is an origin allowlist entry, never a credential.
+    extension_id: str = Field(default="", pattern=r"^(?:[a-p]{32})?$")
 
     model_config = SettingsConfigDict(
         env_prefix="SPOILER_LOCK_",
