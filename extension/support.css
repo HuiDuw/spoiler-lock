@@ -1,0 +1,47 @@
+body {overflow-wrap:anywhere}
+.container {width:min(100% - 48px,1000px);margin:0 auto}
+.bar {padding:14px 0}
+.bar .brand {color:white;font-size:18px;gap:8px}
+.row {flex-wrap:wrap}
+main {padding:28px 0 48px}
+h1 {font-size:29px}
+h2 {font-size:19px;line-height:1.4}
+p {font-size:14px;line-height:1.7;color:var(--muted)}
+.heading {margin-bottom:18px}
+#highlight {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;
+  padding:20px 24px;color:white;background:#133c35;border-color:transparent
+}
+#highlight>div {flex:1 1 340px}
+#highlight .eyebrow {font-size:13px;color:#a6e6ce;letter-spacing:.06em;margin-bottom:4px}
+#highlight[data-warn=true] .eyebrow {color:#ffbf98}
+#summary {font-size:22px}
+#tip {margin-top:5px;color:#deeee7}
+#resolve {border-radius:10px;background:#ffe2ca;color:#4b301e;padding:8px 14px}
+#resolve:focus-visible {outline-color:#ffad85}
+.checks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin:16px 0}
+.fine {font-size:13px;margin:4px 0 8px}
+.check {margin-top:13px;border-top:1px solid var(--line);padding-top:12px}
+.check .row {gap:4px 12px}
+.check p {margin-top:5px}
+.state {background:#eef1f0;color:#435e59;font-size:13px;font-weight:600;padding:2px 9px;border-radius:6px}
+.state[data-kind=ready] {background:#e4f6eb;color:#105540}
+.state[data-kind=warn] {background:#ffead9;color:#834322}
+.check a {display:inline-block;font-size:14px;margin-top:5px}
+#repairBox {margin-top:16px}
+summary {cursor:pointer;font-weight:700;color:var(--teal)}
+details p {margin-top:10px}
+textarea {border:1px solid var(--line);border-radius:8px;padding:12px;width:100%;display:block;margin:12px 0;resize:vertical;
+  background:#fafbf9;color:var(--ink);font:14px/1.6 ui-monospace,monospace}
+#copyStatus {flex:1 1 100px;font-size:14px;color:var(--teal)}
+@media(max-width:750px) {
+  .container {width:calc(100% - 28px)}
+  main {padding:18px 0 30px}
+  h1 {font-size:25px}
+  .bar .brand {font-size:16px}
+  .bar nav {gap:8px}
+  .bar nav a {font-size:13px}
+  .checks {grid-template-columns:minmax(0,1fr)}
+  section,details,#highlight {padding:16px}
+  #summary {font-size:19px}
+}

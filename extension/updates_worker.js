@@ -236,5 +236,5 @@ const WatchSync = (() => {
   });
   chrome.runtime.onStartup.addListener(() => watchLock(schedule).catch(report));
   watchLock(schedule).catch(report);
-  return {action,binding,schedule};
+  return {action,binding,schedule,targets,alarmName};
 })();

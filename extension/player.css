@@ -68,6 +68,8 @@
 #sl-overlay-root #sl-gap-actions button {font-size:12px;padding:6px 8px}
 #sl-overlay-root #sl-gap-actions :is(#sl-gap-back,#sl-gap-edit) {background:#ffcca8;color:#233630;font-weight:700}
 #sl-watch {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#sl-overlay-root #sl-signals {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#sl-overlay-root #sl-signals button {font-size:12px;padding:5px 7px}
 #sl-overlay-root #sl-watch button {font-size:12px;padding:5px 7px}
 #sl-overlay-root #sl-watch #sl-link-pending {background:var(--sl-mint);color:#11332d;font-weight:700}
 #sl-overlay-root #sl-shelf {background:transparent;margin-left:auto;color:var(--sl-mint)}

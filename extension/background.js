@@ -1,4 +1,4 @@
-importScripts("loopback.js", "shelf.js", "planner.js", "catalog.js", "seasons.js", "updates.js", "transfers.js", "transfer_worker.js", "watch_link.js", "recovery.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "dossier_core.js", "assistant.js");
+importScripts("loopback.js", "shelf.js", "planner.js", "catalog.js", "seasons.js", "updates.js", "transfers.js", "transfer_worker.js", "watch_link.js", "recovery.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "dossier_core.js", "assistant.js", "support_worker.js");
 
 // Finish submitted saves in the worker even if the extension popup closes.
 // An edit is conditional on the value the user originally saw.
@@ -308,6 +308,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === "WATCH_LIST") {
       sendResponse(await saveWatchList(sender, message.payload));
+      return;
+    }
+    if (message.type === "OPEN_SUPPORT") {
+      const popup = sender.url === chrome.runtime.getURL("popup.html");
+      if (!popup && (!sender.tab || sender.frameId !== 0 || !sender.url?.startsWith("https://www.bilibili.com/")))
+        return sendResponse({ok:false});
+      const opener = popup ? (await chrome.tabs.query({active:true,currentWindow:true}))[0] : sender.tab;
+      const target = {url:chrome.runtime.getURL("support.html")};
+      if (opener?.id >= 0) Object.assign(target,{openerTabId:opener.id,windowId:opener.windowId});
+      try { await chrome.tabs.create(target); }
+      catch { await chrome.tabs.create({url:target.url}); }
+      return sendResponse({ok:true});
+    }
+    if (message.type === "LOCAL_CHECKS" || message.type === "REPAIR_SCHEDULES") {
+      if (sender.url?.split("#")[0] !== chrome.runtime.getURL("support.html")) return sendResponse({ok:false});
+      try {
+        if (message.type === "REPAIR_SCHEDULES") await SupportWorker.repair();
+        sendResponse({ok:true,checks:await SupportWorker.inspect()});
+      } catch { sendResponse({ok:false}); }
       return;
     }
     if (message.type === "OPEN_MOMENT") {

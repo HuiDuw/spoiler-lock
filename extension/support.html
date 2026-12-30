@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>追番自检 · SpoilerLock</title>
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="support.css">
+  <script defer src="support.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="container row">
+      <a class="brand" href="shelf.html"><img src="mark.svg" alt="" width="30" height="30">SpoilerLock</a>
+      <nav aria-label="帮助"><a href="start.html">使用指南</a><a href="shelf.html">我的追番 ↗</a></nav>
+    </div>
+  </header>
+  <main class="container">
+    <div class="row heading">
+      <div><h1>追番自检</h1><p>在本机检查，不上传片单，也不连接外部服务。</p></div>
+      <button id="again" type="button" disabled>重新检查</button>
+    </div>
+    <section id="highlight" aria-labelledby="summary">
+      <div>
+        <div id="priority" class="eyebrow">检查摘要</div>
+        <h2 id="summary" role="status" aria-live="polite">正在核对本机状态…</h2>
+        <p id="tip"></p>
+      </div>
+      <a id="resolve" hidden></a>
+    </section>
+    <div class="checks" id="checks" hidden>
+      <section aria-labelledby="playerTitle">
+        <h2 id="playerTitle">当前播放页</h2>
+        <p class="fine">只检查打开此自检页的标签。回到原页操作后可重新检查。</p>
+        <div id="player"></div>
+      </section>
+      <section aria-labelledby="deviceTitle">
+        <h2 id="deviceTitle">浏览器与提醒</h2>
+        <p class="fine">只核对已保存的开关和任务。实际通知还受系统勿扰设置影响。</p>
+        <div id="device"></div>
+        <div id="repairBox" hidden>
+          <button class="cta" id="repair" type="button">重排缺失的任务</button>
+          <p class="fine">沿用已保存的提醒和刷新设置。到时可能显示通知或访问 Bangumi。</p>
+        </div>
+      </section>
+    </div>
+    <details id="sharing" hidden>
+      <summary>问题还没解决？预览可以分享的自检结果</summary>
+      <p>包含扩展版本、功能开关和下方状态。不含作品名、时间、账号、网址、弹幕、问题或便签。复制后可自行删减，确认内容再提交。</p>
+      <textarea id="report" readonly spellcheck="false" aria-label="自检结果预览" rows="8"></textarea>
+      <div class="row">
+        <button class="cta" type="button" id="copyReport">复制自检结果</button>
+        <span id="copyStatus" role="status"></span>
+        <a href="https://github.com/HuiDuw/spoiler-lock/issues/new?template=usage.md" target="_blank" rel="noopener noreferrer">去 GitHub 反馈 ↗</a>
+      </div>
+      <p class="fine">GitHub Issue 公开可见。链接不携带报告，请勿上传个人备份或原始纠错文件。</p>
+    </details>
+  </main>
+</body>
+</html>

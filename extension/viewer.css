@@ -39,6 +39,12 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .popup .bar {padding:15px 16px}
 .popup .brand {font-size:17px;gap:8px}
 .popup .bar a {font-size:12px}
+.popup .bar nav a {white-space:nowrap}
+@media(max-width:360px) {
+  .popup .bar {padding:12px;gap:7px;flex-wrap:wrap}
+  .popup .brand {font-size:15px;gap:5px}
+  .popup .bar nav {gap:7px}
+}
 /* The footer stays outside the scrollport so it cannot cover controls. */
 .popup main {padding:12px;display:grid;gap:9px;grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto}
 .popup section,.intro,.popup details {border-radius:13px;padding:13px 15px}

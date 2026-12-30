@@ -52,6 +52,11 @@ function renderCustomPacks(customPacks) {
 }
 
 const el = id => document.getElementById(id);
+el("openSupport").onclick = async event => {
+  event.preventDefault();
+  const res = await chrome.runtime.sendMessage({type:"OPEN_SUPPORT"}).catch(()=>null);
+  if (!res?.ok) chrome.tabs.create({url:chrome.runtime.getURL("support.html")});
+};
 const controls = {
   dock:"dock", compact:"compact", enabled:"chkEnabled", runMode:"selRunMode",
   apiBase:"inpApiBase", strict:"timeoutPolicy", offlineFallback:"offlineFallback",

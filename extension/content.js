@@ -48,6 +48,7 @@
   let selectedPack = "";
   let lastPage = "";
   let syncBookmark = () => {};
+  let playbackCheck = () => ({record:"starting"});
   let lastVideo = null;
   let lastRoute = "", lastEvidence = "", staleEvidence = "";
   let question = 0;
@@ -538,6 +539,11 @@
   });
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message?.type === "CHECK_PLAYBACK" && sender.id === chrome.runtime.id &&
+        sender.url?.split("#")[0] === chrome.runtime.getURL("support.html")) {
+      respond(playbackCheck());
+      return;
+    }
     if (sender.url?.split("?")[0] !== chrome.runtime.getURL("corrections.html") ||
         message.type !== "RECENT_DECISIONS") return;
     const ctx = context();
@@ -833,7 +839,10 @@
       if (nextLink) action.nextLink = nextLink;
       const result = await send("WATCH_LIST", action);
       if (page !== lastPage || (state && state !== cursor)) return;
-      if (state && !result?.ok) state.stale = true;
+      if (state && !result?.ok) {
+        state.stale = true;
+        state.failed = !result?.stale;
+      }
       if (!result?.ok) note(result?.error || "记录失败，请检查扩展存储空间。");
       else if (manual) note(action.type === "join" ? "已加入追番，可在追番中心暂停记录。" :
         "已记录第 " + action.number + " 集 · " + WatchShelf.clock(action.at));
@@ -844,6 +853,24 @@
       // A partially rendered or redesigned episode list must never block ordinary bookmarking.
       try { return EpisodeNav.nextLink(document,work); } catch { return null; }
     }
+    // Do not give a support page the title, DOM, pack ID, URL, times or counts.
+    playbackCheck = () => {
+      const ctx = context(), media = videoElement(), saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
+      const live = active(ctx,media);
+      const record = watchUnavailable ? "blocked" : staleEvidence ? "switching" : !media ? "video" :
+        !ctx.work ? "unrecognized" : !ctx.follow ? "join" : !ctx.follow.active ? "paused" :
+        live && cursor.failed ? "failed" : live && cursor.stale ? "conflict" :
+        live && cursor.hold ? "preserved" : !saved ? "waiting" : live && cursor.live ? "tracking" : "saved";
+      const shield = !config.enabled ? "off" : ctx.gap ? "gap" : trustedGap || manualEpisode !== null ? "manual" :
+        !ctx.pack ? "generic" : !ctx.playing ? "uncertain" : "pack";
+      const segments = !config.enabled ? "off" : incomplete ? "partial" : total ? "seen" : "waiting";
+      const next = !ctx.work?.path.startsWith("/bangumi/play/ep") ? "unsupported" :
+        !ctx.follow?.active ? "inactive" : ctx.prior ? "gap" :
+        ctx.follow.total && ctx.work.number >= ctx.follow.total ? "last" :
+        readAdjacent(ctx.work) ? "available" : "absent";
+      return {record,shield,segments,next};
+    };
+    $("check").onclick = event => { if (event.isTrusted) send("OPEN_SUPPORT"); };
     $("shelf").onclick = event => { if (event.isTrusted) send("OPEN_SHELF"); };
     $("write-moment").onclick = async event => {
       if (!event.isTrusted) return;
@@ -1112,6 +1139,7 @@
           <div id="sl-kw-list"></div>
         </details>
         <div id="sl-signals"><button id="sl-fp">反馈误拦</button> <button id="sl-fn">反馈漏拦</button>
+          <button id="sl-check" type="button">追番自检 ↗</button>
           <span id="sl-feedback" role="status"></span></div>
         <button id="sl-correct" hidden>逐条纠错 · 最近 30 秒</button>
         <div id="sl-notice"></div>
