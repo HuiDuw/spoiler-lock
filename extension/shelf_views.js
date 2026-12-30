@@ -27,6 +27,7 @@ function preserveWorkFocus() {
   };
 }
 function display() {
+  if (!$("recovery").hidden) return;
   const route = location.hash.split("/")[0];
   const view = ["#calendar","#stats","#updates","#queue","#season","#sync","#assistant"].includes(route) ? route : "#library";
   for (const link of document.querySelectorAll(".views a")) {
@@ -193,21 +194,34 @@ if ($("exportCard")) {
 }
 
 const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},hubPacks:{},customPacks:{},watchMeter:false,watchNoticeFailed:false,seasonPreferences:null};
+const shelfMap = v=>v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function load(data) {
   try {
-    if ("watchList" in data) rows = WatchShelf.validate(data.watchList);
-    if ("watchUpdates" in data) updates = data.watchUpdates;
-    if ("watchSources" in data) sources = data.watchSources;
-    if ("watchPlans" in data) plans = data.watchPlans || {};
-    if ("watchActivity" in data) activity = data.watchActivity;
-    if ("watchStatuses" in data) statuses = data.watchStatuses;
+    // An unchanged note, plan or source won't be sent again by onChanged
+    // after recovery. Keep the latest snapshot even while the list is locked.
+    if ("watchUpdates" in data) updates = shelfMap(data.watchUpdates);
+    if ("watchSources" in data) sources = shelfMap(data.watchSources);
+    if ("watchPlans" in data) plans = shelfMap(data.watchPlans);
+    if ("watchActivity" in data) activity = shelfMap(data.watchActivity);
+    if ("watchStatuses" in data) statuses = shelfMap(data.watchStatuses);
     if ("customKeywords" in data) keywords = data.customKeywords || {global:[],works:{}};
-    if ("watchNotes" in data) notes = data.watchNotes || {};
+    if ("watchNotes" in data) notes = shelfMap(data.watchNotes);
     if ("seasonPreferences" in data) seasonPreferences = WatchSeasons.preferences(data.seasonPreferences);
-    if ("hubPacks" in data) hubPacks = data.hubPacks || {};
-    if ("customPacks" in data) customPacks = data.customPacks || {};
+    if ("hubPacks" in data) hubPacks = shelfMap(data.hubPacks);
+    if ("customPacks" in data) customPacks = shelfMap(data.customPacks);
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
+    if ("watchList" in data) {
+      try {
+        rows = WatchShelf.validate(data.watchList);
+        ShelfRecovery.close();
+      } catch {
+        rows = [];
+        ShelfRecovery.show(data.watchList);
+        return;
+      }
+    }
+    if (!$("recovery").hidden) return;
     if ("watchList" in data) globalThis.refreshAttach?.();
     const changed = Object.keys(data);
     if (changed.some(key=>["watchList","watchUpdates","watchSources","watchPlans","watchStatuses"].includes(key))) {
@@ -228,14 +242,23 @@ fetch(chrome.runtime.getURL("assets/registry.json"))
     if (!$("statsView").hidden) drawStats();
   })
   .catch(() => {});
+let initialChanges = {};
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== "local") return;
   const data = {};
-  for (const key in initial) if (changes[key]) data[key] = changes[key].newValue ?? initial[key];
-  if (Object.keys(data).length) load(data);
+  for (const key in initial) if (changes[key])
+    data[key] = changes[key].newValue === undefined ? initial[key] : changes[key].newValue;
+  if (initialChanges) Object.assign(initialChanges,data);
+  else if (Object.keys(data).length) load(data);
 });
-chrome.storage.local.get(initial).then(data => { load(data); openPriorRoute(); });
+chrome.storage.local.get(initial).then(data => {
+  const current = {...data,...initialChanges};
+  initialChanges = null;
+  load(current);
+  if ($("recovery").hidden) openPriorRoute();
+}).catch(()=>{ initialChanges = null; ShelfRecovery.show(); });
 function refreshDate() {
+  if (!$("recovery").hidden) return;
   const today = dateKey(new Date());
   if (today !== currentDay) { currentDay = today; display(); }
   else if (!$("calendarView").hidden) drawWeek();

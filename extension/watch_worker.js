@@ -26,7 +26,11 @@ async function reconcileWatch(revoked = false) {
   const raw = await chrome.storage.local.get({
     watchList:[],watchPlans:{},watchActivity:{},watchNoticeFailed:false,watchStatuses:{}
   });
-  const watchList = asArray(raw?.watchList);
+  // Keep permission revocation effective but never send reminders from a
+  // broken list. The next successful recovery reconciles the alarm again.
+  let watchList;
+  try { watchList = WatchShelf.validate(raw.watchList); }
+  catch { watchList = []; }
   const watchPlans = asObj(raw?.watchPlans);
   const watchActivity = asObj(raw?.watchActivity);
   const watchNoticeFailed = Boolean(raw?.watchNoticeFailed);
@@ -169,8 +173,15 @@ async function saveWatchList(sender, action) {
       else await chrome.storage.local.remove("seasonPreferences");
       return {ok:true};
     }
+    if (type === "recover" && fromCenter) {
+      const kept = await navigator.locks.request("spoilerlock-keywords",()=>WatchRecovery.recover(action));
+      await syncAfterWrite(true);
+      return {ok:true,kept};
+    }
     const storedList = await chrome.storage.local.get({watchList:[]});
-    const watchList = asArray(storedList?.watchList);
+    let watchList;
+    try { watchList = WatchShelf.validate(storedList.watchList); }
+    catch { return {ok:false,error:WatchRecovery.invalid}; }
     if (type === "pendingMatch" || type === "joinPending") {
       const state = {watchList,...await chrome.storage.local.get({watchSources:{},watchUpdates:{},watchStatuses:{}})};
       const candidate = watchList.some(WatchShelf.pending) ?

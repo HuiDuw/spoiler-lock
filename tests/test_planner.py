@@ -57,7 +57,9 @@ def test_worker_reminders_without_system_notifications():
     const event = () => ({addListener(cb){this.run = cb},hasListener(cb){return this.run === cb}});
     const posted = [], tabs = [];
     let alarm, permitted = true;
-    const watchList = ['one','two'].map(title=>({title,key:'title:'+title,total:1,episodes:[{done:false}]}));
+    const work = title=>({title,key:'title:'+title,total:1,active:true,policy:'',latest:1,
+        episodes:[{number:1,at:0,peak:0,done:false,path:'/bangumi/play/ep99'}]});
+    const watchList = ['one','two'].map(work);
     const watchPlans = Object.fromEntries(watchList.map(r=>[r.key,
       {days:[1],time:'00:10',lead:30,notify:true,sent:0,since:now-60000}]));
     const state = {watchList,watchPlans};
@@ -70,10 +72,11 @@ def test_worker_reminders_without_system_notifications():
       storage:{local:{get:defaults=>structuredClone({...defaults,...state}),set:patch=>Object.assign(state,patch)}}
     };
     let queue = Promise.resolve();
-    const scope = vm.createContext({chrome,console,navigator:{locks:{request:(id,fn)=>queue=queue.then(fn)}}});
+    const scope = vm.createContext({chrome,console,WatchShelf:require('./extension/shelf'),
+      navigator:{locks:{request:(id,fn)=>queue=queue.then(fn)}}});
     vm.runInContext('Date.now = () => '+now,scope);
     const boot = async () => {
-      for (const name of ['shelf','planner','watch_worker'])
+      for (const name of ['planner','watch_worker'])
         vm.runInContext('(function(){'+fs.readFileSync('extension/'+name+'.js','utf8')+'})()',scope);
       await queue;
     };
@@ -94,7 +97,7 @@ def test_worker_reminders_without_system_notifications():
       await queue;
       assert.equal(posted.length,1);
       // A delayed notice and an advance notice can refer to different weeks.
-      state.watchList.push(...['late','early'].map(title=>({title,key:'title:'+title,episodes:[]})));
+      state.watchList.push(...['late','early'].map(work));
       state.watchPlans['title:late'] = {days:[0],time:'23:35',notify:true,lead:0,sent:0,since:now-600000};
       state.watchPlans['title:early'] = {days:[2],time:'20:20',notify:true,lead:30,sent:0,since:now-600000,
         exceptions:{'2026-12-29':{day:'2026-12-28',time:'00:10'}}};

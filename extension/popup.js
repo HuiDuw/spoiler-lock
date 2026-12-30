@@ -102,8 +102,21 @@ const watchDefaults = {watchList:[],watchPlans:{},watchUpdates:{},watchSources:{
 let watchRead = 0;
 async function refreshWatchList() {
   const request = ++watchRead;
-  const state = await chrome.storage.local.get(watchDefaults);
-  if (request === watchRead) renderWatchList(state);
+  try {
+    const state = await chrome.storage.local.get(watchDefaults);
+    if (request !== watchRead) return;
+    WatchShelf.validate(state.watchList);
+    renderWatchList(state);
+    el("reviewList").hidden = true;
+  } catch {
+    if (request !== watchRead) return;
+    for (const id of ["lastShow","selectNext","todayHint","updatesHint","nextPlan","pickFirst","shelfHint"])
+      el(id).hidden = true;
+    el("lastShow").removeAttribute("href");
+    el("selectNext").removeAttribute("href");
+    el("shelfCount").textContent = "读取异常";
+    el("reviewList").hidden = false;
+  }
 }
 async function init() {
   await prefs.load();

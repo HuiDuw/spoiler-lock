@@ -5,6 +5,20 @@ main {padding:32px 0 60px}
 main.wrap > * {min-width:0}
 h1 {font-size:30px;letter-spacing:-1px}
 h2 {font-size:20px}
+#recovery {max-width:min(92%,760px);margin:36px auto;padding:clamp(16px,4vw,32px);overflow-wrap:anywhere}
+#recovery h2 {margin:24px 0 8px}
+#recovery p {margin:7px 0 12px}
+#recoveryReason,#rescueMessage {color:#943c19}
+#recovery .row {flex-wrap:wrap;gap:10px}
+#rescueList {max-height:42vh;overflow-y:auto;margin:12px 0}
+#rescueList label {display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 10px;border-bottom:1px solid var(--line)}
+#rescueList label:has(:checked) {background:#eaf6f0}
+#rescueList label:focus-within {outline:2px solid #126855;outline-offset:-2px}
+#rescueList input {flex:none;width:18px;height:18px}
+#rescueList small {display:block}
+#rescueList b {color:#934921}
+#rescueCount {margin-right:auto}
+#retryList {margin-top:6px}
 /* 深色横幅、日历与统计首卡的高对比键盘焦点轮廓 */
 :is(#hero,.week,#updateCounts,#metrics div:first-child) :focus-visible {outline:3px solid #ffad85;outline-offset:2px}
 #hero {

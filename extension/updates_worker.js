@@ -15,8 +15,11 @@ const WatchSync = (() => {
   };
   async function read() {
     const raw = await chrome.storage.local.get({watchList:[],watchSources:{},watchUpdates:{},watchStatuses:{},watchRetryAt:0});
+    let watchList;
+    try { watchList = WatchShelf.validate(raw.watchList); }
+    catch { watchList = []; }
     return {
-      watchList: Array.isArray(raw?.watchList) ? raw.watchList : [],
+      watchList,
       watchSources: asObj(raw?.watchSources),
       watchUpdates: asObj(raw?.watchUpdates),
       watchStatuses: asObj(raw?.watchStatuses),

@@ -176,6 +176,7 @@
   // to text classification instead of comparing the episode numbers.
   function episodeTitleBoundary(ctx) {
     if (ctx.manualEpisode != null) return ctx.manualEpisode;
+    if (ctx.watchUnavailable) return 0;
     if (ctx.gap) return ctx.episode;
     return ctx.playing || null;
   }

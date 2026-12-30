@@ -765,7 +765,7 @@
     return Math.round(Math.min(wall, played));
   }
   const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
-    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
+    annotations,parse,parseBundle,cleanNote,cleanNotes,cleanKeywords,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

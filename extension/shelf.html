@@ -22,6 +22,8 @@
 <script defer src="assistant.js"></script>
 <script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
+<script defer src="recovery.js"></script>
+<script defer src="recovery_page.js"></script>
 <script defer src="updates_page.js"></script>
 <script defer src="queue_page.js"></script>
 <script defer src="calendar_page.js"></script>
@@ -37,7 +39,31 @@
   <a class="brand" href="shelf.html"><img src="mark.svg" width="34" height="34" alt="">SpoilerLock</a>
   <nav aria-label="站点导航"><a href="start.html">使用指南</a><a href="dossier.html">剧情档案 ↗</a><a href="hub.html">知识包中心 ↗</a></nav>
 </div></header>
-<main class="wrap">
+<section id="recovery" class="wrap" aria-labelledby="recoveryTitle" hidden>
+  <h1 id="recoveryTitle" tabindex="-1">片单暂时只读</h1>
+  <p id="recoveryReason" role="alert"></p>
+  <p>新进度不会覆盖原记录。若刚换过扩展版本，请先确认正在使用最新版本。</p>
+  <div id="rescueOptions" hidden>
+    <h2>核对可保留的作品</h2>
+    <p id="rescueSummary"></p>
+    <div id="rescueList" role="group" aria-label="选择保留的作品"></div>
+    <div class="row">
+      <strong id="rescueCount" role="status"></strong>
+      <button id="saveSelected">仅导出所选备份</button>
+    </div>
+    <h2>恢复本机片单</h2>
+    <p>先保存原始副本，再选回同一个文件核对。副本含私人进度、播放路径、评分笔记和屏蔽词，请勿公开。普通导入请使用上方的所选备份。</p>
+    <p>确认后仅保留选中的作品和校验通过的资料。其余记录留在副本中。自动记录、自动刷新和桌面提醒需要重新开启。</p>
+    <div class="row rescueActions">
+      <button class="cta" id="saveOriginal">1　保存原始副本</button>
+      <button id="verifyOriginal">2　核对副本并恢复</button>
+      <input type="file" id="rescueFile" accept=".json" aria-label="选择刚才保存的原始副本" hidden>
+    </div>
+  </div>
+  <p id="rescueMessage" role="status"></p>
+  <button id="retryList">重新读取</button>
+</section>
+<main class="wrap" id="watchCenter">
   <nav class="views" aria-label="追番中心">
     <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#assistant">追番助手</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a><a href="#sync">片单同步</a>
   </nav>

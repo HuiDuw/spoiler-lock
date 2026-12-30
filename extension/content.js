@@ -11,7 +11,9 @@
   let total = 0, incomplete = 0;
   let trial = null;
   let watchList = [];
-  let watchUpdates = {};
+  let watchUnavailable = false;
+  let skippedByWork = new Map();
+  let receivedRows = false, receivedUpdates = false;
   let gapMemo = null;
   let trustedGap = 0;
   let lastBoundary = "";
@@ -166,6 +168,23 @@
     }
     line.textContent = "页面已遮罩 " + pageHiddenCount + " 条剧透内容";
   }
+  function readRows(value = []) {
+    try {
+      watchList = WatchShelf.validate(value);
+      watchUnavailable = false;
+    } catch {
+      watchList = [];
+      watchUnavailable = true;
+      trustedGap = 0;
+      manualEpisode = null;
+    }
+  }
+  function readSkips(value) {
+    skippedByWork = new Map();
+    if (!value || typeof value !== "object") return;
+    for (const [key,state] of Object.entries(value))
+      if (Array.isArray(state?.skipped)) skippedByWork.set(key,state.skipped);
+  }
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
     chrome.storage.local.get(["customPacks","hubPacks","hubCatalog","trial","watchList","watchUpdates","watchMeter","customKeywords"]),
@@ -175,11 +194,11 @@
   ]).then(([, stored, registry, builtIn]) => {
     bundled = builtIn;
     trial = stored.trial;
-    watchList = stored.watchList || [];
-    watchUpdates = stored.watchUpdates || {};
+    if (!receivedRows) readRows(stored.watchList);
+    if (!receivedUpdates) readSkips(stored.watchUpdates);
     watchMeter = stored.watchMeter;
     customKeywords = stored.customKeywords || { global: [], works: {} };
-    storage = {...stored,...storage};
+    storage = {customPacks:stored.customPacks,hubPacks:stored.hubPacks,hubCatalog:stored.hubCatalog,...storage};
     localRegistry = registry;
     catalog = SpoilerHub.latest(registry,storage.hubCatalog).packs;
     packs = SpoilerHub.merge(bundled,storage,registry);
@@ -192,7 +211,7 @@
 
   function priorGap(follow,playing) {
     if (!follow || playing < 2) return null;
-    const skipped = watchUpdates[follow.key]?.skipped;
+    const skipped = skippedByWork.get(follow.key);
     if (gapMemo?.follow !== follow || gapMemo.playing !== playing || gapMemo.skipped !== skipped)
       gapMemo = {follow,playing,skipped,value:WatchShelf.playbackGap(follow,playing,skipped)};
     return gapMemo.value;
@@ -213,16 +232,16 @@
     lastRoute = route;
     lastEvidence = evidence;
     if (staleEvidence !== evidence) staleEvidence = "";
-    const playing = staleEvidence || watch.conflict ? 0 : info.episode;
+    const playing = watchUnavailable || staleEvidence || watch.conflict ? 0 : info.episode;
     const auto = config.protection === "auto";
     const matched = SpoilerHub.match(title,Object.values(packs));
-    const work = WatchShelf.identify(document.title, matched, staleEvidence ? 0 : watch.episode, location.href,watchList);
+    const work = WatchShelf.identify(document.title, matched, staleEvidence || watchUnavailable ? 0 : watch.episode, location.href,watchList);
     const follow = work && watchList.find(row => row.key === work.key);
     let pack = auto ? matched : null;
     const suggestion = auto && !staleEvidence && !pack ? SpoilerHub.match(title,catalog) : null;
     const outOfRange = pack && playing > pack.total_episodes;
     if (outOfRange) pack = null;
-    const page = [route, pack?.pack_id, playing, info.conflict, work?.key, work?.number, !!staleEvidence].join("|");
+    const page = [route, pack?.pack_id, playing, info.conflict, work?.key, work?.number, !!staleEvidence,watchUnavailable].join("|");
     if (lastPage !== page) {
       lastPage = page;
       lastBoundary = "";
@@ -250,7 +269,8 @@
     const gap = trustedGap ? null : prior;
     let progressNote = "";
     if (manualEpisode === null) {
-      if (staleEvidence) progressNote = "切集后仍显示旧标题，按未看完任何一集保护。请确认作品和集号。";
+      if (watchUnavailable) progressNote = "本机片单读取异常，暂停记录与自动解锁。请打开追番中心核对记录。";
+      else if (staleEvidence) progressNote = "切集后仍显示旧标题，按未看完任何一集保护。请确认作品和集号。";
       else if (info.conflict) progressNote = "检测到多个集号，已暂停按集号解锁。请核对已看完的集数。";
       else if (outOfRange && !selectedPack) progressNote = "当前集数超出知识包范围，已使用通用保护。";
       else if (pack && playing > pack.total_episodes) progressNote = "当前集数超出知识包范围，请手动确认进度。";
@@ -285,7 +305,7 @@
     return {
       suggestion: !selectedPack && playing <= suggestion?.episodes ? suggestion : null,
       work, follow, pack, pack_id: pack?.pack_id || "generic", playing, position_ms, progressNote,
-      episode, gap, prior,
+      episode, gap, prior, watchUnavailable,
     };
   }
 
@@ -417,7 +437,7 @@
     const globalLabel = (policy ? "作品设置 · " : "跟随全局 · ") +
       ({protect:"保护优先", balanced:"平衡", off:"基础"})[policy || config.riskMode];
     $("follow").disabled = linking || !ctx.work || ctx.follow?.active === false;
-    const followLabel = showPendingLink(ctx) ? "单独加入" : !ctx.work ? "未识别作品或集号" :
+    const followLabel = showPendingLink(ctx) ? "单独加入" : watchUnavailable ? "片单待核对" : !ctx.work ? "未识别作品或集号" :
       !ctx.follow ? "＋ 加入追番" : ctx.follow.active ? "记录到这里" : "记录已暂停";
     if ($("follow").textContent !== followLabel) $("follow").textContent = followLabel;
     const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
@@ -462,8 +482,8 @@
       viewing = null;
     }
     if (changes.watchList || changes.watchSources || changes.watchStatuses || changes.watchUpdates) {
-      if (changes.watchList) watchList = changes.watchList.newValue || [];
-      if (changes.watchUpdates) watchUpdates = changes.watchUpdates.newValue || {};
+      if (changes.watchList) { receivedRows = true; readRows(changes.watchList.newValue); }
+      if (changes.watchUpdates) { receivedUpdates = true; readSkips(changes.watchUpdates.newValue); }
       gapMemo = null;
       pendingLookup = null;
       if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;

@@ -52,7 +52,8 @@ def test_worker_reschedules_and_discards_cancelled_results():
     require('./extension/updates'); require('./extension/shelf');require('./extension/planner');
     const event = () => ({addListener(fn){this.fire = fn}});
     const key='title:a', id=412, title='demo';
-    const row={key,title,total:2,episodes:[{number:1,done:false}]};
+    const row={key,title,total:2,policy:'',active:true,latest:1,
+      episodes:[{number:1,done:false,at:0,peak:0,path:'/bangumi/play/ep1'}]};
     const data={watchList:[row],watchSources:{[key]:{id,title,dates:[]}},watchUpdates:{}};
     let alarm, permitted=true, posted=0,calls=0, pending, start;
     const begun = new Promise(resolve=>start=resolve);
@@ -178,7 +179,8 @@ def test_worker_skips_and_cancels_refresh_for_dropped_or_hold() -> None:
     require('./extension/updates'); require('./extension/shelf'); require('./extension/planner');
     const event = () => ({addListener(fn){this.fire = fn;}});
     const key = 'title:dropped_demo', id = 918, title = '测试番';
-    const row = {key, title, total: 12, episodes: [{number: 1, done: false}]};
+    const row = {key, title, total: 12, policy:'',active:false,latest:1,
+      episodes: [{number:1,done:false,at:0,peak:0,path:'/bangumi/play/ep1'}]};
     const data = {
       watchList: [row],
       watchSources: {[key]: {id, title, checked: '2026-12-10', dates: [{ep: 1, sort: 1, day: '2026-12-18'}]}},
@@ -389,8 +391,10 @@ def test_updates_worker_backoff_cap_and_corrupted_storage() -> None:
     const key1 = 'title:a', key2 = 'title:b', id1 = 101, id2 = 102;
     const data = {
       watchList: [
-        { key: key1, title: 'A', total: 12, episodes: [{ number: 1, done: false }] },
-        { key: key2, title: 'B', total: 12, episodes: [{ number: 1, done: false }] },
+        { key: key1, title: 'A', total: 12, policy:'',active:true,latest:1,
+          episodes: [{number:1,done:false,at:0,peak:0,path:'/bangumi/play/ep1'}] },
+        { key: key2, title: 'B', total: 12, policy:'',active:true,latest:1,
+          episodes: [{number:1,done:false,at:0,peak:0,path:'/bangumi/play/ep2'}] },
       ],
       watchSources: {
         [key1]: { id: id1, title: 'A', dates: [] },
