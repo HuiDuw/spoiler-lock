@@ -598,6 +598,24 @@ def test_watch_worker_clamping_muted_and_storage_recovery() -> None:
       assert.equal(r.added, 1);
       assert.deepEqual(data.customKeywords.global, ['新词']);
       assert.deepEqual(data.customKeywords.works['ss:20'], ['角色甲']);
+      // 6. If the optional duration cache can't fit, a plain position still saves.
+      const sender={url:playerUrl,tab:{id:1},frameId:0};
+      const before=WatchShelf.bookmark(data.watchList[0],1);
+      const tick={type:'track',key:'ss:10',number:1,at:34,path:'/bangumi/play/ep1',duration:1400,before};
+      let optional=0;
+      chrome.storage.local.set=patch=>{
+        if (patch.watchUpdates) {optional++; throw Error('quota');}
+        Object.assign(data,structuredClone(patch));
+      };
+      assert.equal((await scope.saveWatchList(sender,tick)).ok,true);
+      assert.equal(optional,1);
+      assert.equal(WatchShelf.episode(data.watchList[0]).at,34);
+      assert.equal((await scope.saveWatchList(sender,{...tick,at:5})).stale,true);
+      assert.equal(WatchShelf.episode(data.watchList[0]).at,34);
+      // A real failure to save the position is not reported as success.
+      chrome.storage.local.set=()=>{throw Error('storage unavailable');};
+      await assert.rejects(scope.saveWatchList(sender,{...tick,at:35,
+        before:WatchShelf.bookmark(data.watchList[0],1)}),/storage unavailable/);
       console.log('WATCH_WORKER_OK');
     })().catch(e => { console.error(e); process.exitCode = 1; });
     """

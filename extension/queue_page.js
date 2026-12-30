@@ -2,6 +2,29 @@
 
 // Keep the selected episode local to this view. It is never a new playback record.
 const chosenEpisodes = new Map();
+let budgetMinutes = 0;
+$("timeBudget").addEventListener("click",event=>{
+  const button = event.target.closest("button[data-minutes]");
+  if (!button) return;
+  budgetMinutes = Number(button.dataset.minutes);
+  display();
+});
+function withinBudget(board) {
+  const {available,fits,unknown,entries} = WatchUpdates.fitMinutes(board,updates,budgetMinutes);
+  const summary = $("budgetSummary");
+  $("timeBudget").hidden = !available && !budgetMinutes;
+  for (const button of $("timeBudget").querySelectorAll("button"))
+    button.setAttribute("aria-pressed",String(Number(button.dataset.minutes) === budgetMinutes));
+  summary.hidden = !budgetMinutes;
+  if (budgetMinutes) {
+    const message = fits === 1 ? "有 1 集可以看完。" : fits ? "可选 "+fits+" 集，任选一集都来得及。" :
+      "没有符合时间的分集。选「不限」查看全部续看记录。";
+    const detail = unknown ? "另有 "+unknown+" 集未取得片长。" : "";
+    summary.dataset.empty = String(!fits);
+    summary.textContent = message+detail+"按原速和上次位置估算，包含片尾。";
+  }
+  return entries;
+}
 let queueFeedback = null;
 let queueActionSeq = 0;
 function clearQueueFeedback() {
@@ -63,7 +86,10 @@ function resumeLine({row,episode:recommended,episodes}) {
   text.append(detail);
   function show() {
     label.textContent = `第 ${ep.number} 集`;
-    detail.textContent = `上次 ${clock(ep.at)} · 最远 ${clock(ep.peak)}` + (row.active ? "" : " · 记录已暂停");
+    const left = WatchUpdates.remaining(row,ep,updates[row.key]);
+    detail.replaceChildren();
+    if (left) detail.append(node("span","还剩 "+clock(left)+" · ","leftTime"));
+    detail.append("上次 "+clock(ep.at)+" · 最远 "+clock(ep.peak)+(row.active ? "" : " · 记录已暂停"));
     go.href = link(ep);
     done.title = `将《${row.title}》第 ${ep.number} 集标记看完`;
   }
@@ -142,12 +168,16 @@ function drawQueue(board,now) {
     if (!board.resume.some(entry => entry.row.key === key && entry.episodes.some(ep => ep.number === number)))
       chosenEpisodes.delete(key);
   }
+  const resumes = withinBudget(board);
   let count = 0;
   for (const [id,makeLine] of Object.entries(groups)) {
     const visible = (!mode || mode === id) && (board[id].length > 0 || (id === "resume" && board.following.length > 0));
     $(id+"Group").hidden = !visible;
-    $(id+"List").replaceChildren(...(visible ? board[id].map(makeLine) : []));
-    if (visible && id === "resume") $("resumeList").append(...board.following.map(followingLine));
+    const list = $(id+"List");
+    const entries = id === "resume" ? resumes : board[id];
+    list.replaceChildren(...(visible ? entries.map(makeLine) : []));
+    if (visible && id === "resume" && !budgetMinutes) list.append(...board.following.map(followingLine));
+    list.hidden = !list.childElementCount;
     if (visible) count++;
   }
   const empty = $("queueEmpty");

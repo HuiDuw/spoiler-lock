@@ -150,6 +150,8 @@ function renderLibrary(board,now) {
     $("kicker").textContent = "继续观看　/　" + (first.active ? "本机记录" : "记录已暂停");
     $("headline").textContent = first.title;
     $("detail").textContent = `第 ${ep.number} 集　·　上次 ${clock(ep.at)}　·　最远 ${clock(ep.peak)}`;
+    const left = WatchUpdates.remaining(first,ep,updates[first.key]);
+    if (left) $("detail").append("　·　还剩 "+clock(left));
     if (ep !== latest) $("detail").append(node("small",
       `最近播放第 ${latest.number} 集 · ${clock(latest.at)}（${latest.done ? "已看完" : "已跳过"}）`));
     go.href = link(ep);

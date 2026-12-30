@@ -27,7 +27,10 @@
     if (raw && typeof raw === "object") {
       state.watchUpdates = structuredClone(raw);
       for (const update of Object.values(state.watchUpdates)) {
-        if (update && typeof update === "object") delete update.nextLink;
+        if (update && typeof update === "object") {
+          delete update.nextLink;
+          delete update.lengths;
+        }
       }
     }
     return JSON.stringify({format:"spoilerlock-watchlist-recovery-v1",state});

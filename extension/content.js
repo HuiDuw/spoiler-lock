@@ -47,6 +47,7 @@
   let manualEpisode = null;
   let selectedPack = "";
   let lastPage = "";
+  let syncBookmark = () => {};
   let lastVideo = null;
   let lastRoute = "", lastEvidence = "", staleEvidence = "";
   let question = 0;
@@ -470,6 +471,7 @@
     $("progress-note").hidden = !ctx.progressNote || !config.enabled;
     if ($("progress-note").textContent !== ctx.progressNote) $("progress-note").textContent = ctx.progressNote;
     showGapActions(ctx);
+    syncBookmark(ctx);
     $("notice").textContent = warning || (ctx.pack && !ctx.episode && !hasTimeline
       ? "尚未解锁剧情。确认已看完的集数后可提问。" : config.collectCorrections && !ctx.pack ? "已开启本页临时纠错。仅手动确认的原文会保存到设备。" : "弹幕统计不保存原文。");
   }
@@ -753,18 +755,74 @@
   function bindWatchList() {
     const note = text => { $("watch-note").textContent = text; };
     let lastWrite = 0;
-    let playingPage = "";
+    let cursor, pendingTimer;
+    const banner = $("bookmark");
+    function resetCursor(ctx,video) {
+      dismiss();
+      const row = ctx.follow;
+      cursor = {page:lastPage,video,row,before:WatchShelf.bookmark(row,ctx.work.number),
+        saved:WatchShelf.episode(row,ctx.work.number),live:false,hold:false};
+      return cursor;
+    }
+    function active(ctx,video) {
+      return !!cursor && cursor.page === lastPage && cursor.video === video &&
+        ctx.follow?.active && cursor.row.key === ctx.follow.key;
+    }
+    function dismiss() {
+      clearTimeout(pendingTimer);
+      banner.hidden = true;
+      $("bookmark-note").hidden = true;
+      if (cursor) cursor.hold = false;
+    }
+    syncBookmark = ctx => {
+      if (!cursor?.hold) return;
+      const video = videoElement();
+      if (!active(ctx,video) || cursor.before !== WatchShelf.bookmark(ctx.follow,ctx.work.number)) {
+        dismiss();
+        return;
+      }
+      if (video.currentTime >= cursor.saved.at) return dismiss();
+      banner.hidden = !$("drawer").hidden || !cursor.show || cursor.quiet;
+      $("bookmark-note").hidden = $("drawer").hidden || !cursor.show;
+    };
+    function offer(state) {
+      state.hold = true;
+      $("bookmark-jump").textContent = "跳回 "+WatchShelf.clock(state.saved.at);
+      // A native seek may arrive just after 'playing'. Avoid a flashing banner.
+      pendingTimer = setTimeout(()=>{
+        if (cursor !== state || !state.hold) return;
+        state.show = true;
+        syncBookmark(context());
+      },500);
+    }
     function point(ctx, video) {
       if (!ctx.work || !video || !Number.isFinite(video.currentTime)) return null;
-      return {...ctx.work, at:Math.max(0, Math.floor(video.currentTime))};
+      const result = {...ctx.work, at:Math.max(0, Math.floor(video.currentTime))};
+      if (Number.isFinite(video.duration) && video.duration >= 30 && video.duration <= 21600)
+        result.duration = Math.ceil(video.duration);
+      return result;
     }
-    async function record(action, manual = false) {
+    async function record(action, manual = false, state = null) {
       const page = lastPage;
       lastWrite = Date.now();
+      if (state) {
+        if (state.stale) return;
+        action.before = state.before;
+        // A pause can follow playing in the same turn. Project our own queued
+        // write so it isn't mistaken for a newer position from another player.
+        try {
+          state.row = WatchShelf.update([state.row],action)[0];
+          state.before = WatchShelf.bookmark(state.row,action.number);
+        } catch {
+          note("无法保存本集进度，请核对播放器和集号。");
+          return;
+        }
+      }
       const nextLink = readAdjacent(action);
       if (nextLink) action.nextLink = nextLink;
       const result = await send("WATCH_LIST", action);
-      if (page !== lastPage) return;
+      if (page !== lastPage || (state && state !== cursor)) return;
+      if (state && !result?.ok) state.stale = true;
       if (!result?.ok) note(result?.error || "记录失败，请检查扩展存储空间。");
       else if (manual) note(action.type === "join" ? "已加入追番，可在追番中心暂停记录。" :
         "已记录第 " + action.number + " 集 · " + WatchShelf.clock(action.at));
@@ -810,7 +868,7 @@
         return note("播放页或片单已变化，请重新核对。");
       const alias = before.label === before.edition ? "" : "（"+before.edition+"）";
       if (!confirm("关联待看《"+before.label+"》"+alias+" · Bangumi #"+before.id+"？\n"+
-          "请确认是同一季、同一集序。从第 "+request.number+" 集开始在本机记录播放位置、续看地址和可识别的下一集链接。保留排期和笔记，此前集数不会标为看完。")) return;
+          "请确认是同一季、同一集序。从第 "+request.number+" 集开始在本机记录播放位置、可读到的分集片长、续看地址和可识别的下一集链接。保留排期和笔记，此前集数不会标为看完。")) return;
       const current = context(), pointNow = point(current,videoElement());
       if (!pointNow || pendingLookup !== matched || JSON.stringify(pendingRequest(current)) !== matched.signature)
         return note("播放器或片单已变化，请重试。");
@@ -818,7 +876,8 @@
       linking = true;
       refresh(current);
       try {
-        const result = await send("WATCH_LIST",{...request,type:"joinPending",at:pointNow.at,before,nextLink:readAdjacent(request)});
+        const result = await send("WATCH_LIST",{...request,type:"joinPending",at:pointNow.at,
+          duration:pointNow.duration,before,nextLink:readAdjacent(request)});
         if (page === lastPage) note(result?.ok ? "已关联待看，从第 "+request.number+" 集开始记录。" :
           result?.error || "关联失败，请到追番中心核对。");
       } finally {
@@ -835,18 +894,49 @@
       if (!current) return note("请在正片播放器就绪后重试。");
       if (ctx.follow?.active === false) return note("请先在追番中心恢复记录。");
       if (!ctx.follow && !confirm("加入《" + current.title + "》第 " + current.number +
-        " 集？之后将在本机记录这部作品的集号、播放位置、续看地址和可识别的下一集链接。关闭护盾仍会记录，可在追番中心暂停或删除。")) return;
-      await record({...current,type:ctx.follow ? "track" : "join"}, true);
+        " 集？之后将在本机记录这部作品的集号、播放位置、可读到的分集片长、续看地址和可识别的下一集链接。关闭护盾仍会记录，可在追番中心暂停或删除。")) return;
+      if (!ctx.follow) return record({...current,type:"join"},true);
+      await recordHere(ctx,current,videoElement());
     };
-    $("resume").onclick = event => {
-      if (!event.isTrusted) return;
-      const ctx = context();
+    function recordHere(ctx,current,video) {
+      const state = resetCursor(ctx,video);
+      state.live = !video.paused;
+      return record({...current,type:"track"},true,state);
+    }
+    function bannerTarget() {
+      const ctx = context(), video = videoElement();
+      syncBookmark(ctx);
+      if (!cursor?.hold || banner.hidden || !active(ctx,video)) return null;
+      return {ctx,video};
+    }
+    function jumpBack(ctx,video) {
       const ep = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
-      const video = videoElement();
-      if (!ep || !video) return note("未找到可续看的进度。");
-      video.currentTime = ep.at;
+      if (!ep || !video || (Number.isFinite(video.duration) && ep.at > video.duration))
+        return note("暂时无法续看，请确认正片已加载。");
+      try { video.currentTime = ep.at; }
+      catch { return note("播放器尚未就绪，请稍后再试。"); }
+      dismiss();
       clearAnswer(false);
       note("已跳到 " + WatchShelf.clock(ep.at));
+    }
+    $("resume").onclick = event => {
+      if (event.isTrusted) jumpBack(context(),videoElement());
+    };
+    $("bookmark-jump").onclick = event => {
+      const target = event.isTrusted && bannerTarget();
+      if (target) jumpBack(target.ctx,target.video);
+    };
+    $("bookmark-start").onclick = event => {
+      const target = event.isTrusted && bannerTarget();
+      if (!target) return;
+      const current = point(target.ctx,target.video);
+      if (current) recordHere(target.ctx,current,target.video);
+    };
+    $("bookmark-close").onclick = event => {
+      if (event.isTrusted && cursor) {
+        cursor.quiet = true;
+        banner.hidden = true;
+      }
     };
     function flushTime() {
       if (viewing?.ms) send("WATCH_LIST", {type:"view",key:viewing.key,
@@ -883,30 +973,40 @@
 
     // A preloaded segment or a paused seek must not move a bookmark. Only
     // flush a pause/end if this exact page and video were actually playing.
-    let playingVideo = null;
     function observe(event) {
       if (!watchList.length) return;
       const video = videoElement();
       if (!video || (event.type !== "pagehide" && event.target !== video)) return;
       if (event.type === "timeupdate" && (video.paused || video.seeking ||
-          (playingPage === lastPage && playingVideo === video && Date.now() - lastWrite < 15000))) return;
+          (cursor?.live && !cursor.hold && cursor.page === lastPage && cursor.video === video &&
+            Date.now() - lastWrite < 15000))) return;
       const ctx = context();
       if (!ctx.follow?.active) return;
+      const current = point(ctx,video);
+      if (!current) return;
       if (event.type === "playing" || event.type === "timeupdate") {
         if (document.hidden) return;
-        const changed = playingPage !== lastPage || playingVideo !== video;
-        playingPage = lastPage;
-        playingVideo = video;
-        // Give the player time to apply a resume link before replacing that bookmark with zero.
-        if (changed && WatchShelf.episode(ctx.follow,ctx.work.number)) {
-          lastWrite = Date.now();
-          return;
+        const changed = !active(ctx,video) || !cursor.live;
+        if (changed) {
+          const state = resetCursor(ctx,video);
+          state.live = true;
+          const saved = state.saved;
+          if (saved) {
+            lastWrite = Date.now();
+            // Small lead-ins are intentional on many players. Preserve a
+            // stalled start or a large backward jump, not a short replay.
+            if (!saved.done && saved.at > current.at && (current.at <= 5 || saved.at-current.at >= 30))
+              offer(state);
+            return;
+          }
         }
-        if (!changed && Date.now() - lastWrite < 15000) return;
-      } else if (playingPage !== lastPage || playingVideo !== video) return;
-      const current = point(ctx,video);
-      if (current) record({...current,type:"track",ended:event.type === "ended"});
-      if (event.type === "ended" || (event.type === "pause" && !video.ended)) playingVideo = null;
+        if (cursor.hold) syncBookmark(ctx);
+        if (!changed && Date.now()-lastWrite < 15000) return;
+      } else if (!active(ctx,video) || !cursor.live) return;
+      if (event.type === "ended" || (event.type === "pause" && !video.ended)) cursor.live = false;
+      if (cursor.hold && current.at < cursor.saved.at) return;
+      dismiss();
+      record({...current,type:"track",ended:event.type === "ended"},false,cursor);
     }
     for (const type of ["playing","timeupdate","pause","ended"]) document.addEventListener(type, observe, true);
     window.addEventListener("pagehide",observe);
@@ -916,10 +1016,17 @@
     const root = document.createElement("div");
     root.id = "sl-overlay-root";
     root.innerHTML = `
+      <div id="sl-bookmark" role="group" aria-label="上次的播放位置" hidden>
+        <span>已保留上次进度</span>
+        <button id="sl-bookmark-jump" type="button">跳回</button>
+        <button id="sl-bookmark-start" type="button">从这里记</button>
+        <button id="sl-bookmark-close" type="button" aria-label="收起提示，保留上次进度">×</button>
+      </div>
       <section id="sl-drawer" role="region" aria-label="防剧透设置" hidden>
         <div class="sl-line"><b>SpoilerLock</b><button id="sl-close" aria-label="收起护盾">×</button></div>
         <div id="sl-watch"><button id="sl-link-pending" hidden>关联待看并追番</button><button id="sl-follow" disabled>＋ 加入追番</button>
           <button id="sl-resume" hidden></button><button id="sl-shelf">追番中心 ↗</button></div>
+        <div id="sl-bookmark-note" role="status" hidden>已保留上次进度。可跳回原位置，或点「记录到这里」从当前时间重新记。</div>
         <div id="sl-watch-note" role="status"></div>
         <strong id="sl-mode"></strong>
         <div id="sl-progress-note" role="status" hidden></div>
@@ -1057,7 +1164,7 @@
       $("drawer").hidden = !open;
       $("fab").setAttribute("aria-expanded", String(open));
       if (open) refresh();
-      else pendingLookup = null;
+      else { pendingLookup = null; syncBookmark(context()); }
       (open ? $("close") : $("fab")).focus({preventScroll:true});
     }
     $("fab").onclick = () => expand($("drawer").hidden);
@@ -1242,6 +1349,7 @@
       const before = lastPage;
       const ctx = context();
       if (before !== lastPage || !$("drawer").hidden) refresh(ctx);
+      else syncBookmark(ctx);
     };
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncDrawer();

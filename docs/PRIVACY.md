@@ -23,6 +23,8 @@ SpoilerLock 默认在本机运行，不设账号体系，不含广告或分析�
 
 「关联待看并追番」在本机比对标题和离线索引，确认后才合并。保存进度时，若选集区有可核对的下一集地址，扩展可在 `watchUpdates` 保留一个快捷链接，包含当前与下一集路径、下一集号及识别时间。不保留链接参数、选集标题或封面。超过 30 天不展示，移出作品时删除。该链接不进入备份、同步和试用导出。仅在本页确认前集不会修改片单。
 
+为估算单集剩余时间，保存进度时可在本机保留每部最多 12 集的播放器片长、集号和对应播放路径。片长与实际观看时长统计彼此独立。片长不会进入备份、恢复副本、同步和试用导出，移出作品时删除。可用时间筛选不会写入存储。
+
 「批量加番」在本机解析 TXT、MAL XML、CSV 和 TSV，使用随扩展提供的索引预览。确认添加后会保留选中的条目信息（`watchSources`）、评分、短评和外部状态及进度参考（`watchNotes.reference`）。原文件不会写入扩展存储。可在「管理」中清除参考或移出作品。「今日追番」和剧情档案直接读取本机记录，不会为生成列表或同步进度额外请求网络。
 
 「新番发现」在本机结合离线番表、题材、片单、评分、状态和手动排期排序。`seasonPreferences` 只保存您选择的星期、题材，以及标为感兴趣或不感兴趣的 Bangumi 编号和标记。不会保存搜索、筛选或点击历史，不会上传偏好或请求远程封面。您可以在「新番发现 → 推荐偏好」中单独移除标记或清空全部推荐偏好。这些偏好不进入片单备份、浏览器同步、精简文件、手账或试用导出。
@@ -56,6 +58,7 @@ SpoilerLock 不加载也不执行任何远程 JavaScript 或远程 WebAssembly�
    TXT, MAL XML, CSV, and TSV imports are previewed on device using the bundled index. Only confirmed entries are saved, including selected catalog metadata (`watchSources`), ratings, notes and imported progress or status (`watchNotes.reference`). The original file is not stored. You can clear the reference or remove the entry. The daily queue and dossier use local records. Exported JSON and Markdown files may contain private notes and viewing history and remain on disk after removal.
    Seasonal discovery uses the bundled catalog and genres, watchlist, ratings, statuses and schedules on device. `seasonPreferences` stores only chosen weekdays and genres, plus the Bangumi IDs and interest choices you mark. The extension keeps no search, filter or click history for recommendations. You can remove individual marks or clear all recommendation preferences in Seasonal Discovery. These preferences are excluded from watchlist backups, browser sync, portable files, journals and trial exports.
    The interactive tour uses a bundled fictional story and schedules. It does not read or write your watchlist or make network requests. Reloading resets it. Links in the standalone HTML open GitHub only when clicked.
+   To display remaining time, saving a position may cache the player's duration, episode number and associated path for up to 12 episodes per show. These on-device hints are separate from viewing activity, excluded from sync, recovery copies and exports, and removed with the show. Time filters are not saved.
    If a watchlist is unreadable, you can download a private recovery copy with watch records, plans, sources, release checks, activity, statuses, notes and keywords, including damaged records. The copy omits adjacent episode shortcuts and is checked locally. Recovery only uses records already on the device. Manage the downloaded files separately.
    The optional seven-day trial stores a local start day, switch, daily comment counts and voluntary fixed-choice ratings of watch tasks and filtering. Manual exports omit calendar dates, titles, free text and identifiers. Users can stop or delete the trial from the guide. Nothing is submitted automatically.
 2. **Bilibili page processing**. By default, content scripts process danmaku, comments and recommendation titles in the browser using bundled rules and the INT8 TextCNN model. The extension does not access Bilibili cookies or personal history APIs.

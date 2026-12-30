@@ -181,6 +181,8 @@ function renderWatchList({watchList:rows,watchPlans:plans,watchSources,watchUpda
   const {row,episode:ep} = first;
   link.href = WatchShelf.link(ep);
   link.textContent = `续看 · ${row.title}　第 ${ep.number} 集 ${WatchShelf.clock(ep.at)}`;
+  const left = WatchUpdates.remaining(row,ep,watchUpdates?.[row.key]);
+  if (left) link.textContent += " · 剩 "+WatchShelf.clock(left);
   link.title = link.textContent;
 }
 

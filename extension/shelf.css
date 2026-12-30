@@ -311,6 +311,20 @@ dialog a,dialog button {font-size:14px}
 .queueGroup,#queueEmpty {margin-top:24px}
 .queueGroup h2 {font-size:18px}
 .queueGroup p {font-size:13px;margin-top:3px;color:var(--muted)}
+.resumeHead,#timeBudget {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.resumeHead {justify-content:space-between}
+#timeBudget {gap:6px;font-size:13px;color:var(--muted)}
+#timeBudget span {margin-right:4px}
+#timeBudget button {padding:6px 10px;border-radius:18px}
+#timeBudget button[aria-pressed=true] {color:white;background:var(--teal);border-color:var(--teal)}
+#budgetSummary {padding-top:5px}
+#budgetSummary[data-empty=true] {background:white;border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin-top:10px}
+.queueText .leftTime {color:var(--teal);font-weight:650}
+@media (max-width:420px) {
+  #timeBudget {gap:4px}
+  #timeBudget button {font-size:12px;padding:7px 8px}
+  #timeBudget span {display:none}
+}
 .queueList {margin-top:10px;background:white;border:1px solid var(--line);border-radius:15px;padding:0 20px}
 .queueLine {display:grid;align-items:center;gap:18px;grid-template-columns:82px minmax(0,1fr) auto;padding:17px 0}
 .queueLine+.queueLine {border-top:1px solid var(--line)}

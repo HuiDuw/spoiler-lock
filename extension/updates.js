@@ -171,6 +171,48 @@
   }
 
   const biliEpisode = path => typeof path === "string" && /^\/bangumi\/play\/ep[1-9]\d{0,15}$/.test(path);
+  // Player durations are local display hints. A season link, a clip in a
+  // different part or a repeated path cannot establish this episode's length.
+  function validLength(ep,hint) {
+    return ep && hint && hint.number === ep.number && hint.path === ep.path &&
+      (biliEpisode(ep.path) || (typeof ep.path === "string" && ep.path.startsWith("/video/") &&
+        WatchShelf.pathFor("https://www.bilibili.com"+ep.path) === ep.path)) &&
+      Number.isInteger(hint.seconds) && hint.seconds >= 30 && hint.seconds <= 21600 &&
+      hint.seconds >= ep.peak && hint.seconds >= ep.at;
+  }
+  function rememberLength(row,state,action) {
+    const ep = WatchShelf.episode(row,action.number);
+    const hint = {number:action.number,path:action.path,seconds:action.duration};
+    if (!validLength(ep,hint) || row.episodes.some(e=>e!==ep && e.path===ep.path)) return null;
+    const saved = asArray(state?.lengths);
+    if (saved.some(h=>validLength(ep,h) && hint.seconds === h.seconds)) return null;
+    return [hint,...saved.filter(h=>h && h.number !== ep.number && h.path !== ep.path)].slice(0,12);
+  }
+  function remaining(row,ep,state) {
+    if (!ep || ep.done || asArray(state?.skipped).includes(ep.number)) return null;
+    const hint = asArray(state?.lengths).find(h=>validLength(ep,h));
+    if (!hint || hint.seconds <= ep.at || row.episodes.some(e=>e.number !== ep.number && e.path === ep.path)) return null;
+    return hint.seconds-ep.at;
+  }
+  function fitMinutes(board,states,minutes) {
+    const limit = [10,15,30].includes(minutes) ? minutes*60 : 0;
+    let available = 0, fits = 0, unknown = board.following.length;
+    const entries = [];
+    for (const entry of board.resume) {
+      const {row} = entry;
+      const episodes = entry.episodes.filter(ep=>{
+        const left = remaining(row,ep,states?.[row.key]);
+        if (left === null) { unknown++; return false; }
+        available++;
+        if (!limit || left > limit) return false;
+        fits++;
+        return true;
+      });
+      if (episodes.length) entries.push({row,episodes,
+        episode:episodes.includes(entry.episode) ? entry.episode : episodes[0]});
+    }
+    return {available,fits,unknown,entries:limit ? entries : board.resume};
+  }
   // Adjacent episode links are shortcuts, never release confirmations or viewing evidence.
   function adjacent(row,state,now,observed) {
     const ep = WatchShelf.episode(row);
@@ -251,5 +293,6 @@
     }
     return {report,resume,following,catchup,missing,agenda:[...agenda.values()]};
   }
-  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,adjacent,nextEpisode,picker,lastPicker,dashboard};
+  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,adjacent,nextEpisode,picker,lastPicker,
+    rememberLength,remaining,fitMinutes,dashboard};
 })(globalThis);

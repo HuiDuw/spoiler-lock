@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'sha256-NHhePznWPCaZ7uk9oq4XkcqN/ECtrvI0caCtyVjmKRw='; script-src 'sha256-qvayP/lh4W8u/Mnywo90kOKkXwbi9IpxvspRvrf/5pc='">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'sha256-NHhePznWPCaZ7uk9oq4XkcqN/ECtrvI0caCtyVjmKRw='; script-src 'sha256-wpK9FCf4Fj3Hv3Se2JFdlb6eDz0/QRDQGjXpNv9W0Ys='">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>用一分钟试试追番 · SpoilerLock</title>
@@ -1406,6 +1406,14 @@ else root.SpoilerSemanticData = data;
     if (!Array.isArray(row?.episodes)) return undefined;
     return row.episodes.find(e => e.number === number);
   }
+  // An old player can pause or close after another tab has saved a new position.
+  // Compare the affected episodes only. A rating, schedule or title edit is unrelated.
+  function bookmark(row,number) {
+    if (!row?.active) return null;
+    const point = ep => ep ? [ep.number,ep.path,ep.at,ep.peak,ep.done] : null;
+    return JSON.stringify([row.key,row.latest,point(episode(row)),
+      number === row.latest ? null : point(episode(row,number)),!!row.priorDone?.includes(number)]);
+  }
   function stats(row) {
     let highest = 0, completed = Array.isArray(row?.priorDone) ? row.priorDone.length : 0;
     const eps = Array.isArray(row?.episodes) ? row.episodes : [];
@@ -2083,7 +2091,7 @@ else root.SpoilerSemanticData = data;
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,pathFor,identify,episode,bookmark,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanKeywords,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
@@ -2620,6 +2628,48 @@ else root.SpoilerSemanticData = data;
   }
 
   const biliEpisode = path => typeof path === "string" && /^\/bangumi\/play\/ep[1-9]\d{0,15}$/.test(path);
+  // Player durations are local display hints. A season link, a clip in a
+  // different part or a repeated path cannot establish this episode's length.
+  function validLength(ep,hint) {
+    return ep && hint && hint.number === ep.number && hint.path === ep.path &&
+      (biliEpisode(ep.path) || (typeof ep.path === "string" && ep.path.startsWith("/video/") &&
+        WatchShelf.pathFor("https://www.bilibili.com"+ep.path) === ep.path)) &&
+      Number.isInteger(hint.seconds) && hint.seconds >= 30 && hint.seconds <= 21600 &&
+      hint.seconds >= ep.peak && hint.seconds >= ep.at;
+  }
+  function rememberLength(row,state,action) {
+    const ep = WatchShelf.episode(row,action.number);
+    const hint = {number:action.number,path:action.path,seconds:action.duration};
+    if (!validLength(ep,hint) || row.episodes.some(e=>e!==ep && e.path===ep.path)) return null;
+    const saved = asArray(state?.lengths);
+    if (saved.some(h=>validLength(ep,h) && hint.seconds === h.seconds)) return null;
+    return [hint,...saved.filter(h=>h && h.number !== ep.number && h.path !== ep.path)].slice(0,12);
+  }
+  function remaining(row,ep,state) {
+    if (!ep || ep.done || asArray(state?.skipped).includes(ep.number)) return null;
+    const hint = asArray(state?.lengths).find(h=>validLength(ep,h));
+    if (!hint || hint.seconds <= ep.at || row.episodes.some(e=>e.number !== ep.number && e.path === ep.path)) return null;
+    return hint.seconds-ep.at;
+  }
+  function fitMinutes(board,states,minutes) {
+    const limit = [10,15,30].includes(minutes) ? minutes*60 : 0;
+    let available = 0, fits = 0, unknown = board.following.length;
+    const entries = [];
+    for (const entry of board.resume) {
+      const {row} = entry;
+      const episodes = entry.episodes.filter(ep=>{
+        const left = remaining(row,ep,states?.[row.key]);
+        if (left === null) { unknown++; return false; }
+        available++;
+        if (!limit || left > limit) return false;
+        fits++;
+        return true;
+      });
+      if (episodes.length) entries.push({row,episodes,
+        episode:episodes.includes(entry.episode) ? entry.episode : episodes[0]});
+    }
+    return {available,fits,unknown,entries:limit ? entries : board.resume};
+  }
   // Adjacent episode links are shortcuts, never release confirmations or viewing evidence.
   function adjacent(row,state,now,observed) {
     const ep = WatchShelf.episode(row);
@@ -2700,7 +2750,8 @@ else root.SpoilerSemanticData = data;
     }
     return {report,resume,following,catchup,missing,agenda:[...agenda.values()]};
   }
-  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,adjacent,nextEpisode,picker,lastPicker,dashboard};
+  root.WatchUpdates = {ranges,parseRanges,releases,checkIn,queue,schedule,proposal,summary,adjacent,nextEpisode,picker,lastPicker,
+    rememberLength,remaining,fitMinutes,dashboard};
 })(globalThis);
 
 ;

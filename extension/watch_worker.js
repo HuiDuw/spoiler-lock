@@ -117,20 +117,30 @@ async function writeWithKeywords(patch,from,key) {
   });
 }
 
-async function rememberAdjacent(patch,sender,action,previous) {
-  const {key,path,number,nextLink} = action;
+async function savePlayback(patch,sender,action,previous,changed,save) {
+  // The optional fields are assigned on a separate object. If adding them
+  // fails (e.g. quota), retry the required position and metadata atomically.
+  const withHints = {...patch};
+  try { await updatePlayerHints(withHints,sender,action,previous); }
+  catch { /* Keep the position and any already migrated metadata intact. */ }
+  if (withHints.watchUpdates !== patch.watchUpdates) {
+    try { await save(withHints); return true; }
+    catch { /* Try only the essential data below. */ }
+  }
+  if (changed) await save(patch);
+  return changed;
+}
+async function updatePlayerHints(patch,sender,action,previous) {
+  const {key,path,number,nextLink,duration} = action;
   const row = patch.watchList.find(r=>r.key===key);
   if (!row?.active || row.latest !== number ||
-      (!nextLink && (!previous || (previous.latest === number && WatchShelf.episode(previous)?.path === path)))) return;
+      (!nextLink && !duration && (!previous || (previous.latest === number && WatchShelf.episode(previous)?.path === path)))) return;
   let watchUpdates = patch.watchUpdates;
-  if (!watchUpdates) {
-    // A failed read of an optional shortcut must not prevent saving playback.
-    try { watchUpdates = asObj((await chrome.storage.local.get({watchUpdates:{}})).watchUpdates); }
-    catch { return; }
-  }
+  if (!watchUpdates) watchUpdates = asObj((await chrome.storage.local.get({watchUpdates:{}})).watchUpdates);
   const state = {...asObj(watchUpdates[key])};
-  const trusted = sender.frameId !== undefined && sender.frameId === 0 &&
-    new URL(sender.url).pathname.replace(/\/$/,"") === path;
+  const trusted = sender.frameId === 0 && WatchShelf.pathFor(sender.url) === path;
+  const lengths = trusted && duration && WatchUpdates.rememberLength(row,state,action);
+  if (lengths) state.lengths = lengths;
   const now = Date.now();
   const link = trusted && nextLink && WatchUpdates.adjacent(row,state,now,nextLink);
   if (link && (link.path !== state.nextLink?.path || link.from !== state.nextLink?.from ||
@@ -139,7 +149,7 @@ async function rememberAdjacent(patch,sender,action,previous) {
     state.nextLink = link;
   } else if (state.nextLink && !WatchUpdates.adjacent(row,state,now)) {
     delete state.nextLink;
-  } else return;
+  } else if (!lengths) return;
   patch.watchUpdates = {...watchUpdates,[key]:state};
 }
 bindNotices();
@@ -191,8 +201,7 @@ async function saveWatchList(sender, action) {
         throw Error("待看记录已变化，请重新确认关联。");
       const extra = await chrome.storage.local.get({watchPlans:{},watchNotes:{},watchActivity:{}});
       const patch = WatchLink.promote({...state,...extra},action,candidate);
-      await rememberAdjacent(patch,sender,action);
-      await writeWithKeywords(patch,candidate.from,key);
+      await savePlayback(patch,sender,action,null,true,p=>writeWithKeywords(p,candidate.from,key));
       await syncAfterWrite(true);
       return {ok:true,linked:true};
     }
@@ -384,13 +393,17 @@ async function saveWatchList(sender, action) {
         };
       }
       const previous = watchList.find(r=>r?.key===key);
+      if (type === "track" && (!previous?.active ||
+          action.before !== WatchShelf.bookmark(previous,action.number))) {
+        return {ok:false,stale:true,error:"进度已变化，已保留较新的记录。要使用本页位置，请点「记录到这里」。"};
+      }
+      if (type === "join" && previous)
+        return {ok:false,stale:true,error:"这部作品已在其他页面加入，请核对后再记录。"};
       const next = WatchShelf.update(watchList,action);
       const patch = {watchList:next};
-      if (type !== "join" || !previous) await rememberAdjacent(patch,sender,action,previous);
-      if (next !== watchList || patch.watchUpdates) {
-        await chrome.storage.local.set(patch);
-        if (action.ended) await syncAfterWrite(true);
-      }
+      const wrote = await savePlayback(patch,sender,action,previous,next !== watchList,
+        data=>chrome.storage.local.set(data));
+      if (wrote && action.ended) await syncAfterWrite(true);
       return {ok:true,added:next.length-watchList.length};
     }
     const row = watchList.find(r => r?.key === key);

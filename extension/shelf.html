@@ -316,7 +316,17 @@
     </nav>
     <div id="queueMessage" role="status" aria-live="polite"></div>
     <div id="resumeGroup" class="queueGroup">
-      <h2>继续观看</h2>
+      <div class="resumeHead">
+        <h2>继续观看</h2>
+        <div id="timeBudget" role="group" aria-label="按本集剩余时间筛选" hidden>
+          <span>我有</span>
+          <button type="button" data-minutes="10" aria-pressed="false">10 分钟</button>
+          <button type="button" data-minutes="15" aria-pressed="false">15 分钟</button>
+          <button type="button" data-minutes="30" aria-pressed="false">30 分钟</button>
+          <button type="button" data-minutes="0" aria-pressed="true">不限</button>
+        </div>
+      </div>
+      <p id="budgetSummary" role="status" hidden></p>
       <div id="resumeList" class="queueList"></div>
     </div>
     <div id="catchupGroup" class="queueGroup">

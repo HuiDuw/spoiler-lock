@@ -87,6 +87,14 @@
     if (!Array.isArray(row?.episodes)) return undefined;
     return row.episodes.find(e => e.number === number);
   }
+  // An old player can pause or close after another tab has saved a new position.
+  // Compare the affected episodes only. A rating, schedule or title edit is unrelated.
+  function bookmark(row,number) {
+    if (!row?.active) return null;
+    const point = ep => ep ? [ep.number,ep.path,ep.at,ep.peak,ep.done] : null;
+    return JSON.stringify([row.key,row.latest,point(episode(row)),
+      number === row.latest ? null : point(episode(row,number)),!!row.priorDone?.includes(number)]);
+  }
   function stats(row) {
     let highest = 0, completed = Array.isArray(row?.priorDone) ? row.priorDone.length : 0;
     const eps = Array.isArray(row?.episodes) ? row.episodes : [];
@@ -764,7 +772,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,identify,episode,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,pathFor,identify,episode,bookmark,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanKeywords,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;
