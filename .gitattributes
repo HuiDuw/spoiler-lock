@@ -1,4 +1,7 @@
 data/packs/*.json text eol=lf
+extension/** text=auto eol=lf
+extension/**/*.bin binary
+extension/**/*.png binary
 hub/**/*.json text eol=lf
 extension/assets/registry.json text eol=lf
 extension/assets/pack_coverage.json text eol=lf

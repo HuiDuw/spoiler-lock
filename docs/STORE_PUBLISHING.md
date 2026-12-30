@@ -43,7 +43,7 @@
 ## 提交前核对
 
 1. 阅读[隐私说明](PRIVACY.md)、[安装步骤](../README.md#install)和[试用清单](TRIAL.md)。检查[公开的隐私页面](https://github.com/HuiDuw/spoiler-lock/blob/main/docs/PRIVACY.md)及[问题反馈入口](https://github.com/HuiDuw/spoiler-lock/issues)能否使用。
-2. 运行 `python -m pytest`、`python scripts/validate_packs.py`、`python scripts/build_hub.py --check --compare-parent` 与 `python scripts/build_extension_zip.py`。核对 `dist/spoiler-lock-extension.zip` 版本、体积、文件清单和摘要。1 MiB 是本项目的体积预算。
+2. 运行 `python -m pytest`、`python scripts/validate_packs.py`、`python scripts/build_hub.py --check --compare-parent` 与 `python scripts/build_extension_zip.py`。构建会核对静态资源、权限范围、模型尺寸和 ZIP 完整性。对下载的构建产物，可用 `python scripts/check_extension.py <ZIP路径>` 再检查一次。核对版本、文件清单和摘要。1 MiB 是本项目的体积预算。
 3. 用全新配置加载解压后的 ZIP，再从旧版升级。检查播放页权限、首次加番、回看、跳集保护、备份、拒绝授权、撤销权限与离线使用。演示片单应使用虚构内容，不展示本人历史或第三方账号。
 4. 图标在 `extension/icons/`。准备 1280 × 800 的实际扩展界面截图，逐张确认没有私人数据，依据 [Chrome 图片指南](https://developer.chrome.com/docs/webstore/images) 与 [Edge 发布指南](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension)复核。
 5. 维护者确认版本和披露内容后，再按 [Chrome 发布流程](https://developer.chrome.com/docs/webstore/publish/) 或 [Edge 发布流程](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension)提交。记录送审的 Git 提交与 ZIP 摘要，便于定位用户反馈。

@@ -68,6 +68,8 @@ spoiler-lock build-pack \
 
 生成完整报告前先运行 `python scripts/build_extension_zip.py`，再运行 `spoiler-lock benchmark --write-doc docs/BENCHMARKS.md`。`--fast` 仅查看已有数据，跳过评测和测速。模拟问答、固定题库回放、历史真实样本应分开解释。`python eval/spoilerbench.py run --strict` 校验双端一致性，另请查看 `totals` 中的误拦和漏拦，并用 `python_error_stages` 定位问题。不要把私有纠错原文加入公共仓库。
 
+构建先检查临时 ZIP，通过后才替换上一次产物。可用 `python scripts/check_extension.py dist/spoiler-lock-extension.zip` 单独复核，检查不会解压或执行脚本。新增页面、动态数据文件、注入范围或权限时，需同步核对 `scripts/check_extension.py`、相关测试和隐私说明。脚本只检查约定的静态引用、文件和权限，动态行为仍需通过浏览器测试。即使打包会排除 `spoilerlock-*` 个人导出，也请把备份和试用数据放在项目之外。
+
 ## 四、版本管理与发版节奏
 
 - **日常演进直推 `main`**：日常功能补强、性能优化、边界加固与测试扩展直接合入 `main` 分支，确保通过 CI 全量门禁即可，**不在每次小改动时递增版本号或打 tag**。

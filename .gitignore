@@ -11,8 +11,10 @@ build/
 .pytest_cache/
 
 eval/private/
-spoilerlock-corrections*.json
-spoilerlock-trial*.json
-spoilerlock-watchlist*.json
-spoilerlock-list.private*.json
+# Browser exports can contain a watch history, private notes, or corrections.
+spoilerlock-*.json
+spoilerlock-*.ics
+spoilerlock-*.md
+spoilerlock-*.png
+spoilerlock-*.svg
 .studio-cache/

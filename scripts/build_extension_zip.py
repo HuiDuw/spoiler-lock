@@ -9,20 +9,18 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from .check_extension import MAX_ZIP_BYTES, audit_zip
+else:
+    from check_extension import MAX_ZIP_BYTES, audit_zip
+
 ROOT = Path(__file__).resolve().parents[1]
 EXT_DIR = ROOT / "extension"
 DIST_DIR = ROOT / "dist"
-MAX_ZIP_BYTES = 1024 * 1024  # 1 MiB 发布体积硬预算
 FIXED_ZIP_DATE_TIME = (1980, 1, 1, 0, 0, 0)
 _EXCLUDED_DIR_NAMES = {"__pycache__"}
 _EXCLUDED_FILE_NAMES = {"Thumbs.db", ".DS_Store"}
 _EXCLUDED_SUFFIXES = {".pyc", ".bak", ".tmp", ".swp", ".swo"}
-_PRIVATE_PREFIXES = (
-    "spoilerlock-watchlist",
-    "spoilerlock-list.private",
-    "spoilerlock-corrections",
-    "spoilerlock-trial",
-)
 
 
 def _should_include_dir(name: str) -> bool:
@@ -36,7 +34,7 @@ def _should_include(rel: Path) -> bool:
         return False
     name = rel.name
     lower_name = name.lower()
-    if lower_name.startswith(_PRIVATE_PREFIXES) or name.startswith("~$"):
+    if lower_name.startswith("spoilerlock-") or name.startswith("~$"):
         return False
     return name not in _EXCLUDED_FILE_NAMES and rel.suffix.lower() not in _EXCLUDED_SUFFIXES
 
@@ -105,6 +103,7 @@ def build_zip(
     ext_dir: Path | None = None,
     *,
     max_bytes: int = MAX_ZIP_BYTES,
+    audit: bool = False,
 ) -> Path:
     """构建确定性、零符号链接、受体积预算约束的扩展 ZIP 包（原子替换写入）。"""
     if max_bytes <= 0:
@@ -145,6 +144,10 @@ def build_zip(
                 f"扩展 ZIP 体积超限: {size_bytes:,} 字节 > {max_bytes:,} 字节 "
                 f"({size_bytes / 1024.0:.1f} KiB / {max_bytes / 1024.0:.1f} KiB)"
             )
+        # The repository build always checks the actual bytes before publishing.
+        # Standalone test fixtures can also opt into the production constraints.
+        if source_root == EXT_DIR.resolve() or audit:
+            audit_zip(tmp_path)
         os.replace(tmp_path, target)
     except Exception:
         tmp_path.unlink(missing_ok=True)
