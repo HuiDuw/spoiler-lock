@@ -89,7 +89,9 @@ function resumeLine({row,episode:recommended,episodes}) {
     const left = WatchUpdates.remaining(row,ep,updates[row.key]);
     detail.replaceChildren();
     if (left) detail.append(node("span","还剩 "+clock(left)+" · ","leftTime"));
-    detail.append("上次 "+clock(ep.at)+" · 最远 "+clock(ep.peak)+(row.active ? "" : " · 记录已暂停"));
+    detail.append("上次 "+clock(ep.at));
+    if (ep.peak > ep.at) detail.append(" · 最远 "+clock(ep.peak));
+    if (!row.active) detail.append(" · 记录已暂停");
     go.href = link(ep);
     done.title = `将《${row.title}》第 ${ep.number} 集标记看完`;
   }

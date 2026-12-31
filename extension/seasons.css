@@ -81,6 +81,13 @@
 .seasonActions button {padding:7px 11px;font-size:13px}
 .seasonActions button[aria-disabled=true] {opacity:.7;cursor:progress}
 .seasonActions button:first-child {color:var(--muted);border:0;padding-inline:2px;border-radius:6px}
+@media(min-width:881px) and (max-height:820px) {
+  .seasonHero {padding:15px 22px 13px;margin:12px 0 15px}
+  #seasonDays {margin:9px 0}
+  #seasonDays button {padding:5px 1px}
+  #seasonList .seasonCard {gap:5px;padding:14px 16px}
+  .seasonActions {padding-top:8px}
+}
 #seasonMore {display:block;margin:18px auto}
 @media(max-width:900px) {#seasonList {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:730px) {

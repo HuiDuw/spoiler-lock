@@ -92,6 +92,53 @@ SEED = """() => chrome.storage.local.set({
 })"""
 
 
+def test_assistant_groups_same_work_preserves_actions_and_fills_other_choices(center):
+    expect, worker, open_page = center
+    worker.evaluate("""async () => {
+      const watchList = ["三种提醒都在这里","可以接着看的另一部","今晚还有一部","备用"].map((title,i)=>({
+        title,key:"ss:"+(i+1),policy:"",active:true,total:12,latest:1,
+        episodes:[{number:1,at:80,peak:80,done:false,path:"/bangumi/play/ep"+(10+i)}]
+      }));
+      const schedule = time=>({days:[new Date().getDay()],time,notify:false,lead:0});
+      await chrome.storage.local.set({watchList, watchUpdates:{"ss:1":{confirmed:[1,2,3]}},
+        watchPlans:{"ss:1":schedule("19:30"),"ss:3":schedule("21:00")}});
+    }""")
+    page = open_page("shelf.html#assistant")
+    picks = page.locator("#assistantPicks")
+    expect(picks.locator("strong")).to_have_text(["三种提醒都在这里", "今晚还有一部", "可以接着看的另一部"])
+    card = picks.locator('[data-work="ss:1"]')
+    expect(card.locator("a")).to_have_count(3)
+    expect(card).to_contain_text("共 2 集")
+    expect(card).to_contain_text("19:30")
+    expect(card.locator("a").first).to_have_attribute("href", "https://www.bilibili.com/bangumi/play/ep10?t=80")
+    schedule = card.locator('[href="#queue/agenda"]')
+    schedule.focus()
+    worker.evaluate("""async () => {
+      const {watchPlans} = await chrome.storage.local.get("watchPlans");
+      watchPlans["ss:1"].time = "20:15";
+      await chrome.storage.local.set({watchPlans});
+    }""")
+    expect(card).to_contain_text("20:15")
+    expect(schedule).to_be_focused()
+    for width in (320, 375, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 740})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    picks.locator('[data-work="ss:3"] a').press("Enter")
+    expect(page.locator('#agendaList [data-work="ss:3"] h3')).to_be_focused()
+    assert page.url.endswith("#queue/agenda")
+    page.click('.views a[href="#assistant"]')
+    card.locator('[href="#queue/catchup"]').click()
+    expect(page.locator('#catchupList [data-work="ss:1"] h3')).to_be_focused()
+    assert page.url.endswith("#queue/catchup")
+    assert (worker.evaluate("chrome.storage.local.get('watchList')"))["watchList"][0]["latest"] == 1
+    page.click('#queueTabs a[href="#queue/resume"]')
+    expect(page.locator("#resumeList")).to_contain_text("上次 1:20")
+    expect(page.locator("#resumeList")).not_to_contain_text("最远")
+    page.click('.views a[href="#library"]')
+    expect(page.locator("#detail")).to_contain_text("上次 1:20")
+    expect(page.locator("#detail")).not_to_contain_text("最远")
+
+
 def test_assistant_real_extension_timeline_switch_and_rollback(center):
     expect, worker, open_page = center
     page = open_page("shelf.html#assistant")

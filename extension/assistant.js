@@ -44,27 +44,35 @@
     });
   }
   function picks(board) {
-    const {resume,catchup,agenda} = board;
-    const options = [];
-    if (resume.length) {
-      const {row,episode} = resume[0];
-      options.push({row,label:"接着看",detail:`第 ${episode.number} 集 · ${S.clock(episode.at)}`,
-        action:"继续观看 ↗",href:S.link(episode)});
-    } else if (board.following?.length) {
-      const {row,number,href} = board.following[0];
-      options.push({row,label:"接着看",detail:"第 "+number+" 集 · 上次选集链接",action:"接下一集 ↗",href});
+    // Keep the first suggestion of each kind, but show the title only once.
+    // Secondary actions cannot advance progress or manufacture episode links.
+    const {resume,catchup,agenda,following=[]} = board;
+    const selected = new Map();
+    function add(pick,extra=false) {
+      const current = selected.get(pick.row.key);
+      if (current) {
+        if (extra) current.extras.push(pick);
+      } else if (selected.size < 3) selected.set(pick.row.key,{...pick,extras:[]});
     }
-    if (catchup.length) {
-      const {item,numbers} = catchup[0];
-      options.push({row:item.row,label:"已核对待补",detail:`从第 ${numbers[0]} 集起 · 共 ${numbers.length} 集`,
-        action:"去选集",href:"#queue/catchup"});
+    const watch = ({row,episode,number,href}) => episode ?
+      {row,label:"接着看",detail:`第 ${episode.number} 集 · ${S.clock(episode.at)}`,action:"继续观看 ↗",href:S.link(episode)} :
+      {row,label:"上一集已看完",detail:"第 "+number+" 集 · 上次选集链接",action:"接下一集 ↗",href};
+    const missing = ({item,numbers}) => ({row:item.row,label:"已核对待补",
+      detail:`从第 ${numbers[0]} 集起 · 共 ${numbers.length} 集`,action:"去选集",href:"#queue/catchup"});
+    const scheduled = ({row,plan,time,movedFrom}) => ({row,label:"今日排期",
+      detail:plan ? `预计 ${time || plan.time} · ${movedFrom ? "本次改期" : "手动排期"}` : "全天 · 原始放送参考",
+      action:"查排期",href:"#queue/agenda"});
+    const primary = resume[0] || following[0];
+    if (primary) add(watch(primary));
+    if (catchup.length) add(missing(catchup[0]),true);
+    if (agenda.length) add(scheduled(agenda[0]),true);
+    for (const [entries,make] of [[following,watch],[agenda,scheduled],[resume,watch],[catchup,missing]]) {
+      for (const entry of entries) {
+        if (selected.size >= 3) break;
+        add(make(entry));
+      }
     }
-    if (agenda.length) {
-      const {row,plan,time,movedFrom} = agenda[0];
-      options.push({row,label:"今日排期",detail:plan ? `预计 ${time || plan.time} · ${movedFrom ? "本次改期" : "手动排期"}` : "全天 · 原始放送参考",
-        action:"查排期",href:"#queue/agenda"});
-    }
-    return options;
+    return [...selected.values()];
   }
   function windowFor(choice,span) {
     if (!choice?.point || !choice.pack) return null;

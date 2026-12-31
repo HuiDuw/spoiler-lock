@@ -131,22 +131,58 @@
     }
     reply("离线查找",A.askLocal(view,query));
   }
+  function pickAction({label,action,href,row,detail},extra=false) {
+    const internal = href.startsWith("#");
+    const go = internal ? nav(action,href) : queueLink(action,href);
+    go.setAttribute("aria-label",`${row.title} · ${label} · ${detail} · ${action}`);
+    go.dataset.task = label;
+    if (extra) {
+      go.className = "pickExtra";
+      go.textContent = (href === "#queue/catchup" ? "待补 · " : "") + detail + " →";
+    }
+    if (internal) go.addEventListener("click",event => {
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      // Locate the work in this tab only. Its key may contain a private title.
+      window.addEventListener("hashchange",()=>{
+        if (location.hash !== href) return;
+        const group = href === "#queue/catchup" ? "catchupList" : "agendaList";
+        const line = [...$(group).children].find(el=>el.dataset.work === row.key);
+        const heading = line?.querySelector("h3");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus({preventScroll:true});
+          line.scrollIntoView({block:"nearest"});
+        }
+      },{once:true});
+    });
+    return go;
+  }
   function renderToday(board,now) {
     $("assistantDate").textContent = `${md(now)} · ${weekday(now)}`;
     const picks = A.picks(board), list = $("assistantPicks");
+    const active = document.activeElement;
+    const focused = list.contains(active) && active.dataset.task;
+    const focusKey = focused && active.closest("[data-work]")?.dataset.work;
     list.replaceChildren();
-    for (const {label,row,detail,action,href} of picks) {
+    for (const pick of picks) {
+      const {label,row,detail,extras} = pick;
       const cell = node("div");
-      const go = href.startsWith("#") ? nav(action,href) : queueLink(action,href);
+      cell.dataset.work = row.key;
       const head = node("div",null,"row");
-      head.append(node("small",label),go);
+      head.append(node("small",label),pickAction(pick));
       cell.append(head,node("strong",row.title),node("span",detail));
+      for (const extra of extras) cell.append(pickAction(extra,true));
       list.append(cell);
     }
     if (!picks.length) {
       const empty = node("p",state.watchList.length ? "暂无未看完的分集或今日排期。" : "先挑一部想看的作品，开始观看后再来续看。");
       empty.append(nav("逛逛新番 →","#season"));
       list.append(empty);
+    }
+    if (focused) {
+      const cell = [...list.children].find(el=>el.dataset.work === focusKey);
+      const same = cell && [...cell.querySelectorAll("a")].find(a=>a.dataset.task === focused);
+      (same || cell?.querySelector("a") || list.querySelector("a"))?.focus({preventScroll:true});
     }
   }
   function drawFacts(expanded=false) {

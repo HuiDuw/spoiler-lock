@@ -40,6 +40,21 @@
 - **减少剧透**　按进度过滤可识别的弹幕，遮罩评论、推荐和后续选集内容。页面改版、集序差异与资料缺失都可能导致误拦或漏拦。
 - **掌控数据**　默认在浏览器运行，无需注册或安装 Python。可备份片单、导入已有收藏、手动同步精简片单，按需连接外部资料源和本机服务。
 
+## 实际界面截图
+
+以下截图来自离线 Chromium 加载的扩展 ZIP，使用虚构片单和固定的示例日期。新番发现展示随包提供的番表，不表示 B 站已上线。截图只作提交候选。
+
+| 想了解的场景 | 1280 × 800 实机图 |
+| --- | --- |
+| 打开扩展，回到上次看的那一刻 | [继续观看](assets/store/01-resume.png) |
+| 同一部的待补、改期和续看放在一起 | [追番助手与前情便签](assets/store/02-assistant.png) |
+| 临时改到这周三，下周恢复原定时间 | [追番日历](assets/store/03-calendar.png) |
+| 按常看的星期和题材发现新番 | [新番发现](assets/store/04-season.png) |
+| 跳到下一集，回顾仍守住上一集进度 | [免安装演示里的跳集保护](assets/store/05-tour.png) |
+| 只有 15 分钟，优先找来得及看完的分集 | [今日追番](assets/store/06-queue.png) |
+
+使用开发依赖和 Playwright Chromium，先运行 `python scripts/build_extension_zip.py`，再运行 `python scripts/capture_store.py --output .pytest_cache/store`。脚本在临时配置中载入 ZIP，遇到外部请求、页面错误或横向溢出时中止。逐张核对后再替换 `docs/assets/store/`。不同系统的字体排版可能略有差异。
+
 ## 提交前核对
 
 1. 阅读[隐私说明](PRIVACY.md)、[安装步骤](../README.md#install)和[试用清单](TRIAL.md)。检查[公开的隐私页面](https://github.com/HuiDuw/spoiler-lock/blob/main/docs/PRIVACY.md)及[问题反馈入口](https://github.com/HuiDuw/spoiler-lock/issues)能否使用。

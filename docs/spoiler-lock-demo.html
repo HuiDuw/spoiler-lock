@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'sha256-NHhePznWPCaZ7uk9oq4XkcqN/ECtrvI0caCtyVjmKRw='; script-src 'sha256-tE8RODNFLHevtF0/4ddRhaPHf5ttSvgIW1flhtUV+Oc='">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'sha256-rD59c8ZU6wpzOFrZCpquOF6/tDBfvTc8Ey7vho+oGds='; script-src 'sha256-tE8RODNFLHevtF0/4ddRhaPHf5ttSvgIW1flhtUV+Oc='">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>用一分钟试试追番 · SpoilerLock</title>
@@ -77,6 +77,14 @@ h2 {font-size:22px;line-height:1.45;letter-spacing:-.6px;margin:8px 0 4px}
 .facts small {color:var(--green);display:block;font-weight:630;margin-bottom:2px}
 .context .tip {margin-top:auto;padding:12px 14px;background:#e9f5ef;border-radius:11px;color:#225646}
 .schedule {display:grid;gap:24px;grid-template-columns:1fr 1.1fr;margin-top:16px;align-items:center}
+@media(min-width:881px) and (max-height:820px) {
+  header .wrap {height:56px}
+  main {padding-top:20px}
+  .intro {margin:6px 0 16px}
+  .scene {min-height:284px}
+  .context {min-height:400px}
+  .schedule {padding-block:18px}
+}
 .weeks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .weeks>div {background:#eff5f0;border:1px solid #d8e4dc;border-radius:14px;padding:16px 19px}
 .weeks strong {display:block;font-size:clamp(18px,2vw,24px);letter-spacing:-.5px;font-variant-numeric:tabular-nums}
