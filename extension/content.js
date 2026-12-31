@@ -13,6 +13,7 @@
   let watchList = [];
   let watchUnavailable = false;
   let skippedByWork = new Map();
+  let linkStates = new Map(), episodeRoutes = new Map();
   let receivedRows = false, receivedUpdates = false;
   let gapMemo = null;
   let trustedGap = 0;
@@ -181,11 +182,14 @@
       manualEpisode = null;
     }
   }
-  function readSkips(value) {
+  function readPlaybackHints(value) {
     skippedByWork = new Map();
+    linkStates = new Map();
     if (!value || typeof value !== "object") return;
-    for (const [key,state] of Object.entries(value))
+    for (const [key,state] of Object.entries(value)) {
       if (Array.isArray(state?.skipped)) skippedByWork.set(key,state.skipped);
+      if (state?.nextLink) linkStates.set(key,{nextLink:state.nextLink,skipped:state.skipped});
+    }
   }
   const ready = Promise.all([
     chrome.storage.local.get(defaults).then(value => { config = value; }),
@@ -197,7 +201,8 @@
     bundled = builtIn;
     trial = stored.trial;
     if (!receivedRows) readRows(stored.watchList);
-    if (!receivedUpdates) readSkips(stored.watchUpdates);
+    if (!receivedUpdates) readPlaybackHints(stored.watchUpdates);
+    episodeRoutes = WatchShelf.episodeRoutes(watchList,linkStates);
     watchMeter = stored.watchMeter;
     customKeywords = stored.customKeywords || { global: [], works: {} };
     storage = {customPacks:stored.customPacks,hubPacks:stored.hubPacks,hubCatalog:stored.hubCatalog,...storage};
@@ -234,10 +239,11 @@
     lastRoute = route;
     lastEvidence = evidence;
     if (staleEvidence !== evidence) staleEvidence = "";
-    const playing = watchUnavailable || staleEvidence || watch.conflict ? 0 : info.episode;
     const auto = config.protection === "auto";
     const matched = SpoilerHub.match(title,Object.values(packs));
-    const work = WatchShelf.identify(document.title, matched, staleEvidence || watchUnavailable ? 0 : watch.episode, location.href,watchList);
+    const work = WatchShelf.identify(document.title, matched, staleEvidence || watchUnavailable ? 0 : watch.episode, location.href,watchList,episodeRoutes);
+    const routeConflict = !work && watch.episode && episodeRoutes.has(location.pathname.replace(/\/$/,""));
+    const playing = watchUnavailable || staleEvidence || watch.conflict || routeConflict ? 0 : info.episode;
     const follow = work && watchList.find(row => row.key === work.key);
     let pack = auto ? matched : null;
     const suggestion = auto && !staleEvidence && !pack ? SpoilerHub.match(title,catalog) : null;
@@ -274,6 +280,7 @@
       if (watchUnavailable) progressNote = "本机片单读取异常，暂停记录与自动解锁。请打开追番中心核对记录。";
       else if (staleEvidence) progressNote = "切集后仍显示旧标题，按未看完任何一集保护。请确认作品和集号。";
       else if (info.conflict) progressNote = "检测到多个集号，已暂停按集号解锁。请核对已看完的集数。";
+      else if (routeConflict) progressNote = "分集地址与本机记录冲突，已暂停记录和自动解锁。请核对作品和集号。";
       else if (outOfRange && !selectedPack) progressNote = "当前集数超出知识包范围，已使用通用保护。";
       else if (pack && playing > pack.total_episodes) progressNote = "当前集数超出知识包范围，请手动确认进度。";
       else if (gap) {
@@ -390,13 +397,13 @@
       listEl.appendChild(tag);
     }
   }
-  // Only look for a pending edition while the viewer has opened the controls.
+  // Only look for a matching edition while the viewer has opened the controls.
   // Keep the match in the isolated world and confirm its name outside the page DOM.
   let pendingLookup = null, linking = false;
   function pendingRequest(ctx) {
-    if (!ctx.work || ctx.follow || !ctx.work.path.startsWith("/bangumi/play/") ||
-        !watchList.some(WatchShelf.pending)) return null;
-    const raw = WatchShelf.identify(document.title,null,ctx.work.number,location.href,watchList);
+    if (!ctx.work || ctx.follow || !watchList.length || !ctx.work.path.startsWith("/bangumi/play/") ||
+        (!ctx.work.path.startsWith("/bangumi/play/ep") && !watchList.some(WatchShelf.pending))) return null;
+    const raw = WatchShelf.identify(document.title,null,ctx.work.number,location.href,watchList,episodeRoutes);
     if (!raw || raw.path !== ctx.work.path) return null;
     return {...ctx.work,detected:raw.title};
   }
@@ -407,15 +414,23 @@
     if (!request) { pendingLookup = null; button.hidden = true; return; }
     const signature = JSON.stringify(request);
     if (pendingLookup?.signature !== signature) {
-      const lookup = pendingLookup = {signature};
-      send("WATCH_LIST",{...request,type:"pendingMatch"}).then(result => {
+      const lookup = pendingLookup = {signature,checking:true};
+      const finish = result => {
         if (pendingLookup !== lookup) return;
+        lookup.checking = false;
         lookup.candidate = result?.ok ? result.candidate : null;
         refresh();
+      };
+      const timeout = setTimeout(()=>finish(null),2500);
+      send("WATCH_LIST",{...request,type:"pendingMatch"}).then(result => {
+        clearTimeout(timeout);
+        if (lookup.checking) finish(result);
       });
     }
     button.hidden = !pendingLookup.candidate;
     button.disabled = linking;
+    const label = pendingLookup.candidate?.kind === "continue" ? "接到已有追番" : "关联待看并追番";
+    if (button.textContent !== label) button.textContent = label;
     return !button.hidden;
   }
   function refresh(ctx = context()) {
@@ -438,8 +453,9 @@
     const policy = ctx.follow?.policy;
     const globalLabel = (policy ? "作品设置 · " : "跟随全局 · ") +
       ({protect:"保护优先", balanced:"平衡", off:"基础"})[policy || config.riskMode];
-    $("follow").disabled = linking || !ctx.work || ctx.follow?.active === false;
-    const followLabel = showPendingLink(ctx) ? "单独加入" : watchUnavailable ? "片单待核对" : !ctx.work ? "未识别作品或集号" :
+    const candidate = showPendingLink(ctx);
+    $("follow").disabled = linking || !!pendingLookup?.checking || !ctx.work || ctx.follow?.active === false;
+    const followLabel = pendingLookup?.checking ? "核对片单中…" : candidate ? "单独加入" : watchUnavailable ? "片单待核对" : !ctx.work ? "未识别作品或集号" :
       !ctx.follow ? "＋ 加入追番" : ctx.follow.active ? "记录到这里" : "记录已暂停";
     if ($("follow").textContent !== followLabel) $("follow").textContent = followLabel;
     const saved = ctx.follow && WatchShelf.episode(ctx.follow,ctx.work.number);
@@ -497,7 +513,8 @@
     }
     if (changes.watchList || changes.watchSources || changes.watchStatuses || changes.watchUpdates) {
       if (changes.watchList) { receivedRows = true; readRows(changes.watchList.newValue); }
-      if (changes.watchUpdates) { receivedUpdates = true; readSkips(changes.watchUpdates.newValue); }
+      if (changes.watchUpdates) { receivedUpdates = true; readPlaybackHints(changes.watchUpdates.newValue); }
+      if (changes.watchUpdates || changes.watchList) episodeRoutes = WatchShelf.episodeRoutes(watchList,linkStates);
       gapMemo = null;
       pendingLookup = null;
       if (viewing && !watchList.some(r => r.key === viewing.key && r.active)) viewing = null;
@@ -928,9 +945,16 @@
       const ctx = context(), request = pendingRequest(ctx);
       if (!before || !request || matched.signature !== JSON.stringify(request))
         return note("播放页或片单已变化，请重新核对。");
+      const continuing = before.kind === "continue";
       const alias = before.label === before.edition ? "" : "（"+before.edition+"）";
-      if (!confirm("关联待看《"+before.label+"》"+alias+" · Bangumi #"+before.id+"？\n"+
-          "请确认是同一季、同一集序。从第 "+request.number+" 集开始在本机记录播放位置、可读到的分集片长、续看地址和可识别的下一集链接。保留排期和笔记，此前集数不会标为看完。")) return;
+      const prompt = continuing ?
+        "把《"+request.detected+"》第 "+request.number+" 集接到已有追番《"+before.label+"》？\n"+
+        "上次记录在第 "+before.latest+" 集。请确认是同一季、同一集序。"+
+        (before.saved !== null ? "只更新本集的分集地址，保留原位置 "+WatchShelf.clock(before.saved)+" 和看完状态。" :
+          "从当前画面记录本集，不会把之前的集数标为看完。") :
+        "关联待看《"+before.label+"》"+alias+" · Bangumi #"+before.id+"？\n"+
+          "请确认是同一季、同一集序。从第 "+request.number+" 集开始在本机记录播放位置、可读到的分集片长、续看地址和可识别的下一集链接。保留排期和笔记，此前集数不会标为看完。";
+      if (!confirm(prompt)) return;
       const current = context(), pointNow = point(current,videoElement());
       if (!pointNow || pendingLookup !== matched || JSON.stringify(pendingRequest(current)) !== matched.signature)
         return note("播放器或片单已变化，请重试。");
@@ -940,8 +964,15 @@
       try {
         const result = await send("WATCH_LIST",{...request,type:"joinPending",at:pointNow.at,
           duration:pointNow.duration,before,nextLink:readAdjacent(request)});
-        if (page === lastPage) note(result?.ok ? "已关联待看，从第 "+request.number+" 集开始记录。" :
-          result?.error || "关联失败，请到追番中心核对。");
+        const currentWork = context().work;
+        const linked = result?.continued && currentWork?.path === request.path &&
+          currentWork.number === request.number && currentWork.key === before.from;
+        if (page === lastPage || linked) {
+          const saved = before.saved !== null && continuing;
+          note(!result?.ok ? result?.error || "关联失败，请到追番中心核对。" :
+            continuing ? saved ? "已关联分集地址，保留上次位置 "+WatchShelf.clock(before.saved)+"。" :
+              "已接到原追番，记录第 "+request.number+" 集。" : "已关联待看，从第 "+request.number+" 集开始记录。");
+        }
       } finally {
         linking = false;
         pendingLookup = null;

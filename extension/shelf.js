@@ -56,7 +56,39 @@
   }
   const validPath = path => typeof path === "string" && path.length < 90 &&
     path.startsWith("/") && pathFor("https://www.bilibili.com" + path) === path;
-  function identify(title, pack, number, url, rows = []) {
+  const episodePath = path => typeof path === "string" && /^\/bangumi\/play\/ep[1-9]\d{0,15}$/.test(path);
+  // A shortcut is only evidence of a link. It is never a completion or a release.
+  function adjacent(row,state,now,observed) {
+    const ep = episode(row), hint = observed || state?.nextLink;
+    if (!row?.active || !ep || !hint || !episodePath(ep.path) || !episodePath(hint.path) ||
+        ep.path === hint.path || hint.number !== ep.number+1 || hint.number > (row.total || maxEpisode) ||
+        (Array.isArray(state?.skipped) && state.skipped.some(n=>n===ep.number || n===hint.number)) ||
+        row.episodes.some(r=>r.number > ep.number || r.path === hint.path)) return null;
+    if (!observed && (hint.from !== ep.path || !Number.isSafeInteger(hint.seen) ||
+        hint.seen > now || now-hint.seen > 30*86400000)) return null;
+    return {from:ep.path,number:hint.number,path:hint.path,seen:observed ? now : hint.seen};
+  }
+  function episodeRoutes(rows,states,now=Date.now()) {
+    // Build once per storage update, not on each timeupdate / danmaku batch.
+    const routes = new Map();
+    for (const row of rows) {
+      if (!Array.isArray(row?.episodes)) continue;
+      for (const ep of row.episodes) {
+        if (!episodePath(ep?.path)) continue;
+        routes.set(ep.path,routes.has(ep.path) ? null : {key:row.key,number:ep.number});
+      }
+    }
+    if (states) for (const row of rows) {
+      const state = states.get(row.key);
+      if (!state) continue;
+      const hint = adjacent(row,state,now);
+      if (!hint) continue;
+      if (!routes.has(hint.path)) routes.set(hint.path,{key:row.key,number:hint.number,seen:hint.seen});
+      else if (routes.get(hint.path)?.seen != null) routes.set(hint.path,null);
+    }
+    return routes;
+  }
+  function identify(title, pack, number, url, rows = [], routes = null) {
     if (typeof title !== "string") return null;
     const safeRows = Array.isArray(rows) ? rows : [];
     const path = pathFor(url);
@@ -76,10 +108,26 @@
       key = legacy?.key || "ss:" + season[1];
     }
     if (path.startsWith("/bangumi/play/ep")) {
-      // Prefer a previously confirmed episode URL; never infer a season from the ep ID.
-      const exact = safeRows.filter(row => Array.isArray(row?.episodes) && row.episodes.some(ep => ep?.path === path && ep?.number === number));
-      if (exact.length > 1) return null;
-      if (exact.length) key = exact[0].key;
+      // A route change can precede a title change. Do not reuse one independent
+      // episode address for two episode numbers, even under the same title.
+      const entry = (routes || episodeRoutes(safeRows)).get(path);
+      if (entry === null) return null;
+      const now = Date.now();
+      if (entry && (entry.seen == null || (entry.seen <= now && now-entry.seen <= 30*86400000))) {
+        if (entry.number !== number) return null;
+        if (entry.seen == null) {
+          if (pack && entry.key.startsWith("pack:") && entry.key !== key) return null;
+          key = entry.key;
+        }
+        else if (key !== entry.key) {
+          const row = safeRows.find(r=>r.key === entry.key);
+          const label = row?.title?.normalize("NFKC").toLowerCase().replace(/\s+/gu,"");
+          if (!row?.active || safeRows.some(r=>r.key === key) ||
+              (pack && row.key.startsWith("pack:")) || (row.total && pack && row.total !== pack.total_episodes) ||
+              (row.key !== titleKey && "title:"+label !== titleKey)) return null;
+          key = entry.key;
+        }
+      }
     }
     return {key, title:name, total:pack?.total_episodes || 0, number, path};
   }
@@ -835,7 +883,7 @@
     if (!(wall > 0 && wall <= 5000 && played > 0 && played <= wall + 250)) return 0;
     return Math.round(Math.min(wall, played));
   }
-  const api = {pending,backup,backupBundle,maxEpisode,elapsed,pathFor,identify,episode,bookmark,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
+  const api = {pending,backup,backupBundle,maxEpisode,elapsed,pathFor,identify,adjacent,episodeRoutes,episode,bookmark,stats,statusOf,priorChoices,playbackGap,returnToGap,dossierCursor,dossierProgress,clock,link,update,editPatch,
     annotations,parse,parseBundle,cleanNote,cleanNotes,cleanKeywords,cleanReference,referenceText,moveKeywords,validate,format,bundleFormat,calendarFormat,
     continuousPoint,visibleAt,cleanMoments,editMoment,momentFormat,momentLimit,maxBytes,maxBundleBytes,validStatuses};
   root.WatchShelf = api;

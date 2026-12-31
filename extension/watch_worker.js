@@ -194,11 +194,18 @@ async function saveWatchList(sender, action) {
     catch { return {ok:false,error:WatchRecovery.invalid}; }
     if (type === "pendingMatch" || type === "joinPending") {
       const state = {watchList,...await chrome.storage.local.get({watchSources:{},watchUpdates:{},watchStatuses:{}})};
-      const candidate = watchList.some(WatchShelf.pending) ?
-        WatchLink.match(await WatchLink.catalog(),action,state) : null;
+      const index = await WatchLink.catalog();
+      const candidate = WatchLink.continuation(index,action,state) ||
+        (watchList.some(WatchShelf.pending) ? WatchLink.match(index,action,state) : null);
       if (type === "pendingMatch") return {ok:true,candidate};
       if (!candidate || !ShelfTransfer.equal(candidate,action.before))
-        throw Error("待看记录已变化，请重新确认关联。");
+        throw Error(action.before?.kind === "continue" ? "进度已变化，请重新确认关联。" : "待看记录已变化，请重新确认关联。");
+      if (candidate.kind === "continue") {
+        const previous = watchList.find(r=>r.key === candidate.from);
+        const patch = {watchList:WatchLink.connect(watchList,action,candidate)};
+        await savePlayback(patch,sender,{...action,key:candidate.from},previous,true,p=>chrome.storage.local.set(p));
+        return {ok:true,continued:true};
+      }
       const extra = await chrome.storage.local.get({watchPlans:{},watchNotes:{},watchActivity:{}});
       const patch = WatchLink.promote({...state,...extra},action,candidate);
       await savePlayback(patch,sender,action,null,true,p=>writeWithKeywords(p,candidate.from,key));

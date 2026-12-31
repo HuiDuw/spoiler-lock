@@ -43,6 +43,51 @@
       return null;
     return {from,id,label:row.title,edition:source?.title || row.title,total:count};
   }
+  // An SS page, a newly installed pack and a plain EP link can identify the
+  // same edition differently. An exact name is a reason to ask, never to save.
+  function continuation(index,action,state) {
+    const {watchList,watchUpdates,watchStatuses,watchSources} = state;
+    const {key,number,total,path,title,detected} = action;
+    if (!/^\/bangumi\/play\/ep[1-9]\d{0,15}$/.test(path) ||
+        !/^(?:title:.+|pack:[a-zA-Z0-9_-]{1,64})$/.test(key) ||
+        !Number.isInteger(number) || number < 1 || number > WatchShelf.maxEpisode ||
+        !Number.isInteger(total) || total < 0 || total > WatchShelf.maxEpisode ||
+        !name(detected) || !name(title) || watchStatuses?.[key] ||
+        watchList.some(r=>r.key === key || r.episodes.some(ep=>ep.path === path))) return null;
+    const id = index.get(name(detected));
+    const same = s=>name(s) === name(detected) || Boolean(id && index.get(name(s)) === id);
+    if (!same(title)) return null;
+    const candidates = watchList.filter(row=>{
+      const source = watchSources?.[row.key];
+      if (source && id && source.id !== id) return false;
+      const original = row.key.startsWith("title:") ? row.key.slice(6) : row.title;
+      return same(original) || Boolean(id && source?.id === id);
+    });
+    if (candidates.length !== 1) return null;
+    const [row] = candidates, from = row.key;
+    if (!row.active || WatchShelf.pending(row) || watchStatuses?.[from] ||
+        (from.startsWith("pack:") && key.startsWith("pack:")) ||
+        !row.episodes.every(ep=>ep.path.startsWith("/bangumi/play/")) ||
+        row.priorDone?.includes(number) || watchUpdates?.[from]?.skipped?.includes(number)) return null;
+    const totals = new Set([total,row.total,watchSources?.[from]?.eps].filter(Boolean));
+    const count = totals.values().next().value || 0;
+    if (totals.size > 1 || (count && (count < number || count < WatchShelf.stats(row).highest))) return null;
+    const existing = WatchShelf.episode(row,number);
+    // Only upgrade an imprecise season URL. Never displace a different EP.
+    if (existing && !existing.path.startsWith("/bangumi/play/ss")) return null;
+    return {kind:"continue",from,label:row.title,latest:row.latest,saved:existing?.at ?? null,
+      total:count,bookmark:WatchShelf.bookmark(row,number)};
+  }
+  function connect(rows,action,candidate) {
+    const row = rows.find(r=>r.key === candidate.from);
+    if (!row?.active || candidate.bookmark !== WatchShelf.bookmark(row,action.number))
+      throw Error("进度已变化，请重新确认。");
+    if (candidate.saved !== null) {
+      const episodes = row.episodes.map(ep=>ep.number === action.number ? {...ep,path:action.path} : ep);
+      return WatchShelf.validate(rows.map(r=>r === row ? {...r,episodes} : r));
+    }
+    return WatchShelf.update(rows,{type:"track",key:row.key,number:action.number,path:action.path,at:action.at});
+  }
   // Replace the pending slot in the same write as the first real playback record. This
   // works even on a full 100-title shelf. Never invent an earlier episode or completion.
   function promote(state,action,candidate) {
@@ -78,7 +123,7 @@
       .catch(err=>{cached=null;throw err;});
     return cached;
   }
-  const api = {editions,match,promote,catalog};
+  const api = {editions,match,promote,continuation,connect,catalog};
   root.WatchLink = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

@@ -213,18 +213,7 @@
     }
     return {available,fits,unknown,entries:limit ? entries : board.resume};
   }
-  // Adjacent episode links are shortcuts, never release confirmations or viewing evidence.
-  function adjacent(row,state,now,observed) {
-    const ep = WatchShelf.episode(row);
-    const hint = observed || state?.nextLink;
-    if (!row?.active || !ep || !hint || !biliEpisode(ep.path) || !biliEpisode(hint.path) ||
-        ep.path === hint.path || hint.number !== ep.number+1 || hint.number > (row.total || WatchShelf.maxEpisode) ||
-        asArray(state?.skipped).some(n=>n===ep.number || n===hint.number) ||
-        row.episodes.some(r=>r.number > ep.number || r.path === hint.path)) return null;
-    if (!observed && (hint.from !== ep.path || !Number.isSafeInteger(hint.seen) ||
-        hint.seen > now || now-hint.seen > 30*86400000)) return null;
-    return {from:ep.path,number:hint.number,path:hint.path,seen:observed ? now : hint.seen};
-  }
+  const adjacent = (...args) => WatchShelf.adjacent(...args);
   function nextEpisode(row,state,now) {
     if (!state?.nextLink) return null;
     const latest = WatchShelf.episode(row);
