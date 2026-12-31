@@ -95,6 +95,8 @@ function renderPreferences(status, keys = []) {
   el("shieldRecommendations").disabled = prefs.busy || !prefs.value("enabled");
   el("shieldEpisodeTitles").disabled = prefs.busy || !prefs.value("enabled");
   syncVisibility(prefs.value("runMode"));
+  el("disconnectLocal").disabled = prefs.busy;
+  if (status === "load" || status === "saved" || keys.includes("runMode")) showDisconnect();
   if (status === "edit") el("connectStatus").textContent = "";
   el("saveStatus").style.color = "";
   renderActions();
@@ -253,29 +255,33 @@ el("copyCommand").onclick = async () => {
     el("connectStatus").textContent = "启动命令已选中，请按 Ctrl / ⌘ + C 复制。";
   }
 };
-async function grantedLocal() {
-  const {origins=[]} = await chrome.permissions.getAll();
-  return origins.filter(origin=>SpoilerLoopback.origins.includes(origin));
-}
 let grantVersion = 0;
 async function showDisconnect() {
   const version = ++grantVersion;
-  const granted = await grantedLocal().catch(()=>[]);
-  if (version === grantVersion) el("disconnectLocal").hidden = !granted.length;
+  const granted = await SpoilerLoopback.grants().catch(()=>[]);
+  if (version === grantVersion) el("disconnectLocal").hidden = !granted.length && prefs.saved.runMode !== "local_backend";
 }
 el("disconnectLocal").onclick = async () => {
   if (prefs.busy || !confirm("撤销本扩展的全部本机服务访问权限并切回离线模式？不会停止 Python 服务或删除片单。")) return;
+  prefs.busy = true;
+  renderPreferences("saving");
+  let message = "撤销未完成，请在浏览器扩展管理中核对本机权限。";
   try {
-    const origins = await grantedLocal();
-    if (origins.length && !await chrome.permissions.remove({origins})) throw Error();
-    if (prefs.pending.has("runMode")) prefs.edit("runMode","standalone");
-    el("saveStatus").textContent = "本机访问权限已撤销。";
-  } catch { el("saveStatus").textContent = "撤销未完成，请在浏览器扩展管理中核对本机权限。"; }
-  showDisconnect();
+    const result = await chrome.runtime.sendMessage({type:"DISCONNECT_LOCAL"});
+    const {runMode} = await chrome.storage.local.get({runMode:"standalone"});
+    prefs.pending.delete("runMode");
+    prefs.accept("runMode",runMode);
+    if (result?.ok && runMode === "standalone") message = "已切回离线模式并撤销本机访问权限。";
+    else if (result?.revoked) message = "本机访问权限已撤销，请核对运行方式。";
+  } catch { /* Keep the error visible and the user's other edits intact. */ }
+  finally {
+    prefs.busy = false;
+    renderPreferences("sync",["runMode"]);
+    el("saveStatus").textContent = message+(prefs.pending.size ? " 其他更改未保存。" : "");
+  }
 };
 chrome.permissions.onAdded.addListener(showDisconnect);
 chrome.permissions.onRemoved.addListener(showDisconnect);
-showDisconnect();
 
 el("btnSave").onclick = async () => {
   if (prefs.busy || prefs.conflicts.length) return;

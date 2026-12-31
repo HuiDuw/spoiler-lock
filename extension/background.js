@@ -261,6 +261,22 @@ function sanitizeRecapPayload(payload) {
   return { packId, from_ep: fromEp, to_ep: toEp, position_ms: positionMs };
 }
 
+// A user-initiated disconnect must finish if the popup closes and must also
+// work after an upgrade with no host grants left to trigger onRemoved.
+async function disconnectLocal() {
+  return navigator.locks.request("spoilerlock-preferences",async()=>{
+    SpoilerLoopback.forget();
+    // Attempt both operations even if one is unavailable. Verify the resulting
+    // state instead of depending on a permissions event being delivered first.
+    await chrome.storage.local.set({runMode:"standalone"}).catch(()=>{});
+    const origins = await SpoilerLoopback.grants();
+    if (origins.length) await chrome.permissions.remove({origins}).catch(()=>{});
+    const saved = await getConfig();
+    const revoked = !(await SpoilerLoopback.grants()).length;
+    return {ok:revoked && saved.runMode === "standalone",revoked};
+  });
+}
+
 // Revoking the saved loopback origin stops new requests. Only change the engine
 // if the active service was affected. Never reset unrelated preferences.
 chrome.permissions?.onRemoved?.addListener(change => {
@@ -348,6 +364,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === "SAVE_PREFERENCES") {
       sendResponse(await savePreferences(sender, message.edits));
+      return;
+    }
+    if (message.type === "DISCONNECT_LOCAL") {
+      if (sender.url?.split("#")[0] !== chrome.runtime.getURL("popup.html")) return sendResponse({ok:false});
+      sendResponse(await disconnectLocal());
       return;
     }
     if (message.type === "TRIAL") {

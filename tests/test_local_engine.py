@@ -207,6 +207,34 @@ def test_default_permission_refusal_and_saved_legacy_connection_send_nothing(cen
     assert popup.evaluate("window.grants") == [{"origins": ["http://localhost/*"]}]
 
 
+def test_disconnect_without_a_permission_event_keeps_unrelated_drafts(center):
+    expect, worker, open_page = center
+    worker.evaluate("chrome.storage.local.set({runMode:'local_backend',compact:false})")
+    page = open_page()
+    assert not page.evaluate("chrome.runtime.sendMessage({type:'DISCONNECT_LOCAL'})")["ok"]
+    assert worker.evaluate("chrome.storage.local.get('runMode')")["runMode"] == "local_backend"
+    popup = open_page("popup.html")
+    popup.click("#advanced summary")
+    expect(popup.locator("#selRunMode")).to_have_value("local_backend")
+    popup.check("#compact")
+    popup.once("dialog", lambda d: d.dismiss())
+    popup.click("#disconnectLocal")
+    expect(popup.locator("#selRunMode")).to_have_value("local_backend")
+    popup.once("dialog", lambda d: d.accept())
+    popup.click("#disconnectLocal")
+    expect(popup.locator("#saveStatus")).to_contain_text("其他更改未保存")
+    expect(popup.locator("#selRunMode")).to_have_value("standalone")
+    expect(popup.locator("#disconnectLocal")).to_be_hidden()
+    expect(popup.locator("#compact")).to_be_checked()
+    assert worker.evaluate("chrome.storage.local.get(['runMode','compact'])") == {
+        "runMode": "standalone", "compact": False,
+    }
+    popup.reload()
+    expect(popup.locator("#selRunMode")).to_have_value("standalone")
+    expect(popup.locator("#btnSave")).to_be_enabled()
+    expect(popup.locator("#compact")).not_to_be_checked()
+
+
 def test_player_never_shows_server_error_unverified_facts_or_future_text(center, loopback_extension):
     from test_player_link import open_player
 
@@ -343,7 +371,9 @@ def test_upgrade_then_disconnect_drops_only_loopback_grants(tmp_path):
                 popup.once("dialog", lambda d: d.accept())
                 popup.click("#disconnectLocal")
                 pw.expect(popup.locator("#selRunMode")).to_have_value("standalone")
+                pw.expect(popup.locator("#saveStatus")).to_contain_text("已切回离线模式")
                 pw.expect(popup.locator("#disconnectLocal")).to_be_hidden()
+                assert worker.evaluate("chrome.storage.local.get('runMode')")["runMode"] == "standalone"
             assert set(worker.evaluate("chrome.permissions.getAll()")["origins"]) == {
                 "https://www.bilibili.com/bangumi/play/*", "https://www.bilibili.com/video/*",
             }

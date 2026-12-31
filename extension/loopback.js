@@ -36,6 +36,10 @@
     try { return await chrome.permissions.contains(permission(raw)); }
     catch { return false; }
   }
+  async function grants() {
+    const current = await chrome.permissions.getAll();
+    return current.origins.filter(origin=>origins.includes(origin));
+  }
   let verified, generation = 0;
   function forget() {
     verified = null;
@@ -117,7 +121,7 @@
       return {ok:false,reason:"unreachable",error:"无法连接本机服务，请先启动服务并核对地址。"};
     }
   }
-  const api = {endpoint,permission,origins,command,allowed,post,read,check,forget};
+  const api = {endpoint,permission,origins,command,allowed,grants,post,read,check,forget};
   root.SpoilerLoopback = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
