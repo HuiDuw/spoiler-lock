@@ -158,6 +158,7 @@ def test_watch_list_player_cycle(tmp_path):
         pw.expect(center.locator("#empty")).to_be_visible()
         pw.expect(popup.locator("#lastShow")).to_be_hidden()
         center.set_input_files("#file", downloaded.value.path())
+        center.click("#restoreConfirm")
         pw.expect(center.locator("#notice")).to_contain_text("已导入 1 部")
         assert not records()[0]["active"]
         center.click("#manage")
@@ -374,6 +375,8 @@ def test_full_v3_backup_roundtrip_and_no_overwrite(tmp_path):
         pw.expect(page.locator("#headline")).to_have_text("现有番剧")
 
         page.set_input_files("#file", downloaded.value.path())
+        pw.expect(page.locator("#restoreItems [data-mode=skip]")).to_have_count(1)
+        page.click("#restoreConfirm")
         pw.expect(page.locator("#notice")).to_contain_text("已导入 1 部作品，跳过 1 部")
 
         after = worker.evaluate("chrome.storage.local.get(null)")

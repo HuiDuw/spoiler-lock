@@ -1,4 +1,4 @@
-importScripts("loopback.js", "shelf.js", "planner.js", "catalog.js", "seasons.js", "updates.js", "transfers.js", "transfer_worker.js", "watch_link.js", "recovery.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "dossier_core.js", "assistant.js", "support_worker.js");
+importScripts("loopback.js", "shelf.js", "planner.js", "catalog.js", "seasons.js", "updates.js", "transfers.js", "transfer_worker.js", "watch_link.js", "recovery.js", "restore.js", "watch_worker.js", "updates_worker.js", "preferences.js", "trial.js", "semantic_data.js", "semantic.js", "context.js", "textcnn_runtime.js", "hub_core.js", "dossier_core.js", "assistant.js", "support_worker.js");
 
 // Finish submitted saves in the worker even if the extension popup closes.
 // An edit is conditional on the value the user originally saw.

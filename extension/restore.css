@@ -1,0 +1,51 @@
+#importEmpty {background:#123c36e8;color:white;border-color:#6c9286}
+#importEmpty:hover {background:#20534a;border-color:#bcddcf}
+#restoreDialog {
+  width:min(680px,94vw);padding:0;overflow:hidden;overflow-wrap:anywhere;
+  max-height:min(880px,94dvh);background:#fff;
+}
+#restoreDialog[open] {display:flex;flex-direction:column}
+#restoreDialog .row {flex-wrap:wrap;gap:8px}
+#restoreDialog p,#restoreTotals,#restoreSummary {font-size:14px;line-height:1.6}
+.restoreHead {padding:18px 24px;background:#143e38;color:#fff}
+#restoreIntro {color:#d6eae2;margin-top:4px}
+#restoreTotals {display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:10px;color:#ffceb4;font-weight:650}
+#restoreTotals span {white-space:nowrap}
+#restoreCancel {background:transparent;color:white;border-color:#ffffff77;padding:6px 12px}
+#restoreCancel:focus-visible {outline-color:#ffbe9e}
+.restoreBody {overflow:auto;scrollbar-gutter:stable;padding:14px 12px 14px 24px;overscroll-behavior:contain}
+#restoreQuery {min-width:120px;flex:1;border:1px solid var(--line);padding:8px 10px;border-radius:9px}
+#restoreFind {margin:3px 0;color:var(--muted)}
+#restoreItems {margin:12px 0}
+#restoreItems label {
+  display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;
+  gap:12px;margin:8px 0;padding:12px;border-radius:12px;border:1px solid var(--line);cursor:pointer
+}
+#restoreItems label[hidden] {display:none}
+#restoreItems label:has(input:checked) {background:#f0faf4;border-color:#9aceb5}
+#restoreDialog input[type=checkbox] {width:18px;height:18px;flex:none;margin:0}
+#restoreItems small {font-size:13px}
+#restoreItems b {font-size:13px;color:var(--teal);background:var(--mint);border-radius:7px;padding:3px 8px}
+#restoreItems [data-mode=skip] {cursor:default;background:#f7f8f7}
+#restoreItems [data-mode=skip] b {background:#e9eeeb;color:#536b64}
+#restoreItems :is([data-mode=fill],[data-mode=review]) b {background:#ffeadb;color:#7d431c}
+#restoreItems [data-mode=review] .restoreReason,#restoreCaution {color:#8d4215}
+#restoreDialog #restoreHelp {color:var(--muted);font-size:13px}
+.restoreFoot {padding:14px 24px;border-top:1px solid var(--line);background:var(--paper)}
+#restoreProblem:not(:empty) {margin-bottom:8px;color:#9c2639}
+#restoreCaution {margin-bottom:9px}
+#restoreSummary {flex:1 1 130px}
+@media(max-width:540px) {
+  .restoreHead,.restoreFoot {padding:12px 15px}
+  .restoreBody {padding:10px 10px 12px 15px}
+  #restoreItems label {column-gap:8px;padding:10px}
+  #restoreItems label span {grid-column:2/-1}
+  #restoreItems b {grid-column:2/-1;justify-self:start}
+  #restoreQuery {flex-basis:100%}
+  #restoreDialog button {padding:7px 10px}
+  #restoreDialog p,#restoreTotals,#restoreSummary {font-size:13px}
+}
+@media(max-height:560px) {
+  #restoreDialog[open] {display:block;overflow-y:auto}
+  .restoreFoot {position:sticky;bottom:0}
+}

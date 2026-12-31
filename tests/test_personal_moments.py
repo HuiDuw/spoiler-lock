@@ -166,6 +166,9 @@ def test_concurrent_moment_edits_full_export_remove_and_restore(center):
     expect(other.locator("#momentFeed")).to_be_empty()
     assert not worker.evaluate("chrome.storage.local.get('watchMoments')")["watchMoments"]
     page.set_input_files("#file", raw.value.path())
+    expect(page.locator("#restoreItems")).to_contain_text("1 条便签")
+    assert "修订后的线索" not in page.locator("#restoreDialog").text_content()
+    page.click("#restoreConfirm")
     expect(other.locator("#momentFeed p")).to_have_text("修订后的线索")
     assert not worker.evaluate("chrome.storage.local.get('watchList')")["watchList"][0]["active"]
     other.once("dialog", lambda d: d.accept())

@@ -362,6 +362,7 @@ def test_set_move_skip_restore_across_calendar_queue_popup_assistant_and_backup(
     expect(page.locator("#export")).to_be_disabled()
     page.once("dialog", lambda dialog: dialog.accept())
     page.set_input_files("#file", backup)
+    page.click("#restoreConfirm")
     expect(page.locator("#notice")).to_contain_text("已导入 1 部作品")
     page.click('a[href="#calendar"]')
     expect(page.locator("#nextSlot")).to_contain_text("改期 · 2027-01-13 周三 22:30")

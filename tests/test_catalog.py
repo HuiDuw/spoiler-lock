@@ -171,6 +171,7 @@ def test_shelf_lookup_and_binding(tmp_path):
         pw.expect(page.locator("#notice")).to_contain_text("已解除关联")
         assert worker.evaluate("chrome.storage.local.get('watchSources')")["watchSources"] == {}
         page.set_input_files("#file", downloaded.value.path())
+        page.click("#restoreConfirm")
         pw.expect(page.locator("#notice")).to_contain_text("已导入 1 部作品")
         page.click('[data-filter="pending"]')
         pw.expect(page.locator("article")).to_have_count(1)

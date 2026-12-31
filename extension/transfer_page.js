@@ -104,7 +104,7 @@
     busy(true);
     try {
       if (mode === "importFile" && !file) throw Error("请选择片单同步导出的精简文件");
-      if (file && file.size > T.maxFile) throw Error("请选择片单同步导出的精简文件（上限 8 KiB）");
+      if (file && file.size > T.maxFile) throw Error("请选择片单同步导出的精简文件（上限 8 KiB）。如要恢复播放位置，请点下方「预览完整备份」。");
       const load = mode === "importFile" ? file.text().then(text => ({snapshot:T.parseFile(text)})) :
         mode === "exportFile" ? {snapshot:null} : command("read");
       const [{snapshot},state] = await Promise.all([load,storage(),catalogReady]);
@@ -120,7 +120,8 @@
         render(state,mode,snapshot);
       }
     } catch (err) {
-      if (ticket === epoch && !$("syncView").hidden) message(err.message,true);
+      if (ticket === epoch && !$("syncView").hidden)
+        message(err.message+(file && file.size <= T.maxFile ? " 如要恢复播放位置，请点下方「预览完整备份」。" : ""),true);
     } finally { busy(false); if (preview) recount(); }
   }
   async function collection(offset) {

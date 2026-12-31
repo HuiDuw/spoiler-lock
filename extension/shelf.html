@@ -6,6 +6,7 @@
 <title>我的追番 · SpoilerLock</title>
 <link rel="stylesheet" href="viewer.css">
 <link rel="stylesheet" href="shelf.css">
+<link rel="stylesheet" href="restore.css">
 <link rel="stylesheet" href="calendar.css">
 <link rel="stylesheet" href="seasons.css">
 <link rel="stylesheet" href="transfer.css">
@@ -23,6 +24,7 @@
 <script defer src="assistant.js"></script>
 <script defer src="watch_card.js"></script>
 <script defer src="shelf_page.js"></script>
+<script defer src="restore_page.js"></script>
 <script defer src="recovery.js"></script>
 <script defer src="recovery_page.js"></script>
 <script defer src="updates_page.js"></script>
@@ -69,7 +71,7 @@
   <nav class="views" aria-label="追番中心">
     <a href="#library">我的追番</a><a href="#queue">今日追番</a><a href="#assistant">追番助手</a><a href="#season">新番发现</a><a href="#updates">更新<span id="updateDot" hidden></span></a><a href="#calendar">追番日历</a><a href="#stats">观看统计</a><a href="#sync">片单同步</a>
   </nav>
-  <div role="status" aria-live="polite" id="notice"></div>
+  <div role="status" aria-live="polite" id="notice" tabindex="-1"></div>
   <div id="libraryView">
   <div class="row page-title"><h1>我的追番</h1><div class="tools row">
     <button class="cta" id="discover">＋ 搜番追番</button>
@@ -84,6 +86,7 @@
       <div class="row hero-links">
         <a id="continue" href="#season" rel="noreferrer">逛逛新番 →</a>
         <a id="findAnime" href="https://www.bilibili.com/anime/" target="_blank" rel="noreferrer">去 B 站找番 ↗</a>
+        <button id="importEmpty" aria-haspopup="dialog" hidden>从备份恢复</button>
         <button id="recapShortcut" hidden>前情回顾</button>
         <button id="priorShortcut" hidden>补记前集</button>
         <button id="manage" hidden>管理进度</button>
@@ -130,7 +133,7 @@
     <div><strong>片单工具</strong><small>保存在本机，可手动<a href="#sync">同步片单</a></small></div>
     <div class="tools row">
       <button id="manageKeywords">屏蔽词管理</button>
-      <button id="import">导入记录</button><input type="file" id="file" accept=".json" aria-label="选择追番备份 JSON 文件" hidden>
+      <button id="import" aria-haspopup="dialog">导入记录</button><input type="file" id="file" accept=".json" aria-label="选择追番备份 JSON 文件" hidden>
       <button id="exportMarkdown" disabled>导出手账 MD</button>
       <button id="export" disabled>导出备份</button>
     </div>
@@ -267,7 +270,10 @@
         <button id="collectionPrev">上一页</button><span id="collectionPage"></span><button id="collectionNext">下一页</button>
       </div>
     </section>
-    <p class="fine">快照按已关联的 Bangumi 编号匹配。完整迁移播放地址、笔记、统计和分集进度，请在<a href="#library">我的追番</a>中导出并妥善保管本机备份。</p>
+    <section class="libraryTools">
+      <div><strong>换设备，带上播放位置和笔记</strong><small>在旧设备的<a href="#library">我的追番</a>中导出私人备份。在这里逐部核对，再决定导入哪些记录。</small></div>
+      <button id="importPrivate" aria-haspopup="dialog">预览完整备份</button>
+    </section>
   </div>
   <div id="seasonView" hidden>
     <div class="row seasonTop">
@@ -424,6 +430,31 @@
     </section>
   </div>
 </main>
+<dialog id="restoreDialog" aria-labelledby="restoreTitle" aria-describedby="restoreIntro">
+  <div class="restoreHead">
+    <div class="row"><h2 id="restoreTitle">核对追番备份</h2><button type="button" id="restoreCancel" autofocus>取消</button></div>
+    <p id="restoreIntro">只在本机读取。新作品默认暂停记录、提醒和自动刷新。</p>
+    <div id="restoreTotals"></div>
+  </div>
+  <div class="restoreBody">
+    <div class="row restoreTools">
+      <input type="search" id="restoreQuery" placeholder="查找备份中的作品" aria-label="查找备份中的作品" maxlength="120">
+      <button type="button" id="restoreNew">选中可新增项</button>
+      <button type="button" id="restoreNone">清空选择</button>
+    </div>
+    <p id="restoreFind" role="status"></p>
+    <div id="restoreItems"></div>
+    <label id="restoreGlobalRow" class="check"><input type="checkbox" id="restoreGlobal"><span></span></label>
+    <p id="restoreHelp">新作品会带回排期、资料、正片核对、评分笔记、便签、作品屏蔽词和有效时长。已有作品需单独勾选，只补缺失的分集和对应便签，保留本机播放位置和设置。</p>
+  </div>
+  <div class="restoreFoot">
+    <p id="restoreCaution" hidden>导入看完状态或手动补记可能解锁后续剧情。请确认是同一版本、同一集序。</p>
+    <p id="restoreProblem" role="alert"></p>
+    <div class="row"><strong id="restoreSummary" role="status"></strong>
+      <button id="restoreRecheck" type="button" hidden>重新核对</button>
+      <button type="button" class="cta" id="restoreConfirm" disabled>确认导入</button></div>
+  </div>
+</dialog>
 <dialog id="checkDialog" aria-labelledby="checkTitle">
   <form id="checkForm">
     <div class="row"><h2 id="checkTitle">核对正片</h2><button type="button" id="cancelCheck" aria-label="关闭">×</button></div>

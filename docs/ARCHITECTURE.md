@@ -124,6 +124,7 @@ sequenceDiagram
 | 新番发现 | `seasons.js` 按开播日分季，根据显式偏好、相似番名、评分、题材和排期排序 | 按条目 ID 去重。周播时刻按设备时区显示。`anime_genres.json` 与 `anime_index.json` 的番表来源摘要不一致时跳过题材。标记不会改变片单、排期或进度 |
 | 追番助手 | `assistant.js` 从今日队列选出建议，使用 `WatchShelf.dossierCursor` 和 `dossier_core.js` 计算回顾范围 | AI 请求逐次确认，校验来源事实、审计结果和时间点。播放进度改变时丢弃旧回答，离线查找复用 `answerStandalone` |
 | 片单同步 | `transfers.js` 生成与复核差异，`transfer_worker.js` 在片单锁内核对预览 | `watchShelfTransfer` 单项快照，版本 1。最多 100 个 `[编号, 状态, 集号, 总数]` 数组。已有记录只写参考 |
+| 完整备份 | `restore_page.js` 在内存中保留文件。后台两次解析并以 `WatchRestore.inspect` 生成逐部摘要 | 仅接受追番中心的请求。在片单锁内复核选择、身份、冲突及容量，必要时再取屏蔽词锁，合成一次存储写入。已有作品只补有独立地址的缺集及其便签，保留本机 `latest` 和所有旧集。新增作品关闭自动记录、提醒和自动刷新 |
 | 知识包中心、片单进入剧情档案 | `WatchShelf.dossierProgress` 根据包 ID 或唯一的精确匹配选取单条记录 | 从第 1 集连续核对，遇缺集或跳过即停。未看完和回看按 `at` 限制，不采用 `peak` 或最高集号。无法确认时从第 1 集 0 秒开始 |
 | 播放页进入剧情档案 | `WatchShelf.playbackGap` 计算已追作品首个不连续集，`OPEN_DOSSIER` 传入当前集和毫秒位置或已确认的集末 | 存在缺集、未完或跳过时，按前一集末限制新弹幕、问答和选集。0 集也能遮罩。只在本页确认可以放宽边界，切集重置。编辑连续进度时丢弃旧回答和在途结果 |
 

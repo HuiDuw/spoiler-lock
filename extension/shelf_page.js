@@ -123,6 +123,7 @@ function renderLibrary(board,now) {
   const first = pick?.row || next?.row || catchup[0]?.item.row || fallback?.row || rows.find(r => !WatchShelf.pending(r) && !statuses[r.key]);
   const manageRow = first || (rows.length === 1 ? rows[0] : null);
   $("empty").hidden = !!rows.length;
+  $("importEmpty").hidden = !!rows.length;
   $("manage").hidden = !manageRow;
   $("manage").textContent = first ? "管理进度" : "管理作品";
   $("manage").onclick = () => openEditor(manageRow,pick?.episode.number);
@@ -483,32 +484,6 @@ $("export").onclick = async () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href),10000);
 };
-$("import").onclick = () => $("file").click();
-$("file").onchange = async () => {
-  const file = $("file").files[0];
-  if (!file) return;
-  try {
-    if (file.size > WatchShelf.maxBundleBytes + 1024) throw Error("文件过大");
-    const text = await file.text();
-    const bundle = WatchShelf.parseBundle(text);
-    const hasExtras = Object.keys(bundle.plans).length || Object.keys(bundle.sources).length ||
-      Object.keys(bundle.updates).length || Object.keys(bundle.activity).length ||
-      Object.keys(bundle.statuses || {}).length || Object.keys(bundle.notes || {}).length ||
-      (bundle.keywords?.global?.length || Object.keys(bundle.keywords?.works || {}).length);
-    const extraHint = hasExtras
-      ? "新作品会恢复排期、关联资料、正片核对、观看时长、状态、笔记和导入参考。全局屏蔽词会合并去重。桌面提醒、自动刷新与自动记录默认关闭。"
-      : "新导入的作品默认暂停记录。";
-    const manual = bundle.rows.reduce((sum,row)=>sum+(row.priorDone?.length || 0),0);
-    const n = Object.values(bundle.moments || {}).reduce((sum,list)=>sum+list.length,0);
-    const priorHint = (manual ? "含 "+manual+" 集手动补记，会参与剧情解锁。" : "")+
-      (n ? "含 "+n+" 条个人前情便签，可能涉及剧情。" : "");
-    if (!confirm(`读取到 ${bundle.rows.length} 部作品。将跳过已有作品，${extraHint}${priorHint}继续？`)) return;
-    const {added} = await commit({type:"restore",text});
-    notify(`已导入 ${added} 部作品，跳过 ${bundle.rows.length-added} 部。可在管理进度中开启自动记录。`);
-  } catch (err) { notify("导入失败，请检查备份文件。" + (err instanceof SyntaxError ? "" : err.message)); }
-  finally { $("file").value = ""; }
-};
-
 const MAX_KEYWORDS = 80;
 const MAX_KEYWORD_LEN = 40;
 function normalizeKeyword(raw) {

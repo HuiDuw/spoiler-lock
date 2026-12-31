@@ -545,6 +545,7 @@ def test_watch_worker_clamping_muted_and_storage_recovery() -> None:
       transferShelf: async () => ({ ok: true }),
       crypto: { randomUUID: () => 'tok-2' },
     });
+    vm.runInContext(fs.readFileSync('extension/restore.js', 'utf8'), scope);
     vm.runInContext(fs.readFileSync('extension/watch_worker.js', 'utf8'), scope);
 
     (async () => {
@@ -587,13 +588,16 @@ def test_watch_worker_clamping_muted_and_storage_recovery() -> None:
 
       // 5. restore 时 customKeywords 损坏为非数组/非对象仍可安全恢复
       data.customKeywords = { global: 'bad', works: 'bad' };
+      data.watchMoments = null;
       const bundle = JSON.stringify({
         format: 'spoilerlock-watchlist-v3',
         rows: [{ key: 'ss:20', title: '新番', total: 12, policy: '', active: false, latest: 1,
           episodes: [{ number: 1, path: '/bangumi/play/ep20', at: 5, peak: 5, done: false }] }],
         keywords: { global: ['新词'], works: { 'ss:20': ['角色甲'] } },
       });
-      const r = await scope.saveWatchList({ url: shelfUrl }, { type: 'restore', text: bundle });
+      const {review} = await scope.saveWatchList({url:shelfUrl}, {type:'previewRestore',text:bundle});
+      const r = await scope.saveWatchList({ url: shelfUrl }, { type: 'restore', text: bundle,
+        selection: {items:review.items,global:true} });
       assert.equal(r.ok, true);
       assert.equal(r.added, 1);
       assert.deepEqual(data.customKeywords.global, ['新词']);

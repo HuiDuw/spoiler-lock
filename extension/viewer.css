@@ -117,6 +117,7 @@ section,details,.intro {border:1px solid var(--line);background:white;border-rad
 .guide h1 span {color:var(--orange)}
 .guide h2 {font-size:24px;letter-spacing:-.5px;margin:8px 0 20px}
 .guide p {color:var(--muted)}
+.guide .guideBackup {margin-top:16px;font-size:14px;line-height:1.75}
 .demo {border:none;background:#143e38;color:white;box-shadow:0 15px 32px #13332d18;padding:25px}
 .demo small,#engine {color:#b9d8cb;font-size:12px}
 #samples {display:grid;gap:7px;min-height:143px;margin:20px 0}

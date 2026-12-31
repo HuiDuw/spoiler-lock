@@ -308,11 +308,12 @@ async function saveWatchList(sender, action) {
       await syncAfterWrite(true);
       return {ok:true};
     }
-    if (["join","track","restore"].includes(type)) {
-      if (type === "restore") {
-        const rawRestore = await chrome.storage.local.get({
+    if (["join","track","restore","previewRestore"].includes(type)) {
+      if (type === "restore" || type === "previewRestore") {
+        const restoreFields = {
           watchPlans:{},watchSources:{},watchUpdates:{},watchActivity:{},watchStatuses:{},watchNotes:{},watchMoments:{}
-        });
+        };
+        const rawRestore = await chrome.storage.local.get(restoreFields);
         const watchPlans = asObj(rawRestore?.watchPlans);
         const watchSources = asObj(rawRestore?.watchSources);
         const watchUpdates = asObj(rawRestore?.watchUpdates);
@@ -321,11 +322,19 @@ async function saveWatchList(sender, action) {
         const watchNotes = asObj(rawRestore?.watchNotes);
         const now = Date.now();
         const bundle = WatchShelf.parseBundle(action.text,now);
-        const existing = new Set(watchList.map(r => r?.key));
-        const addedRows = bundle.rows.filter(r => !existing.has(r.key));
-        const nextList = WatchShelf.validate([...watchList,...addedRows]);
+        // Older profiles can contain an explicit null in place of an absent
+        // per-work map. Preserve that compatibility without discarding data.
+        if (Object.keys(restoreFields).some(k=>rawRestore[k] != null && !isPlainObj(rawRestore[k])))
+          throw Error("请先核对本机片单附加资料。");
+        const state = {watchList,watchPlans,watchSources,watchUpdates,watchActivity,watchStatuses,watchNotes,
+          watchMoments:asObj(rawRestore.watchMoments)};
+        const review = WatchRestore.inspect(state,bundle);
+        if (type === "previewRestore") return {ok:true,review};
+        const selected = WatchRestore.apply(state,bundle,review,action.selection);
+        const addedRows = selected.added;
         const addedKeys = new Set(addedRows.map(r => r.key));
-        const patch = {watchList:nextList};
+        const patch = {watchList:selected.watchList};
+        if (Object.keys(selected.moments).length) patch.watchMoments = {...state.watchMoments,...selected.moments};
         const nextPlans = {...watchPlans};
         const nextSources = {...watchSources};
         const nextUpdates = {...watchUpdates};
@@ -356,9 +365,9 @@ async function saveWatchList(sender, action) {
             addedNotes++;
           }
           if (hasOwn(bundle.moments || {},k)) {
-            if (!isPlainObj(rawRestore.watchMoments) || hasOwn(rawRestore.watchMoments,k))
+            if (hasOwn(state.watchMoments,k))
               throw Error("本机已有此作品的便签，请先核对。");
-            patch.watchMoments ||= {...rawRestore.watchMoments};
+            patch.watchMoments ||= {...state.watchMoments};
             patch.watchMoments[k] = bundle.moments[k];
           }
         }
@@ -379,8 +388,9 @@ async function saveWatchList(sender, action) {
         if (addedNotes) patch.watchNotes = nextNotes;
         if (addedActivityDays) patch.watchActivity = WatchPlanner.recent(nextActivity,new Date(now));
 
+        const globalWords = action.selection.global ? bundle.keywords?.global || [] : [];
         const hasKeywordBundle = !!(
-          bundle.keywords?.global?.length ||
+          globalWords.length ||
           (bundle.keywords?.works && [...addedKeys].some(k => hasOwn(bundle.keywords.works, k)))
         );
         if (hasKeywordBundle) {
@@ -398,7 +408,7 @@ async function saveWatchList(sender, action) {
               }
             }
             const seenGlobal = new Set(nextKeywords.global.map(w => w.toLowerCase()));
-            for (const w of bundle.keywords?.global || []) {
+            for (const w of globalWords) {
               const low = w.toLowerCase();
               if (!seenGlobal.has(low) && nextKeywords.global.length < 80) {
                 seenGlobal.add(low);
@@ -407,14 +417,15 @@ async function saveWatchList(sender, action) {
               }
             }
             if (addedKeywords) patch.customKeywords = nextKeywords;
-            if (addedRows.length || addedKeywords) await chrome.storage.local.set(patch);
+            if (addedRows.length || selected.filled || addedKeywords) await chrome.storage.local.set(patch);
           });
-        } else if (addedRows.length) await chrome.storage.local.set(patch);
+        } else if (addedRows.length || selected.filled) await chrome.storage.local.set(patch);
 
-        if (addedRows.length) await syncAfterWrite(true);
+        if (addedRows.length || selected.filled) await syncAfterWrite(true);
         return {
           ok:true,
           added:addedRows.length,
+          filled:selected.filled,episodes:selected.count,
           details:{plans:addedPlans,sources:addedSources,updates:addedUpdates,activityDays:addedActivityDays,statuses:addedStatuses,keywords:addedKeywords,notes:addedNotes}
         };
       }
