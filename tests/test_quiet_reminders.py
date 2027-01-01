@@ -134,7 +134,13 @@ def test_early_morning_delivery_combines_changes_and_omits_titles():
       a.equal(posts.length,2);
       a.ok(posts.some(p=>p.title.includes("2 部作品排期变动")));
       a.ok(posts.some(p=>p.title.includes("2 场预计更新") && p.message.includes("00:10")));
-      a.doesNotMatch(JSON.stringify(posts),/私密作品|7100/);
+      // A timestamp can contain a subject number (e.g. 1798787100000 in UTC).
+      // Allow only a time/date identifier and check the visible text separately.
+      a.deepEqual(posts.map(p=>p.id).sort(),[
+        "watch-changes-quiet-"+now,
+        "watch-update-"+(+new Date("2026-12-31T23:40"))+"/2027-01-01"
+      ]);
+      for (const {title,message} of posts) a.doesNotMatch(title+message,/私密作品|7100/);
       for (const p of posts) chrome.notifications.onClicked.fire(p.id);
       a.deepEqual(tabs.sort(),["shelf.html#calendar/2027-01-01","shelf.html#updates"]);
       for (const r of rows) a.equal(data.watchUpdates[r.key].quietChangeAt,undefined);
@@ -163,12 +169,14 @@ def test_early_morning_delivery_combines_changes_and_omits_titles():
       await new Promise(resolve=>setImmediate(resolve));
       await chain;
       a.equal(posts.length,3);
-      a.doesNotMatch(JSON.stringify(posts[2]),/私密作品|7100/);
+      a.equal(posts[2].id,"watch-changes-private-"+now);
+      a.doesNotMatch(posts[2].title+posts[2].message,/私密作品|7100/);
       a.match(posts[2].message,/延期/);
       a.deepEqual(errors,[]);
     })().catch(err=>{console.error(err);process.exitCode=1});
     """
-    subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, check=True)
+    for zone in ("UTC", "Asia/Shanghai", "America/Los_Angeles", "Europe/London"):
+        subprocess.run(["node", "-e", script], cwd=PROJECT_ROOT, env={**os.environ, "TZ": zone}, check=True)
 
 
 def test_local_notification_preferences_preview_cancel_conflicts_and_exports(center):
