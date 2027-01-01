@@ -22,15 +22,38 @@ async function syncAfterWrite(withSchedule = false) {
   }
 }
 
+// A deferred change contains a timestamp only. Recheck the current binding
+// and unread changes before notifying, so a correction or acknowledgement
+// during quiet hours automatically cancels a stale alert.
+function changeQueue(rows,updates,sources,now,prefs) {
+  const eligible = new Map(rows.map(r=>[r.key,r]));
+  const due = [], clear = [];
+  let next = Infinity;
+  for (const [key,state] of Object.entries(updates)) {
+    const at = state?.quietChangeAt;
+    if (at === undefined) continue;
+    const row = eligible.get(key);
+    const held = row && state.auto === true && state.alerts === true && prefs?.quiet &&
+      Number.isSafeInteger(at) && at <= now && at >= prefs.since && !WatchShelf.stats(row).finished &&
+      WatchUpdates.schedule(sources[key],state,WatchPlanner.dateKey(new Date(now))).changes.length;
+    const when = held && WatchPlanner.notifyAt(at,prefs);
+    if (when > now) { next = Math.min(next,when); continue; }
+    clear.push(key);
+    if (held && when > at && now-when <= 3600000 && WatchPlanner.notifyAt(now,prefs) === now) due.push(row);
+  }
+  return {due,clear,next};
+}
+
 async function reconcileWatch(revoked = false) {
   const raw = await chrome.storage.local.get({
-    watchList:[],watchPlans:{},watchActivity:{},watchNoticeFailed:false,watchStatuses:{}
+    watchList:[],watchPlans:{},watchActivity:{},watchNoticeFailed:false,watchStatuses:{},
+    watchUpdates:{},watchSources:{},watchNoticePrefs:null
   });
   // Keep permission revocation effective but never send reminders from a
   // broken list. The next successful recovery reconciles the alarm again.
-  let watchList;
+  let watchList, readable = true;
   try { watchList = WatchShelf.validate(raw.watchList); }
-  catch { watchList = []; }
+  catch { watchList = []; readable = false; }
   const watchPlans = asObj(raw?.watchPlans);
   const watchActivity = asObj(raw?.watchActivity);
   const watchNoticeFailed = Boolean(raw?.watchNoticeFailed);
@@ -40,12 +63,20 @@ async function reconcileWatch(revoked = false) {
   const patch = {};
   if (Object.keys(kept).length !== Object.keys(watchActivity).length) patch.watchActivity = kept;
   const enabled = Object.values(watchPlans).filter(p => p?.notify);
-  if (enabled.length && (revoked || !await canNotify())) {
+  const updates = asObj(raw.watchUpdates);
+  const pending = Object.values(updates).some(v=>v?.quietChangeAt !== undefined);
+  const permitted = !revoked && (enabled.length || pending) && await canNotify();
+  if (enabled.length && !permitted) {
     for (const p of enabled) p.notify = false;
     patch.watchPlans = watchPlans;
   }
   const activeRows = watchList.filter(r => r && !(hasOwn(watchStatuses,r.key) && watchStatuses[r.key]));
-  const {due,next} = WatchPlanner.reminders(activeRows,watchPlans,now);
+  let prefs;
+  try { prefs = WatchPlanner.noticePrefs(raw.watchNoticePrefs); }
+  catch { patch.watchNoticeFailed = true; }
+  const schedule = prefs ? WatchPlanner.reminders(activeRows,watchPlans,now,prefs) : {due:[],next:Infinity};
+  const changes = changeQueue(permitted ? activeRows : [],readable ? updates : {},asObj(raw.watchSources),now,prefs);
+  const {due} = schedule, next = Math.min(schedule.next,changes.next);
   // Repair the one-shot alarm on worker start. Also expire old activity without opening the UI.
   const when = Object.keys(kept).length || Number.isFinite(next)
     ? Math.min(next,WatchPlanner.day(today,1).getTime()) : Infinity;
@@ -60,6 +91,45 @@ async function reconcileWatch(revoked = false) {
   } catch (err) {
     console.warn("追番日历闹钟同步失败",err);
   }
+  if (changes.clear.length) {
+    for (const key of changes.clear) delete updates[key].quietChangeAt;
+    patch.watchUpdates = updates;
+  }
+  // Claim due reminders under the watch lock before talking to the OS. A
+  // restarted worker must not replay a group after the notification was sent.
+  if (due.length) {
+    for (const e of due) e.plan.sent = Math.max(e.plan.sent || 0,e.at);
+    patch.watchPlans = watchPlans;
+  }
+  if (Object.keys(patch).length) {
+    try { await chrome.storage.local.set(patch); }
+    catch (err) {
+      // Nothing was presented. Retry within the one-hour grace period without
+      // postponing any earlier scheduled alarm or spinning on a full disk.
+      if (due.length || changes.due.length)
+        await chrome.alarms.create(watchAlarm,{when:Math.min(when,now+5*60000)});
+      throw err;
+    }
+  }
+  const delivery = {};
+  if (changes.due.length) {
+    const group = changes.due;
+    const detail = prefs.hideTitles ? "" : group.slice(0,3).map(row=>"《"+row.title+"》").join("、")+
+      (group.length > 3 ? " 等" : "")+"，";
+    let failed = false;
+    try {
+      await chrome.notifications.create("watch-changes-quiet-"+now,{
+        type:"basic",iconUrl:chrome.runtime.getURL("mark.png"),
+        title:"免打扰期间 · "+group.length+" 部作品排期变动",message:detail+"点击查看最新放送参考。"
+      });
+    } catch { failed = true; }
+    for (const row of group) {
+      if (!!updates[row.key].noticeFailed !== failed) {
+        updates[row.key].noticeFailed = failed;
+        delivery.watchUpdates = updates;
+      }
+    }
+  }
   if (due.length) {
     // A late wakeup and an advance reminder can straddle midnight (or Sunday/Monday).
     // Keep one destination per group so every title in the notice is on the linked date.
@@ -73,21 +143,19 @@ async function reconcileWatch(revoked = false) {
     for (const [date,group] of byDate) {
       const message = group.slice(0,3).map(e => (e.changed ? "改期 " : "") +
         (date === WatchPlanner.dateKey(today) ? "" : date.slice(5)+" ") +
-        e.time + " 《" + e.row.title + "》").join(" · ");
+        e.time + (prefs.hideTitles ? "" : " 《" + e.row.title + "》")).join(" · ");
+      const delayed = group.some(e=>e.delivery > e.due);
       try {
         await chrome.notifications.create(noticePrefix + group[0].due + "/" + date, {
           type:"basic",iconUrl:chrome.runtime.getURL("mark.png"),
-          title:"追番日历 · " + group.length + " 部作品预计更新",
+          title:(delayed ? "免打扰汇总" : "追番日历")+" · " + group.length + " 场预计更新",
           message:message + (group.length > 3 ? " 等" : "") + "，点击查看排期。"
         });
       } catch { failed = true; }
     }
-    if (failed !== watchNoticeFailed) patch.watchNoticeFailed = failed;
-    // Consume failed attempts too, so a blocked system notification never becomes a retry storm.
-    for (const e of due) e.plan.sent = Math.max(e.plan.sent || 0, e.at);
-    patch.watchPlans = watchPlans;
+    if (failed !== watchNoticeFailed) delivery.watchNoticeFailed = failed;
   }
-  if (Object.keys(patch).length) await chrome.storage.local.set(patch);
+  if (Object.keys(delivery).length) await chrome.storage.local.set(delivery);
 }
 
 function openCalendar(id) {
@@ -176,6 +244,21 @@ async function saveWatchList(sender, action) {
     return WatchSync.action(action);
   return watchLock(async () => {
     const {type,key} = action;
+    if (type === "noticePrefs") {
+      const {watchNoticePrefs:previous} = await chrome.storage.local.get({watchNoticePrefs:null});
+      if (!ShelfTransfer.equal(action.before ?? null,previous ?? null))
+        throw Error("提醒设置已在另一页修改，请重新打开核对。");
+      if (!isPlainObj(action.prefs)) throw Error("请检查提醒设置。");
+      let old;
+      try { old = WatchPlanner.noticePrefs(previous); } catch { /* Permit repairing an invalid preference. */ }
+      const prefs = WatchPlanner.noticePrefs({...action.prefs,since:0});
+      const changed = !old || old.quiet !== prefs.quiet ||
+        (prefs.quiet && (prefs.start !== old.start || prefs.end !== old.end));
+      prefs.since = changed ? Date.now() : old.since;
+      await chrome.storage.local.set({watchNoticePrefs:prefs});
+      await syncAfterWrite();
+      return {ok:true};
+    }
     if (type === "seasonPreference" && fromCenter) {
       const {seasonPreferences} = await chrome.storage.local.get("seasonPreferences");
       const next = WatchSeasons.change(seasonPreferences, action);

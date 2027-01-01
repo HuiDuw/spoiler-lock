@@ -373,7 +373,10 @@
     <p class="fine">搁置与弃番作品已隐藏。暂停记录的作品仍可手动续看。标记看完会影响剧情档案的展示范围。</p>
   </div>
   <div id="updatesView" hidden>
-    <div class="row page-title"><h1>追番更新</h1><button id="onlyChanges" aria-pressed="false">只看变动</button></div>
+    <div class="row page-title"><h1>追番更新</h1><div class="row noticeActions">
+      <button type="button" id="updateReminders" aria-haspopup="dialog" disabled>提醒设置</button>
+      <button id="onlyChanges" aria-pressed="false">只看变动</button>
+    </div></div>
     <div id="updateCounts"></div>
     <p class="fine">未看完按已核对的正片和本机播放记录计算。Bangumi 仅提供放送参考，不代表 B 站已上线。</p>
     <div id="updateCards"></div>
@@ -381,6 +384,7 @@
   </div>
   <div id="calendarView" hidden>
     <div class="row page-title"><h1>追番日历</h1><div class="row controls">
+      <button type="button" id="calendarReminders" aria-haspopup="dialog" disabled>提醒设置</button>
       <button id="exportIcs" disabled>导出日历 .ics</button>
       <button class="cta" id="addPlan">＋ 设置排期</button>
     </div></div>
@@ -395,6 +399,7 @@
       </div></div>
       <div id="days"></div>
     </section>
+    <p id="noticePolicy" hidden></p>
     <p id="delivery" role="status" aria-live="polite" hidden>上次桌面提醒发送失败，请检查浏览器与系统通知设置。</p>
     <div class="row list-head"><h2 id="agendaTitle" tabindex="-1" aria-live="polite"></h2><button id="allDays">显示整周</button></div>
     <div id="agenda"></div>
@@ -493,6 +498,23 @@
   </div>
   <small class="credit">本地索引改编自 <a href="https://github.com/bangumi-data/bangumi-data" target="_blank" rel="noreferrer">bangumi-data</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>　在线资料由 Bangumi 提供</small>
 </dialog>
+<dialog id="noticeSettings" aria-labelledby="noticeHeading">
+  <form id="noticeForm">
+    <div class="row"><h2 id="noticeHeading">桌面提醒设置</h2><button type="button" id="closeNoticePrefs" aria-label="关闭">×</button></div>
+    <p>统一设置本机开播和改期通知，保留各作品的提醒开关。</p>
+    <label class="check"><input type="checkbox" id="hideNoticeTitles"> 桌面通知隐藏作品名</label>
+    <label class="check"><input type="checkbox" id="quietEnabled"> 开启免打扰</label>
+    <div class="planRange" id="quietTimes" hidden>
+      <label>开始时间<input type="time" id="quietStart" required></label>
+      <label>结束时间<input type="time" id="quietEnd" required></label>
+    </div>
+    <div class="slotPreview" id="noticeSample" role="status"></div>
+    <small>免打扰结束时，按播出日汇总开播提醒，另行汇总未读改期。浏览器恢复后只补发最近一小时内到期的提醒。</small>
+    <small>新时段按本机时间生效。导出日历仍含片名和原提醒时间。</small>
+    <p id="noticeError" role="alert"></p>
+    <div class="row"><button id="cancelNoticePrefs" type="button">取消</button><button class="cta" id="saveNoticePrefs">保存设置</button></div>
+  </form>
+</dialog>
 <dialog id="schedule" aria-labelledby="planTitle">
   <form id="planForm">
     <div class="row"><h2 id="planTitle">设置更新排期</h2><button type="button" id="cancelPlan" aria-label="关闭">×</button></div>
@@ -512,7 +534,7 @@
     <details id="planExceptions" hidden><summary></summary><div id="planChanges"></div></details>
     <label class="check"><input type="checkbox" id="remind"> 开启桌面提醒</label>
     <label id="leadBox">提醒时间<select id="lead"><option value="0">准时</option><option value="10">提前 10 分钟</option><option value="30">提前 30 分钟</option></select></label>
-    <small>仅开启提醒才会申请通知权限。通知含作品名，设备休眠时可能延迟。</small>
+    <small id="planNoticeHint">仅开启提醒才会申请通知权限。可在提醒设置中隐藏作品名或开启免打扰。</small>
     <div id="planPreview" class="slotPreview" role="status"></div>
     <p id="planError" role="alert"></p>
     <div class="row"><button type="button" id="deletePlan">删除排期</button><button class="cta" id="savePlan">保存排期</button></div>

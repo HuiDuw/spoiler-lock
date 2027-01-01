@@ -174,6 +174,71 @@
     $(id).onclick = () => jump(dateKey(day(weekView(new Date()).start,n)),true);
   }
 
+  let noticeRaw, noticePolicy = P.noticePrefs(), noticeBefore;
+  const quietLabel = p => p.start+" – "+(p.start > p.end ? "次日 " : "")+p.end;
+  function expectedReminder(due) {
+    if (!noticePolicy) return "提醒设置异常，请在日历中重新保存。";
+    const at = P.notifyAt(due,noticePolicy);
+    return (at > due ? "免打扰结束后提醒 · " : "预计提醒 · ")+stamp(new Date(at));
+  }
+  function loadNoticePrefs(raw) {
+    noticeRaw = raw;
+    try { noticePolicy = P.noticePrefs(raw); } catch { noticePolicy = null; }
+    const flags = [];
+    if (!noticePolicy) flags.push("提醒设置异常，桌面通知已暂停，请重新保存。");
+    if (noticePolicy?.quiet) flags.push("免打扰 "+quietLabel(noticePolicy));
+    if (noticePolicy?.hideTitles) flags.push("桌面通知隐藏作品名");
+    $("noticePolicy").textContent = flags.join(" · ");
+    $("noticePolicy").hidden = !flags.length;
+    $("planNoticeHint").textContent = "仅开启提醒才会申请通知权限。"+
+      (flags.join(" · ") || "通知含作品名，可在提醒设置中隐藏。");
+    for (const id of ["calendarReminders","updateReminders"]) $(id).disabled = false;
+    if ($("schedule").open) previewPlan();
+    if ($("occurrence").open) previewOccurrence();
+  }
+  function readNoticePrefs() {
+    const quiet = $("quietEnabled").checked;
+    const old = noticePolicy || P.noticePrefs();
+    return P.noticePrefs({hideTitles:$("hideNoticeTitles").checked,quiet,
+      start:quiet ? $("quietStart").value : old.start,end:quiet ? $("quietEnd").value : old.end,since:0});
+  }
+  function previewNoticePrefs() {
+    const quiet = $("quietEnabled").checked;
+    $("quietTimes").hidden = !quiet;
+    $("quietStart").disabled = $("quietEnd").disabled = !quiet;
+    $("noticeError").textContent = "";
+    const box = $("noticeSample");
+    try {
+      const p = readNoticePrefs();
+      const sample = p.quiet ? p.start : "20:00";
+      box.replaceChildren(node("strong",p.quiet ? "免打扰 "+quietLabel(p) : "按原时间提醒"),
+        node("small","通知示例 · "+sample+(p.hideTitles ? "" : " 《示例作品》")+"，点击查看排期。"));
+      if (p.quiet) box.append(node("small",sample+" 的提醒将延后到 "+(p.start > p.end ? "次日 " : "")+p.end+"。"));
+    } catch (err) { box.textContent = err.message; }
+  }
+  function openNoticePrefs() {
+    if (pending || noticeRaw === undefined) return;
+    noticeBefore = noticeRaw;
+    const p = noticePolicy || P.noticePrefs();
+    $("quietEnabled").checked = p.quiet;
+    $("hideNoticeTitles").checked = p.hideTitles;
+    $("quietStart").value = p.start;
+    $("quietEnd").value = p.end;
+    previewNoticePrefs();
+    $("noticeSettings").showModal();
+  }
+  $("calendarReminders").onclick = $("updateReminders").onclick = openNoticePrefs;
+  $("cancelNoticePrefs").onclick = $("closeNoticePrefs").onclick = () => $("noticeSettings").close();
+  $("noticeForm").oninput = previewNoticePrefs;
+  $("noticeForm").onsubmit = event => {
+    event.preventDefault();
+    submit($("noticeSettings"),"noticeError",async()=>{
+      await commit({type:"noticePrefs",prefs:readNoticePrefs(),before:noticeBefore});
+      $("noticeSettings").close();
+      notify("桌面提醒设置已保存到本机。各作品的提醒开关保持不变。");
+    });
+  };
+
   function preview(target,row,rule) {
     const now = new Date(), pause = pauseLabel(row);
     const [next] = P.upcoming([row],{[row.key]:rule},now);
@@ -182,7 +247,7 @@
     if (!next) { target.textContent = "此排期目前没有后续更新。"; return; }
     target.append(node("strong","下次排期 · "+stamp(next.date)));
     if (rule.notify) target.append(node("small",next.due < now ?
-      "本次提醒时间已过，保存后不会补发。" : "预计提醒 · "+stamp(new Date(next.due))));
+      "本次提醒时间已过，保存后不会补发。" : expectedReminder(next.due)));
     return next;
   }
   function saved(text,key) {
@@ -207,7 +272,7 @@
     } catch (err) { $(errorId).textContent = err.message; }
     finally { dialog.inert = false; pending = null; }
   }
-  for (const id of ["schedule","occurrence"]) {
+  for (const id of ["schedule","occurrence","noticeSettings"]) {
     $(id).addEventListener("cancel",event => { if (pending === $(id)) event.preventDefault(); });
   }
   let draft;
@@ -386,7 +451,7 @@
         const event = P.slot(change?.day || originalDay,change?.time || rule.time);
         if (event && event.at !== next?.at) {
           const due = event.at-rule.lead*60000;
-          const info = !rule.notify ? "仅日历" : due < Date.now() ? "提醒时间已过" : "预计提醒 · "+stamp(new Date(due));
+          const info = !rule.notify ? "仅日历" : due < Date.now() ? "提醒时间已过" : expectedReminder(due);
           box.prepend(node("small","本次 · "+stamp(event.date)+" · "+info));
         }
       }
@@ -447,5 +512,5 @@
     }
   };
 
-  Object.assign(globalThis,{drawWeek,openPlan,openOccurrence});
+  Object.assign(globalThis,{drawWeek,openPlan,openOccurrence,loadNoticePrefs});
 })();

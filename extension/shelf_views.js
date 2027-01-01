@@ -193,7 +193,7 @@ if ($("exportCard")) {
   };
 }
 
-const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},hubPacks:{},customPacks:{},watchMeter:false,watchNoticeFailed:false,seasonPreferences:null};
+const initial = {watchList:[],watchUpdates:{},watchSources:{},watchPlans:{},watchActivity:{},watchStatuses:{},customKeywords:{global:[],works:{}},watchNotes:{},hubPacks:{},customPacks:{},watchMeter:false,watchNoticeFailed:false,watchNoticePrefs:null,seasonPreferences:null};
 const shelfMap = v=>v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function load(data) {
   try {
@@ -211,6 +211,7 @@ function load(data) {
     if ("customPacks" in data) customPacks = shelfMap(data.customPacks);
     if ("watchMeter" in data) $("meter").checked = !!data.watchMeter;
     if ("watchNoticeFailed" in data) $("delivery").hidden = !data.watchNoticeFailed;
+    if ("watchNoticePrefs" in data) loadNoticePrefs(data.watchNoticePrefs);
     if ("watchList" in data) {
       try {
         rows = WatchShelf.validate(data.watchList);

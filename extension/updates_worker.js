@@ -14,7 +14,8 @@ const WatchSync = (() => {
     return Math.min(value, now + maxRetryDelay);
   };
   async function read() {
-    const raw = await chrome.storage.local.get({watchList:[],watchSources:{},watchUpdates:{},watchStatuses:{},watchRetryAt:0});
+    const raw = await chrome.storage.local.get({watchList:[],watchSources:{},watchUpdates:{},watchStatuses:{},
+      watchRetryAt:0,watchNoticePrefs:null});
     let watchList;
     try { watchList = WatchShelf.validate(raw.watchList); }
     catch { watchList = []; }
@@ -23,6 +24,7 @@ const WatchSync = (() => {
       watchSources: asObj(raw?.watchSources),
       watchUpdates: asObj(raw?.watchUpdates),
       watchStatuses: asObj(raw?.watchStatuses),
+      watchNoticePrefs: raw?.watchNoticePrefs,
       watchRetryAt: safeRetryAt(raw?.watchRetryAt),
     };
   }
@@ -39,6 +41,7 @@ const WatchSync = (() => {
     let changed = false;
     for (const state of Object.values(watchUpdates)) if (state?.auto) {
       Object.assign(state,{auto:false,alerts:false,next:0,error:"联网权限已撤销"});
+      delete state.quietChangeAt;
       changed = true;
     }
     if (changed) await chrome.storage.local.set({watchUpdates});
@@ -77,7 +80,7 @@ const WatchSync = (() => {
     else {
       // Platform confirmations belong to the player row, never to the remote subject.
       if (!item || previous?.id !== item.id) {
-        for (const field of ["auto","alerts","last","next","baseline","error","failures","noticeFailed"]) delete state[field];
+        for (const field of ["auto","alerts","last","next","baseline","error","failures","noticeFailed","quietChangeAt"]) delete state[field];
       }
       if (item?.checked && (!previous || JSON.stringify(previous.dates) !== JSON.stringify(item.dates) ||
           item.checked !== previous.checked)) baseline(state,previous?.id === item.id ? previous : null,item);
@@ -91,17 +94,24 @@ const WatchSync = (() => {
     patch.watchUpdates = watchUpdates;
   }
 
-  async function changesNotice(row,state,start,item) {
+  async function changesNotice(row,state,start,item,settings) {
     if (!state.alerts || !state.auto || !start?.checked || !Array.isArray(start.dates) || !start.dates.length) return;
-    if (!await canNotify()) { state.alerts = false; return; }
+    if (!await canNotify()) { state.alerts = false; delete state.quietChangeAt; return; }
     const today = WatchPlanner.dateKey(new Date());
     const {changes} = WatchUpdates.schedule(item,{baseline:start.dates},today);
     if (!changes.length) return;
+    const prefs = WatchPlanner.noticePrefs(settings);
+    const now = Date.now();
+    if (WatchPlanner.notifyAt(now,prefs) > now) {
+      state.quietChangeAt = now;
+      return;
+    }
+    delete state.quietChangeAt;
     const kinds = [...new Set(changes.map(e => e.kind))].join("、");
     try {
-      await chrome.notifications.create("watch-changes-"+item.id+"-"+state.last,{
+      await chrome.notifications.create("watch-changes-"+(prefs.hideTitles ? "private" : item.id)+"-"+state.last,{
         type:"basic",iconUrl:chrome.runtime.getURL("mark.png"),title:"Bangumi 排期变动",
-        message:"《"+row.title+"》"+changes.length+" 条"+kinds+"，点击查看放送参考。"
+        message:(prefs.hideTitles ? "" : "《"+row.title+"》")+changes.length+" 条"+kinds+"，点击查看放送参考。"
       });
       state.noticeFailed = false;
     } catch { state.noticeFailed = true; }
@@ -162,8 +172,9 @@ const WatchSync = (() => {
         // Persist the new snapshot before notifying so a restarted worker cannot replay it.
         if (!failure && automatic && state.alerts) {
           try {
-            await changesNotice(row,state,start,item);
+            await changesNotice(row,state,start,item,data.watchNoticePrefs);
             await chrome.storage.local.set({watchUpdates});
+            if (state.quietChangeAt !== undefined) await reconcileWatch();
           } catch (err) { report(err); }
         }
         await schedule().catch(report);
@@ -208,6 +219,7 @@ const WatchSync = (() => {
         state.baseline = Array.isArray(item?.dates) ? item.dates : [];
         state.added = [];
       } else throw Error("未知的更新操作");
+      if (!state.auto || !state.alerts || type === "acknowledge") delete state.quietChangeAt;
       await chrome.storage.local.set({watchUpdates});
       await schedule().catch(report);
       return {ok:true};
@@ -230,7 +242,7 @@ const WatchSync = (() => {
     if (change.permissions?.includes("notifications")) watchLock(async () => {
       const {watchUpdates} = await read();
       const enabled = Object.values(watchUpdates).filter(state => state?.alerts);
-      for (const state of enabled) state.alerts = false;
+      for (const state of enabled) { state.alerts = false; delete state.quietChangeAt; }
       if (enabled.length) await chrome.storage.local.set({watchUpdates});
     }).catch(report);
   });

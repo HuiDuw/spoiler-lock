@@ -166,9 +166,43 @@
     return list.sort((a,b) => a.at-b.at);
   }
 
-  function reminders(rows, plans, now) {
+  function noticePrefs(input) {
+    if (input === null || input === undefined)
+      return {hideTitles:false,quiet:false,start:"23:00",end:"07:00",since:0};
+    const {hideTitles,quiet,start,end,since} = input;
+    if (!plain(input) || typeof hideTitles !== "boolean" || typeof quiet !== "boolean" ||
+        !validTime(start) || !validTime(end) || start === end || !Number.isSafeInteger(since) || since < 0)
+      throw Error("请核对提醒设置，免打扰的开始和结束时间要不同。");
+    return {hideTitles,quiet,start,end,since};
+  }
+  const hhmm = date => pad(date.getHours())+":"+pad(date.getMinutes());
+  function insideQuiet(t,{start,end}) {
+    return start < end ? t >= start && t < end : t >= start || t < end;
+  }
+  // The quiet period covers notification time, including an advance reminder.
+  // A release at 00:10 may belong to a different day than its 23:40 reminder.
+  function notifyAt(at,prefs) {
+    if (!prefs?.quiet) return at;
+    const date = new Date(at), time = hhmm(date);
+    if (!insideQuiet(time,prefs)) return at;
+    const end = day(date,time >= prefs.start && prefs.start > prefs.end ? 1 : 0);
+    end.setHours(...prefs.end.split(":").map(Number),0,0);
+    if (+end > at && hhmm(end) === prefs.end) return +end;
+    // A missing end minute (spring clock jump), or a second copy of the
+    // current hour, must land on the first available non-quiet minute.
+    let next = at-at%60000+60000;
+    for (let i=0; i<27*60; i++,next+=60000)
+      if (!insideQuiet(hhmm(new Date(next)),prefs)) return next;
+    return Infinity;
+  }
+  function reminders(rows, plans, now, prefs) {
     const due = [];
     let next = Infinity;
+    const oldest = now-3600000;
+    // Include the quiet period that was in effect an hour ago. This also
+    // handles overnight windows that straddle a daylight saving change.
+    const floor = prefs?.quiet ? +day(new Date(oldest),-1) : oldest;
+    const wake = notifyAt(now,prefs);
     for (const row of rows) {
       const plan = plans?.[row?.key];
       if (plan?.notify !== true || ![0,10,30].includes(plan.lead) || !Number.isFinite(plan.since) ||
@@ -176,12 +210,14 @@
       const p = readable(plan);
       if (!p) continue;
       // At most one hour of catch-up. Look past cancellations even when they span many weeks.
-      let from = Math.max(Math.max(now-3600000,plan.since)+plan.lead*60000,plan.sent+1);
+      let from = Math.max(Math.max(floor,plan.since,prefs?.since || 0)+plan.lead*60000,plan.sent+1);
       for (;;) {
         const event = instances(row,plan,p,from)[0];
         if (!event) break;
-        if (event.due > now) { next = Math.min(next,event.due); break; }
-        due.push(event);
+        const delivery = notifyAt(event.due,prefs);
+        if (delivery > now) { next = Math.min(next,delivery); break; }
+        if (delivery >= oldest && wake === now) due.push({...event,delivery});
+        else if (delivery >= oldest && wake <= delivery+3600000) next = Math.min(next,wake);
         from = event.at+1;
       }
     }
@@ -348,7 +384,7 @@
     return lines.map(foldIcsLine).join("\r\n") + "\r\n";
   }
 
-  const api = {weekday,dateKey,day,validDay,slot,isOnce,schedule,plan,events,upcoming,nextPlan,calendar,reminders,recent,summary,exportIcs};
+  const api = {weekday,dateKey,day,validDay,slot,isOnce,schedule,plan,events,upcoming,nextPlan,calendar,noticePrefs,notifyAt,reminders,recent,summary,exportIcs};
   root.WatchPlanner = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

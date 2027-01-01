@@ -3,7 +3,7 @@
 const SupportWorker = (() => {
   "use strict";
   const fields = {watchList:[],watchStatuses:{},watchPlans:{},watchSources:{},watchUpdates:{},
-    watchNoticeFailed:false,runMode:"standalone",apiBase:PREFERENCE_DEFAULTS.apiBase};
+    watchNoticeFailed:false,watchNoticePrefs:null,runMode:"standalone",apiBase:PREFERENCE_DEFAULTS.apiBase};
   const check = async fn => {
     try { return await fn(); }
     catch { return "unknown"; }
@@ -32,15 +32,23 @@ const SupportWorker = (() => {
   function active(data) {
     return data.watchList.filter(r=>!data.watchStatuses[r.key] && !WatchShelf.stats(r).finished);
   }
+  function noticeSchedule(data,now) {
+    const rows = active(data);
+    const prefs = WatchPlanner.noticePrefs(data.watchNoticePrefs);
+    const reminders = WatchPlanner.reminders(rows,data.watchPlans,now,prefs);
+    const held = changeQueue(rows,data.watchUpdates,data.watchSources,now,prefs);
+    return {due:reminders.due.length + held.due.length,next:Math.min(reminders.next,held.next)};
+  }
   async function calendar(data,now) {
-    const any = data.watchList.some(row=>data.watchPlans[row.key]?.notify === true);
+    const optedIn = row=>data.watchPlans[row.key]?.notify === true || !!data.watchUpdates[row.key]?.quietChangeAt;
+    const any = data.watchList.some(optedIn);
     if (!any) return "off";
     const rows = active(data);
-    if (!rows.some(row=>data.watchPlans[row.key]?.notify === true)) return "inactive";
+    if (!rows.some(optedIn)) return "inactive";
     const level = await checkPermissions();
     if (level !== "ready") return level;
-    const {due,next} = WatchPlanner.reminders(rows,data.watchPlans,now);
-    if (due.length) return "due";
+    const {due,next} = noticeSchedule(data,now);
+    if (due) return "due";
     if (!Number.isFinite(next)) return data.watchNoticeFailed ? "failed" : "ended";
     const alarm = await chrome.alarms.get(watchAlarm);
     // A midnight maintenance alarm may precede the actual next reminder.
@@ -87,7 +95,7 @@ const SupportWorker = (() => {
       if (list !== "ready") return;
       const now = Date.now();
       if (await calendar(data,now) === "missing") {
-        const {next} = WatchPlanner.reminders(active(data),data.watchPlans,now);
+        const {next} = noticeSchedule(data,now);
         if (Number.isFinite(next)) {
           const when = Math.min(next,WatchPlanner.day(new Date(now),1).getTime());
           await chrome.alarms.create(watchAlarm,{when});

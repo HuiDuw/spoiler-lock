@@ -66,7 +66,17 @@
   padding:10px 12px;margin:14px 0;font-variant-numeric:tabular-nums
 }
 .slotPreview small {font-size:13px;color:var(--teal)}
-#planError,#occurrenceError {color:#a62f42;font-size:14px;margin:12px 0}
+#planError,#occurrenceError,#noticeError {color:#a62f42;font-size:14px;margin:12px 0}
+#noticePolicy {color:var(--teal);font-size:14px;margin:12px 0;font-weight:600}
+#calendarView .page-title .controls,.noticeActions {flex-wrap:wrap;gap:6px}
+#noticeForm > p,#noticeForm > small {font-size:14px;line-height:1.65}
+#noticeForm > small {margin:8px 0;font-size:13px}
+#noticeForm > p:first-of-type {margin:10px 0;color:var(--muted)}
+#noticeForm .check {align-items:center;gap:10px;margin:14px 0;cursor:pointer}
+#noticeForm input[type=checkbox] {width:18px;height:18px;margin:0}
+#noticeForm .row:last-child {margin-top:16px}
+#noticeSettings #closeNoticePrefs {font-size:18px;padding:3px 10px}
+#noticeHeading {font-size:21px}
 #occurrenceWork {font-size:17px;margin:14px 0 2px}
 #occurrenceOrigin {font-size:14px;margin-bottom:20px;color:var(--muted)}
 .shiftKinds {display:flex;flex-wrap:wrap;gap:12px}

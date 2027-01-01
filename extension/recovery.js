@@ -22,7 +22,7 @@
   function copy(data) {
     const state = {};
     for (const name of names) if (Object.hasOwn(data,name)) state[name] = data[name];
-    // Even an emergency export must not contain temporary adjacent episode links.
+    // Transient player hints and pending notification times stay on this device.
     const raw = state.watchUpdates;
     if (raw && typeof raw === "object") {
       state.watchUpdates = structuredClone(raw);
@@ -30,6 +30,7 @@
         if (update && typeof update === "object") {
           delete update.nextLink;
           delete update.lengths;
+          delete update.quietChangeAt;
         }
       }
     }
